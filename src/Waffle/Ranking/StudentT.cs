@@ -12,7 +12,7 @@ namespace Waffle.Ranking
         /// <summary>
         /// Probability of a value at least as far from zero as <paramref name="t"/>, in either direction.
         /// </summary>
-        /// <param name="t">Value. Not a number counts as zero.</param>
+        /// <param name="t">Value. Any value is valid. Not a number counts as zero.</param>
         /// <param name="freedom">Degrees of freedom. Below 1 counts as 1.</param>
         /// <returns>Probability, 0 to 1.</returns>
         public static double TwoSided(double t, double freedom)
@@ -27,7 +27,7 @@ namespace Waffle.Ranking
         /// The value that a share of the distribution is further from zero than, in either direction.
         /// </summary>
         /// <param name="probability">Two-sided probability. Values outside 1e-12 to 1 are clamped.</param>
-        /// <param name="freedom">Degrees of freedom. Below 1 counts as 1.</param>
+        /// <param name="freedom">Degrees of freedom. Any value is valid. Below 1 counts as 1.</param>
         /// <returns>Value, at least 0.</returns>
         public static double Critical(double probability, double freedom)
         {

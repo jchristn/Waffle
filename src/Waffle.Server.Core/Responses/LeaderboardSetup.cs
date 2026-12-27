@@ -45,7 +45,7 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// Seed of the cases. Null when it is not known.
+        /// Seed of the cases. Null when it is not known. Any value is valid.
         /// </summary>
         public int? Seed { get; set; }
 

@@ -14,6 +14,8 @@ namespace Waffle.Ranking
         private string _Id = "";
         private string _Model = "";
         private int _Trials = 0;
+        private double? _Temperature = null;
+        private double? _TopP = null;
         private int _MaxContextTokens = 0;
         private int _MaxToolIterations = 0;
         private List<SuiteInfo> _Suites = new List<SuiteInfo>();
@@ -48,7 +50,7 @@ namespace Waffle.Ranking
         public bool Complete { get; set; } = true;
 
         /// <summary>
-        /// Seed of the cases. Null when it is not known.
+        /// Seed of the cases. Null when it is not known. Any value is valid.
         /// </summary>
         public int? Seed { get; set; } = null;
 
@@ -80,14 +82,22 @@ namespace Waffle.Ranking
         }
 
         /// <summary>
-        /// Sampling temperature, or null for the default of the endpoint.
+        /// Sampling temperature, or null for the default of the endpoint. A value that is not finite becomes null.
         /// </summary>
-        public double? Temperature { get; set; } = null;
+        public double? Temperature
+        {
+            get { return _Temperature; }
+            set { _Temperature = value == null || !Double.IsFinite(value.Value) ? null : value; }
+        }
 
         /// <summary>
-        /// Nucleus sampling, or null for the default of the endpoint.
+        /// Nucleus sampling, or null for the default of the endpoint. A value that is not finite becomes null.
         /// </summary>
-        public double? TopP { get; set; } = null;
+        public double? TopP
+        {
+            get { return _TopP; }
+            set { _TopP = value == null || !Double.IsFinite(value.Value) ? null : value; }
+        }
 
         /// <summary>
         /// Suites with their versions. Null becomes empty.

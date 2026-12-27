@@ -11,7 +11,7 @@ namespace Waffle.Ranking
         /// The smallest true difference that a two-sided test finds with a given power.
         /// </summary>
         /// <param name="error">Standard error of the difference. Below 0 counts as 0.</param>
-        /// <param name="freedom">Degrees of freedom of the standard error. Below 1 counts as 1.</param>
+        /// <param name="freedom">Degrees of freedom of the standard error. Any value is valid. Below 1 counts as 1.</param>
         /// <param name="alpha">Level of the test, 0.000000000001 to 1.</param>
         /// <param name="power">Chance to find the difference, 0.5 to 0.999.</param>
         /// <returns>Difference in the unit of the error.</returns>

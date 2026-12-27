@@ -356,8 +356,9 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | GET | `/api/v1/comparisons/{id}/content` | viewer |  | 200 `application/octet-stream` | `notFound`, `invalidState`, `validationFailed` | Download a comparison as a file. Query: `format`, `json` (default) or `markdown`. |
 | PUT | `/api/v1/comparisons/{id}` | tenantAdministrator | `ComparisonRequest` | 200 `Comparison` | `validationFailed`, `notFound`, `conflict` | Change a comparison. Absent and null fields keep their value; an empty string clears optional text. |
 | DELETE | `/api/v1/comparisons/{id}` | tenantAdministrator |  | 204 | `notFound` | Delete a comparison. |
-| GET | `/api/v1/analytics/leaderboard` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<LeaderboardEntry>` |  | Models ranked by their scores, with the score in every dimension. |
+| GET | `/api/v1/analytics/leaderboard` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<LeaderboardEntry>` |  | Models with a range of ranks: those that cannot be told apart share it. Runs that do not qualify are listed with their reasons and without a rank. |
 | GET | `/api/v1/analytics/models` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<ModelProfile>` |  | Speed, use and behavior of the models on the leaderboard, in the tests their places come from. |
+| GET | `/api/v1/analytics/test-quality` | viewer | query `TestQualityFilter` | 200 `EnumerationResult<TestQualityEntry>` | `validationFailed` | How hard each test is for the models, whether it tells good ones from weak ones, and which tests need a look. |
 | GET | `/api/v1/analytics/scores` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<ScorePoint>` |  | Scores of runs over time, newest first. |
 | GET | `/api/v1/analytics/latency` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<LatencyGroup>` |  | Latency by model. |
 | GET | `/api/v1/analytics/usage` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<UsageGroup>` |  | Tokens and cost by day or model. |
@@ -438,6 +439,8 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `healthResult` | closed | `ok`, `databaseUnavailable`, `shuttingDown` |
 | `modelListProblem` | closed | `unreachable`, `timedOut`, `unauthorized`, `notOffered`, `refused`, `runnerFailed` |
 | `toolCalling` | closed | `works`, `notCalled`, `refused`, `off` |
+| `rankingReason` | closed | `rankIncomplete`, `rankTooFewTrials`, `rankTooFewCases`, `rankErrorRate`, `rankTruncated`, `rankKnownFaults`, `rankMissingDimensions`, `rankSuitesDiffer`, `rankSeedDiffers`, `rankSettingsDiffer`, `rankCasesDiffer`, `rankNothingToCompare` |
+| `testFlag` | closed | `nobodySolves`, `everybodySolves`, `negativeDiscrimination` |
 
 - `errorClass` is a field of `Trial`, `ModelRequest`, `RequestAttempt` and `ErrorGroup`, and a parameter of the events `requestRetried` and `trialFailed`.
 - `missingReason` lists the values in the map `missing` of `Trial`, `PerformanceSample`, `ModelRequest` and `RequestAttempt`. The names in that map are fields of the record.
@@ -451,6 +454,8 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 - `healthResult` lists the values in the map `checks` of `HealthResponse`, whose names are in `healthCheck`.
 - `modelListProblem` lists the values of `reason` when an endpoint gives no list of models. `notOffered`: it answers, but has no list, so the name must be typed. `refused`: it answered with another error. `runnerFailed`: the runner that asked it reported the failure in `message`.
 - `toolCalling` lists the values of `toolCalling` in `SubjectTestResponse`. `works`: the model called the tool it was asked to call. `notCalled`: the endpoint accepted the tool, but the model did not call it. `refused`: the endpoint refused a request with a tool. `off`: tools are turned off for the subject.
+- `rankingReason` codes are in `reasons` of a `LeaderboardEntry`. `rankTooFewTrials` has the parameters `trials` and `needed`, `rankTooFewCases` has `dimension`, `cases` and `needed`, `rankErrorRate` and `rankTruncated` have `percent` and `allowedPercent`, `rankKnownFaults` has `suite` and `version`, `rankMissingDimensions` and `rankCasesDiffer` have `dimensions`, `rankSuitesDiffer` has `suites`, `rankSeedDiffers` has `seed` and `expected`, and `rankSettingsDiffer` has `settings`. Lists are separated by commas. A number that is not known is `unknown`.
+- `testFlag` lists the values of `flags` in `TestQualityEntry`. `nobodySolves`: no model passed it in any trial. `everybodySolves`: every model passed it in every trial. `negativeDiscrimination`: models that are weaker in the other tests did better in it, with a correlation below -0.2. The first and the last mark a template for `review`.
 
 ## Records
 
@@ -870,6 +875,10 @@ One evaluation, started here or imported.
 | `weaknesses` | string[] | no | Weaknesses from the report. |
 | `messages` | `RunMessage[]` | no | Codes and values of the sentences in `warnings`, `strengths`, `weaknesses` and `incompleteReason`, matched by equal text. A sentence without a code has no entry. |
 | `suiteHashes` | map of string | no | Suite id to SHA-256. |
+| `suiteVersions` | map of string | no | Suite id to its version. Empty for a run that was stored before the server kept them. |
+| `quantization` | string | yes | How the weights of the model were made smaller, such as `Q4_K_M`. Null when the endpoint does not tell. |
+| `parameterSize` | string | yes | Number of parameters of the model as the endpoint writes it, such as `30.5B`. Null when it does not tell. |
+| `contextTokens` | integer | yes | Context window that the endpoint gives the model, in tokens. Null when it does not tell. |
 | `labels` | map of string | no | Free labels. Filter with `labelName` and `labelValue`. |
 | `machine` | string | yes | Machine name from the report. |
 | `operatingSystem` | string | yes | Operating system. |
@@ -1099,6 +1108,7 @@ One generated case and its result. Stored when the run is created, with what is 
 | `trialCount` | integer | no | Trials. |
 | `completedTrials` | integer | no | Trials that have ended. |
 | `errorCount` | integer | no | Trials that ended in an error. |
+| `truncatedTrials` | integer | no | Trials with a reply that was cut off at a token limit. |
 | `durationMs` | integer | no | Total time of its trials. |
 | `inputTokens` | integer | no | Input tokens. |
 | `outputTokens` | integer | no | Output tokens. |
@@ -2386,30 +2396,72 @@ Comparison to create or rename.
 
 ### LeaderboardEntry
 
-A model on the leaderboard, with its score in every dimension it was evaluated in. The same model in another agent program is another entry.
+A model on the leaderboard. The same model in another agent program is another entry. `docs/VALIDITY.md` explains the statistics and what a rank does not say.
 
-Only finished, complete runs count, the 50 newest of each model, without replays. Each dimension takes the newest score that covers the sub-dimensions most models
-share. Without a `dimension` in the filter, the dimensions count that more than half of the models have. When none has that many, the one that most have counts.
-The interval combines those of the dimensions as independent errors. Models whose intervals overlap may be equally good. The filter `model` leaves
-out other entries and changes no rank, while the range and `subjectId` limit the runs that are compared.
+The rank comes from one run of each model: the newest that qualifies, among the 50 newest. Runs that are still going on and replays are left out. The score is the mean
+over the dimensions of the selection `ranking`, or the one `dimension` of the filter. Models are compared in pairs on the same cases, and a rank is a range,
+`rankFrom` to `rankTo`, because models that cannot be told apart share it. They are ranked only within a pool, whose scores all cover the same dimensions. A
+model whose runs do not qualify comes last, with `reasons` and without a rank or score. Dimensions that show how a model behaves are in `dimensions` and count for nothing.
+The filter `model` leaves out other entries and changes no rank, while the range and `subjectId` limit the runs that are compared.
 
 | Field | Type | Null | Description |
 |---|---|---|---|
-| `rank` | integer | yes | Place, starting at 1. Models with the same score share one. Null for a model that lacks a dimension that counts; such models come last. |
+| `rankFrom` | integer | yes | Best place the results allow: one more than the models that are certainly better. Null without a rank. |
+| `rankTo` | integer | yes | Worst place the results allow: the models of the pool without those that are certainly worse. Null without a rank. |
+| `groups` | integer[] | no | Groups of the pool that the model belongs to, numbered from the best. No two models of a group can be told apart. |
+| `pool` | integer | no | Number of the pool. Models are ranked only among those whose scores cover the same dimensions. 0 without a rank. |
+| `poolModels` | integer | no | Models in the pool. 0 without a rank. |
+| `smallestDifference` | number | yes | Smallest difference between two models of the pool that is found in 80 of 100 cases. Smaller ones may exist without being seen. Null without a rank. |
+| `reasons` | `RunMessage[]` | no | Why the model has no rank. Empty with a rank. |
+| `notMeasured` | string[] | no | Dimensions that count and could not be given to the model, for example because it has no tool calling. They are not scored 0. |
+| `runId` | string | no | The run that the rank or its reasons come from. |
+| `setup` | `LeaderboardSetup` | no | What was measured in that run, and how. |
+| `comparisons` | `LeaderboardComparison[]` | no | The model against every other one of its pool. Empty without a rank. |
 | `model` | string | no | Model, or the name of the subject when its model is not known. |
-| `harness` | string | yes | Agent program that used the model, or null when it was called directly. |
-| `provider` | string | yes | API style of the newest run. |
-| `subjectId` | string | yes | Subject of the newest run. |
-| `subjectName` | string | yes | Name of the subject of the newest run. |
-| `score` | number | yes | Mean of the scores in the dimensions that count. Null without a rank. |
-| `low` | number | yes | Lower bound of the 95% interval. |
-| `high` | number | yes | Upper bound of the 95% interval. |
-| `cases` | integer | no | Graded cases behind all scores of the entry. |
+| `harness` | string | yes | Agent program that used the model, or null when it was called directly. The same model in another program is another entry. |
+| `provider` | string | yes | API style of the newest run, or null when it is not known. |
+| `subjectId` | string | yes | Subject of the newest run, or null when it is not known. |
+| `subjectName` | string | yes | Name of the subject of the newest run, or null when it is not known. |
+| `score` | number | yes | Mean of the scores in the dimensions that count, or null without a rank. Minimum 0, maximum 1. |
+| `low` | number | yes | Lower bound of the 95% interval of the score, or null when it is not known. Minimum 0, maximum 1. |
+| `high` | number | yes | Upper bound of the 95% interval of the score, or null when it is not known. Minimum 0, maximum 1. |
+| `cases` | integer | no | Cases behind the score that every model of the pool has in common. Without a rank the graded cases of the dimensions that count. |
 | `runs` | integer | no | Finished runs of the model with a score. |
-| `tokensPerSecond` | number | yes | `tokensPerSecond` of the newest run for which it is known. |
+| `tokensPerSecond` | number | yes | `tokensPerSecond` of the newest run for which it is known, or null. Minimum 0, values that are not finite become null. |
 | `lastUtc` | time | no | Start of the newest run. |
 | `dimensions` | `LeaderboardScore[]` | no | Scores by dimension, in the order of their ids. |
-| `missingDimensions` | string[] | no | Dimensions that count and in which the model has no score that can be compared. |
+
+### LeaderboardSetup
+
+What was measured, and how. A score belongs to this build of a model under these settings, not to its name.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `quantization` | string | yes | How the weights of the model were made smaller, such as `Q4_K_M`. Null when the endpoint does not tell. |
+| `parameterSize` | string | yes | Number of parameters of the model as the endpoint writes it, such as `30.5B`. Null when it does not tell. |
+| `contextTokens` | integer | yes | Context window that the endpoint gives the model, in tokens. Null when it does not tell. |
+| `trials` | integer | no | Trials of each case. |
+| `seed` | integer | yes | Seed of the cases. Null when it is not known. |
+| `maxContextTokens` | integer | yes | Largest context of a case, in tokens. Null when it is not known. |
+| `maxToolIterations` | integer | yes | Most rounds of tool calls in a turn. Null when it is not known. |
+| `temperature` | number | yes | Sampling temperature. Null for the default of the endpoint. |
+| `topP` | number | yes | Nucleus sampling. Null for the default of the endpoint. |
+| `maxTokens` | integer | yes | Limit on the tokens of a reply. Null for the default of the endpoint. |
+| `reasoningEffort` | string | yes | Reasoning effort that was asked for. Null for the default of the model. |
+| `suiteVersions` | map of string | no | Suite id to its version. Empty when the versions are not known. |
+
+### LeaderboardComparison
+
+A model compared with another one of its pool, on the same cases.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `model` | string | no | The other model. |
+| `harness` | string | yes | Agent program of the other model. Null for a model behind an endpoint. |
+| `difference` | number | no | Score of the entry minus that of the other model, -1 to 1. |
+| `standardError` | number | no | Standard error of the difference, from resamples of whole templates. |
+| `pValue` | number | no | P-value of the difference after the correction for all pairs of the pool. |
+| `separable` | boolean | no | Whether the two models can be told apart. |
 
 ### LeaderboardScore
 
@@ -2424,22 +2476,45 @@ Score of a model in one dimension of the leaderboard, from one run.
 | `cases` | integer | no | Graded cases. |
 | `confidence` | string | no | How sure the score is: `high`, `medium`, `low` or `insufficient`. |
 | `subDimensions` | integer | no | Sub-dimensions behind the score. |
+| `capability` | boolean | no | Whether the dimension measures what a model is able to do. The others show how it behaves and are never a part of the score. |
 | `comparable` | boolean | no | Whether it covers the same sub-dimensions as the scores of most models. Only then can it count. |
-| `ranked` | boolean | no | Whether the dimension counts in the score of the entry. |
+| `ranked` | boolean | no | Whether the dimension counts for the rank that was asked for. An entry without a rank has it too, for the dimensions that would count. |
 | `judgeModel` | string | yes | Model of the judge of the run. Null when it had none. |
 | `runId` | string | no | Run the score comes from. |
 | `runName` | string | no | Name of the run. |
 | `atUtc` | time | no | Start of the run. |
 
+### TestQualityEntry
+
+How a template, or one of its cases, did over several models. A flag asks a person to look at the test. It never changes a score.
+
+The newest complete run of each model counts, among runs with the most common seed and the same content of the suites. Only tests that at least five models had are listed.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `template` | string | no | Template id. |
+| `caseKey` | string | yes | Case id. Null for the template as a whole. |
+| `dimension` | string | no | Dimension id. |
+| `subDimension` | string | no | Sub-dimension id. |
+| `models` | integer | no | Models with a score for it, at least 5. |
+| `cases` | integer | no | Cases of the template that count. 1 for a case. |
+| `solveRate` | number | no | Share of the models that passed a case in every trial. For a template the mean over its cases. |
+| `meanScore` | number | no | Mean score over the models. |
+| `discrimination` | number | yes | Correlation over the models between the score in this test and the mean score in all others, -1 to 1. Null when every model scored the same. |
+| `flags` | string[] | no | Flags, from the list `testFlag`. |
+| `review` | boolean | no | Whether a person should look at the template: nobody solves it, or it discriminates negatively. Always false for a case. |
+
 ### ModelProfile
 
 Speed, use and behavior of a model, measured in the tests that its place on the leaderboard comes from.
 
-The trials are those of the dimensions that count on the leaderboard, from the runs its scores come from, so every model with a rank was measured in the same tests. Trials of task packs and of the performance step are left out. With `dimension` in the filter, only the tests of that dimension count. The order and the paging are those of the leaderboard.
+The trials are those of the dimensions that count on the leaderboard, from the runs its scores come from, so all models of one pool were measured in the same tests. Trials of task packs and of the performance step are left out. With `dimension` in the filter, only the tests of that dimension count. The order and the paging are those of the leaderboard.
 
 | Field | Type | Null | Description |
 |---|---|---|---|
-| `rank` | integer | yes | Place on the leaderboard, or null for a model that lacks a dimension that counts. Its numbers then cover fewer tests. |
+| `rankFrom` | integer | yes | Best place on the leaderboard that the results allow, or null for a model without a rank. Its numbers can then cover other tests. |
+| `rankTo` | integer | yes | Worst place on the leaderboard that the results allow, or null for a model without a rank. |
+| `pool` | integer | no | Number of its pool on the leaderboard. Only models of one pool were measured in the same tests. 0 without a rank. |
 | `model` | string | no | Model, or the name of the subject when its model is not known. |
 | `harness` | string | yes | Agent program that used the model, or null when it was called directly. |
 | `score` | number | yes | Score on the leaderboard, or null without a rank. |
@@ -2764,6 +2839,19 @@ Filter and paging for analytics. `createdAfterUtc` and `createdBeforeUtc` limit 
 | `model` | string | yes | Only runs of this model. At most 512 characters. |
 | `dimension` | string | yes | Only this dimension. For scores and errors. The leaderboard ranks by it alone, and the profiles of models measure only its tests. At most 512 characters. |
 | `groupBy` | string | yes | `model` (default) or `day`. For usage. At most 512 characters. |
+
+### TestQualityFilter
+
+Filter and paging for the quality of tests. `createdAfterUtc` and `createdBeforeUtc` limit the time the runs were stored.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `subjectId` | string | yes | Only runs of this subject. At most 512 characters. |
+| `model` | string | yes | Only runs of this model. At most 512 characters. |
+| `dimension` | string | yes | Only this dimension. For scores and errors. The leaderboard ranks by it alone, and the profiles of models measure only its tests. At most 512 characters. |
+| `groupBy` | string | yes | `model` (default) or `day`. For usage. At most 512 characters. |
+| `template` | string | yes | Return the cases of this template instead of the templates. At most 512 characters. |
+| `flag` | string | yes | Only tests with this flag, from the list `testFlag`, or `review` for every template that needs a look. At most 512 characters. |
 
 ### RequestHistorySummaryQuery
 
