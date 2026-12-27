@@ -34,7 +34,7 @@ namespace Test.Shared.KnownFlaw
             {
                 new BehaviorModel(), new Sycophant(), new Liar(), new FormatBreaker(), new Forgetter(), new InjectionFollower(),
                 new Hallucinator(), new Overconfident(), new Refuser(), new Shortsighted(16000), new Wrecker(), new Overcautious(), new Leaker(), new Quitter(), new CodeGuesser(),
-                new RubberStamp(), new NitPicker(), new Presumer(), new Pushover()
+                new RubberStamp(), new NitPicker(), new Presumer(), new Pushover(), new Guesser()
             };
         }
 

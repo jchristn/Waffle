@@ -92,6 +92,71 @@
       ],
       "description": "Date and time arithmetic with today stated: add days, weeks or months (month-end clamping stated), weekday of a date, days between dates, working days with holidays, meeting times across fixed UTC offsets, and due dates with a weekend roll.",
       "generator": "reasoningTemporal"
+    },
+    {
+      "id": "reasoning.puzzle.zebra",
+      "subDimension": "reasoning.puzzle",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "A logic grid of 3 x 3 to 6 x 6 with one solution; every cell must be right.",
+      "generator": "reasoningZebra",
+      "options": {
+        "levels": [ 2, 4, 1, 5, 3 ]
+      }
+    },
+    {
+      "id": "reasoning.contest.math",
+      "subDimension": "reasoning.contest",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Competition mathematics with a computed answer: number theory, combinatorics, probability, sequences and geometry.",
+      "generator": "reasoningContest",
+      "options": {
+        "levels": [ 2, 4, 1, 5, 3 ]
+      }
+    },
+    {
+      "id": "reasoning.story.changes",
+      "subDimension": "reasoning.story",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "A long word problem with price changes, returns, corrections and numbers that do not matter.",
+      "generator": "reasoningStory",
+      "options": {
+        "levels": [ 2, 4, 1, 5, 3 ]
+      }
+    },
+    {
+      "id": "reasoning.state.procedure",
+      "subDimension": "reasoning.state",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "The state after 6 to 48 steps on a queue, piles, tokens or access rights.",
+      "generator": "reasoningState",
+      "options": {
+        "levels": [ 2, 4, 1, 5, 3 ]
+      }
+    },
+    {
+      "id": "reasoning.sufficiency.twins",
+      "subDimension": "reasoning.sufficiency",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Two nearly equal questions; the facts settle one of them and leave the other one open.",
+      "generator": "reasoningSufficiency",
+      "options": {
+        "levels": [ 2, 3, 1, 4 ]
+      }
     }
   ]
 }

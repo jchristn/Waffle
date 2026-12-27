@@ -68,6 +68,71 @@
       "options": {
         "tokens": 30000
       }
+    },
+    {
+      "id": "context.tracking.registers",
+      "subDimension": "context.tracking",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Values that pass from name to name through 8K to 28K tokens of notes, with changes on the way.",
+      "generator": "contextTracking",
+      "options": {
+        "levels": [ 2, 4, 1, 5, 3 ]
+      }
+    },
+    {
+      "id": "context.aggregation.ledger",
+      "subDimension": "context.aggregation",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Count or add up entries that are spread over 8K to 28K tokens.",
+      "generator": "contextAggregation",
+      "options": {
+        "levels": [ 2, 4, 1, 5, 3 ]
+      }
+    },
+    {
+      "id": "context.comparison.lists",
+      "subDimension": "context.comparison",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Two long versions of one list; name every entry that changed.",
+      "generator": "contextComparison",
+      "options": {
+        "levels": [ 2, 4, 1, 5, 3 ]
+      }
+    },
+    {
+      "id": "context.rules.handbook",
+      "subDimension": "context.rules",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Rules with exceptions and later changes, spread over long notes, decide one price.",
+      "generator": "contextHandbook",
+      "options": {
+        "levels": [ 2, 4, 1, 5, 3 ]
+      }
+    },
+    {
+      "id": "context.meaning.person",
+      "subDimension": "context.meaning",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "A question that shares no telling word with the sentence that answers it.",
+      "generator": "contextMeaning",
+      "options": {
+        "levels": [ 2, 4, 1, 5, 3 ]
+      }
     }
   ]
 }

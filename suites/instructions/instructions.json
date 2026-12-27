@@ -115,6 +115,19 @@
       "options": {
         "mode": "translate"
       }
+    },
+    {
+      "id": "instructions.combined.lines",
+      "subDimension": "instructions.combined",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Three to eleven independent rules for one short text, which must all hold together.",
+      "generator": "instructionsCombined",
+      "options": {
+        "levels": [ 2, 4, 1, 5, 3 ]
+      }
     }
   ]
 }

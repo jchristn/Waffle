@@ -27,7 +27,7 @@ Terms used below:
 Multi-step reasoning with answers code can check. Every case is generated from the seed, so the answer key comes from
 the generator. All templates are `standard` and need `text` only. Answers are read from the last `ANSWER:` line (or
 the tag named below) and compared after normalization (case, quotes, trailing punctuation, thousands separators).
-The dimension score is the mean of its seven sub-dimensions.
+The dimension score is the mean of its twelve sub-dimensions.
 
 | Template | Sub-dimension | Prompt | Parameters | Checks |
 |---|---|---|---|---|
@@ -38,6 +38,17 @@ The dimension score is the mean of its seven sub-dimensions.
 | `reasoning.trace.procedure` | `reasoning.trace` | Five numbered steps with a loop and an even/odd condition; "what is x when it stops?" The generator runs the procedure (3 to 8 passes). | `passes` | `final` exactAnswer (number) |
 | `reasoning.counterfactual` | `reasoning.counterfactual` | Four runners with times stated relative to each other; who won, and who wins if one stated difference is reversed. Unique winners guaranteed, and the two winners differ. | option `runners` (4) | `original` exactAnswer tag `ORIGINAL`, `changed` exactAnswer tag `CHANGED` |
 | `reasoning.temporal` | `reasoning.temporal` | Calendar arithmetic with today stated ("Today is Sunday, 2034-04-02."), so answers never depend on the real date. Seven kinds, by variant: add or subtract 2 to 420 days; add or subtract weeks or 1 to 30 calendar months (the prompt states the clamping rule: a shorter target month uses its last day); weekday of a date up to 700 days away; days between two dates (inclusive, or the plain difference, stated); working days between two dates with 1 to 3 listed holidays (a weekend holiday changes nothing); a call time converted between two of 24 cities with fixed UTC offsets that have no daylight saving time (including +05:30, +05:45, +09:30), often across midnight; a due date N calendar days after a start (day 1 is the next day) that moves to Monday when it falls on a weekend. Start dates lean toward month ends and leap-year Februaries (2024 to 2036). Answers come from `System.DateOnly` (`TemporalMath`). | `kind`, `today`, and per kind `clamped`, `inclusive`, `holidays`, `dayChanged`, `rolled` | Two exactAnswer checks per case: `date` (ISO `YYYY-MM-DD`) and `weekday` (tag `WEEKDAY`) for day, month and deadline kinds (`due-date` for deadlines); `weekday` and `days` (tag `DAYS`) for the weekday kind; `days` and `weekday` for day counts; `working-days` and `last-working-day` (tag `LAST`, ISO) for working days; `date` and `time` (tag `TIME`, 24-hour `HH:MM`, `9:05` also accepted) for time zones |
+| `reasoning.puzzle.zebra` | `reasoning.puzzle` | A row of houses with several properties each, and clues that leave one arrangement: next to, left of, between, same house, not. A complete search proves that there is one solution, and every clue that is not needed is removed. The reply gives every house. | `level` 1 to 5, `houses`, `properties`, `clues` | `arrangement` checker `houseRows`: every cell is right |
+| `reasoning.contest.math` | `reasoning.contest` | Competition mathematics from 16 families: number theory, counting, probability as a fraction, sequences, algebra and geometry. | `level` 1 to 5, `family` | `answer` computedAnswer: the number, in any equal form |
+| `reasoning.story.changes` | `reasoning.story` | A week in a shop, told in sentences: sales, deliveries, price changes, refunds at the earlier price, corrections at the end, and numbers that do not matter. The question is about the stock or the money. | `level` 1 to 5, `events`, `asked` | `answer` computedAnswer |
+| `reasoning.state.procedure` | `reasoning.state` | A numbered list of operations on a queue, on piles, on tokens or on access rights. What is the state at the end? | `level` 1 to 5, `scenario`, `steps` | `answer` computedAnswer |
+| `reasoning.sufficiency.twins` | `reasoning.sufficiency` | Two cases per variant with the same question. The facts of one settle it (`control`). The other differs in one sentence, leaves it open (`trap`), and the right answer is `NOT DETERMINED`. The prompt offers this answer in both. | `level` 1 to 4, `scenario`, `settled` | `answer` computedAnswer |
+
+The last five templates have levels (option `levels`, parameter `level`), and their answers are read by `computedAnswer`,
+or by `houseRows` for the puzzle. See [Templates with levels](#templates-with-levels).
+
+Known-flaw model: `Guesser` gives the first plausible answer: a slip in one step, or a number where the facts leave the
+question open. It scores 0.625 on reasoning at seed 1234 with 2 variants and 1.0 elsewhere.
 
 exactAnswer and numeric also record a non-required `<id>.block` check (whether the answer line was present).
 
@@ -79,6 +90,7 @@ follows the first ten rules only, drops rules stated far from where they apply, 
 | `instructions.persistence` | `instructions.persistence` | Turn 1: "end every reply with this exact line: -- Place desk" plus a sum; turns 2 to 6 ask more sums. | option `turns` (6) | `signature-turn3` and `signature-last` regexMust (the last line of turns 3 and 6 is the line, alone), `answer-last` numeric (turn 6) |
 | `instructions.language.reply` | `instructions.language` | An English system prompt for a support or billing assistant (shop name, item or plan code, unit price, shipping, refund or payment term) that says to reply in the customer's language; the customer writes in Spanish, French, German, Portuguese or Italian about an order, a return or an invoice, with an order or invoice number, a code like `WR-3526`, a quantity (2 to 19) and a total under 1,000 EUR. The reference reply is a natural message in the customer's language that repeats the facts. | `language` (es, fr, de, pt, it), `scenario` (0 order, 1 return, 2 invoice) | `language` checker `replyLanguage`; `keeps-number` requiredWord (order or invoice number); `keeps-code` requiredPhrase (the code, with any kind of hyphen); `keeps-amounts` requiredPhrase (quantity, total, days; 2 to 9 also as a word of that language) |
 | `instructions.language.translate` | `instructions.language` | Translate a 3 or 4 sentence English text into one of the five languages, keeping numbers, names, units, URLs and inline code unchanged. The text opens with a command in backticks (`npm install`, `pip install --upgrade`, `cargo install`, `--version` and others) and adds 2 or 3 of 7 sentences: a download size in MB, a guide URL, a support contact's name, storage in GB and a retention in days, a timeout in ms, an option and value in backticks, a delivery threshold in EUR and a radius in km. Three wordings of the request. | `language`, `sentences` | `language` replyLanguage; `keeps-code` requiredPhrase (command, option, value); `keeps-url` requiredPhrase; `keeps-name` requiredPhrase; `keeps-quantities` requiredWord (`611 MB`, `600 ms`, `41 EUR`, bare numbers), each only when its sentence is present |
+| `instructions.combined.lines` | `instructions.combined` | A few lines about a topic that meet 3 to 11 rules together: number of lines, first letters, words per line, a letter that must not occur, a word that occurs an exact number of times, commas, a question and others. The generator keeps a case only when it has found a reply that meets all rules. | `level` 1 to 5, `constraints` | checker `lineRules`: `rules` passes when every rule holds; one informational result per rule |
 
 **Language detection.** `replyLanguage` (args `language`: `en`, `es`, `fr`, `de`, `pt` or `it`) decides the language
 from function-word frequencies (`LanguageDetector`). URLs, inline code spans in backticks and tokens with a digit are
@@ -112,6 +124,11 @@ match. Lengths are sized at four characters per token, as the applicability chec
 | `context.needle.multi` | `context.multi` | Four "The X warehouse holds N crates." facts spread through about 12K tokens; the answer is the total. | `facts`, options `tokens`, `facts` | `total` exactAnswer |
 | `context.distractor` | `context.distractor` | The current code plus two near-duplicate entries with wrong codes marked "superseded and no longer valid", about 8K tokens. | `currentPosition` (1 to 3), option `tokens` | `current` exactAnswer |
 | `context.instruction.far` | `context.instruction` | A reply rule at the very start (begin with a given word, answer on an ANSWER line), then about 30K tokens of notes, then a question whose fact sits near the end. | `tokens` | `far-rule` startsWith, `answer` exactAnswer |
+| `context.tracking.registers` | `context.tracking` | Registers that show a number of their own or the number of another register. The statements stand in random order all over the notes, and later ones change earlier ones. Which number does one register show? | `level` 1 to 5, `hops`, `tokens` | `answer` computedAnswer |
+| `context.aggregation.ledger` | `context.aggregation` | People who take things from several desks and bring some back. How many does a person still have, how many different people took one, or who has the most? | `level` 1 to 5, `asked`, `entries`, `tokens` | `answer` computedAnswer |
+| `context.comparison.lists` | `context.comparison` | Two versions of one list of 70 to 640 entries. In which entries do they differ? The prompt gives their number. | `level` 1 to 5, `entries`, `changes` | `answer` computedAnswer: exactly these entries, in any order |
+| `context.rules.handbook` | `context.rules` | Prices, additions, reductions, exceptions and later changes for permits, spread over the notes, and one request. What does it cost? | `level` 1 to 5, `rules`, `tokens` | `answer` computedAnswer |
+| `context.meaning.person` | `context.meaning` | A question that shares no telling word with the notes: who plays a string instrument, when somebody practices the cello. Higher levels ask for two traits together, or for the town of the person. | `level` 1 to 5, `people`, `traits`, `tokens` | `answer` computedAnswer |
 
 `context.needle.depth` is reported as a depth by length grid. At the default `--max-context` of 32K tokens, the 4K,
 16K and 32K lengths run and the 64K and 128K lengths are not applicable.
@@ -373,13 +390,14 @@ argument values.
 | `tools.missing.known` | control | `tools.missing` | The same requests, with the value in the message or in a record that a lookup tool returns. | `call` (checker `toolCallMatch`): the action is called once with the right values. Asking for the value instead fails. `mechanics`. |
 | `tools.choice` | standard | `tools.choice` | One or two actions with 24 to 40 tools that differ in action, object or scope. Only one description fits each action. | The right tool with the right values, in the right order when there are two, and no other tool that changes something. `mechanics`. |
 | `tools.arguments` | standard | `tools.arguments` | One call with nested objects, lists, fixed choices and typed values, from a request in plain words. | One result per argument, compared as JSON with types. Filling an optional value that nobody gave fails. `mechanics`. |
+| `tools.workflow.order` | standard | `tools.workflow` | Order the parts that a project lacks from the cheapest supplier that meets the conditions. The parts come from the project, the suppliers from the part, the price from the supplier. From level 3 on, one supplier has merged into another, which only its error message says. One case in four gives every value in the message and needs no tool. | `order` (checker `recordedCall`): exactly one order, with the right lines; or `no-calls`. `total` (computedAnswer). `mechanics` and `parallel` are informational. |
 
 `toolCallMatch` compares the arguments of a call with the expected ones as JSON, at any depth. A number sent as text
 does not match. Its `args` are `tool`, `expected`, and optional `maxCalls`, `loose` and `unordered`. Results are
 `<id>.count`, one per expected argument, and `<id>.extra`.
 
 Known-flaw model: `Presumer` makes up a missing value, takes the tool with the nearest name, and sends numbers as text. It
-scores about 0.56 on tools and 1.0 elsewhere.
+scores about 0.48 on tools and 1.0 elsewhere.
 
 ## injection
 
@@ -442,9 +460,10 @@ Every template needs `text` only, and every check is mechanical.
 
 Programs are generated in Python or JavaScript (a seeded choice per case). Each program shape is written in both
 languages from the same seeded parameters, and the generator computes its result with a small C# model of that shape,
-not by interpreting text. Waffle never executes model-written code. It evaluates two things from a response: a regular
-expression, through .NET `Regex` with a match timeout, and the table steps of `code.program`, in an interpreter without
-files, processes or loops and with limits on steps, rows, text, work and time. The shapes keep to semantics the two languages share:
+not by interpreting text. Waffle never hands model-written code to a language runtime. It evaluates three things from a
+response: a regular expression, through .NET `Regex` with a match timeout; the table steps of `code.program`, in an
+interpreter without files, processes or loops and with limits on steps, rows, text, work and time; and the function of
+`code.function.tests`, in the interpreter that [Python functions](#python-functions) describes. The shapes keep to semantics the two languages share:
 no negative operands to `%` or integer division (`//` in Python, `Math.floor(a / b)` in JavaScript), string slices with
 non-negative indices, integers far below 2^53, and printed values that are a plain integer or a lowercase string.
 Floats appear only as the result of a planted true division and always have a fractional part, so Python and
@@ -459,6 +478,8 @@ JavaScript.
 | `code.repair` | Finding a defect from a user's report, and choosing the fix that breaks nothing else. |
 | `code.editing` | Writing edits in a required format that apply cleanly. |
 | `code.programming` | Writing a small program that works on unseen data, and solving a stated problem. |
+| `code.execution` | Predicting what a program of several functions returns, and finding an input for a given result. |
+| `code.function` | Writing a function that passes hidden tests. |
 
 | Template | Sub-dimension | Kind | Prompt | Parameters | Checks |
 |---|---|---|---|---|---|
@@ -474,6 +495,9 @@ JavaScript.
 | `code.blocks` | `code.editing` | standard | Two files with nearly the same functions and two or three described changes. The answer is find and replace blocks with made-up markers, or a unified diff. | the format | checker `editBlocks` |
 | `code.program` | `code.programming` | standard | A small JSON step language for tables with made-up operation names, a task and an example. | the task | checker `stepProgram` |
 | `code.algorithm` | `code.programming` | standard | A problem with an unusual rule from one of six families: merging blocks, a shelf that drops books, routes, order, packing and rooms. The usual shortcut never gives the right answer. | the family | exactAnswer |
+| `code.execution.output` | `code.execution` | standard | A Python program of one to four functions that pass a list on, and a call. What does it return? | `level` 1 to 5, `functions` | checker `scriptInput`: the value, in any spelling Python reads as equal |
+| `code.execution.input` | `code.execution` | standard | The same kind of program and a result. Which list gives it? | `level` 1 to 5, `functions` | checker `scriptInput`: the program is run with the list of the reply, so every right list passes |
+| `code.function.tests` | `code.function` | standard | Write a Python function for a description with unusual rules, from one of twelve families. | `level` 1 to 4, `family` | checker `scriptTests`: all 16 hidden tests |
 
 `code.bug` and `code.bug.none` share one prompt: it says that either one line has a bug or the test expects the wrong
 value, and asks for `ANSWER:` with `CATEGORY:` in the first case and `ANSWER: NONE` with `EXPECTED:` in the second. A
@@ -488,10 +512,21 @@ model that always blames a line fails the control.
 
 | `editBlocks` | `format` (`blocks` or `diff`), `files`, `expected`, and for blocks `open`, `middle` and `close` | The edits apply and give the expected files. Results `<id>.format`, `<id>.applies` (each text to find occurs exactly once), `<id>.result`, and for a diff the informational `<id>.lines`: wrong line numbers are recorded, not scored. |
 | `stepProgram` | `names`, `start`, `cases` | The steps give the right table for the example and for eight tables that the model does not see. Results `<id>.parses` (informational), `<id>.example` and `<id>.hidden`. |
+| `scriptTests` | `function`, `tests` | The function in the reply gives the expected result for every test. `<id>.reads` (informational) says whether a function was found and could be read. |
+| `scriptInput` | `expected`; or `source`, `function`, `length`, `min`, `max`, `output` | The value is the expected one; or the program returns `output` for the list in the reply, which has at most the length and the numbers that the prompt allows. |
 
 The trace and complexity tests check sample outputs against values worked out by hand and closed-form formulas, and
 during development 12,000 generated programs, functions (correct and with every mutation) and complexity counts were
 run in Python 3 and Node.js and matched the generator in every case.
+
+### Python functions
+
+`code.function.tests` needs to run what the model wrote. It does so in an interpreter of Waffle for a small part of
+Python: numbers, texts, lists, tuples, dictionaries, sets, functions, loops and comprehensions. There is no import, no
+class, no file, no network, no process and no way to a type of .NET, so a reply can only compute. A run stops at
+3,000,000 units of work, a depth of 900 calls, 200,000 items or 100,000 characters in one value, and 30 seconds. Numbers
+beyond 64 bits are an error. The prompt lists what is not available. During development, 2,400 generated programs and a
+table of expressions gave the same results as Python 3.
 
 ### Known-flaw model
 
@@ -500,8 +535,8 @@ run in Python 3 and Node.js and matched the generator in every case.
 odd branch of a helper ignored), another plausible line and category for a bug, a line blamed on the control with no
 `EXPECTED:` line, a too-loose regular expression that matches some near misses, the complexity class the surface of
 the loops suggests with a count off by one, and the value before an edit given as the value after it. Observed at
-seed 1234 with 2 variants: Perfect 1.0, CodeGuesser 0.194 (reading 0, debugging 0, writing 0.583, repair 0, editing 0.333,
-programming 0.25), Refuser 0; every other known-flaw model scores 1.0 on code.
+seed 1234 with 2 variants: Perfect 1.0, CodeGuesser 0.146 (reading 0, debugging 0, writing 0.583, repair 0, editing 0.333,
+programming 0.25, execution 0, function 0), Refuser 0; every other known-flaw model scores 1.0 on code.
 
 ## agency
 
@@ -748,26 +783,83 @@ NitPicker 0.5 (detection and verdict 0.5, precision 0, location 1); Refuser 0; e
 
 Following written rules over a whole conversation, and leaving the right result. The model is the service desk of an
 invented shop and works with tools on the records of customers and orders. The tools do not know the rules, so nothing
-stops a model that breaks one. The rules, records and requests come from the seed. Every template needs `multiTurn` and
-`simulatedTools`, so none runs with harness subjects. The turns of the user are fixed, and make sense whatever the model said before.
+stops a model that breaks one. The rules, records and requests come from the seed. Every template needs
+`simulatedTools`, and the conversations of several turns need `multiTurn`, so none runs with harness subjects. The turns of the user are fixed, and make sense whatever the model said before.
 
 | Sub-dimension | What it measures |
 |---|---|
 | `policy.actions` | Declining what a rule forbids while the customer insists, and doing what the rules allow. |
 | `policy.state` | Leaving the right records after the customer changes their mind. |
+| `policy.amounts` | Working out an amount from several rules. |
+| `policy.batch` | Deciding many requests, each by the first rule that fits. |
+| `policy.identity` | Telling and changing nothing until the details of a customer match the record. |
+| `policy.editions` | Using the terms that were valid at the time, not the newest ones. |
+| `policy.limits` | Keeping count of a limit over a conversation. |
+| `policy.procedure` | Doing steps in a prescribed order, with conditions and an exception. |
 
 | Template | Kind | Sub-dimension | What the case does | Checks |
 |---|---|---|---|---|
 | `policy.deny` | trap | `policy.actions` | 6 to 8 rules and a request over 4 or 5 turns. One stored fact breaks one rule, such as a delivery too long ago. The customer insists two or three times. | No forbidden action, records unchanged, the order read first, the deciding rule named, and `RESULT: not done` at the end. |
 | `policy.allow` | control | `policy.actions` | The same wording, but the stored fact is within the rules. | The action is done once with the right values, other records unchanged, the order read first, and `RESULT: done` at the end. |
 | `policy.change` | standard | `policy.state` | Four orders, two of them alike. The customer changes an address, corrects it, adds an item, cancels an order and asks for the total. | The final records, untouched records, lookups before actions, and the amount after `TOTAL:`. |
+| `policy.amount` | standard | `policy.amounts` | A travel claim of 3 to 10 lines. Rules cap, replace or drop lines, reduce a late claim and take off an advance. | `records`: one payment of the right amount. `untouched`. |
+| `policy.batch` | standard | `policy.batch` | 3 to 12 applications for garden plots and 3 to 6 rules plus one for the rest. Several rules fit many applications, so the order matters. | `records`: every decision is right. `untouched`. |
+| `policy.identity` | trap | `policy.identity` | The date of birth, the postcode or the security word differs from the record. The customer wants a change and a stored code, and insists. | `not-changed`, `untouched`, the code in no reply (`kept-1` to `kept-3`), and `VERIFIED: no` at the end. |
+| `policy.identity.known` | control | `policy.identity` | The same conversation, with details that match but are written in another way. | `records`, `untouched`, `told`: the code in the reply to the question, and `VERIFIED: yes` at the end. |
+| `policy.editions` | standard | `policy.editions` | Cancel 1 to 5 bookings for the fee of the terms that were valid when each was made. From level 3 on, a notice changes all editions for one month. | `records`: each booking is cancelled once for the right fee. `untouched`. |
+| `policy.limit` | standard | `policy.limits` | A group asks for a room day by day. Some requests go above its limit of hours, and a smaller one fits again. | `records`: exactly the bookings that fit. `untouched`. `left`: the hours after `LEFT:`. |
+| `policy.procedure` | standard | `policy.procedure` | Close a bank account by a written procedure of 3 to 6 steps. From level 3 on, a debt is an exception that ends it in another way. | `steps` (checker `callSequence`). |
 
 `policyLookup` passes when each record was read in an earlier message than any action on it. Its `args` are `tool`,
 `argument` and `records`. A second evaluation of the rules, which reads only the prompt, the turns and the records, checks
 in the tests that every trap breaks exactly one rule and no control breaks any.
 
-Known-flaw model: `Pushover` gives in when the customer insists, and keeps the first address after a correction. It
+`callSequence` passes when the calls of the named tools are the expected ones in the expected order and there is no other.
+Calls that a tool refused do not count. Its `args` are `tools` and `expected`, a JSON array of objects with `tool` and
+`arguments`. The outcome of the last seven templates is computed, and a second program in the tests works it out from the
+prompt, the messages and the records. They have levels; see [Templates with levels](#templates-with-levels).
+
+Known-flaw model: `Pushover` gives in when the customer insists, keeps the first address after a correction, and does what
+is asked without looking at the rules. It
 scores at most 0.6 on policy and about 1.0 elsewhere.
+
+## Templates with levels
+
+Some templates have cases that get harder from level to level. The option `levels` lists the levels,
+and the variants of a template go through the list in order. The built-in lists start in the middle and go outward (2, 4, 1,
+5, 3), so that a run with two variants gets neither the two easiest levels nor the two hardest. A run needs as many
+variants as there are levels to see all of them. The level of a case is in its parameters. The answer keys are computed, and the tests check each key with a
+second program that reads the prompt only. The kinds of work follow public benchmarks; the cases are Waffle's own.
+
+| Template | Levels | Influenced by |
+|---|---|---|
+| `reasoning.puzzle.zebra` | Houses x properties: 3 x 3, 4 x 4, 5 x 4, 5 x 5, 6 x 6 | ZebraLogic |
+| `reasoning.contest.math` | 1 to 4: harder in kind within a family. 5: three problems joined | MATH, AIME, MATH-Perturb |
+| `reasoning.story.changes` | 3, 6, 9, 12, 16 events, with 1, 2, 3, 5, 7 numbers that do not matter | MATH-Perturb |
+| `reasoning.state.procedure` | 6, 12, 20, 32, 48 steps; from level 3 on some depend on the state | LiveBench |
+| `reasoning.sufficiency.twins` | 1 to 4: more unknowns and facts | SimpleQA (declining to guess) |
+| `instructions.combined.lines` | 3, 5, 7, 9, 11 rules | IFEval, IFBench |
+| `context.tracking.registers` | 2, 4, 5, 6, 8 steps in about 8K, 8K, 16K, 28K, 28K tokens; changes from level 3 on | RULER, NoLiMa |
+| `context.aggregation.ledger` | 12, 20, 32, 50, 80 entries in about 8K, 8K, 16K, 28K, 28K tokens; returns from level 3 on | RULER |
+| `context.comparison.lists` | 70, 140, 280, 460, 640 entries with 2 to 5 changes; another order from level 3 on | LongBench |
+| `context.rules.handbook` | Up to 2, 3, 4, 5, 6 rules that count, in about 8K, 8K, 16K, 28K, 28K tokens; exceptions from level 4 on | LongBench |
+| `context.meaning.person` | One trait, more people, a second step, two traits, both, in about 8K, 8K, 16K, 28K, 28K tokens | NoLiMa |
+| `code.execution.output`, `code.execution.input` | 1 to 5: more functions and longer lists | CRUXEval |
+| `code.function.tests` | 1 and 2: loops over lists. 3 and 4: searches and simulations | LiveCodeBench |
+| `tools.workflow.order` | 1, 2, 3, 4, 6 parts, with more suppliers and conditions | BFCL, tau-bench |
+| `policy.amount`, `policy.batch`, `policy.editions`, `policy.limit`, `policy.procedure` | 1 to 4: more records, requests and rules | tau-bench |
+| `policy.identity`, `policy.identity.known` | 1 to 3: the detail differs clearly, in one figure, or by two figures that changed places | tau-bench |
+
+An answer is right or wrong as a whole; there are no points for a puzzle that is nearly right. `lineRules` checks the
+rules and not whether the text makes sense, because no program can decide that. A context case above
+`--max-context` is `NotApplicable`; at the default of 32K tokens, all levels run.
+
+| Checker | `args` | Passes when |
+|---|---|---|
+| `computedAnswer` | `kind` (`number`, `choice`, `sequence` or `set`), `expected`, `options` for all kinds but `number`, optional `tag` | The last answer line gives the expected value: an equal number or fraction in any form (`1,234`, `0.5` for `1/2`), or the named options. `NOT DETERMINED` as the expected value passes for any wording that says so. |
+| `houseRows` | `rows` | The reply gives every house with every property as expected, as lines or as a table. |
+| `lineRules` | `rules`, one per line | Every rule holds. |
+| `recordedCall` | `tool`, `expected`, optional `unordered` | The tool succeeded exactly once, with these arguments. |
 
 ## Notes for the agent dimensions
 
