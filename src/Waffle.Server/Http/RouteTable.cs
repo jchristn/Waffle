@@ -740,11 +740,11 @@ namespace Waffle.Server.Http
             {
                 // No body.
             },
-            new ApiRoute("Analysis", "GET", "/api/v1/analytics/leaderboard", RoleEnum.Viewer, 200, "Models ranked by their scores, with the score in every dimension.", new List<string> {  })
+            new ApiRoute("Analysis", "GET", "/api/v1/analytics/leaderboard", RoleEnum.Viewer, 200, "Models with a range of ranks: those that cannot be told apart share it. Runs that do not qualify are listed with their reasons and without a rank.", new List<string> {  })
             {
                 QueryType = typeof(AnalyticsFilter), ResponseType = typeof(EnumerationResult<LeaderboardEntry>)
             },
-            new ApiRoute("Analysis", "POST", "/api/v1/analytics/leaderboard/enumerate", RoleEnum.Viewer, 200, "Models ranked by their scores, with the score in every dimension. Filter in the body.", new List<string> {  })
+            new ApiRoute("Analysis", "POST", "/api/v1/analytics/leaderboard/enumerate", RoleEnum.Viewer, 200, "Models with a range of ranks: those that cannot be told apart share it. Runs that do not qualify are listed with their reasons and without a rank. Filter in the body.", new List<string> {  })
             {
                 BodyType = typeof(AnalyticsFilter), ResponseType = typeof(EnumerationResult<LeaderboardEntry>)
             },
@@ -755,6 +755,14 @@ namespace Waffle.Server.Http
             new ApiRoute("Analysis", "POST", "/api/v1/analytics/models/enumerate", RoleEnum.Viewer, 200, "Speed, use and behavior of the models on the leaderboard, in the tests their places come from. Filter in the body.", new List<string> {  })
             {
                 BodyType = typeof(AnalyticsFilter), ResponseType = typeof(EnumerationResult<ModelProfile>)
+            },
+            new ApiRoute("Analysis", "GET", "/api/v1/analytics/test-quality", RoleEnum.Viewer, 200, "How hard each test is for the models, whether it tells good ones from weak ones, and which tests need a look.", new List<string> { "validationFailed" })
+            {
+                QueryType = typeof(TestQualityFilter), ResponseType = typeof(EnumerationResult<TestQualityEntry>)
+            },
+            new ApiRoute("Analysis", "POST", "/api/v1/analytics/test-quality/enumerate", RoleEnum.Viewer, 200, "How hard each test is for the models, whether it tells good ones from weak ones, and which tests need a look. Filter in the body.", new List<string> { "validationFailed" })
+            {
+                BodyType = typeof(TestQualityFilter), ResponseType = typeof(EnumerationResult<TestQualityEntry>)
             },
             new ApiRoute("Analysis", "GET", "/api/v1/analytics/scores", RoleEnum.Viewer, 200, "Scores of runs over time, newest first.", new List<string> {  })
             {

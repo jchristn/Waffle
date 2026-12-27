@@ -68,7 +68,7 @@ export function scan(name, text) {
 }
 
 /** Groups whose name is itself a variable in the code: FieldValue and the option helpers. */
-const DYNAMIC = ['dimension', 'role', 'step', 'source', 'access', 'kind', 'purpose', 'tokensSource', 'operation', 'sensitivity', 'status', 'provider', 'auth', 'confidence', 'record', 'probe', 'errorClass', 'template', 'eventType', 'retryDecision', 'choice', 'executor', 'stopReason', 'refusedBy', 'stepReason', 'origin', 'keyState', 'serverSetting', 'serverSettingHelp', 'serverSettingValue', 'fieldHelp', 'statusHelp', 'roleHelp', 'confidenceHelp'];
+const DYNAMIC = ['dimension', 'role', 'step', 'source', 'access', 'kind', 'purpose', 'tokensSource', 'operation', 'sensitivity', 'status', 'provider', 'auth', 'confidence', 'record', 'probe', 'errorClass', 'template', 'eventType', 'retryDecision', 'choice', 'executor', 'stopReason', 'refusedBy', 'stepReason', 'origin', 'keyState', 'serverSetting', 'serverSettingHelp', 'serverSettingValue', 'fieldHelp', 'statusHelp', 'roleHelp', 'confidenceHelp', 'testFlag', 'testFlagHelp'];
 
 export function check() {
   const problems = [];

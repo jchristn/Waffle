@@ -17,7 +17,7 @@ const placeholders = (text: string) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map(
 function documented(code: string): string[] {
   const root = path.resolve(import.meta.dirname, '..', '..', '..', 'docs');
   const report = fs.readFileSync(path.join(root, 'REPORT_FORMAT.md'), 'utf8').split('\n').find((l) => l.startsWith(`| \`${code}\` |`));
-  const notes = fs.readFileSync(path.join(root, 'contracts', 'rest-contracts.md'), 'utf8').split('\n').filter((l) => l.startsWith('- `planMessage`') || l.startsWith('- `eventCode`') || l.startsWith('- `resumeMessage`')).flatMap((l) => l.split('. ')).find((l) => l.includes(`\`${code}\``));
+  const notes = fs.readFileSync(path.join(root, 'contracts', 'rest-contracts.md'), 'utf8').split('\n').filter((l) => l.startsWith('- `planMessage`') || l.startsWith('- `eventCode`') || l.startsWith('- `resumeMessage`') || l.startsWith('- `rankingReason`')).flatMap((l) => l.split('. ')).find((l) => l.includes(`\`${code}\``));
   return [...(report ?? notes ?? '').matchAll(/`(\w+)`/g)].map((m) => m[1]!);
 }
 
@@ -25,19 +25,19 @@ beforeAll(() => startI18n('en'));
 afterEach(() => setActiveLocale('en'));
 
 describe('codes of the contract', () => {
-  it.each([['reportMessage', 'message'], ['planMessage', 'message'], ['eventCode', 'message'], ['resumeMessage', 'message'], ['errorClass', 'errorClass'], ['missingReason', 'missing'], ['stopReason', 'stopReason'], ['refusedBy', 'refusedBy'], ['settingOrigin', 'origin'], ['auditResourceType', 'resourceType'], ['healthStatus', 'status']])('%s: every code has a text', (list, group) => {
+  it.each([['reportMessage', 'message'], ['planMessage', 'message'], ['eventCode', 'message'], ['resumeMessage', 'message'], ['rankingReason', 'message'], ['testFlag', 'testFlag'], ['testFlag', 'testFlagHelp'], ['errorClass', 'errorClass'], ['missingReason', 'missing'], ['stopReason', 'stopReason'], ['refusedBy', 'refusedBy'], ['settingOrigin', 'origin'], ['auditResourceType', 'resourceType'], ['healthStatus', 'status']])('%s: every code has a text', (list, group) => {
     expect(CODES[list]!.values.length).toBeGreaterThan(1);
     expect(CODES[list]!.values.filter((v) => !(`${group}.${v}` in texts))).toEqual([]);
   });
   it('has no text for a message the contract does not know', () => {
-    const known = new Set(['reportMessage', 'planMessage', 'eventCode', 'resumeMessage'].flatMap((l) => CODES[l]!.values));
+    const known = new Set(['reportMessage', 'planMessage', 'eventCode', 'resumeMessage', 'rankingReason'].flatMap((l) => CODES[l]!.values));
     expect(Object.keys(texts).filter((k) => k.startsWith('message.') && !known.has(k.slice(8)))).toEqual([]);
   });
   it('names every audit event with words of the catalog', () => {
     for (const type of CODES.auditEventType!.values) expect(eventText(type) !== humanize(type) || `eventType.${type}` in texts, type).toBe(true);
   });
   it('uses only parameters that the documents list', () => {
-    for (const code of ['reportMessage', 'planMessage', 'eventCode', 'resumeMessage'].flatMap((l) => CODES[l]!.values)) {
+    for (const code of ['reportMessage', 'planMessage', 'eventCode', 'resumeMessage', 'rankingReason'].flatMap((l) => CODES[l]!.values)) {
       const allowed = code === 'budgetReached' || code === 'budgetTight' ? ['limits'] : documented(code);
       expect(placeholders(texts[`message.${code}`]!).filter((p) => !allowed.includes(p)), code).toEqual([]);
     }
@@ -49,6 +49,12 @@ describe('reasons of measurements', () => {
     expect(codeText('workloadFailuresInARow', { workload: 'parallel-16', failures: '3', error: 'Too many requests' })).toBe('parallel-16: It stopped after too many failures in a row: 3. Too many requests');
     expect(codeText('workloadAboveMaxContext', { needed: '132000', limit: '32768' })).toBe('It needs 132,000 tokens of context. The setting allows 32,768.');
     expect(codeText('inputSizeDiffers', { workload: 'latency', target: '4000', counted: '2512' })).toBe('latency: It should send 4,000 input tokens. The endpoint counted 2,512.');
+    expect(codeText('rankSeedDiffers', { seed: '1234', needed: '2026' })).toBe('The seed is 1234, and the other runs have 2026, so the cases have other content.');
+    expect(codeText('rankSeedDiffers', { seed: 'unknown', needed: '2026' })).toContain('The seed is Not known');
+    expect(codeText('rankMissingDimensions', { dimensions: 'tools,agency' })).toBe('Dimensions that count were not measured: Tool use and Agency.');
+    expect(codeText('rankSettingsDiffer', { settings: 'temperature,trials' })).toBe('Settings that change the test differ from those of the other runs: Temperature and Trials.');
+    expect(codeText('rankKnownFaults', { suite: 'grounding', version: '3' })).toBe('The suite grounding in version 3 has tests that are known to grade wrongly.');
+    expect(codeText('rankErrorRate', { percent: '12.5', allowedPercent: '5' })).toBe('12.5% of the trials ended with an error. At most 5% are allowed.');
     expect(codeText('budgetTight', { tokens: '900', maxTokens: '1000' })).toContain('900');
     expect(codeText('budgetTight', {})).toBeNull();
   });

@@ -84,7 +84,7 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Str("--packs-dir", "<dir>", "Folder that holds packs.", "./packs, else the packs shipped with waffle"),
                 OptionDefinition.Str("--workspace-dir", "<dir>", "Folder the workspaces of the packs are created in.", "temporary folder"),
                 OptionDefinition.Flag("--keep-workspaces", "Leave the workspaces of the packs behind for inspection."),
-                OptionDefinition.Str("--depth", "<depth>", "Cases per dimension and trials: quick 40 and 1, standard 60 and 3, thorough 120 (30 per sub-dimension) and 5.", "standard", new List<string> { "quick", "standard", "thorough" }),
+                OptionDefinition.Str("--depth", "<depth>", "Cases per dimension and trials: quick 40 and 1 (a smoke test), standard 60 and 3, thorough 120 (30 per sub-dimension) and 5.", "standard", new List<string> { "quick", "standard", "thorough" }),
                 OptionDefinition.Num("--cases", OptionKindEnum.Int, "<n>", "Minimum distinct applicable cases per dimension; overrides depth.", 1, 5000, "from depth"),
                 OptionDefinition.Num("--sub-cases", OptionKindEnum.Int, "<n>", "Minimum distinct applicable cases per sub-dimension; overrides depth.", 0, 1000, "from depth"),
                 OptionDefinition.Num("--variants", OptionKindEnum.Int, "<n>", "Fixed variants per template instead of case targets (repeats kept).", 1, 50, "case targets"),
@@ -289,6 +289,21 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Str("--output", "<base>", "Write <base>.md and <base>.json."),
                 OptionDefinition.Str("--format", "<fmt>", "Format printed to stdout.", "table on a terminal, else md", new List<string> { "table", "md", "json" }),
                 OptionDefinition.Flag("--no-color", "No ANSI colors.")
+            };
+        }
+
+        /// <summary>
+        /// Options of the rank command.
+        /// </summary>
+        /// <returns>Definitions.</returns>
+        public static List<OptionDefinition> Rank()
+        {
+            return new List<OptionDefinition>
+            {
+                OptionDefinition.Str("--dimension", "<id>", "Rank by this dimension alone.", "those of the selection ranking"),
+                OptionDefinition.Flag("--tests", "Check the tests instead of the models: how many solve each, and whether it tells good models from weak ones. Needs five models."),
+                OptionDefinition.Str("--format", "<fmt>", "Output format.", "md", new List<string> { "md", "json" }),
+                OptionDefinition.Str("--output", "<file>", "Write to a file.", "stdout")
             };
         }
 

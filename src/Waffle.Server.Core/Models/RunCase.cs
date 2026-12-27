@@ -25,6 +25,7 @@ namespace Waffle.Server.Core.Models
         private int _TrialCount = 0;
         private int _CompletedTrials = 0;
         private int _ErrorCount = 0;
+        private int _TruncatedTrials = 0;
         private long _DurationMs = 0;
         private long _InputTokens = 0;
         private long _OutputTokens = 0;
@@ -196,6 +197,15 @@ namespace Waffle.Server.Core.Models
         {
             get { return _ErrorCount; }
             set { _ErrorCount = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Trials with a reply that was cut off at a token limit.
+        /// </summary>
+        public int TruncatedTrials
+        {
+            get { return _TruncatedTrials; }
+            set { _TruncatedTrials = Require.AtLeastZero(value); }
         }
 
         /// <summary>

@@ -249,6 +249,18 @@ namespace Waffle.Server.Core.Services
             return EnumerationResult<LeaderboardEntry>.FromList(await _Database.Analytics.LeaderboardAsync(caller.Scope, filter, token).ConfigureAwait(false), filter);
         }
 
+        /// <summary>How the tests did over the models.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="filter">Filter.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Page of templates, or of the cases of one template when the filter names it.</returns>
+        public async Task<EnumerationResult<TestQualityEntry>> TestQualityAsync(Caller caller, TestQualityFilter filter, CancellationToken token = default)
+        {
+            Require.NotNull(filter, nameof(filter));
+            Require.NotNull(caller, nameof(caller));
+            return EnumerationResult<TestQualityEntry>.FromList(await _Database.Analytics.TestQualityAsync(caller.Scope, filter, token).ConfigureAwait(false), filter);
+        }
+
         /// <summary>Speed, use and behavior of the models on the leaderboard.</summary>
         /// <param name="caller">Caller.</param>
         /// <param name="filter">Filter.</param>

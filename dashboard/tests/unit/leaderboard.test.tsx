@@ -7,32 +7,65 @@ import LineChart from '../../src/charts/LineChart.tsx';
 import ScorePlot from '../../src/charts/ScorePlot.tsx';
 import { tipPlace, tipText } from '../../src/charts/Tip.tsx';
 import Waterfall from '../../src/charts/Waterfall.tsx';
-import { closeRace, countedDimensions, entryName, notCounted, scoreOf, shownDimensions } from '../../src/views/analytics/leaderboard.ts';
+import i18next from '../../src/i18n/index.ts';
+import type { Translate } from '../../src/i18n/useText.ts';
+import { spreadOut } from '../../src/views/analytics/TestQuality.tsx';
+import { aloneInFront, behaviorDimensions, countedDimensions, countedSuites, entryName, leaders, notCounted, pairsOf, placedName, poolsOf, rankText, scoreOf, shownDimensions, suitesText } from '../../src/views/analytics/leaderboard.ts';
 
-const score = (dimension: string, extra: Partial<LeaderboardScore> = {}): LeaderboardScore => ({ dimension, score: 0.5, low: 0.4, high: 0.6, cases: 9, confidence: 'high', subDimensions: 2, comparable: true, ranked: true, judgeModel: null, runId: 'run_1', runName: 'Run', atUtc: '2026-01-01T00:00:00Z', ...extra });
-const entry = (model: string, extra: Partial<LeaderboardEntry> = {}): LeaderboardEntry => ({ rank: 1, model, harness: null, provider: null, subjectId: null, subjectName: null, score: 0.5, low: 0.4, high: 0.6, cases: 9, runs: 1, tokensPerSecond: null, lastUtc: '2026-01-01T00:00:00Z', dimensions: [], missingDimensions: [], ...extra });
+const t: Translate = (key, params) => i18next.t(key, params ?? {});
+const score = (dimension: string, extra: Partial<LeaderboardScore> = {}): LeaderboardScore => ({ dimension, score: 0.5, low: 0.4, high: 0.6, cases: 9, confidence: 'high', subDimensions: 2, capability: true, comparable: true, ranked: true, judgeModel: null, runId: 'run_1', runName: 'Run', atUtc: '2026-01-01T00:00:00Z', ...extra });
+const entry = (model: string, extra: Partial<LeaderboardEntry> = {}): LeaderboardEntry => ({ rankFrom: 1, rankTo: 1, groups: [1], pool: 1, poolModels: 2, smallestDifference: 0.06, reasons: [], notMeasured: [], runId: 'run_1', setup: { quantization: null, parameterSize: null, contextTokens: null, trials: 3, seed: 2026, maxContextTokens: 16000, maxToolIterations: 12, temperature: 0, topP: null, maxTokens: null, reasoningEffort: null, suiteVersions: {} }, comparisons: [], model, harness: null, provider: null, subjectId: null, subjectName: null, score: 0.5, low: 0.4, high: 0.6, cases: 9, runs: 1, tokensPerSecond: null, lastUtc: '2026-01-01T00:00:00Z', dimensions: [], ...extra });
 
 describe('leaderboard', () => {
   it('names the program that used a model', () => {
     expect([entryName(entry('a')), entryName(entry('a', { harness: 'codex' }))]).toEqual(['a', 'a (codex)']);
   });
-  it('puts the dimensions that count first, also those that a model lacks', () => {
-    const entries = [entry('a', { dimensions: [score('writing'), score('agency', { ranked: false })] }), entry('b', { rank: null, missingDimensions: ['safety', 'writing'] })];
-    expect(countedDimensions(entries)).toEqual(['safety', 'writing']);
-    expect(shownDimensions(entries)).toEqual(['safety', 'writing', 'agency']);
-    expect([scoreOf(entries[0]!, 'agency')?.score, scoreOf(entries[1]!, 'agency')]).toEqual([0.5, undefined]);
+  it('says a rank as the places that the results allow', () => {
+    expect([[2, 5], [3, 3], [null, null]].map(([rankFrom, rankTo]) => rankText({ rankFrom: rankFrom!, rankTo: rankTo! }, t))).toEqual(['2 to 5', '3', null]);
+    expect([placedName(entry('a', { rankFrom: 1, rankTo: 2 }), t), placedName(entry('b', { rankFrom: null, rankTo: null }), t)]).toEqual(['1 to 2: a', 'b']);
   });
-  it('says when the first two cannot be told apart', () => {
-    const at = (rank: number | null, low: number | null, high: number | null) => entry('m', { rank, low, high });
-    expect(closeRace([])).toBe(false);
-    expect(closeRace([at(1, 0.8, 0.9)])).toBe(false);
-    expect(closeRace([at(1, 0.8, 0.9), at(null, 0.8, 0.9)])).toBe(false);
-    expect(closeRace([at(1, 0.8, 0.9), at(2, 0.6, 0.79)])).toBe(false);
-    expect(closeRace([at(1, 0.8, 0.9), at(2, 0.6, 0.8)])).toBe(true);
-    expect(closeRace([at(1, null, null), at(2, 0.6, 0.7)])).toBe(true);
+  it('gives a first place to one model only when no other can have it', () => {
+    const shared = [entry('a', { rankTo: 2 }), entry('b', { rankTo: 2 }), entry('c', { rankFrom: 3, rankTo: 3 })];
+    expect(leaders(shared).map((e) => e.model)).toEqual(['a', 'b']);
+    expect(shared.some(aloneInFront)).toBe(false);
+    expect([entry('a'), entry('b', { rankFrom: 2, rankTo: 2 })].map(aloneInFront)).toEqual([true, false]);
+    expect(aloneInFront({ rankFrom: null, rankTo: null })).toBe(false);
+  });
+  it('keeps pools apart, and models without a rank out of them', () => {
+    const list = [entry('a'), entry('b', { pool: 2 }), entry('c'), entry('d', { rankFrom: null, rankTo: null, pool: 0 })];
+    expect(poolsOf(list).map((p) => [p.pool, p.entries.map((e) => e.model)])).toEqual([[1, ['a', 'c']], [2, ['b']]]);
+    expect(poolsOf([])).toEqual([]);
+  });
+  it('puts the dimensions that count first and behavior apart', () => {
+    const entries = [entry('a', { dimensions: [score('writing', { ranked: false, capability: false }), score('tools'), score('agency', { ranked: false }), score('code')] }), entry('b')];
+    expect(countedDimensions(entries)).toEqual(['code', 'tools']);
+    expect(shownDimensions(entries)).toEqual(['code', 'tools', 'agency']);
+    expect(behaviorDimensions(entries)).toEqual(['writing']);
+    expect([scoreOf(entries[0]!, 'agency')?.score, scoreOf(entries[1]!, 'agency')]).toEqual([0.5, undefined]);
+    // Ranked by a behavior alone, it is the score.
+    expect(shownDimensions([entry('a', { dimensions: [score('safety', { capability: false })] })])).toEqual(['safety']);
+  });
+  it('lists every pair once, the higher score first', () => {
+    const to = (model: string, difference: number, harness: string | null = null) => ({ model, harness, difference, standardError: 0.02, pValue: 0.5, separable: false });
+    const pairs = pairsOf([entry('low', { score: 0.4, comparisons: [to('high', -0.3), to('mid', -0.1, 'codex')] }), entry('high', { score: 0.7, comparisons: [to('low', 0.3), to('mid', 0.2, 'codex')] }), entry('mid', { harness: 'codex', score: 0.5, comparisons: [to('low', 0.1), to('high', -0.2)] })]);
+    expect(pairs.map((p) => [entryName(p.first), entryName(p.second), p.comparison.difference])).toEqual([['high', 'low', 0.3], ['high', 'mid (codex)', 0.2], ['mid (codex)', 'low', 0.1]]);
+    expect(new Set(pairs.map((p) => p.key)).size).toBe(3);
+  });
+  it('names the versions of the suites in one order', () => expect([suitesText({ suiteVersions: { tools: '5', code: '4' } }), suitesText({ suiteVersions: {} })]).toEqual(['code 4, tools 5', '']));
+  it('shortens the versions to one when every suite that counts has the same', () => {
+    const e = (suiteVersions: Record<string, string>) => countedSuites(entry('a', { setup: { ...entry('a').setup, suiteVersions }, dimensions: [score('code'), score('tools'), score('safety', { ranked: false })] }));
+    expect([e({ tools: '4', code: '4', safety: '2' }), e({ tools: '5', code: '4', safety: '2' }), e({})]).toEqual(['4', 'code 4, tools 5', '']);
   });
   it('tells why a score does not count', () => {
-    expect([notCounted({ ranked: true, comparable: true }), notCounted({ ranked: false, comparable: true }), notCounted({ ranked: false, comparable: false })]).toEqual([null, 'rare', 'covers']);
+    const why = (ranked: boolean, comparable: boolean, capability = true) => notCounted({ ranked, comparable, capability });
+    expect([why(true, true), why(false, true), why(false, false), why(false, true, false), why(true, true, false)]).toEqual([null, 'rare', 'covers', 'behaviorOnly', null]);
+  });
+});
+
+describe('distribution of tests', () => {
+  it('counts every value once, with both ends in a step', () => {
+    expect(spreadOut([0, 0.05, 0.1, 0.3, 0.95, 1], 0, 1).map((b) => b.count)).toEqual([2, 1, 0, 1, 0, 0, 0, 0, 0, 2]);
+    expect(spreadOut([-1, -0.2, 0, 1], -1, 1).map((b) => b.count)).toEqual([1, 0, 0, 0, 1, 1, 0, 0, 0, 1]);
   });
 });
 

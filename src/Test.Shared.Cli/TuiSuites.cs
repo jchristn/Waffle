@@ -83,6 +83,7 @@ namespace Test.Shared
                         new TestCaseDescriptor("Tui-Results", "Dashboard", "Dashboard empty state, full layout and opening a report", ResultsScreensTests.Dashboard, new[] { "tui" }, null),
                         new TestCaseDescriptor("Tui-Results", "Reports", "Reports filter, sort, mark, open, compare, export and delete", ResultsScreensTests.Reports, new[] { "tui" }, null),
                         new TestCaseDescriptor("Tui-Results", "Leaderboard", "Leaderboard ranking, sort by dimension, comparable only and heat map", ResultsScreensTests.Leaderboard, new[] { "tui" }, null),
+                        new TestCaseDescriptor("Tui-Results", "LeaderboardFiles", "Leaderboard reads the reports for its ranks, and names one that is gone", ResultsScreensTests.LeaderboardFiles, new[] { "tui" }, null),
                         new TestCaseDescriptor("Tui-Results", "Trends", "Trends model pick, dimension series and opening a report", ResultsScreensTests.Trends, new[] { "tui" }, null),
                         new TestCaseDescriptor("Tui-Results", "ComparePicker", "Compare picker picks, filter, swap and comparison", ResultsScreensTests.ComparePicker, new[] { "tui" }, null),
                         new TestCaseDescriptor("Tui-Results", "FollowIndex", "Results screens follow the report index while shown", ResultsScreensTests.FollowIndex, new[] { "tui" }, null)

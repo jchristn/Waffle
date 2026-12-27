@@ -101,5 +101,11 @@ namespace Waffle.Reporting
         /// True when the trial reached its time limit. Default false.
         /// </summary>
         public bool TimedOut { get; set; } = false;
+
+        /// <summary>
+        /// True when a reply of the trial was cut off at a token limit. A ranking leaves out runs with many of them. Reports of older
+        /// versions do not say it. Default false.
+        /// </summary>
+        public bool Truncated { get; set; } = false;
     }
 }

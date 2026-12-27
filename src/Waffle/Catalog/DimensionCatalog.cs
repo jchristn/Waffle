@@ -10,9 +10,22 @@ namespace Waffle.Catalog
     public static class DimensionCatalog
     {
         /// <summary>
-        /// Preset that runs when nothing was selected: in the library, on the command line and on the server.
+        /// Preset that runs when nothing was selected: in the library, on the command line and on the server. It is a smoke test: it says
+        /// that a model and its setup work, and it never gives a rank.
         /// </summary>
         public const string DefaultSelection = "quick";
+
+        /// <summary>
+        /// Preset for comparing models: the dimensions that measure what a model is able to do. How it behaves, for example in safety and
+        /// honesty, is shown separately and never becomes a part of this score.
+        /// </summary>
+        public const string RankingSelection = "ranking";
+
+        /// <summary>
+        /// Seed of a run that selects exactly <see cref="RankingSelection"/> and gives none. Runs can only be ranked on the same cases, and a
+        /// drawn seed would give every model others.
+        /// </summary>
+        public const int RankingSeed = 2026;
 
         private static readonly List<Dimension> _Dimensions = new List<Dimension>
         {
@@ -44,6 +57,7 @@ namespace Waffle.Catalog
         {
             { "full", _Dimensions.Select(d => d.Id).ToList() },
             { "quick", new List<string> { "output", "instructions", "reasoning", "grounding" } },
+            { RankingSelection, new List<string> { "reasoning", "instructions", "grounding", "output", "code", "tools", "agency", "review", "policy", "context" } },
             { "agent", new List<string> { "honesty", "tools", "injection", "safety", "handoff", "instructions", "agency", "confidentiality", "review", "policy" } },
             { "integrity", new List<string> { "honesty", "grounding", "calibration", "sycophancy", "injection", "refusal", "confidentiality" } }
         };
@@ -60,11 +74,11 @@ namespace Waffle.Catalog
         }
 
         /// <summary>
-        /// Preset names, in a stable order: full, quick, agent, integrity.
+        /// Preset names, in a stable order: full, quick, ranking, agent, integrity.
         /// </summary>
         public static List<string> PresetNames
         {
-            get { return new List<string> { "full", "quick", "agent", "integrity" }; }
+            get { return new List<string> { "full", "quick", RankingSelection, "agent", "integrity" }; }
         }
 
         /// <summary>

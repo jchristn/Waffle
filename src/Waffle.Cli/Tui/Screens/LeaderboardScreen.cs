@@ -4,16 +4,19 @@ namespace Waffle.Cli.Tui.Screens
     using System.Collections.Generic;
     using System.Globalization;
     using System.Linq;
+    using System.Threading;
     using System.Threading.Tasks;
     using TUIKit;
     using TUIKit.Layout;
     using TUIKit.Widgets;
     using Waffle.Cli.Tui.Shell;
     using Waffle.Cli.Tui.Widgets;
+    using Waffle.Ranking;
+    using Waffle.Reporting;
 
     /// <summary>
-    /// Models ranked by their latest report, with a heat map of models by dimensions. Sort by any dimension, keep
-    /// only reports whose settings compare, and open a report or one of its dimensions.
+    /// The models with a range of ranks, or the reason why they have none, and a heat map of models by dimensions. Sort by
+    /// any dimension, keep only reports whose settings compare, and open a report or one of its dimensions.
     /// </summary>
     public class LeaderboardScreen : ITuiScreen, IScreenKeys
     {
@@ -30,6 +33,9 @@ namespace Waffle.Cli.Tui.Screens
         private bool _CompleteOnly = true;
         private bool _Subscribed = false;
         private string _InfoText = "";
+        private readonly Dictionary<string, RankingRun> _Runs = new Dictionary<string, RankingRun>(StringComparer.Ordinal);
+        private readonly HashSet<string> _Asked = new HashSet<string>(StringComparer.Ordinal);
+        private Dictionary<string, RankedModel> _Ranked = new Dictionary<string, RankedModel>(StringComparer.Ordinal);
 
         /// <inheritdoc />
         public string Title
@@ -105,6 +111,11 @@ namespace Waffle.Cli.Tui.Screens
         public Task Pending { get; private set; } = Task.CompletedTask;
 
         /// <summary>
+        /// The last read of the reports that the ranks need, for tests to await.
+        /// </summary>
+        public Task Reading { get; private set; } = Task.CompletedTask;
+
+        /// <summary>
         /// Create the screen.
         /// </summary>
         /// <param name="shell">Shell.</param>
@@ -115,7 +126,7 @@ namespace Waffle.Cli.Tui.Screens
             _Shell = shell;
             _Info = new LinesView();
 
-            DataColumn<ReportSummary> rank = TuiColumns.Fixed<ReportSummary>("#", r => (_Rows.IndexOf(r) + 1).ToString(CultureInfo.InvariantCulture), false, 4);
+            DataColumn<ReportSummary> rank = TuiColumns.Fixed<ReportSummary>("Rank", RankText, false, 8);
             rank.Alignment = CellAlignment.Right;
             DataColumn<ReportSummary> sorted = TuiColumns.Fixed<ReportSummary>("Sorted", r => TuiText.Score(SortScore(r)), false, 8);
             sorted.Alignment = CellAlignment.Right;
@@ -130,7 +141,7 @@ namespace Waffle.Cli.Tui.Screens
                 .Column(overall)
                 .Column(TuiColumns.Fixed<ReportSummary>("95% interval", r => TuiText.Interval(r.OverallLow, r.OverallHigh), false, 15))
                 .Column(TuiColumns.Fixed<ReportSummary>("Date (UTC)", r => TuiText.Date(r.StartedUtc), false, 17))
-                .Column(TuiColumns.Of<ReportSummary>("Weakest", r => r.Weakest, false, 3, 18));
+                .Column(TuiColumns.Of<ReportSummary>("Group, or why no rank", Note, false, 3, 18));
             _Table.EmptyText = "No reports to rank. Run an evaluation (Ctrl+N).";
             _Table.RowActivated += i => Open(null);
             _Keyed = new KeyedWidget(_Table)
@@ -278,7 +289,8 @@ namespace Waffle.Cli.Tui.Screens
         private void Rank()
         {
             ReportSummary? selected = _Table.SelectedRow;
-            _Rows = _Rows.OrderByDescending(r => SortScore(r) ?? -1.0).ThenBy(r => r.Model, StringComparer.OrdinalIgnoreCase).ToList();
+            Compare();
+            _Rows = _Rows.OrderBy(r => _Ranked.TryGetValue(r.RunId, out RankedModel? ranked) && ranked.Pool > 0 ? ranked.Pool : Int32.MaxValue).ThenByDescending(r => (_Ranked.GetValueOrDefault(r.RunId)?.Score ?? SortScore(r)) ?? -1.0).ThenBy(r => r.Model, StringComparer.OrdinalIgnoreCase).ToList();
             _Table.Bind(_Rows);
             if (selected != null)
             {
@@ -302,7 +314,7 @@ namespace Waffle.Cli.Tui.Screens
             List<string> labels = new List<string> { "all" };
             labels.AddRange(_Dimensions.Select(Abbreviate));
             _Map.SetColumnLabels(labels);
-            _Info.SetText(new[] { "Sorted by " + SortName + " (s to change)." + (_Rows.Count > 1 && !_ComparableOnly && _InfoText.StartsWith("Settings differ", StringComparison.Ordinal) ? " Press a for comparable reports only." : ""), _InfoText });
+            _Info.SetText(new[] { "Sorted by " + SortName + " (s to change)." + (_Rows.Any(IsReading) ? " Reading the reports for the ranks." : _Rows.Count > 0 && _Ranked.Values.All(m => m.RankFrom == null) ? " No model qualifies for a rank: evaluate each with waffle run --run-profile ranking." : " Models of one group cannot be told apart.") + (_Rows.Count > 1 && !_ComparableOnly && _InfoText.StartsWith("Settings differ", StringComparison.Ordinal) ? " Press a for comparable reports only." : ""), _InfoText });
         }
 
         /// <summary>
@@ -314,6 +326,73 @@ namespace Waffle.Cli.Tui.Screens
         {
             ArgumentNullException.ThrowIfNull(id);
             return id.Length <= 3 ? id : id.Substring(0, 3);
+        }
+
+        /// <summary>
+        /// The rank of a row under the current sort: a number, a range such as "2 to 5", or a hyphen.
+        /// </summary>
+        /// <param name="row">Row. Not null.</param>
+        /// <returns>Text.</returns>
+        public string RankText(ReportSummary row)
+        {
+            ArgumentNullException.ThrowIfNull(row);
+            return _Ranked.TryGetValue(row.RunId, out RankedModel? ranked) ? RankingWriter.RankText(ranked) : "-";
+        }
+
+        /// <summary>
+        /// The groups of a row, or why it has no rank.
+        /// </summary>
+        /// <param name="row">Row. Not null.</param>
+        /// <returns>Text.</returns>
+        public string Note(ReportSummary row)
+        {
+            ArgumentNullException.ThrowIfNull(row);
+            if (!_Runs.ContainsKey(row.Path)) return IsReading(row) ? "..." : "The report cannot be read.";
+            if (!_Ranked.TryGetValue(row.RunId, out RankedModel? ranked)) return "";
+            return ranked.RankFrom == null ? String.Join(" ", ranked.Reasons.Select(r => r.Text)) : String.Join(", ", ranked.Groups.Select(g => g.ToString(CultureInfo.InvariantCulture))) + (ranked.NotMeasured.Count > 0 ? " (not measured: " + String.Join(", ", ranked.NotMeasured) + ")" : "");
+        }
+
+        private bool IsReading(ReportSummary row)
+        {
+            return !_Runs.ContainsKey(row.Path) && !Reading.IsCompleted;
+        }
+
+        // The list of reports has no cases. They are read in the background, and the ranks follow.
+        private void ReadRuns()
+        {
+            List<ReportSummary> missing = new List<ReportSummary>();
+            foreach (ReportSummary row in _Rows.Where(r => !_Runs.ContainsKey(r.Path)))
+            {
+                EvaluationReport? cached = _Shell.Reports.TryGetCached(row.Path);
+                if (cached != null) _Runs[row.Path] = RankingRun.From(cached);
+                else if (_Asked.Add(row.Path)) missing.Add(row);
+            }
+            if (missing.Count > 0) Reading = ReadAsync(Reading, missing, CancellationToken.None);
+        }
+
+        private async Task ReadAsync(Task before, List<ReportSummary> rows, CancellationToken token)
+        {
+            await before.ConfigureAwait(false);
+            Dictionary<string, RankingRun> read = new Dictionary<string, RankingRun>(StringComparer.Ordinal);
+            foreach (ReportSummary row in rows)
+            {
+                EvaluationReport? report = await _Shell.Reports.GetReportAsync(row, token).ConfigureAwait(false);
+                if (report != null) read[row.Path] = RankingRun.From(report);
+            }
+            _Shell.Post(() =>
+            {
+                foreach (KeyValuePair<string, RankingRun> run in read) _Runs[run.Key] = run.Value;
+                Rank();
+            });
+        }
+
+        private void Compare()
+        {
+            ReadRuns();
+            RankingOptions options = new RankingOptions();
+            if (_Sort >= 0 && _Sort < _Dimensions.Count) options.Dimensions = new List<string> { _Dimensions[_Sort] };
+            RankingResult result = ModelRanker.Rank(_Rows.Where(r => _Runs.ContainsKey(r.Path)).Select(r => _Runs[r.Path]), options);
+            _Ranked = result.Models.GroupBy(m => m.RunId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         }
 
         private double? SortScore(ReportSummary r)

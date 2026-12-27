@@ -8,6 +8,8 @@ type Values = Readonly<Record<string, string>>;
 
 /** Parameters that are the wire value of something with a translated name: parameter to catalog group. */
 const GROUPS: Readonly<Record<string, string>> = { confidence: 'confidence', dimension: 'dimension', errorClass: 'errorClass', id: 'dimension', outcome: 'status', reason: 'stepReason', state: 'status', step: 'step' };
+/** Parameters that list wire values, separated by commas: parameter to catalog group. Suites are named by their ids. */
+const LISTS: Readonly<Record<string, string>> = { dimensions: 'dimension', suites: '', settings: 'field' };
 /** Parameters that count something. Codes and names can be digits too, so a number is never guessed from its look. */
 const COUNTS: ReadonlySet<string> = new Set(['answers', 'attempt', 'attempts', 'cases', 'compliant', 'configured', 'contents', 'counted', 'dimensions', 'empty', 'errors', 'failed', 'failures', 'few', 'judged', 'left', 'limit', 'maxRetries', 'needed', 'records', 'reported', 'target', 'tasks', 'trial', 'trials', 'value', 'workloads']);
 
@@ -27,6 +29,9 @@ function valueText(name: string, value: string): string {
     if (name === 'score' || name === 'threshold') return formatPercent(number, 0);
     if (COUNTS.has(name)) return formatNumber(number);
   }
+  if (value === 'unknown') return i18next.t('leaderboard.untold');
+  const list = LISTS[name];
+  if (list !== undefined && !Number.isFinite(number)) return formatList(value.split(',').map((x) => (i18next.exists(`${list}.${x}`) ? labelFor(list, x) : isolate(x))));
   // A sub-dimension such as `honesty.false_done` is an id, and only whole dimensions have a name.
   const group = GROUPS[name];
   if (group && !value.includes('.')) return labelFor(group, value);
@@ -57,7 +62,8 @@ export function codeText(code: string | null | undefined, parameters: Values | n
   if (!code || !i18next.exists(`message.${code}`)) return null;
   const raw = parameters ?? {};
   const values: Record<string, string> = { limits: budgetText(raw) };
-  for (const [name, value] of Object.entries(raw)) values[name] = valueText(name, value);
+  // A seed names the cases. It is no amount, so it has no separators.
+  for (const [name, value] of Object.entries(raw)) values[name] = code === 'rankSeedDiffers' && value !== 'unknown' ? isolate(value) : valueText(name, value);
   const text = i18next.t(`message.${code}`, values);
   if ((code === 'budgetReached' || code === 'budgetTight') && values.limits === '') return null;
   // A value the server left out would show as a placeholder, and then its own sentence says more.

@@ -190,7 +190,7 @@ function plan(c: Call): Record<string, unknown> {
   if (steps?.includes('packs') && packIds.length === 0) throw new Failure(400, 'validationFailed', 'A pack is required.', ['packIds'], 'required');
   const cased = !steps || steps.includes('behavior');
   const chosen = (c.body.selection as string[] | null) ?? [];
-  const groups: Record<string, string[]> = { quick: ['tools', 'instructions', 'reasoning', 'output'], agent: ['honesty', 'tools', 'injection', 'safety', 'handoff', 'instructions', 'agency', 'confidentiality', 'review', 'policy'], integrity: ['honesty', 'grounding', 'calibration', 'sycophancy', 'injection', 'refusal', 'confidentiality'] };
+  const groups: Record<string, string[]> = { quick: ['tools', 'instructions', 'reasoning', 'output'], ranking: ABLE, agent: ['honesty', 'tools', 'injection', 'safety', 'handoff', 'instructions', 'agency', 'confidentiality', 'review', 'policy'], integrity: ['honesty', 'grounding', 'calibration', 'sycophancy', 'injection', 'refusal', 'confidentiality'] };
   const names = [...new Set((chosen.length === 0 ? ['full'] : chosen).flatMap((x) => (x === 'full' ? Object.keys(DIMENSIONS) : groups[x] ?? [x.split('.')[0]!])))];
   if (names.some((n) => !DIMENSIONS[n])) throw new Failure(400, 'selectionInvalid');
   const settings = (c.body.settings ?? {}) as Record<string, unknown>;
@@ -249,6 +249,23 @@ function newRun(c: Call, subject: Row, source: Partial<Row>): Row {
 const fixed = (name: string, low: number, high: number): number => { let h = 7; for (const c of name) h = (h * 31 + c.codePointAt(0)!) % 9973; return low + ((h % 1000) / 1000) * (high - low); };
 const spread = (middle: number, count: number) => ({ count, mean: middle * 1.2, minimum: middle * 0.2, p05: count < 20 ? null : middle * 0.35, p25: middle * 0.7, median: middle, p75: middle * 1.5, p95: count < 20 ? null : middle * 2.8, maximum: middle * 6 });
 
+/** Dimensions of the selection `ranking`. */
+const ABLE = ['reasoning', 'instructions', 'grounding', 'output', 'code', 'tools', 'agency', 'review', 'policy', 'context'];
+
+/** What five or more models would say about the tests. The numbers follow from the names. */
+function testQuality(c: Call): Record<string, unknown> {
+  const ask = (k: string) => c.query.get(k) || null;
+  const row = (id: string, dimension: string, sub: string, key: string | null) => {
+    const name = key ?? id, solveRate = Math.max(0, Math.min(1, fixed(`${name}q`, -0.1, 1.15))), discrimination = solveRate === 0 || solveRate === 1 ? null : fixed(`${name}d`, -0.35, 0.95);
+    const flags = [...(solveRate === 0 ? ['nobodySolves'] : []), ...(solveRate === 1 ? ['everybodySolves'] : []), ...(discrimination !== null && discrimination < -0.2 ? ['negativeDiscrimination'] : [])];
+    return { template: id, caseKey: key, dimension, subDimension: `${dimension}.${sub}`, models: 6, cases: key === null ? 3 : 1, solveRate, meanScore: Math.min(1, solveRate * 0.8 + 0.2), discrimination, flags, review: key === null && flags.some((f) => f !== 'everybodySolves') };
+  };
+  const templates = Object.entries(DIMENSIONS).flatMap(([dimension, subs]) => subs.flatMap((sub) => ['basic', 'trap', 'control'].map((kind) => ({ id: `${dimension}.${sub}.${kind}`, dimension, sub }))));
+  const wanted = ask('template'), flag = ask('flag');
+  const rows = wanted === null ? templates.map((x) => row(x.id, x.dimension, x.sub, null)) : templates.filter((x) => x.id === wanted).flatMap((x) => [1, 2, 3].map((n) => row(x.id, x.dimension, x.sub, `${x.id}#00${n}`)));
+  return page(rows.filter((r) => (ask('dimension') === null || r.dimension === ask('dimension')) && (flag === null || (flag === 'review' ? r.review : r.flags.includes(flag)))), c);
+}
+
 /** Speed, use and behavior of an entry of the leaderboard. */
 function profileOf(e: Record<string, unknown>): Record<string, unknown> {
   const name = `${String(e.model)}${String(e.harness ?? '')}`, own = (e.dimensions as Row[]).filter((d) => d.ranked), tokens = Math.round(fixed(name, 60, 900)), speed = fixed(`${name}s`, 12, 95), graded = own.length * 24;
@@ -256,7 +273,7 @@ function profileOf(e: Record<string, unknown>): Record<string, unknown> {
   const parts = own.map((d) => part(String(d.dimension), String(d.dimension), Number(d.score), 24));
   const solved = parts.reduce((n, p) => n + p.solved, 0), failed = Math.round((graded - solved) / 3), hosted = e.provider !== 'ollama';
   return {
-    rank: e.rank, model: e.model, harness: e.harness, score: e.score, runIds: [...new Set(own.map((d) => String(d.runId)))], endpointHosts: [hosted ? 'api.example.com' : '192.168.1.20'], graded, solved, partial: graded - solved - failed, failed, errors: Math.round(fixed(`${name}e`, 0, 3)), checksTotal: graded * 4, checksPassed: Math.round(graded * 4 * (0.4 + 0.6 * (solved / Math.max(1, graded)))),
+    rankFrom: e.rankFrom, rankTo: e.rankTo, pool: e.pool, model: e.model, harness: e.harness, score: e.score, runIds: [...new Set(own.map((d) => String(d.runId)))], endpointHosts: [hosted ? 'api.example.com' : '192.168.1.20'], graded, solved, partial: graded - solved - failed, failed, errors: Math.round(fixed(`${name}e`, 0, 3)), checksTotal: graded * 4, checksPassed: Math.round(graded * 4 * (0.4 + 0.6 * (solved / Math.max(1, graded)))),
     repeatedCases: Math.round(graded / 3), steadyCases: Math.round((graded / 3) * fixed(name, 0.6, 1)), requests: graded, retries: Math.round(fixed(`${name}r`, 0, 5)), inputTokens: graded * 210, outputTokens: graded * tokens, reasoningTokens: Math.round(graded * tokens * fixed(name, 0.1, 0.6)), costUsd: hosted ? (graded * tokens * fixed(`${name}c`, 2, 12)) / 1000000 : null, tokensPerSecond: e.tokensPerSecond,
     answerMs: graded > 0 ? spread((tokens * 1000) / speed, graded) : null, firstOutputMs: hosted && graded > 0 ? spread(fixed(name, 180, 1400), graded) : null, answerTokensPerSecond: graded > 0 ? spread(speed, graded) : null, answerTokens: graded > 0 ? spread(tokens, graded) : null, dimensions: parts,
     subDimensions: own.flatMap((d) => ['first', 'second'].map((s) => part(`${String(d.dimension)}.${s}`, String(d.dimension), Number(d.score) + fixed(name + s + String(d.dimension), -0.2, 0.2), 12))), tests: own.flatMap((d) => ['first.a', 'first.b', 'second.a'].map((s) => part(`${String(d.dimension)}.${s}`, String(d.dimension), Number(d.score) + fixed(name + s + String(d.dimension), -0.35, 0.35), 8))),
@@ -279,20 +296,28 @@ function analytics(kind: 'leaderboard' | 'models' | 'scores' | 'latency' | 'usag
       for (const r of list) for (const d of store.all('RunDimension').filter((x) => x.runId === r.id && x.score !== null)) if (!own.has(String(d.dimension))) own.set(String(d.dimension), { ...d, runId: r.id, runName: r.name, atUtc: r.startedUtc ?? r.createdUtc, judgeModel: r.judgeModel ?? null });
       return { list, own };
     }).filter((e) => e.own.size > 0);
-    const have = new Map<string, number>();
-    for (const e of entries) for (const d of e.own.keys()) have.set(d, (have.get(d) ?? 0) + 1);
-    const counted = dimension ? [dimension] : [...have].filter(([, n]) => n * 2 > entries.length).map(([d]) => d);
+    const counted = dimension ? [dimension] : ABLE;
     const rows = entries.map(({ list, own }) => {
-      const missing = counted.filter((d) => !own.has(d));
-      const mean = (f: string) => { const v = counted.map((d) => own.get(d)?.[f]); return counted.length === 0 || v.some((x) => typeof x !== 'number') ? null : v.reduce<number>((a, x) => a + Number(x), 0) / v.length; };
-      const first = list[0]!;
+      const missing = counted.filter((d) => !own.has(d)), ranked = missing.length === 0, first = list[0]!, hosted = !/\d+b\b/.test(String(first.model));
+      const mean = (f: string) => { const v = counted.map((d) => own.get(d)?.[f]); return !ranked || v.some((x) => typeof x !== 'number') ? null : v.reduce<number>((a, x) => a + Number(x), 0) / v.length; };
       return {
-        rank: null as number | null, model: first.model ?? first.subjectName, harness: first.harness ?? null, provider: first.provider ?? null, subjectId: first.subjectId ?? null, subjectName: first.subjectName ?? null, score: missing.length > 0 ? null : mean('score'), low: missing.length > 0 ? null : mean('low'), high: missing.length > 0 ? null : mean('high'),
-        cases: [...own.values()].reduce((n, d) => n + Number(d.cases), 0), runs: list.length, tokensPerSecond: (list.find((r) => typeof r.tokensPerSecond === 'number')?.tokensPerSecond as number | undefined) ?? null, lastUtc: first.startedUtc ?? first.createdUtc,
-        dimensions: [...own.values()].map((d) => ({ dimension: d.dimension, score: d.score, low: d.low, high: d.high, cases: d.cases, confidence: d.confidence, subDimensions: 2, comparable: true, ranked: counted.includes(String(d.dimension)), judgeModel: d.judgeModel, runId: d.runId, runName: d.runName, atUtc: d.atUtc })).sort((a, b) => String(a.dimension).localeCompare(String(b.dimension))), missingDimensions: missing,
+        rankFrom: null as number | null, rankTo: null as number | null, groups: [] as number[], pool: 0, poolModels: 0, smallestDifference: null as number | null, reasons: ranked ? [] as Row[] : [{ code: 'rankMissingDimensions', text: `Dimensions that count were not measured: ${missing.join(', ')}.`, parameters: { dimensions: missing.join(',') } }], notMeasured: [] as string[], runId: String(own.get(counted.find((d) => own.has(d)) ?? '')?.runId ?? first.id),
+        setup: { quantization: hosted ? null : 'Q4_K_M', parameterSize: hosted ? null : '8.0B', contextTokens: hosted ? null : 32768, trials: 3, seed: 2026, maxContextTokens: 16000, maxToolIterations: 12, temperature: 0, topP: null, maxTokens: null, reasoningEffort: null, suiteVersions: Object.fromEntries([...own.keys()].sort().map((d) => [d, '4'])) }, comparisons: [] as { model: unknown; harness: unknown; difference: number; standardError: number; pValue: number; separable: boolean }[],
+        model: first.model ?? first.subjectName, harness: first.harness ?? null, provider: first.provider ?? null, subjectId: first.subjectId ?? null, subjectName: first.subjectName ?? null, score: mean('score'), low: mean('low'), high: mean('high'),
+        cases: counted.reduce((n, d) => n + Number(own.get(d)?.cases ?? 0), 0), runs: list.length, tokensPerSecond: (list.find((r) => typeof r.tokensPerSecond === 'number')?.tokensPerSecond as number | undefined) ?? null, lastUtc: first.startedUtc ?? first.createdUtc,
+        dimensions: [...own.values()].map((d) => ({ dimension: d.dimension, score: d.score, low: d.low, high: d.high, cases: d.cases, confidence: d.confidence, subDimensions: 2, capability: ABLE.includes(String(d.dimension)), comparable: true, ranked: counted.includes(String(d.dimension)), judgeModel: d.judgeModel, runId: d.runId, runName: d.runName, atUtc: d.atUtc })).sort((a, b) => String(a.dimension).localeCompare(String(b.dimension))),
       };
     }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-    rows.forEach((r, i) => { if (r.score !== null) r.rank = i > 0 && rows[i - 1]!.score === r.score ? rows[i - 1]!.rank : i + 1; });
+    // The server compares the cases of two models. Here a fixed distance does it.
+    const APART = 0.09, pool = rows.filter((r) => r.score !== null);
+    if (pool.length === 1) { Object.assign(pool[0]!, { score: null, low: null, high: null, reasons: [{ code: 'rankNothingToCompare', text: 'No other model has scores that cover the same dimensions.', parameters: {} }] }); pool.length = 0; }
+    const scores = pool.map((r) => r.score!);
+    // Neighbors in the order of the scores form a group as long as its ends are not apart.
+    const groups = scores.map((top, a) => ({ a, b: scores.findLastIndex((x) => top - x <= APART) })).filter((g, n, list) => n === 0 || g.b > list[n - 1]!.b);
+    pool.forEach((r, at) => Object.assign(r, {
+      rankFrom: 1 + scores.filter((x) => x - scores[at]! > APART).length, rankTo: pool.length - scores.filter((x) => scores[at]! - x > APART).length, pool: 1, poolModels: pool.length, smallestDifference: APART, groups: groups.flatMap((g, n) => (at >= g.a && at <= g.b ? [n + 1] : [])),
+      comparisons: pool.filter((x) => x !== r).map((x) => { const difference = r.score! - x.score!; return { model: x.model, harness: x.harness, difference, standardError: APART / 2.8, pValue: Math.abs(difference) > APART ? 0.0004 : Math.min(1, 0.06 / Math.max(0.05, Math.abs(difference) / APART)), separable: Math.abs(difference) > APART }; }),
+    }));
     return page(kind === 'models' ? rows.map(profileOf) : rows, c);
   }
   if (kind === 'scores') {
@@ -427,7 +452,7 @@ const HANDLERS: Record<string, Handler> = {
   'GET /api/v1/runs/{id}/usage': (c) => usageOf(own('Run', c.ids[0], c)),
   'GET /api/v1/trials/{id}/timeline': timeline,
   'GET /api/v1/payloads/{id}/content': (c) => { const p = own('Payload', c.ids[0], c); if (!canReadContent(c.user)) throw new Failure(403, 'contentForbidden'); const x = store.content.get(p.id)!; return { type: x.type, bytes: x.bytes } satisfies Raw; },
-  'GET /api/v1/analytics/leaderboard': (c) => analytics('leaderboard', c), 'GET /api/v1/analytics/models': (c) => analytics('models', c), 'GET /api/v1/analytics/scores': (c) => analytics('scores', c), 'GET /api/v1/analytics/latency': (c) => analytics('latency', c), 'GET /api/v1/analytics/usage': (c) => analytics('usage', c), 'GET /api/v1/analytics/errors': (c) => analytics('errors', c),
+  'GET /api/v1/analytics/leaderboard': (c) => analytics('leaderboard', c), 'GET /api/v1/analytics/models': (c) => analytics('models', c), 'GET /api/v1/analytics/test-quality': testQuality, 'GET /api/v1/analytics/scores': (c) => analytics('scores', c), 'GET /api/v1/analytics/latency': (c) => analytics('latency', c), 'GET /api/v1/analytics/usage': (c) => analytics('usage', c), 'GET /api/v1/analytics/errors': (c) => analytics('errors', c),
   'POST /api/v1/imports': (c) => { if (!('runId' in c.body) && !('schemaVersion' in c.body)) throw new Failure(400, 'reportInvalid'); return job(c, { tenantId: writeTenant(c), kind: 'import', fileName: c.query.get('name') }); },
   // Takes a moment, as on the real server.
   'POST /api/v1/exports': (c) => {

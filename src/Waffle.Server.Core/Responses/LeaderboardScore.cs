@@ -82,12 +82,17 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
+        /// Whether the dimension measures what a model is able to do. The others show how it behaves and are never a part of the score. Any value is valid. Default false.
+        /// </summary>
+        public bool Capability { get; set; }
+
+        /// <summary>
         /// Whether the score covers the same sub-dimensions as those of most models. Only then can it count. Any value is valid. Default false.
         /// </summary>
         public bool Comparable { get; set; }
 
         /// <summary>
-        /// Whether the dimension counts in the score of the entry. Any value is valid. Default false.
+        /// Whether the dimension counts for the rank that was asked for. An entry without a rank has it too, for the dimensions that would count. Any value is valid. Default false.
         /// </summary>
         public bool Ranked { get; set; }
 

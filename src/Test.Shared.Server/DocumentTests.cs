@@ -104,6 +104,8 @@ namespace Test.Shared.Server
             {
                 if (step.Name == "Cancel a job") player.Variables["jobId"] = player.Variables["runningJobId"];
                 if (step.Name == "Run a failed job again") player.Variables["jobId"] = player.Variables["failedJobId"];
+                // A rank needs several models, more than one computer can evaluate in a test.
+                if (step.Name == "Leaderboard") await RankedRuns.AddFiveAsync(host.Server.Services.Database, player.Variables["tenantId"], new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc), ct).ConfigureAwait(false);
                 if (step.Folder == "Request history") await host.Server.Services.History.FlushAsync(ct).ConfigureAwait(false);
                 await player.PlayAsync(step, ct).ConfigureAwait(false);
                 if (step.Name.StartsWith("9.", StringComparison.Ordinal))

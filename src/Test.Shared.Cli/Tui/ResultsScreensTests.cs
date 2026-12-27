@@ -9,6 +9,7 @@ namespace Test.Shared.Tui
     using Waffle.Cli.Tui;
     using Waffle.Cli.Tui.Screens;
     using Waffle.Cli.Tui.Shell;
+    using Waffle.Reporting;
 
     /// <summary>
     /// The results area of the TUI: Dashboard, Reports, Leaderboard, Trends and the Compare picker. Each screen renders
@@ -215,6 +216,8 @@ namespace Test.Shared.Tui
                     TuiAssert.True(screen.Rows[2].StartedUtc.Day == 6, "The incomplete report must be left out by default.");
                     TuiAssert.Contains(text, "Settings differ", "Leaderboard warning");
                     TuiAssert.Contains(text, "Sorted by overall", "Leaderboard sort");
+                    TuiAssert.Contains(text, "No model qualifies for a rank", "Leaderboard without ranks");
+                    TuiAssert.True(screen.Rows.All(r => screen.RankText(r) == "-" && screen.Note(r).Length > 0), "Each model without a rank needs a reason.");
                     TuiAssert.True(screen.Map.Rows == 3 && screen.Map.Columns == 3, "The heat map must have 3 models by overall and 2 dimensions.");
                     TuiAssert.True(screen.Dimensions.SequenceEqual(new[] { "instructions", "context" }), "Dimensions in report order expected.");
 
@@ -253,6 +256,27 @@ namespace Test.Shared.Tui
                     host.Shell.Back();
                     host.AssertFocusClean("Leaderboard after keys");
                 }
+            }
+        }
+
+        /// <summary>
+        /// The leaderboard reads the reports that the list does not keep, and names one that is gone.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public static async Task LeaderboardFiles(CancellationToken token)
+        {
+            using (TuiTestHost host = new TuiTestHost(120, 40))
+            {
+                List<ReportSummary> list = ResultsSampleData.Summaries(host.Directory);
+                foreach (ReportSummary s in list.Where(s => s.Model != "llama-small")) await JsonReportWriter.WriteFileAsync(s.Report!, s.Path, token).ConfigureAwait(false);
+                foreach (ReportSummary s in list) s.Report = null;
+                host.Shell.Reports.SetItems(list);
+                LeaderboardScreen screen = (LeaderboardScreen)host.Shell.Navigate(ShellSetup.RouteIds.Leaderboard);
+                await screen.Reading.ConfigureAwait(false);
+                TuiAssert.True(!host.Render().Contains("Reading the reports", StringComparison.Ordinal), "The reports are read.");
+                TuiAssert.True(screen.Note(screen.Rows.Single(r => r.Model == "llama-small")) == "The report cannot be read.", "A report that is gone must be named.");
+                TuiAssert.True(screen.Rows.Where(r => r.Model != "llama-small").All(r => screen.Note(r).Contains("trial", StringComparison.Ordinal) || screen.Note(r).Contains("case", StringComparison.Ordinal) || screen.Note(r).Contains("Dimensions", StringComparison.Ordinal)), "The reasons come from the files.");
             }
         }
 

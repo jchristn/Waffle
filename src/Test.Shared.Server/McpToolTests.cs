@@ -66,6 +66,7 @@ namespace Test.Shared.Server
             { "waffle_get_comparison", Row(RoleEnum.Viewer, "{\"comparisonId\":\"@comparisons\"}") },
             { "waffle_get_leaderboard", Row(RoleEnum.Viewer, "{}") },
             { "waffle_get_model_profiles", Row(RoleEnum.Viewer, "{}") },
+            { "waffle_get_test_quality", Row(RoleEnum.Viewer, "{}") },
             { "waffle_explain_score", Row(RoleEnum.Viewer, "{\"runId\":\"@runs\"}") }
         };
 
@@ -99,6 +100,7 @@ namespace Test.Shared.Server
             suite.Add("World", "One of everything can be created", async (host, ct) =>
             {
                 world = await SampleWorld.CreateAsync(host, ct).ConfigureAwait(false);
+                await RankedRuns.AddFiveAsync(host.Server.Services.Database, host.Admin.TenantId, new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc), ct).ConfigureAwait(false);
                 world.Ids["worse"] = (await host.Admin.GetAsync("/api/v1/comparisons/" + world.Ids["comparisons"], ct).ConfigureAwait(false)).Expect(200).Json.GetProperty("candidateRunId").GetString()!;
             });
             suite.Add("Matrix", "The authorization matrix, the tool table and the plan name the same tools and roles", (host, ct) => MatrixAsync());
@@ -137,7 +139,7 @@ namespace Test.Shared.Server
             SortedSet<string> table = new SortedSet<string>(McpToolTable.All.Select(t => t.Name + " " + t.Role), StringComparer.Ordinal);
             SortedSet<string> matrix = new SortedSet<string>(_Matrix.Select(m => m.Key + " " + m.Value.Key), StringComparer.Ordinal);
             CoreAssert.Equal(String.Join("\n", table), String.Join("\n", matrix), "tools and roles");
-            CoreAssert.Equal(41, table.Count, "tools of the plan");
+            CoreAssert.Equal(42, table.Count, "tools of the plan");
             foreach (McpTool tool in McpToolTable.All)
             {
                 foreach (string word in new string[] { "secret", "tenant", "user", "credential", "setting", "policy" }) CoreAssert.True(!tool.Name.Contains(word, StringComparison.Ordinal), tool.Name + " must not exist as a tool");

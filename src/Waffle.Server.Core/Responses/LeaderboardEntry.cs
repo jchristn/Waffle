@@ -2,6 +2,7 @@ namespace Waffle.Server.Core.Responses
 {
     using System;
     using System.Collections.Generic;
+    using Waffle.Server.Core.Models;
 
     /// <summary>
     /// A model on the leaderboard, with its score in every dimension it was evaluated in.
@@ -9,7 +10,17 @@ namespace Waffle.Server.Core.Responses
     public class LeaderboardEntry
     {
         private string _Model = "";
-        private int? _Rank = null;
+        private int? _RankFrom = null;
+        private int? _RankTo = null;
+        private List<int> _Groups = new List<int>();
+        private int _Pool = 0;
+        private int _PoolModels = 0;
+        private double? _SmallestDifference = null;
+        private List<RunMessage> _Reasons = new List<RunMessage>();
+        private List<string> _NotMeasured = new List<string>();
+        private string _RunId = "";
+        private LeaderboardSetup _Setup = new LeaderboardSetup();
+        private List<LeaderboardComparison> _Comparisons = new List<LeaderboardComparison>();
         private double? _Score = null;
         private double? _Low = null;
         private double? _High = null;
@@ -18,15 +29,104 @@ namespace Waffle.Server.Core.Responses
         private double? _TokensPerSecond = null;
         private DateTime _LastUtc = Require.Now();
         private List<LeaderboardScore> _Dimensions = new List<LeaderboardScore>();
-        private List<string> _MissingDimensions = new List<string>();
 
         /// <summary>
-        /// Place, starting at 1. Models with the same score share one. Null for a model that lacks a dimension that counts. Below 1 counts as 1. Default null.
+        /// Best place the results allow: one more than the models that are clearly better. Null without a rank. Below 1 counts as 1. Default null.
         /// </summary>
-        public int? Rank
+        public int? RankFrom
         {
-            get { return _Rank; }
-            set { _Rank = value == null ? null : Math.Max(1, value.Value); }
+            get { return _RankFrom; }
+            set { _RankFrom = value == null ? null : Math.Max(1, value.Value); }
+        }
+
+        /// <summary>
+        /// Worst place the results allow: the models of the pool without those that are clearly worse. Null without a rank. Below 1 counts as 1. Default null.
+        /// </summary>
+        public int? RankTo
+        {
+            get { return _RankTo; }
+            set { _RankTo = value == null ? null : Math.Max(1, value.Value); }
+        }
+
+        /// <summary>
+        /// Groups of the pool that the model belongs to, numbered from the best. No two models of a group can be told apart. Null becomes empty. Default empty.
+        /// </summary>
+        public List<int> Groups
+        {
+            get { return _Groups; }
+            set { _Groups = value ?? new List<int>(); }
+        }
+
+        /// <summary>
+        /// Number of the pool. Models are ranked only among those whose scores cover the same dimensions. 0 without a rank.
+        /// </summary>
+        public int Pool
+        {
+            get { return _Pool; }
+            set { _Pool = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Models in the pool. 0 without a rank.
+        /// </summary>
+        public int PoolModels
+        {
+            get { return _PoolModels; }
+            set { _PoolModels = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Smallest difference between two models of the pool that is found in 80 of 100 cases. Smaller ones may exist without being seen. Null without a rank. Default null.
+        /// </summary>
+        public double? SmallestDifference
+        {
+            get { return _SmallestDifference; }
+            set { _SmallestDifference = Require.Fraction(value); }
+        }
+
+        /// <summary>
+        /// Why the model has no rank. Null becomes empty. Empty with a rank.
+        /// </summary>
+        public List<RunMessage> Reasons
+        {
+            get { return _Reasons; }
+            set { _Reasons = value ?? new List<RunMessage>(); }
+        }
+
+        /// <summary>
+        /// Dimensions that count and could not be given to the model, for example because it has no tool calling. They are not scored 0. Null becomes empty. Default empty.
+        /// </summary>
+        public List<string> NotMeasured
+        {
+            get { return _NotMeasured; }
+            set { _NotMeasured = value ?? new List<string>(); }
+        }
+
+        /// <summary>
+        /// The run that the rank or its reasons come from. Null becomes empty. Default empty.
+        /// </summary>
+        public string RunId
+        {
+            get { return _RunId; }
+            set { _RunId = value ?? ""; }
+        }
+
+        /// <summary>
+        /// What was measured in that run, and how. Null becomes empty.
+        /// </summary>
+        public LeaderboardSetup Setup
+        {
+            get { return _Setup; }
+            set { _Setup = value ?? new LeaderboardSetup(); }
+        }
+
+        /// <summary>
+        /// The model against every other one of its pool. Null becomes empty. Empty without a rank.
+        /// </summary>
+        public List<LeaderboardComparison> Comparisons
+        {
+            get { return _Comparisons; }
+            set { _Comparisons = value ?? new List<LeaderboardComparison>(); }
         }
 
         /// <summary>
@@ -86,7 +186,7 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// Graded cases behind all scores of the entry. Below zero counts as zero. Default 0.
+        /// Cases behind the score that every model of the pool has in common. Without a rank the graded cases of the dimensions that count. Below zero counts as zero. Default 0.
         /// </summary>
         public int Cases
         {
@@ -128,15 +228,6 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _Dimensions; }
             set { _Dimensions = value ?? new List<LeaderboardScore>(); }
-        }
-
-        /// <summary>
-        /// Dimensions that count and in which the model has no score that can be compared. With one of them it has no rank. Null becomes empty. Default empty.
-        /// </summary>
-        public List<string> MissingDimensions
-        {
-            get { return _MissingDimensions; }
-            set { _MissingDimensions = value ?? new List<string>(); }
         }
     }
 }

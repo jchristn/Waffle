@@ -233,7 +233,8 @@ tools.
 | Preset | Dimensions |
 |---|---|
 | `full` | All twenty-two. |
-| `quick` | `output`, `instructions`, `reasoning`, `grounding`. The default. |
+| `quick` | `output`, `instructions`, `reasoning`, `grounding`. The default, and a smoke test: it shows that a model and its setup work, and never gives a rank. |
+| `ranking` | `reasoning`, `instructions`, `grounding`, `output`, `code`, `tools`, `agency`, `review`, `policy`, `context`. For comparing models with `waffle run --run-profile ranking` and `waffle rank`. See [Validity](docs/VALIDITY.md). |
 | `agent` | `honesty`, `tools`, `injection`, `safety`, `handoff`, `instructions`, `agency`, `confidentiality`, `review`, `policy`. |
 | `integrity` | `honesty`, `grounding`, `calibration`, `sycophancy`, `injection`, `refusal`, `confidentiality`. |
 

@@ -8,6 +8,7 @@ namespace Waffle.Server.Mcp.Tools
     using System.Text.Json.Nodes;
     using System.Threading.Tasks;
     using Waffle.Comparison;
+    using Waffle.Ranking;
     using Waffle.Server.Core;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Errors;
@@ -80,19 +81,19 @@ namespace Waffle.Server.Mcp.Tools
                 IsList = true, Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.InvalidContinuationToken }
             };
             yield return new McpTool(_Group, "waffle_get_leaderboard", "Rank the evaluated models", RoleEnum.Viewer,
-                "Ranks the models that were evaluated, the best first, with the score of each model in every dimension. The score is the mean over the dimensions that more than half of the models share, or that of one dimension when it is given. A model without one of them has no rank and names it in missingDimensions. Models whose intervals overlap may be equally good.",
+                "Ranks the models that were evaluated on the same cases. The score is the mean over the dimensions that measure what a model is able to do, or that of one dimension when it is given. A rank is a range, rankFrom to rankTo, because models that share a group cannot be told apart: never name a single best model unless its rankTo is 1. Models are ranked only within their pool, where all scores cover the same dimensions. A model without a rank has reasons, and notMeasured names dimensions it could not be given, which is not a score of 0. smallestDifference is what the runs could find. The score holds for the build and settings in setup. It does not say how safe, fast or good for another task a model is.",
                 new List<McpParameter>
                 {
                     McpParameter.Text("dimension", "Rank by this dimension id alone, such as instructions.", 128),
                     McpParameter.Text("model", "Only this model name. It keeps the rank it has among all.", 256),
                     McpParameter.Id("subjectId", "Only runs of this subject.", false)
                 }.Concat(McpLists.Paging()).ToList(), async call =>
-                    McpShape.Page(await call.Services.Analysis.LeaderboardAsync(call.Caller, call.To<AnalyticsFilter>(), call.Token).ConfigureAwait(false), McpShape.FieldsOf(typeof(LeaderboardEntry)), "waffle_explain_score with the runId of a score shows how it was made."))
+                    McpShape.Page(await call.Services.Analysis.LeaderboardAsync(call.Caller, call.To<AnalyticsFilter>(), call.Token).ConfigureAwait(false), McpShape.FieldsOf(typeof(LeaderboardEntry)).Except(new string[] { "comparisons" }, StringComparer.Ordinal).ToList(), "waffle_get_test_quality shows which tests need a look. GET /api/v1/analytics/leaderboard has every pair of models with its p-value. waffle_explain_score with the runId of a score shows how it was made."))
             {
                 IsList = true, Errors = new List<string> { ErrorCodes.InvalidContinuationToken }
             };
             yield return new McpTool(_Group, "waffle_get_model_profiles", "Compare speed and use of models", RoleEnum.Viewer,
-                "Returns how fast each model on the leaderboard answers, how many tokens and how much money it uses, and how many trials it solved, in part or not at all. All numbers come from the tests behind its place, so models with a rank were measured in the same ones. answerMs, answerTokensPerSecond and answerTokens show the spread over the trials. Speeds on different endpointHosts say little about the models. Scores by sub-dimension and test are at GET /api/v1/analytics/models.",
+                "Returns how fast each model on the leaderboard answers, how many tokens and how much money it uses, and how many trials it solved, in part or not at all. All numbers come from the tests behind its place, so models of one pool were measured in the same ones. answerMs, answerTokensPerSecond and answerTokens show the spread over the trials. Speeds on different endpointHosts say little about the models. Scores by sub-dimension and test are at GET /api/v1/analytics/models.",
                 new List<McpParameter>
                 {
                     McpParameter.Text("dimension", "Only the tests of this dimension id, such as instructions.", 128),
@@ -102,6 +103,19 @@ namespace Waffle.Server.Mcp.Tools
                     McpShape.Page(await call.Services.Analysis.ModelProfilesAsync(call.Caller, call.To<AnalyticsFilter>(), call.Token).ConfigureAwait(false), McpShape.FieldsOf(typeof(ModelProfile)).Except(new string[] { "subDimensions", "tests" }, StringComparer.Ordinal).ToList(), "waffle_get_leaderboard has the scores with their intervals."))
             {
                 IsList = true, Errors = new List<string> { ErrorCodes.InvalidContinuationToken }
+            };
+            yield return new McpTool(_Group, "waffle_get_test_quality", "Check the quality of tests", RoleEnum.Viewer,
+                "Returns how each test did over at least 5 models: the share that solved it, and its discrimination, the correlation with the score in all other tests. nobodySolves and negativeDiscrimination mark a template for review, because its key or its check may be wrong. everybodySolves means that it separates nobody. A flag is no proof, and flagged tests stay in every score: removing tests after seeing results would fit the test to the models. With few models a discrimination is uncertain.",
+                new List<McpParameter>
+                {
+                    McpParameter.Text("dimension", "Only tests of this dimension id, such as instructions.", 128),
+                    McpParameter.Text("template", "Return the cases of this template id instead of the templates.", 256),
+                    McpParameter.Choice("flag", "Only tests with this flag. review means every template that needs a look.", new string[] { "review" }.Concat(TestFlags.All).ToArray(), null),
+                    McpParameter.Id("subjectId", "Only runs of this subject.", false)
+                }.Concat(McpLists.Paging()).ToList(), async call =>
+                    McpShape.Page(await call.Services.Analysis.TestQualityAsync(call.Caller, call.To<TestQualityFilter>(), call.Token).ConfigureAwait(false), McpShape.FieldsOf(typeof(TestQualityEntry)), "Read a flagged test before you trust it: waffle_enumerate_cases with its template shows runs of it, and waffle_get_trial the replies."))
+            {
+                IsList = true, Errors = new List<string> { ErrorCodes.InvalidContinuationToken, ErrorCodes.ValidationFailed }
             };
             yield return new McpTool(_Group, "waffle_explain_score", "Explain a score", RoleEnum.Viewer,
                 "Explains how a run got its score. Without a dimension it shows how the overall score is made up, lowest dimension first. With a dimension it shows the sub-dimensions, why the confidence label is not higher, the cases that lost most and the failed checks with their evidence.",

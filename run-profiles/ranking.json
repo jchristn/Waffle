@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.0",
+  "name": "ranking",
+  "description": "For comparing models: the ten capability dimensions with at least 60 cases each, three trials, and the same cases for every model.",
+  "selection": ["ranking"],
+  "defaults": { "seed": 2026, "trials": 3 },
+  "steps": {
+    "behavior": { "minCases": 60, "minCasesPerSubDimension": 0 }
+  }
+}

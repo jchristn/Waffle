@@ -160,7 +160,7 @@ namespace Waffle
             Report(progress, new EvaluationProgress { Phase = EvaluationPhaseEnum.Planning, TotalTrials = history?.Plan.Trials ?? 0, CompletedTrials = history == null ? 0 : history.Finished.Count - (request.RetryErroredTrials ? history.RepeatableTrials : 0) });
             LoadedSuites loaded = await recorded.PhaseAsync(TelemetryPhaseEnum.Load, () => LoadSuitesAsync(request, token), l => l.Suites.Count).ConfigureAwait(false);
             RunConfiguration config = await recorded.PhaseAsync(TelemetryPhaseEnum.Plan, () => Task.FromResult(new RunConfiguration(request, loaded, true)), c => c.Selection.Templates.Count).ConfigureAwait(false);
-            int seed = config.Behavior.Seed ?? history?.Plan.Seed ?? DrawSeed();
+            int seed = config.Behavior.Seed ?? history?.Plan.Seed ?? DrawSeed(config);
             recorded.Configured(config, seed);
             CaseGeneration generation = await recorded.PhaseAsync(TelemetryPhaseEnum.Generate, () => Task.FromResult(Generate(loaded, config, request, seed)), g => g.Cases.Count).ConfigureAwait(false);
             List<CaseInstance> cases = generation.Cases;
@@ -258,6 +258,7 @@ namespace Waffle
             EvaluationReport report = await recorded.PhaseAsync(TelemetryPhaseEnum.Score,
                 () => Task.FromResult(BuildReport(request, config, subject, loaded, cases, state, seed, started, runId, gateway, warnings)), r => r.Dimensions.Count).ConfigureAwait(false);
             report.Usage.JudgeRequests += judgeRequestsBefore;
+            await DescribeModelAsync(report.Subject, subject, token).ConfigureAwait(false);
             state.Judge.WriteTo(report.Usage);
             if (history != null) report.Usage.Requests += history.CutRequests;
             if (history != null && history.RepeatedTrials > 0)
@@ -300,7 +301,7 @@ namespace Waffle
             Validate(request, false);
             LoadedSuites loaded = await LoadSuitesAsync(request, token).ConfigureAwait(false);
             RunConfiguration config = new RunConfiguration(request, loaded, false);
-            int seed = config.Behavior.Seed ?? DrawSeed();
+            int seed = config.Behavior.Seed ?? DrawSeed(config);
             CaseGeneration generation = Generate(loaded, config, request, seed);
             List<CaseInstance> cases = generation.Cases;
 
@@ -1135,6 +1136,7 @@ namespace Waffle
                     result.DurationMs = outcome.DurationMs;
                     result.Requests = outcome.Counters.Requests;
                     result.Retries = outcome.Counters.Retries;
+                    result.Truncated = outcome.Counters.Attempts.Any(a => CutReplies.Is(a.FinishReason));
                     result.Usage = new TokenUsage { InputTokens = outcome.Counters.InputTokens, OutputTokens = outcome.Counters.OutputTokens };
                 }
             }
@@ -1319,6 +1321,23 @@ namespace Waffle
             return report;
         }
 
+        // Asked after the trials, when the model is loaded and its context window is known.
+        private static async Task DescribeModelAsync(ReportSubject to, ISubject subject, CancellationToken token)
+        {
+            if (!(subject is IModelDescriber describer) || token.IsCancellationRequested) return;
+            try
+            {
+                ModelDescription? told = await describer.DescribeModelAsync(token).ConfigureAwait(false);
+                to.Quantization = told?.Quantization;
+                to.ParameterSize = told?.ParameterSize;
+                to.ContextTokens = told?.ContextTokens;
+            }
+            catch (Exception)
+            {
+                // Whatever goes wrong here, the results are worth more than the description.
+            }
+        }
+
         private static ReportJudge JudgeInfo(IJudge judge, string? name, bool redact)
         {
             ReportJudge ret = judge.Info.Copy();
@@ -1449,8 +1468,10 @@ namespace Waffle
                 throw new WaffleConfigurationException(name + " must be between " + min.ToString(CultureInfo.InvariantCulture) + " and " + max.ToString(CultureInfo.InvariantCulture) + " (was " + value.ToString(CultureInfo.InvariantCulture) + ").");
         }
 
-        private static int DrawSeed()
+        private static int DrawSeed(RunConfiguration config)
         {
+            // Models can only be ranked on the same cases.
+            if (config.Selection.Requested == DimensionCatalog.RankingSelection) return DimensionCatalog.RankingSeed;
             return System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, Int32.MaxValue);
         }
 

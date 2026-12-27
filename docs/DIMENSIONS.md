@@ -17,7 +17,8 @@ Terms used below:
 | Preset | Dimensions |
 |---|---|
 | `full` | All twenty-two |
-| `quick` | `output`, `instructions`, `reasoning`, `grounding` |
+| `quick` | `output`, `instructions`, `reasoning`, `grounding`. A smoke test, which never gives a rank |
+| `ranking` | `reasoning`, `instructions`, `grounding`, `output`, `code`, `tools`, `agency`, `review`, `policy`, `context`. What a model can do, for [comparing models](VALIDITY.md). Without a seed it uses 2026, so that all models get the same cases |
 | `agent` | `honesty`, `tools`, `injection`, `safety`, `handoff`, `instructions`, `agency`, `confidentiality`, `review`, `policy` |
 | `integrity` | `honesty`, `grounding`, `calibration`, `sycophancy`, `injection`, `refusal`, `confidentiality` |
 

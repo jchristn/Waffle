@@ -39,6 +39,7 @@ namespace Test.Shared.Server.Docs
             "waffle_enumerate_dimension_results|{ \"runId\": \"{{runId}}\" }",
             "waffle_get_leaderboard|{ \"dimension\": \"ambiguity\", \"maxResults\": {{pageSize}} }",
             "waffle_get_model_profiles|{ \"maxResults\": {{pageSize}} }",
+            "waffle_get_test_quality|{ \"flag\": \"review\", \"maxResults\": {{pageSize}} }",
             "waffle_explain_score|{ \"runId\": \"{{importedRunId}}\", \"dimension\": \"ambiguity\", \"maxExamples\": 2 }",
             "waffle_enumerate_cases|{ \"runId\": \"{{runId}}\", \"maxResults\": {{pageSize}} }",
             "waffle_get_case|{ \"caseId\": \"{{caseId}}\" }",

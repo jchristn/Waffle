@@ -25,6 +25,7 @@ namespace Waffle.Cli.Commands
                 new PerfCommand(),
                 new ValidateCommand(),
                 new CompareCommand(),
+                new RankCommand(),
                 new ReportCommand(),
                 new ReplayCommand(),
                 new TraceCommand(),

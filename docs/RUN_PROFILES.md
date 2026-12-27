@@ -279,7 +279,8 @@ the plan warns.
 
 | Name | Purpose |
 |---|---|
-| `quick`, `standard`, `thorough` | The same runs as `--depth quick`, `standard` and `thorough`. |
+| `quick`, `standard`, `thorough` | The same runs as `--depth quick`, `standard` and `thorough`. `quick` is a smoke test and never gives a rank. |
+| `ranking` | For comparing models: the selection `ranking`, at least 60 cases for each dimension, three trials and the seed 2026. [Validity](VALIDITY.md) has the calculation behind it. |
 | `performance` | Settings for the performance step. |
 | `packs` | Settings for the packs step. |
 

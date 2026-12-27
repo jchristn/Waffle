@@ -964,6 +964,24 @@
             "null"
           ]
         },
+        "quantization": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parameterSize": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "contextTokens": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "harnessVersion": {
           "type": [
             "string",
@@ -1535,6 +1553,9 @@
           ]
         },
         "timedOut": {
+          "type": "boolean"
+        },
+        "truncated": {
           "type": "boolean"
         }
       },

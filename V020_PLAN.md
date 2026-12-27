@@ -653,7 +653,7 @@ The server exposes `/mcp` on the same port through Voltaic, using Streamable HTT
 | Runs | `waffle_plan_run`, `waffle_start_run`, `waffle_get_run`, `waffle_get_run_request`, `waffle_enumerate_runs`, `waffle_pause_run`, `waffle_resume_run`, `waffle_cancel_run` |
 | Results | `waffle_get_run_summary`, `waffle_enumerate_dimension_results`, `waffle_enumerate_cases`, `waffle_get_case`, `waffle_enumerate_trials`, `waffle_get_trial`, `waffle_get_performance`, `waffle_enumerate_task_results` |
 | Trace | `waffle_enumerate_requests`, `waffle_get_request`, `waffle_enumerate_tool_calls`, `waffle_enumerate_commands`, `waffle_enumerate_errors`, `waffle_get_payload` |
-| Analysis | `waffle_compare_runs`, `waffle_get_comparison`, `waffle_get_leaderboard`, `waffle_get_model_profiles`, `waffle_explain_score` |
+| Analysis | `waffle_compare_runs`, `waffle_get_comparison`, `waffle_get_leaderboard`, `waffle_get_model_profiles`, `waffle_get_test_quality`, `waffle_explain_score` |
 
 - List tools return small records and page counts. The matching get tool returns one full record.
 - `waffle_start_run` returns immediately with a run id. It accepts the idempotency key and requires a token or cost limit unless the profile has one.

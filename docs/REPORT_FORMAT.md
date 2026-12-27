@@ -37,7 +37,7 @@ The JSON follows `schemas/waffle-report-1.1.schema.json` (JSON Schema draft 2020
 | `runId` | Run id with the `wfr_` prefix. |
 | `startedUtc`, `durationMs` | Start time and duration. |
 | `complete`, `incompleteReason` | False with a reason when too many trials errored, the first trials all failed with the same error (the run stops early), a budget cap was reached or the run was canceled. |
-| `subject` | `access`, `provider`, `endpoint` (host `***` with `--redact-endpoint`), `model`, `servedModel`, `auth` (`mode` and `source`, never the secret), `tools`, `harness`, `harnessVersion`, `command`, `sampling`, `notes`. |
+| `subject` | `access`, `provider`, `endpoint` (host `***` with `--redact-endpoint`), `model`, `servedModel`, `auth` (`mode` and `source`, never the secret), `tools`, `harness`, `harnessVersion`, `command`, `sampling`, `notes`. Optional, when the endpoint tells them: `quantization`, `parameterSize` and `contextTokens`. |
 | `judge` | `model`, `provider`, `endpoint`, `family`, `kappa`, `warnings`, or null. |
 | `judges` | Every judge the run could use, each with the `name` a run profile gives it (null for the main judge). Since 1.1. |
 | `profile` | The run profile, or null. Since 1.1. |
@@ -81,7 +81,7 @@ A case has `caseId`, `template`, `dimension`, `subDimension`, `kind` (`trap`, `c
 `paraphraseIndex`, `parameters`, `status` (`graded`, `notApplicable` or `notRun`), `reason`, `score`, `passAll`,
 `passAny` and `trials`.
 
-A trial has `trial` (one-based), `status`, `score`, `durationMs`, `usage`, `requests`, `retries`, `error`, `checks`,
+A trial has `trial` (one-based), `status`, `score`, `durationMs`, `usage`, `requests`, `retries`, `error`, `truncated` (whether a reply was cut off at a token limit), `checks`,
 `transcriptRef` and `timedOut` (the trial reached its time limit, since 1.1). A check has `id`, `status`, `evidence`, `gradedBy`, `judged`, `required`, `group`, and for
 calibration checks `confidence` and `answered`. A check judged more than once has `votes` (`passed`, `evidence`,
 `error`) and `voteAgreement` (0 to 1, null when no vote gave a verdict), since 1.1.

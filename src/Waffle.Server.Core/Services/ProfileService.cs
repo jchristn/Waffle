@@ -275,7 +275,7 @@ namespace Waffle.Server.Core.Services
         {
             Dictionary<string, string> about = new Dictionary<string, string>
             {
-                { "quick", "A fast first look: one trial and at least 40 cases for each dimension." },
+                { "quick", "A smoke test: one trial and at least 40 cases for each dimension. It shows that a model and its setup work, and never gives a rank." },
                 { "standard", "The usual depth: three trials and at least 60 cases for each dimension." },
                 { "thorough", "Narrow intervals: five trials and at least 120 cases for each dimension." }
             };

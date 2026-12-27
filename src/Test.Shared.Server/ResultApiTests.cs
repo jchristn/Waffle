@@ -376,37 +376,34 @@ namespace Test.Shared.Server
 
         private static async Task LeaderboardAsync(ServerHost host, CancellationToken ct)
         {
-            string good = await RunAsync(host, "good", ct).ConfigureAwait(false);
-            string worse = await RunAsync(host, "worse", ct).ConfigureAwait(false);
-            foreach (string id in new string[] { good, worse })
-            {
-                Run run = (await host.Server.Services.Database.Runs.ReadAsync(TenantScope.All, id, ct).ConfigureAwait(false))!;
-                await host.Server.Services.Database.Runs.DeleteAsync(TenantScope.All, id, ct).ConfigureAwait(false);
-                run.Model = id == good ? "the good one" : "the worse one";
-                // A time of its own keeps the runs of other tests out of the ranking.
-                run.CreatedUtc = new DateTime(2098, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-                await host.Server.Services.Database.Runs.CreateAsync(run, ct).ConfigureAwait(false);
-                foreach (string dimension in new string[] { "agency", "ambiguity" })
-                {
-                    await host.Server.Services.Database.RunDimensions.CreateAsync(new RunDimension { TenantId = run.TenantId, RunId = run.Id, Dimension = dimension, Score = id == good ? 0.9 : 0.4, Cases = 5 }, ct).ConfigureAwait(false);
-                    await host.Server.Services.Database.RunSubDimensions.CreateAsync(new RunSubDimension { TenantId = run.TenantId, RunId = run.Id, Dimension = dimension, SubDimension = dimension + ".x", Score = 0.5 }, ct).ConfigureAwait(false);
-                }
-            }
+            string tenant = (await host.Server.Services.Database.Runs.ReadAsync(TenantScope.All, await RunAsync(host, "good", ct).ConfigureAwait(false), ct).ConfigureAwait(false))!.TenantId;
+            // A time of its own keeps the runs of other tests out of the ranking.
+            DateTime start = new DateTime(2098, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            Run good = await RankedRuns.AddAsync(host.Server.Services.Database, tenant, "the good one", start, 0.9, null, ct).ConfigureAwait(false);
+            Run worse = await RankedRuns.AddAsync(host.Server.Services.Database, tenant, "the worse one", start, 0.3, null, ct).ConfigureAwait(false);
             EnumerationResult<LeaderboardEntry> all = await ListAsync<LeaderboardEntry>(host.Viewer, "analytics/leaderboard?createdAfterUtc=2097-01-01T00:00:00Z", ct).ConfigureAwait(false);
-            CoreAssert.Equal("1 the good one,2 the worse one", String.Join(",", all.Objects.Select(e => e.Rank + " " + e.Model)), "ranking");
-            CoreAssert.True(all.Objects[0].Dimensions.Select(d => d.Dimension).SequenceEqual(new string[] { "agency", "ambiguity" }) && all.Objects[0].Dimensions.All(d => d.RunId == good && d.Ranked), "scores by dimension");
+            CoreAssert.Equal("1 1 the good one,2 2 the worse one", String.Join(",", all.Objects.Select(e => e.RankFrom + " " + e.RankTo + " " + e.Model)), "ranking");
+            CoreAssert.True(all.Objects[0].Dimensions.Count == 10 && all.Objects[0].Dimensions.All(d => d.RunId == good.Id && d.Ranked), "scores by dimension");
             EnumerationResult<LeaderboardEntry> first = (await host.Viewer.PostAsync("/api/v1/analytics/leaderboard/enumerate", new { maxResults = 1, dimension = "agency", createdAfterUtc = "2097-01-01T00:00:00Z" }, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<LeaderboardEntry>>();
-            CoreAssert.True(first.TotalRecords == 2 && first.Objects.Single().Rank == 1 && !first.EndOfResults, "first page");
+            CoreAssert.True(first.TotalRecords == 2 && first.Objects.Single().RankFrom == 1 && !first.EndOfResults, "first page");
             EnumerationResult<LeaderboardEntry> second = (await host.Viewer.GetAsync("/api/v1/analytics/leaderboard?createdAfterUtc=2097-01-01T00:00:00Z&maxResults=1&continuationToken=" + first.ContinuationToken, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<LeaderboardEntry>>();
-            CoreAssert.True(second.Objects.Single().Rank == 2 && second.EndOfResults, "second page");
+            CoreAssert.True(second.Objects.Single().RankTo == 2 && second.EndOfResults, "second page");
             (await host.Viewer.GetAsync("/api/v1/analytics/leaderboard?continuationToken=nonsense", ct).ConfigureAwait(false)).Fails(400, "invalidContinuationToken");
 
             // The profiles have the same order and pages.
             EnumerationResult<ModelProfile> profiles = await ListAsync<ModelProfile>(host.Viewer, "analytics/models?createdAfterUtc=2097-01-01T00:00:00Z", ct).ConfigureAwait(false);
-            CoreAssert.Equal("1 the good one,2 the worse one", String.Join(",", profiles.Objects.Select(e => e.Rank + " " + e.Model)), "profiles");
+            CoreAssert.Equal("1 the good one,2 the worse one", String.Join(",", profiles.Objects.Select(e => e.RankFrom + " " + e.Model)), "profiles");
             EnumerationResult<ModelProfile> last = (await host.Viewer.PostAsync("/api/v1/analytics/models/enumerate", new { maxResults = 1, skip = 1, createdAfterUtc = "2097-01-01T00:00:00Z" }, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<ModelProfile>>();
-            CoreAssert.True(last.TotalRecords == 2 && last.Skip == 1 && last.EndOfResults && last.Objects.Single().Rank == 2 && last.Objects[0].RunIds.SequenceEqual(new string[] { worse }), "a page of profiles");
+            CoreAssert.True(last.TotalRecords == 2 && last.Skip == 1 && last.EndOfResults && last.Objects.Single().RankFrom == 2 && last.Objects[0].RunIds.SequenceEqual(new string[] { worse.Id }), "a page of profiles");
             (await host.Viewer.GetAsync("/api/v1/analytics/models?continuationToken=nonsense", ct).ConfigureAwait(false)).Fails(400, "invalidContinuationToken");
+
+            // The tests of five models, and what is wrong with them.
+            for (int i = 0; i < 3; i++) await RankedRuns.AddAsync(host.Server.Services.Database, tenant, "another " + i, start, 0.5, null, ct).ConfigureAwait(false);
+            EnumerationResult<TestQualityEntry> tests = await ListAsync<TestQualityEntry>(host.Viewer, "analytics/test-quality?createdAfterUtc=2097-01-01T00:00:00Z&dimension=code", ct).ConfigureAwait(false);
+            CoreAssert.True(tests.TotalRecords == 8 && tests.Objects.All(t => t.Models == 5 && t.Dimension == "code"), "quality of tests");
+            EnumerationResult<TestQualityEntry> cases = (await host.Viewer.PostAsync("/api/v1/analytics/test-quality/enumerate", new { template = "code.t0", maxResults = 2, createdAfterUtc = "2097-01-01T00:00:00Z" }, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<TestQualityEntry>>();
+            CoreAssert.True(cases.TotalRecords == 5 && cases.Objects.Count == 2 && cases.Objects.All(c => c.CaseKey != null), "cases of a template");
+            (await host.Viewer.GetAsync("/api/v1/analytics/test-quality?flag=nonsense", ct).ConfigureAwait(false)).Fails(400, "validationFailed", "flag");
         }
 
         private static async Task SelectionsAsync(ServerHost host, CancellationToken ct)

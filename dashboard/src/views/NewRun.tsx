@@ -26,7 +26,7 @@ import { EARLIER_PROFILE, RUN_STEPS, startFrom, type Missing, type RunStart } fr
 import { costHint, countHint } from './run/exact.ts';
 import { errorText, reasonText } from '../utils/errorText.ts';
 
-export const PRESETS: readonly string[] = ['full', 'quick', 'agent', 'integrity'];
+export const PRESETS: readonly string[] = ['full', 'quick', 'ranking', 'agent', 'integrity'];
 const COMMON = ['trials', 'minCases', 'concurrency', 'seed', 'maxErrorRate', 'attemptTimeoutSeconds', 'limits.maxCostUsd', 'limits.maxRequests', 'limits.includeJudge'];
 const MEASURING = ['repetitions', 'warmupIterations', 'inputTokens', 'outputTokens', 'concurrencyLevels'];
 const NOTHING: readonly Missing[] = [];
