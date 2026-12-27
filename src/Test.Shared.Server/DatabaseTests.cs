@@ -69,6 +69,7 @@ namespace Test.Shared.Server
             Add("Rates", "Tokens per second come from the time of the steps, and are left out when they are not known", RatesAsync);
             Add("Analytics", "Scores, latency, usage and errors are computed as documented", AnalyticsAsync);
             Add("Leaderboard", "Models are ranked by scores that cover the same, and a model without one of them has no rank", LeaderboardAsync);
+            Add("ModelProfiles", "Profiles of models sum up the trials behind their places, and nothing else", ModelProfilesAsync);
 
             return new TestSuiteDescriptor(suite, "Server storage on " + kind, cases, async ct =>
             {
@@ -772,6 +773,85 @@ namespace Test.Shared.Server
             LeaderboardEntry delta = (await db.Analytics.LeaderboardAsync(scope, new AnalyticsFilter { Model = "delta" }, ct).ConfigureAwait(false)).Single();
             CoreAssert.True(delta.Score == 0.5 && delta.Low == null && delta.High == null, "an interval that is not known");
             CoreAssert.True(unnamed.Model == null, "a run without a model goes by its subject");
+        }
+
+        private static async Task ModelProfilesAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
+        {
+            Tenant tenant = await TenantAsync(db, ct).ConfigureAwait(false);
+            TenantScope scope = TenantScope.For(tenant.Id);
+            DateTime start = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+            async Task<Run> AddAsync(string model, int day, string dimensions, string sub = "x", string? hostName = "one")
+            {
+                Run run = new Run { TenantId = tenant.Id, Name = model + day, Model = model, State = RunStateEnum.Completed, Complete = true, OverallScore = 0.5, EndpointHost = hostName, CreatedUtc = start.AddDays(day), StartedUtc = start.AddDays(day) };
+                await db.Runs.CreateAsync(run, ct).ConfigureAwait(false);
+                foreach (string dimension in dimensions.Split(','))
+                {
+                    await db.RunDimensions.CreateAsync(new RunDimension { TenantId = tenant.Id, RunId = run.Id, Dimension = dimension, Score = 0.5, Cases = 3 }, ct).ConfigureAwait(false);
+                    await db.RunSubDimensions.CreateAsync(new RunSubDimension { TenantId = tenant.Id, RunId = run.Id, Dimension = dimension, SubDimension = dimension + "." + sub, Score = 0.25 }, ct).ConfigureAwait(false);
+                }
+                return run;
+            }
+            Trial Make(Run run, string dimension, string caseId, double score, double? ms, long tokens, string status = "graded", string template = "t1")
+            {
+                return new Trial { TenantId = tenant.Id, RunId = run.Id, CaseId = caseId, Dimension = dimension, SubDimension = dimension + ".x", Template = template, Status = status, Score = score, ModelMs = ms, InputTokens = 10, OutputTokens = tokens, Requests = 1, Retries = status == "error" ? 2 : 0, ChecksTotal = 4, ChecksPassed = score >= 1 ? 4 : 1 };
+            }
+            async Task<List<ModelProfile>> ReadAsync(AnalyticsFilter filter)
+            {
+                return await db.Analytics.ModelProfilesAsync(scope, await db.Analytics.LeaderboardAsync(scope, filter, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+            }
+
+            CoreAssert.Equal(0, (await ReadAsync(new AnalyticsFilter()).ConfigureAwait(false)).Count, "no runs");
+            Run old = await AddAsync("a", 0, "agency,safety").ConfigureAwait(false);
+            Run a = await AddAsync("a", 1, "agency,safety").ConfigureAwait(false);
+            Run b = await AddAsync("b", 2, "agency,safety,writing", hostName: null).ConfigureAwait(false);
+            Run c = await AddAsync("c", 3, "agency").ConfigureAwait(false);
+            Trial solved = Make(a, "agency", "c1", 1, 1000, 100);
+            Trial again = Make(a, "agency", "c1", 1, 3000, 100);
+            Trial part = Make(a, "agency", "c2", 0.5, 2000, 300, template: "t2");
+            Trial unsteady = Make(a, "agency", "c2", 0, null, 0, template: "t2");
+            Trial error = Make(a, "safety", "c3", 0, 9000, 50, "error");
+            solved.FirstOutputWaitMs = 40;
+            solved.ReasoningTokens = 60;
+            await db.Trials.CreateManyAsync(new List<Trial>
+            {
+                solved, again, part, unsteady, error, Make(old, "agency", "c1", 0, 99999, 99999), Make(a, "pack:x", "p", 1, 5, 5), Make(a, "agency", "c9", 0, 5, 5, "notApplicable"),
+                Make(b, "writing", "w", 1, 5, 7777), Make(b, "agency", "c1", 1 - 1e-12, 500, 50), Make(c, "agency", "c1", 1, 100, 20)
+            }, ct).ConfigureAwait(false);
+
+            List<ModelProfile> all = await ReadAsync(new AnalyticsFilter()).ConfigureAwait(false);
+            CoreAssert.Equal("a,b,c", String.Join(",", all.Select(p => p.Model)), "the order of the leaderboard");
+            ModelProfile first = all[0];
+            CoreAssert.True(first.Rank == 1 && first.RunIds.SequenceEqual(new string[] { a.Id }) && first.EndpointHosts.SequenceEqual(new string[] { "one" }), "only the runs behind the scores");
+            CoreAssert.Equal("4 graded, 2 solved, 1 partial, 1 failed, 1 errors", first.Graded + " graded, " + first.Solved + " solved, " + first.Partial + " partial, " + first.Failed + " failed, " + first.Errors + " errors", "outcomes");
+            CoreAssert.True(first.ChecksTotal == 16 && first.ChecksPassed == 10 && first.RepeatedCases == 2 && first.SteadyCases == 1, "checks and repeated cases");
+            CoreAssert.True(first.Requests == 5 && first.Retries == 2 && first.InputTokens == 50 && first.OutputTokens == 550 && first.ReasoningTokens == 60, "use, errors included");
+            CoreAssert.True(first.AnswerMs!.Count == 3 && first.AnswerMs.Minimum == 1000 && first.AnswerMs.P25 == 1500 && first.AnswerMs.Median == 2000 && first.AnswerMs.P75 == 2500 && first.AnswerMs.Maximum == 3000 && first.AnswerMs.Mean == 2000 && first.AnswerMs.P05 == null && first.AnswerMs.P95 == null, "time of graded trials");
+            CoreAssert.True(first.FirstOutputMs!.Count == 1 && first.FirstOutputMs.Median == 40 && first.AnswerTokens!.Count == 3 && first.AnswerTokens.Median == 100 && first.AnswerTokensPerSecond!.Median == 100, "first output, tokens and speed");
+            CoreAssert.Equal("agency 0.5 4 2 2000", String.Join("|", first.Dimensions.Select(d => FormattableString.Invariant($"{d.Id} {d.Score} {d.Trials} {d.Solved} {d.MedianAnswerMs}"))), "a dimension with nothing but errors has no part");
+            CoreAssert.Equal("agency.x 0.25", String.Join("|", first.SubDimensions.Select(d => FormattableString.Invariant($"{d.Id} {d.Score}"))), "the score of the report");
+            CoreAssert.Equal("t1 1 2|t2 0.25 2", String.Join("|", first.Tests.Select(d => FormattableString.Invariant($"{d.Id} {d.Score} {d.Trials}"))), "tests");
+            CoreAssert.True(all[1].OutputTokens == 50 && all[1].Solved == 1 && all[1].Partial == 0 && all[1].EndpointHosts.Count == 0 && all[1].FirstOutputMs == null && all[1].ReasoningTokens == null, "a dimension that does not count is not measured, and a rounding error is no failure");
+            CoreAssert.True(all[2].Rank == null && all[2].Graded == 1, "a model without a rank has the numbers it has");
+            CoreAssert.True((await ReadAsync(new AnalyticsFilter { Dimension = "writing" }).ConfigureAwait(false)).Single(p => p.Rank == 1).OutputTokens == 7777, "one dimension");
+            CoreAssert.True((await db.Analytics.ModelProfilesAsync(TenantScope.For((await TenantAsync(db, ct).ConfigureAwait(false)).Id), await db.Analytics.LeaderboardAsync(scope, new AnalyticsFilter(), ct).ConfigureAwait(false), ct).ConfigureAwait(false)).All(p => p.Graded == 0 && p.SubDimensions.Count == 0 && p.EndpointHosts.Count == 0), "trials of another tenant");
+
+            // The cost is known when every request of every trial has one.
+            CoreAssert.True(first.CostUsd == null, "no prices");
+            List<ModelRequest> requests = new Trial[] { solved, again, part, unsteady, error }.Select(t => new ModelRequest { TenantId = tenant.Id, RunId = a.Id, TrialId = t.Id, Purpose = "subject", CostUsd = 0.25m }).ToList();
+            requests.Add(new ModelRequest { TenantId = tenant.Id, RunId = a.Id, TrialId = solved.Id, Purpose = "judge", CostUsd = 50m });
+            await db.ModelRequests.CreateManyAsync(requests, ct).ConfigureAwait(false);
+            CoreAssert.Equal(1.25m, (await ReadAsync(new AnalyticsFilter()).ConfigureAwait(false))[0].CostUsd, "cost without the judge");
+            await db.ModelRequests.CreateAsync(new ModelRequest { TenantId = tenant.Id, RunId = a.Id, TrialId = solved.Id, Purpose = "subject" }, ct).ConfigureAwait(false);
+            CoreAssert.True((await ReadAsync(new AnalyticsFilter()).ConfigureAwait(false))[0].CostUsd == null, "one request without a price");
+
+            // More runs than one query takes, and enough trials for the tails.
+            Run many = await AddAsync("many", 4, "agency,safety").ConfigureAwait(false);
+            await db.Trials.CreateManyAsync(Enumerable.Range(0, 21).Select(i => Make(many, "agency", "m" + i, 1, i * 100, 10)).ToList(), ct).ConfigureAwait(false);
+            ModelProfile tails = (await ReadAsync(new AnalyticsFilter { Model = "many" }).ConfigureAwait(false)).Single();
+            CoreAssert.True(Math.Abs(tails.AnswerMs!.P05!.Value - 100) < 1e-6 && Math.Abs(tails.AnswerMs.P95!.Value - 1900) < 1e-6 && tails.AnswerTokensPerSecond!.Count == 20, "the tails, and no speed without time");
+            List<LeaderboardEntry> entries = Enumerable.Range(0, 450).Select(i => new LeaderboardEntry { Model = "e" + i, Dimensions = new List<LeaderboardScore> { new LeaderboardScore { Dimension = "agency", RunId = i == 449 ? many.Id : "run_missing" + i } } }).ToList();
+            List<ModelProfile> long450 = await db.Analytics.ModelProfilesAsync(scope, entries, ct).ConfigureAwait(false);
+            CoreAssert.True(long450.Count == 450 && long450[0].Graded == 0 && long450[449].Graded == 21, "runs in several queries");
         }
 
         private static async Task AnalyticsAsync(IDatabase db, DatabaseHost host, CancellationToken ct)

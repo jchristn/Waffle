@@ -249,6 +249,24 @@ namespace Waffle.Server.Core.Services
             return EnumerationResult<LeaderboardEntry>.FromList(await _Database.Analytics.LeaderboardAsync(caller.Scope, filter, token).ConfigureAwait(false), filter);
         }
 
+        /// <summary>Speed, use and behavior of the models on the leaderboard.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="filter">Filter.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Page, in the order of the leaderboard.</returns>
+        public async Task<EnumerationResult<ModelProfile>> ModelProfilesAsync(Caller caller, AnalyticsFilter filter, CancellationToken token = default)
+        {
+            Require.NotNull(filter, nameof(filter));
+            Require.NotNull(caller, nameof(caller));
+            // Only the trials of the models on the page are read.
+            EnumerationResult<LeaderboardEntry> page = await LeaderboardAsync(caller, filter, token).ConfigureAwait(false);
+            return new EnumerationResult<ModelProfile>
+            {
+                MaxResults = page.MaxResults, Skip = page.Skip, ContinuationToken = page.ContinuationToken, EndOfResults = page.EndOfResults, TotalRecords = page.TotalRecords, RecordsRemaining = page.RecordsRemaining,
+                Objects = await _Database.Analytics.ModelProfilesAsync(caller.Scope, page.Objects, token).ConfigureAwait(false)
+            };
+        }
+
         /// <summary>Latency by model.</summary>
         /// <param name="caller">Caller.</param>
         /// <param name="filter">Filter.</param>

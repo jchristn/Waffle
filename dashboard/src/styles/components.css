@@ -273,13 +273,30 @@ a.tile:hover { border-color: var(--accent); color: var(--text); }
 .score-row:hover { background: var(--surface-hover); }
 .score-badge { min-width: 98px; }
 .score-scale { position: relative; height: 16px; font-size: 11px; color: var(--text-muted); }
-.score-scale span { position: absolute; transform: translateX(-50%); }
+.score-scale span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .score-name { overflow-wrap: anywhere; }
 .score-track { position: relative; display: block; }
 .score-track i { position: absolute; inset-block: 0; width: 1px; background: var(--chart-grid); }
 .score-track b { position: absolute; height: 3px; border-radius: 2px; opacity: 0.45; }
 .score-track em { position: absolute; width: 11px; height: 11px; border-radius: 50%; margin-left: -5.5px; box-shadow: 0 0 0 2px var(--surface); }
 .score-value { display: grid; text-align: end; font-weight: 600; }
+/* A row with the spread of a measurement: a thin line, a box for the middle half and a mark for the median. */
+.box-track { height: 22px; }
+.score-track.box-track b { top: 10px; height: 2px; opacity: 1; background: var(--chart-muted); }
+.box-body { position: absolute; top: 5px; height: 12px; min-width: 3px; border-radius: 3px; background: color-mix(in srgb, var(--series-1) 45%, var(--surface)); }
+.box-median { position: absolute; top: 3px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--series-1); box-shadow: 0 0 0 1px var(--surface); }
+.stack-track { display: flex; gap: 2px; }
+.stack-track > span { min-width: 2px; border-radius: 2px; }
+.frontier { stroke: var(--series-1); opacity: 0.45; }
+.spot-name { fill: var(--text); font-size: 11px; }
+.spot:hover .dot, .spot:focus-visible .dot { stroke: var(--accent); }
+.axis-names { columns: 130px; column-gap: 16px; padding-inline-start: 22px; margin: 4px 0 0; }
+.wedge { fill: transparent; }
+.wedge:hover, .wedge:focus-visible { fill: var(--accent); fill-opacity: 0.08; }
+.model-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.model-picks .pick { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 11px; border: 1px solid var(--border-strong); border-radius: 14px; font-size: var(--fs-xs); font-weight: 550; overflow-wrap: anywhere; text-align: start; }
+.model-picks .pick[aria-pressed='true'] { background: var(--surface-alt); border-color: var(--accent); }
+.model-picks .pick:disabled { opacity: 0.55; }
 
 /* Many dimensions scroll past the names, and no value wraps to save width. */
 .data.heat:not(.cards) td { white-space: nowrap; }

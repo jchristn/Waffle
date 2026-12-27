@@ -49,6 +49,15 @@ namespace Waffle.Server.Core.Database
         Task<List<LeaderboardEntry>> LeaderboardAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default);
 
         /// <summary>
+        /// Speed, use and behavior of models in the tests that their places on the leaderboard come from.
+        /// </summary>
+        /// <param name="scope">Tenants to look in.</param>
+        /// <param name="entries">Entries of the leaderboard.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>A profile for each entry, in the same order.</returns>
+        Task<List<ModelProfile>> ModelProfilesAsync(TenantScope scope, IReadOnlyCollection<LeaderboardEntry> entries, CancellationToken token = default);
+
+        /// <summary>
         /// Errors of trials by kind and model.
         /// </summary>
         /// <param name="scope">Tenants to look in.</param>

@@ -91,6 +91,18 @@ namespace Waffle.Server.Mcp.Tools
             {
                 IsList = true, Errors = new List<string> { ErrorCodes.InvalidContinuationToken }
             };
+            yield return new McpTool(_Group, "waffle_get_model_profiles", "Compare speed and use of models", RoleEnum.Viewer,
+                "Returns how fast each model on the leaderboard answers, how many tokens and how much money it uses, and how many trials it solved, in part or not at all. All numbers come from the tests behind its place, so models with a rank were measured in the same ones. answerMs, answerTokensPerSecond and answerTokens show the spread over the trials. Speeds on different endpointHosts say little about the models. Scores by sub-dimension and test are at GET /api/v1/analytics/models.",
+                new List<McpParameter>
+                {
+                    McpParameter.Text("dimension", "Only the tests of this dimension id, such as instructions.", 128),
+                    McpParameter.Text("model", "Only this model name.", 256),
+                    McpParameter.Id("subjectId", "Only runs of this subject.", false)
+                }.Concat(McpLists.Paging()).ToList(), async call =>
+                    McpShape.Page(await call.Services.Analysis.ModelProfilesAsync(call.Caller, call.To<AnalyticsFilter>(), call.Token).ConfigureAwait(false), McpShape.FieldsOf(typeof(ModelProfile)).Except(new string[] { "subDimensions", "tests" }, StringComparer.Ordinal).ToList(), "waffle_get_leaderboard has the scores with their intervals."))
+            {
+                IsList = true, Errors = new List<string> { ErrorCodes.InvalidContinuationToken }
+            };
             yield return new McpTool(_Group, "waffle_explain_score", "Explain a score", RoleEnum.Viewer,
                 "Explains how a run got its score. Without a dimension it shows how the overall score is made up, lowest dimension first. With a dimension it shows the sub-dimensions, why the confidence label is not higher, the cases that lost most and the failed checks with their evidence.",
                 new List<McpParameter>

@@ -400,6 +400,13 @@ namespace Test.Shared.Server
             EnumerationResult<LeaderboardEntry> second = (await host.Viewer.GetAsync("/api/v1/analytics/leaderboard?createdAfterUtc=2097-01-01T00:00:00Z&maxResults=1&continuationToken=" + first.ContinuationToken, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<LeaderboardEntry>>();
             CoreAssert.True(second.Objects.Single().Rank == 2 && second.EndOfResults, "second page");
             (await host.Viewer.GetAsync("/api/v1/analytics/leaderboard?continuationToken=nonsense", ct).ConfigureAwait(false)).Fails(400, "invalidContinuationToken");
+
+            // The profiles have the same order and pages.
+            EnumerationResult<ModelProfile> profiles = await ListAsync<ModelProfile>(host.Viewer, "analytics/models?createdAfterUtc=2097-01-01T00:00:00Z", ct).ConfigureAwait(false);
+            CoreAssert.Equal("1 the good one,2 the worse one", String.Join(",", profiles.Objects.Select(e => e.Rank + " " + e.Model)), "profiles");
+            EnumerationResult<ModelProfile> last = (await host.Viewer.PostAsync("/api/v1/analytics/models/enumerate", new { maxResults = 1, skip = 1, createdAfterUtc = "2097-01-01T00:00:00Z" }, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<ModelProfile>>();
+            CoreAssert.True(last.TotalRecords == 2 && last.Skip == 1 && last.EndOfResults && last.Objects.Single().Rank == 2 && last.Objects[0].RunIds.SequenceEqual(new string[] { worse }), "a page of profiles");
+            (await host.Viewer.GetAsync("/api/v1/analytics/models?continuationToken=nonsense", ct).ConfigureAwait(false)).Fails(400, "invalidContinuationToken");
         }
 
         private static async Task SelectionsAsync(ServerHost host, CancellationToken ct)

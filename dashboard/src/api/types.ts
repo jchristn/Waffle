@@ -2821,6 +2821,108 @@ export interface LeaderboardScore {
   atUtc: string;
 }
 
+/** Speed, use and behavior of a model, measured in the tests that its place on the leaderboard comes from. */
+export interface ModelProfile {
+  /** Place on the leaderboard, or null for a model that lacks a dimension that counts. Its numbers then cover fewer tests. */
+  rank: number | null;
+  /** Model, or the name of the subject when its model is not known. */
+  model: string;
+  /** Agent program that used the model, or null when it was called directly. */
+  harness: string | null;
+  /** Score on the leaderboard, or null without a rank. */
+  score: number | null;
+  /** Runs the numbers come from, the newest first. */
+  runIds: string[];
+  /** Hosts that answered. Speeds on different computers say little about the models. */
+  endpointHosts: string[];
+  /** Graded trials. */
+  graded: number;
+  /** Graded trials with the full score. */
+  solved: number;
+  /** Graded trials with a part of the score. */
+  partial: number;
+  /** Graded trials with a score of 0. */
+  failed: number;
+  /** Trials that ended with an error. They are not graded. */
+  errors: number;
+  /** Checks of the graded trials. */
+  checksTotal: number;
+  /** Checks that passed. */
+  checksPassed: number;
+  /** Cases with two or more graded trials. */
+  repeatedCases: number;
+  /** Repeated cases with the same score in every trial. */
+  steadyCases: number;
+  /** Requests of the trials. */
+  requests: number;
+  /** Retries of the trials. */
+  retries: number;
+  /** Input tokens of the trials. */
+  inputTokens: number;
+  /** Output tokens of the trials, those of reasoning included. */
+  outputTokens: number;
+  /** Output tokens spent on reasoning, or null when the endpoint reported none. */
+  reasoningTokens: number | null;
+  /** Cost of the trials in USD, or null when a request has no price. */
+  costUsd: number | null;
+  /** Output tokens per second of the whole run, all parallel requests together, as on the leaderboard. Null when it is not known. */
+  tokensPerSecond: number | null;
+  /** Time the model took for a trial, waits inside Waffle left out. Null when it was not recorded, as in an imported report. */
+  answerMs: ValueSpread | null;
+  /** Time until the first output of a trial. Null when the endpoint did not stream. */
+  firstOutputMs: ValueSpread | null;
+  /** Output tokens per second within one trial. Null when its time or tokens are not known. */
+  answerTokensPerSecond: ValueSpread | null;
+  /** Output tokens of a trial. Null when none were reported. */
+  answerTokens: ValueSpread | null;
+  /** Results by dimension, in the order of their ids. */
+  dimensions: ModelProfilePart[];
+  /** Results by sub-dimension, in the order of their ids. */
+  subDimensions: ModelProfilePart[];
+  /** Results by test, in the order of their ids. */
+  tests: ModelProfilePart[];
+}
+
+/** Results of a model in a part of its tests: a dimension, a sub-dimension or one test. */
+export interface ModelProfilePart {
+  /** Id of the dimension, sub-dimension or test. */
+  id: string;
+  /** Dimension it belongs to. */
+  dimension: string;
+  /** Score, or null when nothing was graded. */
+  score: number | null;
+  /** Graded trials. */
+  trials: number;
+  /** Graded trials with the full score. */
+  solved: number;
+  /** Median time the model took for a trial, or null when it is not known. */
+  medianAnswerMs: number | null;
+  /** Mean output tokens of a trial, or null when none were reported. */
+  meanOutputTokens: number | null;
+}
+
+/** How a measurement is spread over the trials of a model. */
+export interface ValueSpread {
+  /** Trials with the measurement. */
+  count: number;
+  /** Mean. */
+  mean: number;
+  /** Smallest value. */
+  minimum: number;
+  /** 5th percentile, or null below 20 trials. */
+  p05: number | null;
+  /** 25th percentile. */
+  p25: number;
+  /** Median. */
+  median: number;
+  /** 75th percentile. */
+  p75: number;
+  /** 95th percentile, or null below 20 trials. */
+  p95: number | null;
+  /** Largest value. */
+  maximum: number;
+}
+
 /** Score of a dimension in one run. */
 export interface ScorePoint {
   /** Run. */

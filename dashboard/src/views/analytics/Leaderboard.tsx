@@ -6,6 +6,7 @@ import PageHeader from '../../components/PageHeader.tsx';
 import { Empty, ErrorState, Loading, Notice } from '../../components/States.tsx';
 import ScorePlot from '../../charts/ScorePlot.tsx';
 import { tipText, useTip, type TipContent, type TipRow } from '../../charts/Tip.tsx';
+import { heat } from '../../charts/heat.ts';
 import type { LeaderboardEntry, LeaderboardScore } from '../../api/types.ts';
 import { readAll } from '../../api/waffle.ts';
 import { useSession } from '../../context/SessionContext.tsx';
@@ -14,10 +15,15 @@ import { useRemote } from '../../hooks/useRemote.ts';
 import { formatDateTime, formatList, formatNumber, formatPercent, formatRate } from '../../i18n/formatters.ts';
 import { useText } from '../../i18n/useText.ts';
 import { AnalyticsFilters, useAnalyticsFilter } from './common.tsx';
+import { measure } from './measures.ts';
+import { BestTiles, MeasureBars, QualityCharts, SideBySide, SpeedCharts, UseCharts, Weigh, WeighCharts } from './ModelCharts.tsx';
 import { closeRace, countedDimensions, entryKey, entryName, notCounted, scoreOf, shownDimensions } from './leaderboard.ts';
 
 /** Rows of the plot. The table has every model. */
 const PLOTTED = 25;
+
+/** Groups of charts. The first one also has the table. */
+const VIEWS = ['overview', 'quality', 'speed', 'use', 'weigh', 'side'] as const;
 
 /** Name with the place in front. */
 const placed = (e: LeaderboardEntry): string => (e.rank === null ? entryName(e) : `${formatNumber(e.rank)}. ${entryName(e)}`);
@@ -34,10 +40,14 @@ export default function Leaderboard() {
   const dimensions = useChoices('dimensions');
   const { createdAfterUtc, subjectId, model, dimension } = filter.query;
   const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.list('analytics/leaderboard', { ...q, createdAfterUtc, subjectId, dimension }, s), 1000), [api, createdAfterUtc, subjectId, dimension]));
+  const profiled = useRemote(useCallback((s: AbortSignal) => api.list('analytics/models', { createdAfterUtc, subjectId, dimension, maxResults: 100 }, s), [api, createdAfterUtc, subjectId, dimension]));
+  const view = VIEWS.find((v) => v === filter.value('view')) ?? 'overview';
   const all = data?.objects ?? [];
   // The ranks are those among all models, so the choice of one only hides the others.
   const entries = all.filter((e) => !model || e.model === model);
   const ranked = entries.filter((e) => e.rank !== null);
+  // Numbers of a model without a rank come from fewer tests, so they are not drawn next to the others.
+  const profiles = (profiled.data?.objects ?? []).filter((p) => p.rank !== null && (!model || p.model === model));
   const others = entries.filter((e) => e.rank === null);
   const counted = countedDimensions(all);
   const names = (list: readonly string[]) => formatList(list.map((d) => label('dimension', d)));
@@ -94,16 +104,30 @@ export default function Leaderboard() {
           {data.total > all.length && <Notice tone="warning">{t('common.moreNotShown', { count: data.total - all.length })}</Notice>}
           {all.length === 1 && <Notice>{t('leaderboard.one')}</Notice>}
           {closeRace(ranked) && <Notice>{t('leaderboard.close')}</Notice>}
-          {ranked.length > 0 && <ScorePlot
+          <div className="segmented view-switch" role="group" aria-label={t('charts.views')}>{VIEWS.map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => filter.set('view', v === 'overview' ? '' : v)}>{t(`charts.view.${v}`)}</button>)}</div>
+          {view === 'overview' && <BestTiles profiles={profiles} />}
+          {view === 'overview' && ranked.length > 0 && <ScorePlot
             title={chosen ? t('leaderboard.rankingBy', { name: chosen }) : t('leaderboard.ranking')}
             note={chosen ? undefined : t('leaderboard.mean', { names: names(counted) })}
             rows={ranked.slice(0, PLOTTED).map((e) => ({ key: entryKey(e), name: placed(e), entries: [{ score: e.score, low: e.low, high: e.high }], details: details(e), onPick: () => void navigate(`/runs/${(e.dimensions.find((d) => d.ranked) ?? e.dimensions[0]!).runId}`) }))}
           />}
-          <section className="table-card" aria-label={t('leaderboard.table')}>
+          {profiled.error && !profiled.data ? <ErrorState error={profiled.error} onRetry={profiled.reload} /> : !profiled.data ? <Loading /> : profiles.length === 0 ? view !== 'overview' && <Notice>{t('charts.noRank')}</Notice>
+            : view === 'quality' ? <QualityCharts profiles={profiles} entries={ranked} />
+            : view === 'speed' ? <SpeedCharts profiles={profiles} />
+            : view === 'use' ? <UseCharts profiles={profiles} />
+            : view === 'weigh' ? <WeighCharts profiles={profiles} value={filter.value} set={filter.set} />
+            : view === 'side' ? <SideBySide key={profiles.map(entryKey).join()} profiles={profiles} entries={ranked} />
+            : (
+              <>
+                <div className="grid-2"><MeasureBars profiles={profiles} of="speed" /><MeasureBars profiles={profiles} of="answer" /><MeasureBars profiles={profiles} of="tokensPerSolved" /><MeasureBars profiles={profiles} of="solved" /></div>
+                {profiles.some((p) => p.tokensPerSecond !== null) && <Weigh profiles={profiles} x={measure('speed')} y={measure('score')} />}
+              </>
+            )}
+          {view === 'overview' && <section className="table-card" aria-label={t('leaderboard.table')}>
             <div className="table-title"><h2>{t('leaderboard.table')}</h2></div>
             <p className="muted small">{t('leaderboard.tableNote')}{all.some((e) => e.dimensions.some((d) => !d.ranked)) && ` ${t('leaderboard.starred')}`}</p>
             <LocalTable label={t('leaderboard.table')} rows={entries} rowId={entryKey} columns={columns} tableClass="heat" defaultSort="-score" />
-          </section>
+          </section>}
           {others.length > 0 && <section className="panel stack-sm"><h2>{t('leaderboard.unranked')}</h2><ul className="plain small">{others.map((e) => <li key={entryKey(e)}><strong>{entryName(e)}</strong>: {t('leaderboard.missing', { names: names(e.missingDimensions) })}</li>)}</ul></section>}
           {tip}
         </>
@@ -111,6 +135,3 @@ export default function Leaderboard() {
     </>
   );
 }
-
-/** One hue from the surface up. It stops where the printed number would lose its contrast. */
-const heat = (score: number): string => `color-mix(in srgb, var(--series-1) ${Math.round(Math.max(0, Math.min(1, score)) * 45)}%, var(--surface))`;

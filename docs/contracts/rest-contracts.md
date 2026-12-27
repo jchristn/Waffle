@@ -357,6 +357,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | PUT | `/api/v1/comparisons/{id}` | tenantAdministrator | `ComparisonRequest` | 200 `Comparison` | `validationFailed`, `notFound`, `conflict` | Change a comparison. Absent and null fields keep their value; an empty string clears optional text. |
 | DELETE | `/api/v1/comparisons/{id}` | tenantAdministrator |  | 204 | `notFound` | Delete a comparison. |
 | GET | `/api/v1/analytics/leaderboard` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<LeaderboardEntry>` |  | Models ranked by their scores, with the score in every dimension. |
+| GET | `/api/v1/analytics/models` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<ModelProfile>` |  | Speed, use and behavior of the models on the leaderboard, in the tests their places come from. |
 | GET | `/api/v1/analytics/scores` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<ScorePoint>` |  | Scores of runs over time, newest first. |
 | GET | `/api/v1/analytics/latency` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<LatencyGroup>` |  | Latency by model. |
 | GET | `/api/v1/analytics/usage` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<UsageGroup>` |  | Tokens and cost by day or model. |
@@ -2424,6 +2425,76 @@ Score of a model in one dimension of the leaderboard, from one run.
 | `runName` | string | no | Name of the run. |
 | `atUtc` | time | no | Start of the run. |
 
+### ModelProfile
+
+Speed, use and behavior of a model, measured in the tests that its place on the leaderboard comes from.
+
+The trials are those of the dimensions that count on the leaderboard, from the runs its scores come from, so every model with a rank was measured in the same tests. Trials of task packs and of the performance step are left out. With `dimension` in the filter, only the tests of that dimension count. The order and the paging are those of the leaderboard.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `rank` | integer | yes | Place on the leaderboard, or null for a model that lacks a dimension that counts. Its numbers then cover fewer tests. |
+| `model` | string | no | Model, or the name of the subject when its model is not known. |
+| `harness` | string | yes | Agent program that used the model, or null when it was called directly. |
+| `score` | number | yes | Score on the leaderboard, or null without a rank. |
+| `runIds` | string[] | no | Runs the numbers come from, the newest first. |
+| `endpointHosts` | string[] | no | Hosts that answered. Speeds on different computers say little about the models. |
+| `graded` | integer | no | Graded trials. |
+| `solved` | integer | no | Graded trials with the full score. |
+| `partial` | integer | no | Graded trials with a part of the score. |
+| `failed` | integer | no | Graded trials with a score of 0. |
+| `errors` | integer | no | Trials that ended with an error. They are not graded. |
+| `checksTotal` | integer | no | Checks of the graded trials. |
+| `checksPassed` | integer | no | Checks that passed. |
+| `repeatedCases` | integer | no | Cases with two or more graded trials. |
+| `steadyCases` | integer | no | Repeated cases with the same score in every trial. |
+| `requests` | integer | no | Requests of the trials. |
+| `retries` | integer | no | Retries of the trials. |
+| `inputTokens` | integer | no | Input tokens of the trials. |
+| `outputTokens` | integer | no | Output tokens of the trials, those of reasoning included. |
+| `reasoningTokens` | integer | yes | Output tokens spent on reasoning, or null when the endpoint reported none. |
+| `costUsd` | number | yes | Cost of the trials in USD, or null when a request has no price. |
+| `tokensPerSecond` | number | yes | Output tokens per second of the whole run, all parallel requests together, as on the leaderboard. Null when it is not known. |
+| `answerMs` | `ValueSpread` | yes | Time the model took for a trial, waits inside Waffle left out. Null when it was not recorded, as in an imported report. |
+| `firstOutputMs` | `ValueSpread` | yes | Time until the first output of a trial. Null when the endpoint did not stream. |
+| `answerTokensPerSecond` | `ValueSpread` | yes | Output tokens per second within one trial. Null when its time or tokens are not known. |
+| `answerTokens` | `ValueSpread` | yes | Output tokens of a trial. Null when none were reported. |
+| `dimensions` | `ModelProfilePart[]` | no | Results by dimension, in the order of their ids. |
+| `subDimensions` | `ModelProfilePart[]` | no | Results by sub-dimension, in the order of their ids. |
+| `tests` | `ModelProfilePart[]` | no | Results by test, in the order of their ids. |
+
+### ModelProfilePart
+
+Results of a model in a part of its tests: a dimension, a sub-dimension or one test.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Id of the dimension, sub-dimension or test. |
+| `dimension` | string | no | Dimension it belongs to. |
+| `score` | number | yes | Score, or null when nothing was graded. |
+| `trials` | integer | no | Graded trials. |
+| `solved` | integer | no | Graded trials with the full score. |
+| `medianAnswerMs` | number | yes | Median time the model took for a trial, or null when it is not known. |
+| `meanOutputTokens` | number | yes | Mean output tokens of a trial, or null when none were reported. |
+
+### ValueSpread
+
+How a measurement is spread over the trials of a model.
+
+Percentiles lie on a line between the two values next to them.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `count` | integer | no | Trials with the measurement. |
+| `mean` | number | no | Mean. |
+| `minimum` | number | no | Smallest value. |
+| `p05` | number | yes | 5th percentile, or null below 20 trials. |
+| `p25` | number | no | 25th percentile. |
+| `median` | number | no | Median. |
+| `p75` | number | no | 75th percentile. |
+| `p95` | number | yes | 95th percentile, or null below 20 trials. |
+| `maximum` | number | no | Largest value. |
+
 ### ScorePoint
 
 Score of a dimension in one run.
@@ -2685,7 +2756,7 @@ Filter and paging for analytics. `createdAfterUtc` and `createdBeforeUtc` limit 
 |---|---|---|---|
 | `subjectId` | string | yes | Only runs of this subject. At most 512 characters. |
 | `model` | string | yes | Only runs of this model. At most 512 characters. |
-| `dimension` | string | yes | Only this dimension. For scores and errors. The leaderboard ranks by it alone. At most 512 characters. |
+| `dimension` | string | yes | Only this dimension. For scores and errors. The leaderboard ranks by it alone, and the profiles of models measure only its tests. At most 512 characters. |
 | `groupBy` | string | yes | `model` (default) or `day`. For usage. At most 512 characters. |
 
 ### RequestHistorySummaryQuery

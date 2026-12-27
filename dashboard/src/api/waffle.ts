@@ -10,7 +10,7 @@ export interface Lists {
   dimensions: T.DimensionInfo; templates: T.TemplateInfo; graders: T.GraderInfo; 'telemetry/catalog': T.TelemetryField; suites: T.Suite; packs: T.Pack; profiles: T.Profile;
   runs: T.Run; baselines: T.Baseline; comparisons: T.Comparison; jobs: T.Job; runners: T.Runner; 'request-history': T.RequestHistoryEntry;
   'telemetry/requests': T.ModelRequest; 'telemetry/tool-calls': T.ToolCallRecord; 'telemetry/commands': T.WorkspaceCommand; 'telemetry/checks': T.Check;
-  'analytics/leaderboard': T.LeaderboardEntry; 'analytics/scores': T.ScorePoint; 'analytics/latency': T.LatencyGroup; 'analytics/usage': T.UsageGroup; 'analytics/errors': T.ErrorGroup;
+  'analytics/leaderboard': T.LeaderboardEntry; 'analytics/models': T.ModelProfile; 'analytics/scores': T.ScorePoint; 'analytics/latency': T.LatencyGroup; 'analytics/usage': T.UsageGroup; 'analytics/errors': T.ErrorGroup;
 }
 
 /** Lists that belong to a run. */

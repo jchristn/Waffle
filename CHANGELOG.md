@@ -118,6 +118,7 @@ alpha and may contain breaking changes.
 - A run says how many tokens per second the model gave while cases and task packs ran (`tokensPerSecond`), on its pages, in the list of runs, in the REST API and in MCP. Pauses and performance measurements are left out. Runs from before have it too.
 - The pages of a run show at most four numbers in a row. The table of sub-dimensions says "Few cases" where it said "Low confidence" only because the cases of a dimension are divided, explains that, and offers a run with 30 cases for each sub-dimension.
 - Added a leaderboard of the evaluated models, with their rank, score and 95% interval and each score by dimension: a page under Analytics, `GET /api/v1/analytics/leaderboard`, and `waffle_get_leaderboard` in MCP. Only scores that cover the same behaviors are ranked, and a model that lacks a dimension is shown without a rank.
+- Added charts of speed, response times, tokens, cost, outcomes, behaviors and trade-offs to the leaderboard, and a comparison of up to four models side by side. `GET /api/v1/analytics/models` and `waffle_get_model_profiles` in MCP have the numbers.
 - Every point, line, bar and shaded cell of the charts shows its details on hover, keyboard focus and touch.
 - "Tokens by day" and "Needs attention" on the home page have the same height. Errors by kind follow below them.
 - The list of runs shows name, state, score, model, duration and start, and fits the window. The other columns are in the "Columns" menu.

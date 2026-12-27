@@ -29,7 +29,7 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// Only this dimension. For scores and errors.
+        /// Only this dimension. For scores, errors, the leaderboard and the profiles of models.
         /// </summary>
         public string? Dimension
         {

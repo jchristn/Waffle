@@ -105,6 +105,23 @@ dimension in a table. A score opens the cases behind it. The rules:
 
 The same list is at `GET /api/v1/analytics/leaderboard`, and in MCP as `waffle_get_leaderboard`.
 
+The buttons above the charts switch between six views:
+
+| View | Shows |
+|---|---|
+| Overview | The best model in each discipline, the ranking, tokens per second, response time, tokens per solved trial, score against speed, and the table |
+| Scores | How the trials ended, each dimension with its intervals, sub-dimensions, the tests that tell the models apart and the hardest ones |
+| Speed | Tokens per second, the spread of response times and first outputs, time per solved trial, errors, retries, and time by dimension |
+| Tokens and cost | Output tokens per trial, tokens and cost per solved trial, input against reasoning and other output, and tokens by dimension |
+| Trade-offs | Any two measurements against each other. The line connects the models that no other one beats in both |
+| Side by side | Up to four models as shapes over the dimensions and characteristics, with intervals and all numbers |
+
+A trial is solved when it has the full score. The numbers come from the trials behind the ranking, so every model was measured in
+the same tests, and models without a rank are left out. Speed also depends on the computer, on what else it does and on the number
+of parallel requests. The page says so when the models ran on different hosts. A chart is left out when no model has its values, such as the
+time to first output of endpoints that did not stream. Values that lie far apart start on a logarithmic scale, which a button
+turns off. The numbers are at `GET /api/v1/analytics/models`, and in MCP as `waffle_get_model_profiles`.
+
 `/analytics/quality` draws only runs that measured the same behaviors in one chart. When there are others, "Selection" switches
 to them. With more than eight models, those with the most scores are drawn. Groups with the same selection say how they differ,
 for example "without a judge".

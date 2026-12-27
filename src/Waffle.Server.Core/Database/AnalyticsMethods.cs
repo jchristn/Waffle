@@ -23,6 +23,11 @@ namespace Waffle.Server.Core.Database
         /// </summary>
         internal const int LeaderboardRuns = 50;
 
+        /// <summary>
+        /// Runs of one query for profiles, below the limit of parameters of a statement.
+        /// </summary>
+        internal const int ProfileRuns = 200;
+
         // Tasks of packs are scored on their own. Their trials are kept for their trace and are not counted with those of the cases.
         private const string _NoTasks = "t.dimension NOT LIKE 'pack:%'";
         private const string _NoReplays = "runs.source <> 'replay'";
@@ -183,6 +188,57 @@ namespace Waffle.Server.Core.Database
             await _Database.Runs.AddRatesAsync(runs.Select(r => r.Run).ToList(), token).ConfigureAwait(false);
             // One model keeps the rank it has among all of them.
             return Leaderboard.Rank(runs, filter.Dimension).Where(e => filter.Model == null || e.Model == filter.Model).ToList();
+        }
+
+        /// <inheritdoc />
+        public Task<List<ModelProfile>> ModelProfilesAsync(TenantScope scope, IReadOnlyCollection<LeaderboardEntry> entries, CancellationToken token = default)
+        {
+            Require.NotNull(scope, nameof(scope));
+            List<LeaderboardEntry> wanted = Require.NotNull(entries, nameof(entries)).Where(e => e != null).ToList();
+            List<string> ids = wanted.SelectMany(ModelProfiles.Measured).Select(d => d.RunId).Distinct(StringComparer.Ordinal).ToList();
+            if (ids.Count < 1) return Task.FromResult(wanted.Select(e => ModelProfiles.Create(e, Array.Empty<ProfileTrial>().ToLookup(t => t.RunId), new Dictionary<string, double>(), new Dictionary<string, string>())).ToList());
+            return _Database.ReadAsync(async sql =>
+            {
+                Dictionary<string, ProfileTrial> trials = new Dictionary<string, ProfileTrial>(StringComparer.Ordinal);
+                Dictionary<string, double> parts = new Dictionary<string, double>(StringComparer.Ordinal);
+                Dictionary<string, string> hosts = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (string[] some in ids.Chunk(ProfileRuns))
+                {
+                    SqlConditions known = Of(scope, "t", "run_id", some);
+                    known.In("t.status", new List<string> { "graded", "error" });
+                    known.Raw(_NoTasks);
+                    await sql.QueryAsync("SELECT t.id, t.run_id, t.case_id, t.dimension, t.sub_dimension, t.template, t.status, t.score, t.model_ms, t.first_output_wait_ms, t.input_tokens, t.output_tokens, t.reasoning_tokens, t.requests, t.retries, t.checks_total, t.checks_passed FROM trials t" + known.Where, known.Values, r => trials.TryAdd(r.Text(0), new ProfileTrial(r.Text(1), r.Text(2), r.Text(3))
+                    {
+                        SubDimension = r.TextOrNull(4) ?? "", Template = r.TextOrNull(5) ?? "", Graded = r.Text(6) == "graded", Score = r.NumberOrNull(7) ?? 0, AnswerMs = r.NumberOrNull(8), FirstOutputMs = r.NumberOrNull(9),
+                        InputTokens = r.Long(10), OutputTokens = r.Long(11), ReasoningTokens = r.LongOrNull(12), Requests = r.Long(13), Retries = r.Long(14), ChecksTotal = r.Long(15), ChecksPassed = r.Long(16)
+                    })).ConfigureAwait(false);
+                    SqlConditions priced = Of(scope, "q", "run_id", some);
+                    priced.Equal("q.purpose", "subject");
+                    priced.Raw("q.trial_id IS NOT NULL");
+                    // The cost of some requests is not the cost of all.
+                    await sql.QueryAsync("SELECT q.trial_id, CASE WHEN COUNT(*) = COUNT(q.cost_usd) THEN SUM(q.cost_usd) END FROM model_requests q" + priced.Where + " GROUP BY q.trial_id", priced.Values, r =>
+                    {
+                        if (trials.TryGetValue(r.Text(0), out ProfileTrial? trial)) trial.CostUsd = r.MoneyOrNull(1);
+                        return true;
+                    }).ConfigureAwait(false);
+                    SqlConditions scored = Of(scope, "s", "run_id", some);
+                    scored.Raw("s.score IS NOT NULL");
+                    await sql.QueryAsync("SELECT s.run_id, s.dimension, s.sub_dimension, s.score FROM run_subdimensions s" + scored.Where, scored.Values, r => parts.TryAdd(r.Text(0) + "\n" + r.Text(1) + "\n" + r.Text(2), r.Number(3))).ConfigureAwait(false);
+                    SqlConditions named = Of(scope, "runs", "id", some);
+                    named.Raw("runs.endpoint_host IS NOT NULL");
+                    await sql.QueryAsync("SELECT runs.id, runs.endpoint_host FROM runs" + named.Where, named.Values, r => hosts.TryAdd(r.Text(0), r.Text(1))).ConfigureAwait(false);
+                }
+                ILookup<string, ProfileTrial> byRun = trials.Values.ToLookup(t => t.RunId, StringComparer.Ordinal);
+                return wanted.Select(e => ModelProfiles.Create(e, byRun, parts, hosts)).ToList();
+            }, token);
+        }
+
+        private static SqlConditions Of(TenantScope scope, string table, string column, string[] runs)
+        {
+            SqlConditions ret = new SqlConditions();
+            ret.Equal(table + ".tenant_id", scope.TenantId);
+            ret.In(table + "." + column, runs);
+            return ret;
         }
 
         public Task<List<ErrorGroup>> ErrorsAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default)

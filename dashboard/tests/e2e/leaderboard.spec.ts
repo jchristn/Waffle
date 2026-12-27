@@ -3,6 +3,7 @@ import { accessibility, COMPARISON, go, signIn, TRIAL } from './support.ts';
 
 const tip = (page: Page) => page.getByTestId('tip');
 const PLACE = '/analytics/leaderboard';
+const VIEWS = ['quality', 'speed', 'use', 'weigh', 'side'] as const;
 
 test('ranks the models and shows each score by dimension', async ({ page }) => {
   await signIn(page);
@@ -106,8 +107,8 @@ for (const [width, locale, theme] of [[1280, 'en', 'light'], [1280, 'ar', 'dark'
 }
 
 /** Every mark that can be pointed at. */
-const MARKS = '.bar-row, .score-row, .column[tabindex="0"], .wf-item, .heat-cell';
-for (const route of ['/home', PLACE, '/analytics/quality', '/analytics/performance', '/analytics/usage', '/analytics/errors', '/runs/run_1008/overview', '/runs/run_1008/timeline', '/runs/run_1008/performance', '/runs/run_1008/usage', TRIAL, COMPARISON, '/request-history']) {
+const MARKS = '.bar-row, .score-row, .column[tabindex="0"], .wf-item, .heat-cell, .spot, .wedge';
+for (const route of ['/home', PLACE, ...VIEWS.map((v) => `${PLACE}?view=${v}`), '/analytics/quality', '/analytics/performance', '/analytics/usage', '/analytics/errors', '/runs/run_1008/overview', '/runs/run_1008/timeline', '/runs/run_1008/performance', '/runs/run_1008/usage', TRIAL, COMPARISON, '/request-history']) {
   test(`every mark answers to the pointer at ${route}`, async ({ page }) => {
     await signIn(page);
     await go(page, route);
@@ -158,6 +159,73 @@ for (const width of [1100, 1440, 1900]) {
     for (const [a, b] of [['In progress', 'Recent results'], ['Tokens by day', 'Needs attention']] as const) {
       const [left, right] = [await of(a), await of(b)];
       expect([Math.round(right.y - left.y), Math.round(right.height - left.height)], a).toEqual([0, 0]);
+    }
+  });
+}
+
+test('has charts for speed, use and trade-offs, one click away', async ({ page }) => {
+  await signIn(page);
+  await go(page, PLACE);
+  const chart = (name: string) => page.locator('.chart', { has: page.getByRole('heading', { name, exact: true }) });
+  await expect(page.locator('.tile', { hasText: 'Most tokens per second' })).toContainText('tokens/s');
+  await expect(chart('Tokens per second').locator('.bar-row')).not.toHaveCount(0);
+  const views = page.getByRole('group', { name: 'Charts' });
+  for (const [view, name] of [['Scores', 'How the trials ended'], ['Speed', 'Response time per trial'], ['Tokens and cost', 'Where the tokens go'], ['Trade-offs', 'Score against Tokens per second'], ['Side by side', 'Characteristics']] as const) {
+    await views.getByRole('button', { name: view, exact: true }).click();
+    await expect(chart(name)).toBeVisible();
+  }
+  // The view is a part of the address, so it can be shared, and a filter keeps it.
+  await expect(page).toHaveURL(/view=side/);
+  await page.getByRole('button', { name: '90 days' }).click();
+  await expect(chart('Characteristics')).toBeVisible();
+  await views.getByRole('button', { name: 'Trade-offs' }).click();
+  await page.locator('label.filter', { hasText: 'Across' }).locator('select').selectOption({ label: 'Median response time' });
+  await expect(chart('Score against Median response time').first()).toBeVisible();
+  await expect(page).toHaveURL(/x=answer/);
+  await page.locator('.spot').first().click();
+  await expect(page).toHaveURL(/\/runs\/run_/);
+});
+
+test('every chart of the leaderboard has a table with its numbers', async ({ page }) => {
+  await signIn(page);
+  for (const view of VIEWS) {
+    await go(page, `${PLACE}?view=${view}`);
+    await expect(page.locator('#main .chart').first()).toBeVisible();
+    for (const chart of (await page.locator('#main .chart').all()).slice(0, 8)) {
+      await chart.getByRole('button', { name: 'Show table' }).click();
+      await expect(chart.locator('tbody tr')).not.toHaveCount(0);
+      expect(await chart.locator('tbody').textContent()).not.toMatch(/NaN|undefined|Infinity/);
+    }
+  }
+});
+
+for (const [width, locale, theme] of [[1280, 'en', 'dark'], [1280, 'ar', 'light'], [390, 'de', 'light']] as const) {
+  test(`charts with many models can be read at ${width} in ${locale}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page, { locale, theme });
+    // Fourteen models, some of them close together and one far slower.
+    for (const list of ['leaderboard', 'models']) {
+      await page.route(`**/api/v1/analytics/${list}?*`, async (route) => {
+        const body = await (await route.fetch()).json(), first = body.objects[0];
+        const objects = Array.from({ length: 14 }, (_, i) => ({ ...first, rank: i + 1, model: `family-${i}-instruct:${20 + i}b`, score: 0.95 - i * 0.01, ...(list === 'models' ? { tokensPerSecond: i === 13 ? 2 : 60 + (i % 4), answerMs: { ...first.answerMs, median: i === 13 ? 400000 : first.answerMs.median + i, p95: i === 13 ? 900000 : first.answerMs.p95 } } : {}) }));
+        await route.fulfill({ json: { ...body, objects, totalRecords: 14 } });
+      });
+    }
+    for (const view of ['overview', ...VIEWS]) {
+      await go(page, `${PLACE}?view=${view}`);
+      await expect(page.locator('#main .chart').first()).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${view} is not wider than the window`).toBeLessThanOrEqual(0);
+      expect(await accessibility(page), view).toEqual([]);
+      // Names in a chart neither cover each other nor leave it.
+      for (const svg of await page.locator('#main .plot svg').all()) {
+        const found = await svg.evaluate((x) => {
+          const own = x.getBoundingClientRect(), names = Array.from(x.querySelectorAll('text')).map((n) => ({ text: n.textContent, box: n.getBoundingClientRect() }));
+          const out = names.filter(({ box }) => box.left < own.left - 1 || box.right > own.right + 1).map((n) => `outside: ${n.text}`);
+          for (const [i, a] of names.entries()) for (const b of names.slice(i + 1)) if (a.box.left < b.box.right - 1 && b.box.left < a.box.right - 1 && a.box.top < b.box.bottom - 3 && b.box.top < a.box.bottom - 3) out.push(`${a.text} covers ${b.text}`);
+          return out;
+        });
+        expect(found, view).toEqual([]);
+      }
     }
   });
 }

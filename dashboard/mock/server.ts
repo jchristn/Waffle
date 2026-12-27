@@ -244,7 +244,25 @@ function newRun(c: Call, subject: Row, source: Partial<Row>): Row {
   return run;
 }
 
-function analytics(kind: 'leaderboard' | 'scores' | 'latency' | 'usage' | 'errors', c: Call): Record<string, unknown> {
+/** Numbers that stay the same for the same name. */
+const fixed = (name: string, low: number, high: number): number => { let h = 7; for (const c of name) h = (h * 31 + c.codePointAt(0)!) % 9973; return low + ((h % 1000) / 1000) * (high - low); };
+const spread = (middle: number, count: number) => ({ count, mean: middle * 1.2, minimum: middle * 0.2, p05: count < 20 ? null : middle * 0.35, p25: middle * 0.7, median: middle, p75: middle * 1.5, p95: count < 20 ? null : middle * 2.8, maximum: middle * 6 });
+
+/** Speed, use and behavior of an entry of the leaderboard. */
+function profileOf(e: Record<string, unknown>): Record<string, unknown> {
+  const name = `${String(e.model)}${String(e.harness ?? '')}`, own = (e.dimensions as Row[]).filter((d) => d.ranked), tokens = Math.round(fixed(name, 60, 900)), speed = fixed(`${name}s`, 12, 95), graded = own.length * 24;
+  const part = (id: string, dimension: string, score: number, trials: number) => ({ id, dimension, score: Math.min(1, Math.max(0, score)), trials, solved: Math.round(trials * Math.min(1, Math.max(0, score))), medianAnswerMs: (fixed(name + dimension, 0.6, 1.8) * tokens * 1000) / speed, meanOutputTokens: tokens * fixed(dimension + name, 0.5, 1.6) });
+  const parts = own.map((d) => part(String(d.dimension), String(d.dimension), Number(d.score), 24));
+  const solved = parts.reduce((n, p) => n + p.solved, 0), failed = Math.round((graded - solved) / 3), hosted = e.provider !== 'ollama';
+  return {
+    rank: e.rank, model: e.model, harness: e.harness, score: e.score, runIds: [...new Set(own.map((d) => String(d.runId)))], endpointHosts: [hosted ? 'api.example.com' : '192.168.1.20'], graded, solved, partial: graded - solved - failed, failed, errors: Math.round(fixed(`${name}e`, 0, 3)), checksTotal: graded * 4, checksPassed: Math.round(graded * 4 * (0.4 + 0.6 * (solved / Math.max(1, graded)))),
+    repeatedCases: Math.round(graded / 3), steadyCases: Math.round((graded / 3) * fixed(name, 0.6, 1)), requests: graded, retries: Math.round(fixed(`${name}r`, 0, 5)), inputTokens: graded * 210, outputTokens: graded * tokens, reasoningTokens: Math.round(graded * tokens * fixed(name, 0.1, 0.6)), costUsd: hosted ? (graded * tokens * fixed(`${name}c`, 2, 12)) / 1000000 : null, tokensPerSecond: e.tokensPerSecond,
+    answerMs: graded > 0 ? spread((tokens * 1000) / speed, graded) : null, firstOutputMs: hosted && graded > 0 ? spread(fixed(name, 180, 1400), graded) : null, answerTokensPerSecond: graded > 0 ? spread(speed, graded) : null, answerTokens: graded > 0 ? spread(tokens, graded) : null, dimensions: parts,
+    subDimensions: own.flatMap((d) => ['first', 'second'].map((s) => part(`${String(d.dimension)}.${s}`, String(d.dimension), Number(d.score) + fixed(name + s + String(d.dimension), -0.2, 0.2), 12))), tests: own.flatMap((d) => ['first.a', 'first.b', 'second.a'].map((s) => part(`${String(d.dimension)}.${s}`, String(d.dimension), Number(d.score) + fixed(name + s + String(d.dimension), -0.35, 0.35), 8))),
+  };
+}
+
+function analytics(kind: 'leaderboard' | 'models' | 'scores' | 'latency' | 'usage' | 'errors', c: Call): Record<string, unknown> {
   const probe = select([], c);
   void probe;
   const since = Date.parse(c.query.get('createdAfterUtc') ?? '1970-01-01T00:00:00Z');
@@ -252,7 +270,7 @@ function analytics(kind: 'leaderboard' | 'scores' | 'latency' | 'usage' | 'error
   const runs = store.all('Run').filter((r) => (c.user.role === 'systemAdministrator' || r.tenantId === c.user.tenantId) && (!c.query.get('tenantId') || r.tenantId === c.query.get('tenantId')) && Date.parse(String(r.createdUtc)) >= since && filter('subjectId', r) && filter('model', r));
   const byId = new Map(runs.map((r) => [r.id, r]));
   const dimension = c.query.get('dimension');
-  if (kind === 'leaderboard') {
+  if (kind === 'leaderboard' || kind === 'models') {
     const newest = new Map<string, Row[]>();
     for (const r of [...runs].filter((x) => x.overallScore !== null && x.state === 'completed' && x.source !== 'replay').sort((a, b) => String(b.startedUtc ?? b.createdUtc).localeCompare(String(a.startedUtc ?? a.createdUtc)))) { const k = `${String(r.model ?? r.subjectName)}|${String(r.harness ?? '')}`; newest.set(k, [...(newest.get(k) ?? []), r]); }
     const entries = [...newest.values()].map((list) => {
@@ -274,7 +292,7 @@ function analytics(kind: 'leaderboard' | 'scores' | 'latency' | 'usage' | 'error
       };
     }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
     rows.forEach((r, i) => { if (r.score !== null) r.rank = i > 0 && rows[i - 1]!.score === r.score ? rows[i - 1]!.rank : i + 1; });
-    return page(rows, c);
+    return page(kind === 'models' ? rows.map(profileOf) : rows, c);
   }
   if (kind === 'scores') {
     const points = runs.filter((r) => r.overallScore !== null).flatMap((r) => [{ dimension: 'overall', score: r.overallScore, low: r.overallLow, high: r.overallHigh, cases: r.caseCount }, ...store.all('RunDimension').filter((d) => d.runId === r.id)].filter((d) => !dimension || d.dimension === dimension).map((d) => ({ runId: r.id, runName: r.name, subjectId: r.subjectId, model: r.model, dimension: d.dimension, score: d.score, low: d.low, high: d.high, cases: d.cases, selection: r.selection, selectionHash: d.dimension === 'overall' ? String((r.selection as string[]).join()).replace(/[^a-z]/g, '').slice(0, 16) : `${String(d.dimension)}0`, atUtc: r.completedUtc, subDimensions: Number(r.dimensionCount) * 2, judged: r.judgeId !== null, complete: r.complete })));
@@ -408,7 +426,7 @@ const HANDLERS: Record<string, Handler> = {
   'GET /api/v1/runs/{id}/usage': (c) => usageOf(own('Run', c.ids[0], c)),
   'GET /api/v1/trials/{id}/timeline': timeline,
   'GET /api/v1/payloads/{id}/content': (c) => { const p = own('Payload', c.ids[0], c); if (!canReadContent(c.user)) throw new Failure(403, 'contentForbidden'); const x = store.content.get(p.id)!; return { type: x.type, bytes: x.bytes } satisfies Raw; },
-  'GET /api/v1/analytics/leaderboard': (c) => analytics('leaderboard', c), 'GET /api/v1/analytics/scores': (c) => analytics('scores', c), 'GET /api/v1/analytics/latency': (c) => analytics('latency', c), 'GET /api/v1/analytics/usage': (c) => analytics('usage', c), 'GET /api/v1/analytics/errors': (c) => analytics('errors', c),
+  'GET /api/v1/analytics/leaderboard': (c) => analytics('leaderboard', c), 'GET /api/v1/analytics/models': (c) => analytics('models', c), 'GET /api/v1/analytics/scores': (c) => analytics('scores', c), 'GET /api/v1/analytics/latency': (c) => analytics('latency', c), 'GET /api/v1/analytics/usage': (c) => analytics('usage', c), 'GET /api/v1/analytics/errors': (c) => analytics('errors', c),
   'POST /api/v1/imports': (c) => { if (!('runId' in c.body) && !('schemaVersion' in c.body)) throw new Failure(400, 'reportInvalid'); return job(c, { tenantId: writeTenant(c), kind: 'import', fileName: c.query.get('name') }); },
   // Takes a moment, as on the real server.
   'POST /api/v1/exports': (c) => {

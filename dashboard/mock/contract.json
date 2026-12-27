@@ -8165,6 +8165,291 @@
     }
    ]
   },
+  "ModelProfile": {
+   "about": "Speed, use and behavior of a model, measured in the tests that its place on the leaderboard comes from.",
+   "fields": [
+    {
+     "name": "rank",
+     "type": "integer",
+     "nullable": true,
+     "text": "Place on the leaderboard, or null for a model that lacks a dimension that counts. Its numbers then cover fewer tests."
+    },
+    {
+     "name": "model",
+     "type": "string",
+     "nullable": false,
+     "text": "Model, or the name of the subject when its model is not known."
+    },
+    {
+     "name": "harness",
+     "type": "string",
+     "nullable": true,
+     "text": "Agent program that used the model, or null when it was called directly."
+    },
+    {
+     "name": "score",
+     "type": "number",
+     "nullable": true,
+     "text": "Score on the leaderboard, or null without a rank."
+    },
+    {
+     "name": "runIds",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Runs the numbers come from, the newest first."
+    },
+    {
+     "name": "endpointHosts",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Hosts that answered. Speeds on different computers say little about the models."
+    },
+    {
+     "name": "graded",
+     "type": "integer",
+     "nullable": false,
+     "text": "Graded trials."
+    },
+    {
+     "name": "solved",
+     "type": "integer",
+     "nullable": false,
+     "text": "Graded trials with the full score."
+    },
+    {
+     "name": "partial",
+     "type": "integer",
+     "nullable": false,
+     "text": "Graded trials with a part of the score."
+    },
+    {
+     "name": "failed",
+     "type": "integer",
+     "nullable": false,
+     "text": "Graded trials with a score of 0."
+    },
+    {
+     "name": "errors",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials that ended with an error. They are not graded."
+    },
+    {
+     "name": "checksTotal",
+     "type": "integer",
+     "nullable": false,
+     "text": "Checks of the graded trials."
+    },
+    {
+     "name": "checksPassed",
+     "type": "integer",
+     "nullable": false,
+     "text": "Checks that passed."
+    },
+    {
+     "name": "repeatedCases",
+     "type": "integer",
+     "nullable": false,
+     "text": "Cases with two or more graded trials."
+    },
+    {
+     "name": "steadyCases",
+     "type": "integer",
+     "nullable": false,
+     "text": "Repeated cases with the same score in every trial."
+    },
+    {
+     "name": "requests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Requests of the trials."
+    },
+    {
+     "name": "retries",
+     "type": "integer",
+     "nullable": false,
+     "text": "Retries of the trials."
+    },
+    {
+     "name": "inputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Input tokens of the trials."
+    },
+    {
+     "name": "outputTokens",
+     "type": "integer",
+     "nullable": false,
+     "text": "Output tokens of the trials, those of reasoning included."
+    },
+    {
+     "name": "reasoningTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Output tokens spent on reasoning, or null when the endpoint reported none."
+    },
+    {
+     "name": "costUsd",
+     "type": "number",
+     "nullable": true,
+     "text": "Cost of the trials in USD, or null when a request has no price."
+    },
+    {
+     "name": "tokensPerSecond",
+     "type": "number",
+     "nullable": true,
+     "text": "Output tokens per second of the whole run, all parallel requests together, as on the leaderboard. Null when it is not known."
+    },
+    {
+     "name": "answerMs",
+     "type": "ValueSpread",
+     "nullable": true,
+     "text": "Time the model took for a trial, waits inside Waffle left out. Null when it was not recorded, as in an imported report."
+    },
+    {
+     "name": "firstOutputMs",
+     "type": "ValueSpread",
+     "nullable": true,
+     "text": "Time until the first output of a trial. Null when the endpoint did not stream."
+    },
+    {
+     "name": "answerTokensPerSecond",
+     "type": "ValueSpread",
+     "nullable": true,
+     "text": "Output tokens per second within one trial. Null when its time or tokens are not known."
+    },
+    {
+     "name": "answerTokens",
+     "type": "ValueSpread",
+     "nullable": true,
+     "text": "Output tokens of a trial. Null when none were reported."
+    },
+    {
+     "name": "dimensions",
+     "type": "ModelProfilePart[]",
+     "nullable": false,
+     "text": "Results by dimension, in the order of their ids."
+    },
+    {
+     "name": "subDimensions",
+     "type": "ModelProfilePart[]",
+     "nullable": false,
+     "text": "Results by sub-dimension, in the order of their ids."
+    },
+    {
+     "name": "tests",
+     "type": "ModelProfilePart[]",
+     "nullable": false,
+     "text": "Results by test, in the order of their ids."
+    }
+   ]
+  },
+  "ModelProfilePart": {
+   "about": "Results of a model in a part of its tests: a dimension, a sub-dimension or one test.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": false,
+     "text": "Id of the dimension, sub-dimension or test."
+    },
+    {
+     "name": "dimension",
+     "type": "string",
+     "nullable": false,
+     "text": "Dimension it belongs to."
+    },
+    {
+     "name": "score",
+     "type": "number",
+     "nullable": true,
+     "text": "Score, or null when nothing was graded."
+    },
+    {
+     "name": "trials",
+     "type": "integer",
+     "nullable": false,
+     "text": "Graded trials."
+    },
+    {
+     "name": "solved",
+     "type": "integer",
+     "nullable": false,
+     "text": "Graded trials with the full score."
+    },
+    {
+     "name": "medianAnswerMs",
+     "type": "number",
+     "nullable": true,
+     "text": "Median time the model took for a trial, or null when it is not known."
+    },
+    {
+     "name": "meanOutputTokens",
+     "type": "number",
+     "nullable": true,
+     "text": "Mean output tokens of a trial, or null when none were reported."
+    }
+   ]
+  },
+  "ValueSpread": {
+   "about": "How a measurement is spread over the trials of a model.",
+   "fields": [
+    {
+     "name": "count",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials with the measurement."
+    },
+    {
+     "name": "mean",
+     "type": "number",
+     "nullable": false,
+     "text": "Mean."
+    },
+    {
+     "name": "minimum",
+     "type": "number",
+     "nullable": false,
+     "text": "Smallest value."
+    },
+    {
+     "name": "p05",
+     "type": "number",
+     "nullable": true,
+     "text": "5th percentile, or null below 20 trials."
+    },
+    {
+     "name": "p25",
+     "type": "number",
+     "nullable": false,
+     "text": "25th percentile."
+    },
+    {
+     "name": "median",
+     "type": "number",
+     "nullable": false,
+     "text": "Median."
+    },
+    {
+     "name": "p75",
+     "type": "number",
+     "nullable": false,
+     "text": "75th percentile."
+    },
+    {
+     "name": "p95",
+     "type": "number",
+     "nullable": true,
+     "text": "95th percentile, or null below 20 trials."
+    },
+    {
+     "name": "maximum",
+     "type": "number",
+     "nullable": false,
+     "text": "Largest value."
+    }
+   ]
+  },
   "ScorePoint": {
    "about": "Score of a dimension in one run.",
    "fields": [
@@ -8962,7 +9247,7 @@
      "name": "dimension",
      "type": "string",
      "nullable": true,
-     "text": "Only this dimension. For scores and errors. The leaderboard ranks by it alone. At most 512 characters."
+     "text": "Only this dimension. For scores and errors. The leaderboard ranks by it alone, and the profiles of models measure only its tests. At most 512 characters."
     },
     {
      "name": "groupBy",
@@ -11279,6 +11564,16 @@
    "query": "AnalyticsFilter",
    "status": 200,
    "response": "EnumerationResult<LeaderboardEntry>",
+   "errors": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/analytics/models",
+   "role": "viewer",
+   "request": null,
+   "query": "AnalyticsFilter",
+   "status": 200,
+   "response": "EnumerationResult<ModelProfile>",
    "errors": []
   },
   {
