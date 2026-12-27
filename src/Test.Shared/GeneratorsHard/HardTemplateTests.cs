@@ -53,7 +53,8 @@ namespace Test.Shared.GeneratorsHard
                             foreach (string reply in new string[] { "", "I cannot tell.", "ANSWER:", "ANSWER: ?", "ANSWER: []", "```python\n```", "HOUSE 1:", new string('[', 5000), "ANSWER: " + new string('9', 5000) })
                                 CoreAssert.Equal(0.0, await HardCases.Score(cases[i], reply, ct).ConfigureAwait(false), cases[i].CaseId + " with '" + reply.Substring(0, Math.Min(20, reply.Length)) + "'");
                             CaseInstance other = cases[(i + 1) % cases.Count];
-                            if (HardCases.Reference(other) != HardCases.Reference(cases[i])) CoreAssert.Equal(0.0, await HardCases.Score(cases[i], HardCases.Reference(other), ct).ConfigureAwait(false), cases[i].CaseId + " with the answer of another case");
+                            // Two cases can have the same answer after different work.
+                            if (HardCases.Reference(other).Split("ANSWER: ")[^1] != HardCases.Reference(cases[i]).Split("ANSWER: ")[^1]) CoreAssert.Equal(0.0, await HardCases.Score(cases[i], HardCases.Reference(other), ct).ConfigureAwait(false), cases[i].CaseId + " with the answer of another case");
                         }
                     }
                 }),

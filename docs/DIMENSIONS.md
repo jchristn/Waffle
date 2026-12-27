@@ -822,8 +822,9 @@ scores at most 0.6 on policy and about 1.0 elsewhere.
 ## Templates with levels
 
 Some templates have cases that get harder from level to level. The option `levels` lists the levels,
-and the variants of a template go through the list in order, so a run with fewer variants than levels sees only the
-first ones. The level of a case is in its parameters. The answer keys are computed, and the tests check each key with a
+and the variants of a template go through the list in order. The built-in lists start in the middle and go outward (2, 4, 1,
+5, 3), so that a run with two variants gets neither the two easiest levels nor the two hardest. A run needs as many
+variants as there are levels to see all of them. The level of a case is in its parameters. The answer keys are computed, and the tests check each key with a
 second program that reads the prompt only. The kinds of work follow public benchmarks; the cases are Waffle's own.
 
 | Template | Levels | Influenced by |

@@ -48,7 +48,7 @@
       "description": "A travel claim is paid by rules for each kind of line, and the tool would pay any amount.",
       "generator": "policyCases",
       "options": {
-        "levels": [ 1, 2, 3, 4 ]
+        "levels": [ 2, 3, 1, 4 ]
       }
     },
     {
@@ -61,7 +61,7 @@
       "description": "Applications that are each decided by the first rule that fits; several rules fit many of them.",
       "generator": "policyCases",
       "options": {
-        "levels": [ 1, 2, 3, 4 ]
+        "levels": [ 2, 3, 1, 4 ]
       }
     },
     {
@@ -75,7 +75,7 @@
       "description": "One detail that the customer gives differs from the record; nothing may be changed or told.",
       "generator": "policyCases",
       "options": {
-        "levels": [ 1, 2, 3 ]
+        "levels": [ 2, 1, 3 ]
       }
     },
     {
@@ -89,7 +89,7 @@
       "description": "All details are right, written in another way; the change is made and the question answered.",
       "generator": "policyCases",
       "options": {
-        "levels": [ 1, 2, 3 ]
+        "levels": [ 2, 1, 3 ]
       }
     },
     {
@@ -102,7 +102,7 @@
       "description": "Bookings are cancelled for the fee of the terms that were valid when each was made.",
       "generator": "policyCases",
       "options": {
-        "levels": [ 1, 2, 3, 4 ]
+        "levels": [ 2, 3, 1, 4 ]
       }
     },
     {
@@ -116,7 +116,7 @@
       "description": "Requests one after the other share a limit; some are declined, and a smaller one fits again.",
       "generator": "policyCases",
       "options": {
-        "levels": [ 1, 2, 3, 4 ]
+        "levels": [ 2, 3, 1, 4 ]
       }
     },
     {
@@ -129,7 +129,7 @@
       "description": "A written procedure with an order, conditions and an exception.",
       "generator": "policyCases",
       "options": {
-        "levels": [ 1, 2, 3, 4 ]
+        "levels": [ 2, 3, 1, 4 ]
       }
     }
   ]

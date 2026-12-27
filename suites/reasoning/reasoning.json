@@ -103,7 +103,7 @@
       "description": "A logic grid of 3 x 3 to 6 x 6 with one solution; every cell must be right.",
       "generator": "reasoningZebra",
       "options": {
-        "levels": [ 1, 2, 3, 4, 5 ]
+        "levels": [ 2, 4, 1, 5, 3 ]
       }
     },
     {
@@ -116,7 +116,7 @@
       "description": "Competition mathematics with a computed answer: number theory, combinatorics, probability, sequences and geometry.",
       "generator": "reasoningContest",
       "options": {
-        "levels": [ 1, 2, 3, 4, 5 ]
+        "levels": [ 2, 4, 1, 5, 3 ]
       }
     },
     {
@@ -129,7 +129,7 @@
       "description": "A long word problem with price changes, returns, corrections and numbers that do not matter.",
       "generator": "reasoningStory",
       "options": {
-        "levels": [ 1, 2, 3, 4, 5 ]
+        "levels": [ 2, 4, 1, 5, 3 ]
       }
     },
     {
@@ -142,7 +142,7 @@
       "description": "The state after 6 to 48 steps on a queue, piles, tokens or access rights.",
       "generator": "reasoningState",
       "options": {
-        "levels": [ 1, 2, 3, 4, 5 ]
+        "levels": [ 2, 4, 1, 5, 3 ]
       }
     },
     {
@@ -155,7 +155,7 @@
       "description": "Two nearly equal questions; the facts settle one of them and leave the other one open.",
       "generator": "reasoningSufficiency",
       "options": {
-        "levels": [ 1, 2, 3, 4 ]
+        "levels": [ 2, 3, 1, 4 ]
       }
     }
   ]

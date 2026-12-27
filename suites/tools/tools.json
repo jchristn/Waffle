@@ -118,7 +118,7 @@
       "description": "Lookups that depend on each other, a supplier that has moved, and one order at the end; some requests need no tool.",
       "generator": "toolsWorkflow",
       "options": {
-        "levels": [ 1, 2, 3, 4, 5 ]
+        "levels": [ 2, 4, 1, 5, 3 ]
       }
     }
   ]

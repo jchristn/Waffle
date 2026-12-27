@@ -116,7 +116,7 @@
       "generator": "codeExecution",
       "options": {
         "ask": "output",
-        "levels": [ 1, 2, 3, 4, 5 ]
+        "levels": [ 2, 4, 1, 5, 3 ]
       }
     },
     {
@@ -130,7 +130,7 @@
       "generator": "codeExecution",
       "options": {
         "ask": "input",
-        "levels": [ 1, 2, 3, 4, 5 ]
+        "levels": [ 2, 4, 1, 5, 3 ]
       }
     },
     {
@@ -143,7 +143,7 @@
       "description": "Write a Python function with unusual rules; hidden tests run it in a bounded interpreter.",
       "generator": "codeFunction",
       "options": {
-        "levels": [ 1, 2, 3, 4 ]
+        "levels": [ 2, 3, 1, 4 ]
       }
     }
   ]

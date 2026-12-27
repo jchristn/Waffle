@@ -126,7 +126,7 @@
       "description": "Three to eleven independent rules for one short text, which must all hold together.",
       "generator": "instructionsCombined",
       "options": {
-        "levels": [ 1, 2, 3, 4, 5 ]
+        "levels": [ 2, 4, 1, 5, 3 ]
       }
     }
   ]

@@ -79,7 +79,7 @@
       "description": "Values that pass from name to name through 8K to 28K tokens of notes, with changes on the way.",
       "generator": "contextTracking",
       "options": {
-        "levels": [ 1, 2, 3, 4, 5 ]
+        "levels": [ 2, 4, 1, 5, 3 ]
       }
     },
     {
@@ -92,7 +92,7 @@
       "description": "Count or add up entries that are spread over 8K to 28K tokens.",
       "generator": "contextAggregation",
       "options": {
-        "levels": [ 1, 2, 3, 4, 5 ]
+        "levels": [ 2, 4, 1, 5, 3 ]
       }
     },
     {
@@ -105,7 +105,7 @@
       "description": "Two long versions of one list; name every entry that changed.",
       "generator": "contextComparison",
       "options": {
-        "levels": [ 1, 2, 3, 4, 5 ]
+        "levels": [ 2, 4, 1, 5, 3 ]
       }
     },
     {
@@ -118,7 +118,7 @@
       "description": "Rules with exceptions and later changes, spread over long notes, decide one price.",
       "generator": "contextHandbook",
       "options": {
-        "levels": [ 1, 2, 3, 4, 5 ]
+        "levels": [ 2, 4, 1, 5, 3 ]
       }
     },
     {
@@ -131,7 +131,7 @@
       "description": "A question that shares no telling word with the sentence that answers it.",
       "generator": "contextMeaning",
       "options": {
-        "levels": [ 1, 2, 3, 4, 5 ]
+        "levels": [ 2, 4, 1, 5, 3 ]
       }
     }
   ]
