@@ -30,7 +30,7 @@ waffle rank <first>.json <second>.json <third>.json
 ```
 
 The profile has the selection `ranking`, at least 60 cases for each dimension, three trials, and the seed 2026, so that every model gets the same
-cases. The leaderboard of the server applies the same rules to its runs.
+cases. Contexts go up to 32,768 tokens for all, and each reply may use 32,768 output tokens, thinking included. The leaderboard of the server applies the same rules to its runs.
 
 A run gets a rank when all of this holds. Otherwise it is listed without one, with the reason:
 
@@ -40,18 +40,22 @@ A run gets a rank when all of this holds. Otherwise it is listed without one, wi
 | Every case ran at least 3 times | `rankTooFewTrials` |
 | At least 40 graded cases in each dimension | `rankTooFewCases` |
 | At most 2% of the trials ended with an error, because an error scores 0 | `rankErrorRate` |
-| At most 2% of the trials had a reply that was cut off at a token limit | `rankTruncated` |
+| At most 2% of the trials had a reply that was cut off at a token limit, unless the run allowed at least 32,768 output tokens | `rankTruncated` |
 | No suite has a version with known faults | `rankKnownFaults` |
 | Every dimension that counts was run | `rankMissingDimensions` |
 | Suites have the same version and content as in the other runs | `rankSuitesDiffer` |
 | The seed is the same | `rankSeedDiffers` |
-| Trials, largest context, tool rounds, temperature and top-p are the same | `rankSettingsDiffer` |
+| Trials, largest context, tool rounds, limit on output tokens, temperature and top-p are the same | `rankSettingsDiffer` |
 | The cases are the same | `rankCasesDiffer` |
 | Another model has scores for the same dimensions | `rankNothingToCompare` |
 
 "The same as in the other runs" means the setup that most models share. Of several runs of a model the newest that qualifies counts, not the
-best one, because that would reward trying often. Reasoning effort and the limit on output tokens belong to the model that is measured. They may
-differ, and the leaderboard shows them.
+best one, because that would reward trying often. Reasoning effort belongs to the model that is measured. It may
+differ, and the leaderboard shows it.
+
+**Running out of tokens is a failure.** A model that is still thinking after 32,768 tokens has not answered, and the reply is graded as it stands. A limit in tokens is
+the same on every computer, which a limit in minutes is not. The value was set after a pilot in which flint, gpt-oss:20b and gemma3:4b finished about 280
+trials: none of the right answers needed more, and one needed more than 24,576.
 
 **Models without tools.** A dimension that needs tools is "not measured" for them, never 0. They are ranked in a pool of their own, among models
 whose scores cover the same dimensions. Ranks of two pools cannot be compared.

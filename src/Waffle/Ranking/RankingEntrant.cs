@@ -68,7 +68,8 @@ namespace Waffle.Ranking
                 Add(RankingReasonCodes.TooFewCases, dimension + " has " + Text(_Scored[dimension].Count) + " graded case(s). At least " + Text(options.MinCasesPerDimension) + " are needed.", "dimension", dimension, "cases", Text(_Scored[dimension].Count), "needed", Text(options.MinCasesPerDimension));
             long trials = counted.Sum(c => (long)c.Trials);
             Limit(RankingReasonCodes.ErrorRate, "of the trials ended with an error", counted.Sum(c => (long)c.Errors), trials, options.MaxErrorRate);
-            Limit(RankingReasonCodes.Truncated, "of the trials had a reply that was cut off at a token limit", counted.Sum(c => (long)c.Truncated), trials, options.MaxTruncatedRate);
+            // With the full allowance, a model that has not answered by its end has failed the case. Below it, or at a limit of the endpoint, the limit may be the cause.
+            if ((run.MaxOutputTokens ?? 0) < options.OutputAllowanceTokens) Limit(RankingReasonCodes.Truncated, "of the trials had a reply that was cut off at a token limit", counted.Sum(c => (long)c.Truncated), trials, options.MaxTruncatedRate);
             if (options.AllowKnownFaults) return;
             foreach (SuiteInfo suite in run.Suites.Where(s => dimensions.Contains(s.Id) && KnownSuiteFaults.Has(s.Id, s.Version)).OrderBy(s => s.Id, StringComparer.Ordinal))
                 Add(RankingReasonCodes.KnownFaults, "Version " + (suite.Version < 1 ? "unknown" : Text(suite.Version)) + " of the suite " + suite.Id + " has tests that are known to grade wrongly.", "suite", suite.Id, "version", suite.Version < 1 ? "unknown" : Text(suite.Version));
@@ -157,6 +158,7 @@ namespace Waffle.Ranking
             return new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 { "trials", Text(run.Trials) }, { "maxContextTokens", Text(run.MaxContextTokens) }, { "maxToolIterations", Text(run.MaxToolIterations) },
+                { "maxTokens", run.MaxOutputTokens == null ? "" : Text(run.MaxOutputTokens.Value) },
                 { "temperature", run.Temperature?.ToString("R", CultureInfo.InvariantCulture) ?? "" }, { "topP", run.TopP?.ToString("R", CultureInfo.InvariantCulture) ?? "" }
             };
         }

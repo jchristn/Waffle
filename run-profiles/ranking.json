@@ -1,9 +1,9 @@
 {
   "schemaVersion": "1.0",
   "name": "ranking",
-  "description": "For comparing models: the ten capability dimensions with at least 60 cases each, three trials, and the same cases for every model.",
+  "description": "For comparing models: the ten capability dimensions with at least 60 cases each, three trials, and the same cases and output allowance for every model.",
   "selection": ["ranking"],
-  "defaults": { "seed": 2026, "trials": 3 },
+  "defaults": { "seed": 2026, "trials": 3, "maxContextTokens": 32768, "maxTokens": 32768, "attemptTimeoutSeconds": 7200, "maxRetries": 2 },
   "steps": {
     "behavior": { "minCases": 60, "minCasesPerSubDimension": 0 }
   }

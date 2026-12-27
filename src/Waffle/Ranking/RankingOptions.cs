@@ -17,6 +17,7 @@ namespace Waffle.Ranking
         private int _MinCasesPerDimension = 40;
         private double _MaxErrorRate = 0.02;
         private double _MaxTruncatedRate = 0.02;
+        private int _OutputAllowanceTokens = 32768;
 
         /// <summary>
         /// Dimensions that make up the score. Default: those of the preset <c>ranking</c>. Not null, without null, not empty.
@@ -94,12 +95,23 @@ namespace Waffle.Ranking
         }
 
         /// <summary>
-        /// Largest share of trials with a reply that was cut off at a token limit. Default 0.02. Minimum 0, maximum 1.
+        /// Largest share of trials with a reply that was cut off at a token limit, in a run whose limit is below the output allowance.
+        /// Default 0.02. Minimum 0, maximum 1.
         /// </summary>
         public double MaxTruncatedRate
         {
             get { return _MaxTruncatedRate; }
             set { _MaxTruncatedRate = Guard.Range(value, 0, 1); }
+        }
+
+        /// <summary>
+        /// Tokens for one reply, thinking included, from which a reply that was cut off counts as the model's own failure instead of
+        /// making the run unfit. Default 32768. Minimum 1; less becomes 1.
+        /// </summary>
+        public int OutputAllowanceTokens
+        {
+            get { return _OutputAllowanceTokens; }
+            set { _OutputAllowanceTokens = Math.Max(1, value); }
         }
 
         /// <summary>

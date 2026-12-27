@@ -124,6 +124,16 @@ namespace Test.Shared.Ranking
                 { RankingReasonCodes.SettingsDiffer, r => r.Temperature = 0.7 },
                 { RankingReasonCodes.CasesDiffer, r => r.Cases[0].CaseId = "another" }
             };
+            Action<RankingRun> cut = r => r.Cases.Take(3).ToList().ForEach(c => c.Truncated = 2);
+            foreach (int? allowance in new int?[] { null, 32767, 32768, 40000 })
+            {
+                Action<RankingRun> same = r => r.MaxOutputTokens = allowance;
+                RankedModel model = ModelRanker.Rank(new List<RankingRun> { Make("a", 0.9, same), Make("b", 0.5, same), Make("cut", 1, r => { same(r); cut(r); }) }, Options()).Models.Single(m => m.Model == "cut");
+                CoreAssert.True((model.RankFrom != null) == (allowance >= 32768) && model.Reasons.Any(x => x.Code == RankingReasonCodes.Truncated) == !(allowance >= 32768), "cut off with a limit of " + allowance);
+            }
+            RankedModel larger = ModelRanker.Rank(new List<RankingRun> { Make("a", 0.9), Make("b", 0.5), Make("odd", 1, r => r.MaxOutputTokens = 32768) }, Options()).Models.Single(m => m.Model == "odd");
+            CoreAssert.True(larger.Reasons.Any(x => x.Code == RankingReasonCodes.SettingsDiffer && x.Text.Contains("maxTokens", StringComparison.Ordinal)), "another limit on output tokens");
+            CoreAssert.True(new RankingRun { MaxOutputTokens = -4 }.MaxOutputTokens == 1 && new RankingOptions { OutputAllowanceTokens = 0 }.OutputAllowanceTokens == 1, "limits are clamped");
             foreach (KeyValuePair<string, Action<RankingRun>> fault in faults)
             {
                 RankingResult r = ModelRanker.Rank(new List<RankingRun> { Make("a", 0.9), Make("b", 0.5), Make("odd", 1, fault.Value) }, Options());

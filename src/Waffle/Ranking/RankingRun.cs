@@ -18,6 +18,7 @@ namespace Waffle.Ranking
         private double? _TopP = null;
         private int _MaxContextTokens = 0;
         private int _MaxToolIterations = 0;
+        private int? _MaxOutputTokens = null;
         private List<SuiteInfo> _Suites = new List<SuiteInfo>();
         private List<RankingCase> _Cases = new List<RankingCase>();
 
@@ -82,6 +83,15 @@ namespace Waffle.Ranking
         }
 
         /// <summary>
+        /// Most tokens of one reply, thinking included, or null without a limit. Minimum 1; less becomes 1.
+        /// </summary>
+        public int? MaxOutputTokens
+        {
+            get { return _MaxOutputTokens; }
+            set { _MaxOutputTokens = value == null ? null : Math.Max(1, value.Value); }
+        }
+
+        /// <summary>
         /// Sampling temperature, or null for the default of the endpoint. A value that is not finite becomes null.
         /// </summary>
         public double? Temperature
@@ -135,6 +145,7 @@ namespace Waffle.Ranking
                 Trials = report.Settings.Trials,
                 MaxContextTokens = report.Settings.MaxContextTokens,
                 MaxToolIterations = report.Settings.MaxToolIterations,
+                MaxOutputTokens = report.Subject.Sampling.MaxTokens,
                 Temperature = report.Subject.Sampling.Temperature,
                 TopP = report.Subject.Sampling.TopP,
                 Suites = report.Suites.ToList(),
