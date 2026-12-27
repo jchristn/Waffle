@@ -94,10 +94,10 @@ namespace Waffle.Server.Core.Results
                     LeaderboardScore score = from.Scores[dimension];
                     score.Capability = capability.Contains(dimension);
                     score.Comparable = from.Coverage(dimension) == shared[dimension];
-                    score.Ranked = ranked.Pool > 0 && ranked.Dimensions.Contains(dimension);
+                    score.Ranked = counts && !ranked.NotMeasured.Contains(dimension);
                     entry.Dimensions.Add(score);
                 }
-                entry.Cases = ranked.Pool > 0 ? ranked.Cases : (int)Math.Min(Int32.MaxValue, entry.Dimensions.Sum(d => (long)d.Cases));
+                entry.Cases = ranked.Pool > 0 ? ranked.Cases : (int)Math.Min(Int32.MaxValue, entry.Dimensions.Where(d => d.Ranked).Sum(d => (long)d.Cases));
                 foreach (RankingPair pair in ranking.Pairs.Where(p => p.First == ranked.Model || p.Second == ranked.Model))
                 {
                     bool first = pair.First == ranked.Model;

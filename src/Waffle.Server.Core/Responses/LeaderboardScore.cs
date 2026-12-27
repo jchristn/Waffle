@@ -92,7 +92,7 @@ namespace Waffle.Server.Core.Responses
         public bool Comparable { get; set; }
 
         /// <summary>
-        /// Whether the dimension counts in the score of the entry. Any value is valid. Default false.
+        /// Whether the dimension counts for the rank that was asked for. An entry without a rank has it too, for the dimensions that would count. Any value is valid. Default false.
         /// </summary>
         public bool Ranked { get; set; }
 

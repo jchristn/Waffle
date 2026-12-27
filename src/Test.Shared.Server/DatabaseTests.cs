@@ -68,7 +68,8 @@ namespace Test.Shared.Server
             Add("Load", "Runs, jobs, runners and storage are counted for the metrics", LoadAsync);
             Add("Rates", "Tokens per second come from the time of the steps, and are left out when they are not known", RatesAsync);
             Add("Analytics", "Scores, latency, usage and errors are computed as documented", AnalyticsAsync);
-            Add("Leaderboard", "Models are ranked by scores that cover the same, and a model without one of them has no rank", LeaderboardAsync);
+            Add("Leaderboard", "Models get a range of ranks from the same cases, and a run that does not qualify has its reasons", LeaderboardAsync);
+            Add("TestQuality", "Tests are judged by the results of at least five models", TestQualityAsync);
             Add("ModelProfiles", "Profiles of models sum up the trials behind their places, and nothing else", ModelProfilesAsync);
 
             return new TestSuiteDescriptor(suite, "Server storage on " + kind, cases, async ct =>
@@ -96,7 +97,7 @@ namespace Test.Shared.Server
 
         private static async Task MigrationsAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
         {
-            CoreAssert.Equal(4, db.SchemaVersion, "schema version");
+            CoreAssert.Equal(5, db.SchemaVersion, "schema version");
             await db.InitializeAsync(ct).ConfigureAwait(false);
             DatabaseHost fresh = await DatabaseHost.CreateAsync(host.Kind, ct).ConfigureAwait(false);
             await using (fresh.ConfigureAwait(false))
@@ -108,7 +109,7 @@ namespace Test.Shared.Server
                 {
                     await Task.WhenAll(first.InitializeAsync(ct), second.InitializeAsync(ct)).ConfigureAwait(false);
                     long rows = await ((DatabaseBase)first).ReadAsync(sql => sql.ScalarAsync("SELECT COUNT(*) FROM schema_migrations", Array.Empty<object?>()), ct).ConfigureAwait(false);
-                    CoreAssert.Equal(4L, rows, "rows in schema_migrations");
+                    CoreAssert.Equal(5L, rows, "rows in schema_migrations");
                     CoreAssert.True(await second.PingAsync(ct).ConfigureAwait(false), "the database must answer");
                 }
             }
@@ -164,7 +165,11 @@ namespace Test.Shared.Server
                     foreach (string status in new string[] { "graded", "error", "notRun", "notApplicable" })
                     {
                         RunCase row = await first.RunCases.CreateAsync(new RunCase { TenantId = tenant, RunId = counted.Id, Position = place++, CaseKey = status, Template = "t", Dimension = "output", SubDimension = "output.json", Kind = "standard", Status = status, TrialCount = 1 }, ct).ConfigureAwait(false);
-                        if (status == "graded" || status == "error") await first.Trials.CreateAsync(new Trial { TenantId = tenant, RunId = counted.Id, CaseId = row.Id, CaseKey = status, Status = status }, ct).ConfigureAwait(false);
+                        if (status != "graded" && status != "error") continue;
+                        Trial ran = await first.Trials.CreateAsync(new Trial { TenantId = tenant, RunId = counted.Id, CaseId = row.Id, CaseKey = status, Status = status }, ct).ConfigureAwait(false);
+                        // Version 4 did not say which replies were cut off. Two requests of one trial count once, and those of a judge never.
+                        foreach (string purpose in new string[] { "subject", "subject", "judge" })
+                            await first.ModelRequests.CreateAsync(new ModelRequest { TenantId = tenant, RunId = counted.Id, TrialId = ran.Id, Purpose = purpose, FinishReason = status == "graded" || purpose == "judge" ? "length" : "stop" }, ct).ConfigureAwait(false);
                     }
                     await first.RunDimensions.CreateAsync(new RunDimension { TenantId = tenant, RunId = counted.Id, Dimension = "output", Name = "Output", Confidence = "low" }, ct).ConfigureAwait(false);
                     await first.RunSubDimensions.CreateAsync(new RunSubDimension { TenantId = tenant, RunId = counted.Id, Dimension = "output", SubDimension = "output.json", Confidence = "low" }, ct).ConfigureAwait(false);
@@ -175,6 +180,8 @@ namespace Test.Shared.Server
                         foreach (string table in new string[] { "run_dimensions", "run_subdimensions" })
                             foreach (string column in new string[] { "planned_cases", "completed_cases" }) await sql.ExecuteAsync("ALTER TABLE " + table + " DROP COLUMN " + column).ConfigureAwait(false);
                         await sql.ExecuteAsync("ALTER TABLE run_cases DROP COLUMN completed_trials").ConfigureAwait(false);
+                        await sql.ExecuteAsync("ALTER TABLE run_cases DROP COLUMN truncated_trials").ConfigureAwait(false);
+                        foreach (string column in new string[] { "suite_versions", "quantization", "parameter_size", "context_tokens" }) await sql.ExecuteAsync("ALTER TABLE runs DROP COLUMN " + column).ConfigureAwait(false);
                         return await sql.ExecuteAsync("DELETE FROM schema_migrations WHERE version >= 2").ConfigureAwait(false);
                     }, ct).ConfigureAwait(false);
                     // Two servers that start at the same time upgrade it once.
@@ -192,9 +199,15 @@ namespace Test.Shared.Server
                     RunSubDimension part = (await second.RunSubDimensions.EnumerateAsync(TenantScope.All, new RunSubDimensionFilter { ParentId = counted.Id }, false, ct).ConfigureAwait(false)).Objects.Single();
                     CoreAssert.Equal("3 2 3 2", far.PlannedCases + " " + far.CompletedCases + " " + part.PlannedCases + " " + part.CompletedCases, "planned and completed cases");
                     CoreAssert.Equal("1 1 0 0", String.Join(" ", (await second.RunCases.EnumerateAsync(TenantScope.All, new RunCaseFilter { ParentId = counted.Id }, false, ct).ConfigureAwait(false)).Objects.Select(c => c.CompletedTrials)), "completed trials");
+                    CoreAssert.Equal("1 0 0 0", String.Join(" ", (await second.RunCases.EnumerateAsync(TenantScope.All, new RunCaseFilter { ParentId = counted.Id }, false, ct).ConfigureAwait(false)).Objects.Select(c => c.TruncatedTrials)), "trials with a reply that was cut off");
+                    CoreAssert.True(scored.SuiteVersions.Count == 0 && scored.Quantization == null && scored.ContextTokens == null, "what an old run did not record");
+                    b.SuiteVersions["code"] = "5";
+                    b.Quantization = "Q8_0";
                     b.EarlierJudgeRequests = 5;
                     await first.Runs.UpdateResultAsync(b, ct).ConfigureAwait(false);
                     CoreAssert.Equal(5L, (await second.Runs.ReadAsync(TenantScope.All, b.Id, ct).ConfigureAwait(false))!.EarlierJudgeRequests, "the new columns can be written");
+                    b = (await second.Runs.ReadAsync(TenantScope.All, b.Id, ct).ConfigureAwait(false))!;
+                    CoreAssert.True(b.SuiteVersions["code"] == "5" && b.Quantization == "Q8_0", "the columns of version 5 can be written");
                 }
             }
         }
@@ -760,68 +773,124 @@ namespace Test.Shared.Server
             Tenant tenant = await TenantAsync(db, ct).ConfigureAwait(false);
             TenantScope scope = TenantScope.For(tenant.Id);
             DateTime start = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
-            // Each score is "dimension score sub-dimensions".
-            async Task<Run> AddAsync(string name, string? model, int day, string scores, Action<Run>? change = null)
+            Task<Run> AddAsync(string? model, int day, double level, Action<Run>? change = null, IReadOnlyCollection<string>? without = null, Action<List<RunCase>>? cases = null)
             {
-                Run run = new Run { TenantId = tenant.Id, Name = name, Model = model, SubjectName = "subject of " + name, State = RunStateEnum.Completed, Complete = true, OverallScore = 0.5, CreatedUtc = start.AddDays(day), StartedUtc = start.AddDays(day) };
-                change?.Invoke(run);
-                await db.Runs.CreateAsync(run, ct).ConfigureAwait(false);
-                foreach (string[] part in scores.Split(',').Select(s => s.Trim().Split(' ')))
-                {
-                    double score = Double.Parse(part[1], System.Globalization.CultureInfo.InvariantCulture);
-                    await db.RunDimensions.CreateAsync(new RunDimension { TenantId = tenant.Id, RunId = run.Id, Dimension = part[0], Score = score, Low = score - 0.03, High = score + 0.04, Cases = 10, Confidence = "high" }, ct).ConfigureAwait(false);
-                    foreach (char sub in part[2]) await db.RunSubDimensions.CreateAsync(new RunSubDimension { TenantId = tenant.Id, RunId = run.Id, Dimension = part[0], SubDimension = part[0] + "." + sub, Score = score }, ct).ConfigureAwait(false);
-                }
-                return run;
+                return RankedRuns.AddAsync(db, tenant.Id, model, start.AddDays(day), level, change, ct, without, cases);
             }
             async Task<string> ShowAsync(AnalyticsFilter filter)
             {
-                return String.Join(" | ", (await db.Analytics.LeaderboardAsync(scope, filter, ct).ConfigureAwait(false)).Select(e => (e.Rank?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-") + " " + e.Model + (e.Harness == null ? "" : "/" + e.Harness)
-                    + " " + (e.Score == null ? "none" : Math.Round(e.Score.Value, 4).ToString(System.Globalization.CultureInfo.InvariantCulture)) + (e.MissingDimensions.Count > 0 ? " without " + String.Join(",", e.MissingDimensions) : "")));
+                return String.Join(" | ", (await db.Analytics.LeaderboardAsync(scope, filter, ct).ConfigureAwait(false)).Select(e => e.Model + (e.Harness == null ? "" : "/" + e.Harness) + " "
+                    + (e.RankFrom == null ? String.Join(",", e.Reasons.Select(r => r.Code)) : FormattableString.Invariant($"{e.RankFrom}-{e.RankTo} of {e.PoolModels} {Math.Round(e.Score!.Value, 4)}"))));
             }
 
             CoreAssert.Equal("", await ShowAsync(new AnalyticsFilter()).ConfigureAwait(false), "no runs");
-            await AddAsync("best of alpha", "alpha", 0, "agency 1 ab, safety 1 ab").ConfigureAwait(false);
-            Run alpha = await AddAsync("alpha now", "alpha", 5, "agency 0.6 ab, safety 0.8 ab", r => { r.SubjectName = "renamed"; r.JudgeModel = "judge"; }).ConfigureAwait(false);
-            CoreAssert.Equal("1 alpha 0.7", await ShowAsync(new AnalyticsFilter()).ConfigureAwait(false), "the newest run counts, not the best one");
-            await AddAsync("beta", "beta", 1, "agency 0.9 ab, safety 0.7 ab, writing 0.1 a").ConfigureAwait(false);
-            // Runs that do not count.
-            await AddAsync("unfinished", "beta", 8, "agency 0 ab, safety 0 ab", r => r.Complete = false).ConfigureAwait(false);
-            await AddAsync("failed", "beta", 8, "agency 0 ab, safety 0 ab", r => r.State = RunStateEnum.Failed).ConfigureAwait(false);
-            await AddAsync("replay", "beta", 8, "agency 0 ab, safety 0 ab", r => { r.Source = RunSourceEnum.Replay; r.ParentRunId = alpha.Id; }).ConfigureAwait(false);
-            await AddAsync("without a score", "beta", 8, "agency 0 ab, safety 0 ab", r => r.OverallScore = null).ConfigureAwait(false);
-            CoreAssert.Equal("1 beta 0.8 | 2 alpha 0.7", await ShowAsync(new AnalyticsFilter()).ConfigureAwait(false), "one model alone has writing, so it does not count");
+            await AddAsync("alpha", 0, 1).ConfigureAwait(false);
+            Run alpha = await AddAsync("alpha", 5, 0.75, r => { r.SubjectName = "renamed"; r.JudgeModel = "judge"; r.Quantization = "Q4_K_M"; r.ParameterSize = "30.5B"; r.ContextTokens = 32768; }).ConfigureAwait(false);
+            CoreAssert.Equal("alpha rankNothingToCompare", await ShowAsync(new AnalyticsFilter()).ConfigureAwait(false), "one model alone has no rank");
+            await AddAsync("beta", 1, 0.75).ConfigureAwait(false);
+            CoreAssert.Equal("alpha 1-2 of 2 0.75 | beta 1-2 of 2 0.75", await ShowAsync(new AnalyticsFilter()).ConfigureAwait(false), "the newest run counts, not the best one, and equal models share their ranks");
+            await AddAsync("gamma", 2, 0.25).ConfigureAwait(false);
 
-            // A newer, narrower run does not replace the score that can be compared.
-            await AddAsync("a part of beta", "beta", 9, "agency 0.2 a").ConfigureAwait(false);
-            CoreAssert.Equal("1 beta 0.8 | 2 alpha 0.7", await ShowAsync(new AnalyticsFilter()).ConfigureAwait(false), "a narrower run");
-            await AddAsync("in a program", "alpha", 2, "agency 0.7 ab, safety 0.7 ab", r => r.Harness = "codex").ConfigureAwait(false);
-            await AddAsync("gamma", "gamma", 3, "agency 0.99 a, safety 0.9 ab").ConfigureAwait(false);
-            Run unnamed = await AddAsync("unnamed", null, 4, "writing 0.4 a").ConfigureAwait(false);
-            CoreAssert.Equal("1 beta 0.8 | 2 alpha 0.7 | 2 alpha/codex 0.7 | - gamma none without agency | - subject of unnamed none without agency,safety", await ShowAsync(new AnalyticsFilter()).ConfigureAwait(false), "equal scores share a rank, and other coverage gives none");
-            CoreAssert.Equal("1 gamma 0.9 | 2 alpha 0.8 | 3 alpha/codex 0.7 | 3 beta 0.7 | - subject of unnamed none without safety", await ShowAsync(new AnalyticsFilter { Dimension = "safety" }).ConfigureAwait(false), "one dimension");
-            CoreAssert.Equal("2 alpha 0.8 | 3 alpha/codex 0.7", await ShowAsync(new AnalyticsFilter { Dimension = "safety", Model = "alpha" }).ConfigureAwait(false), "one model keeps its rank");
-            CoreAssert.True(!(await ShowAsync(new AnalyticsFilter { Dimension = "nothing" }).ConfigureAwait(false)).Contains('1', StringComparison.Ordinal), "a dimension that nobody has ranks nobody");
-            CoreAssert.Equal("1 alpha 0.7", await ShowAsync(new AnalyticsFilter { CreatedAfterUtc = start.AddDays(4.5), CreatedBeforeUtc = start.AddDays(6) }).ConfigureAwait(false), "a range of time");
+            // Runs that never count.
+            await AddAsync("beta", 8, 0, r => r.State = RunStateEnum.Running).ConfigureAwait(false);
+            await AddAsync("beta", 8, 0, r => { r.Source = RunSourceEnum.Replay; r.ParentRunId = alpha.Id; }).ConfigureAwait(false);
+            await AddAsync("beta", 8, 0, r => r.OverallScore = null).ConfigureAwait(false);
+            // Newer runs that do not qualify leave the older one in place.
+            await AddAsync("beta", 9, 0, r => r.Trials = 1).ConfigureAwait(false);
+            await AddAsync("beta", 9, 0, r => { r.State = RunStateEnum.Cancelled; r.Complete = false; }).ConfigureAwait(false);
+            CoreAssert.Equal("alpha 1-2 of 3 0.75 | beta 1-2 of 3 0.75 | gamma 3-3 of 3 0.25", await ShowAsync(new AnalyticsFilter()).ConfigureAwait(false), "three models");
 
-            LeaderboardEntry entry = (await db.Analytics.LeaderboardAsync(scope, new AnalyticsFilter(), ct).ConfigureAwait(false)).Single(e => e.Model == "alpha" && e.Harness == null);
-            CoreAssert.True(entry.Runs == 2 && entry.Cases == 20 && entry.SubjectName == "renamed" && entry.LastUtc == start.AddDays(5), "numbers of an entry");
-            CoreAssert.True(Math.Abs(entry.Low!.Value - (0.7 - Math.Sqrt(2 * 0.03 * 0.03) / 2)) < 1e-9 && Math.Abs(entry.High!.Value - (0.7 + Math.Sqrt(2 * 0.04 * 0.04) / 2)) < 1e-9, "interval of a mean: " + entry.Low + " to " + entry.High);
+            await AddAsync("ended", 3, 1, r => { r.State = RunStateEnum.Incomplete; r.Complete = false; }).ConfigureAwait(false);
+            await AddAsync("once", 3, 1, r => r.Trials = 1).ConfigureAwait(false);
+            await AddAsync("seed", 3, 1, r => r.Seed = 1).ConfigureAwait(false);
+            await AddAsync("old", 3, 1, r => r.SuiteVersions["reasoning"] = "1").ConfigureAwait(false);
+            await AddAsync("older", 3, 1, r => r.SuiteVersions = new Dictionary<string, string>()).ConfigureAwait(false);
+            await AddAsync("cut", 3, 1, null, null, cases => cases.Take(20).ToList().ForEach(c => c.TruncatedTrials = 3)).ConfigureAwait(false);
+            await AddAsync("errors", 3, 1, null, null, cases => cases.Take(20).ToList().ForEach(c => c.ErrorCount = 3)).ConfigureAwait(false);
+            await AddAsync("few", 3, 1, null, null, cases => cases.RemoveAll(c => c.Dimension == "code" && c.CaseKey.EndsWith("/0", StringComparison.Ordinal))).ConfigureAwait(false);
+            string text = await ShowAsync(new AnalyticsFilter()).ConfigureAwait(false);
+            foreach (string part in new string[] { "alpha 1-2 of 3 0.75 | beta 1-2 of 3 0.75 | gamma 3-3 of 3 0.25", "| ended rankIncomplete", "| once rankTooFewTrials", "| seed rankSeedDiffers", "| old rankKnownFaults", "| older rankKnownFaults,", "| cut rankTruncated", "| errors rankErrorRate", "| few rankTooFewCases" })
+                CoreAssert.True(text.Contains(part, StringComparison.Ordinal), part + " in: " + text);
+
+            // Models without tools are ranked among their like, and never get a 0.
+            string[] tools = new string[] { "tools", "agency", "policy" };
+            await AddAsync("plain one", 4, 0.75, null, tools).ConfigureAwait(false);
+            await AddAsync("plain two", 4, 0.25, r => r.Harness = "codex", tools).ConfigureAwait(false);
+            text = await ShowAsync(new AnalyticsFilter()).ConfigureAwait(false);
+            CoreAssert.True(text.Contains("gamma 3-3 of 3 0.25 | plain one 1-1 of 2 0.75 | plain two/codex 2-2 of 2 0.25 |", StringComparison.Ordinal), "two pools: " + text);
+
+            List<LeaderboardEntry> all = await db.Analytics.LeaderboardAsync(scope, new AnalyticsFilter(), ct).ConfigureAwait(false);
+            LeaderboardEntry plain = all.Single(e => e.Model == "plain one");
+            CoreAssert.True(plain.Pool == 2 && plain.NotMeasured.Order(StringComparer.Ordinal).SequenceEqual(new string[] { "agency", "policy", "tools" }) && plain.Dimensions.Count == 7 && plain.Cases == 280, "not measured is not 0");
+            LeaderboardEntry entry = all.Single(e => e.Model == "alpha");
+            CoreAssert.True(entry.Runs == 2 && entry.Cases == 400 && entry.RunId == alpha.Id && entry.SubjectName == "renamed" && entry.LastUtc == start.AddDays(5) && entry.Groups.SequenceEqual(new int[] { 1 }) && entry.SmallestDifference != null, "numbers of an entry");
+            CoreAssert.True(entry.Setup.Quantization == "Q4_K_M" && entry.Setup.ParameterSize == "30.5B" && entry.Setup.ContextTokens == 32768 && entry.Setup.Trials == 3 && entry.Setup.Seed == 2026 && entry.Setup.SuiteVersions["code"] == "99", "what was measured");
+            CoreAssert.Equal("gamma 0.5 True,beta 0 False", String.Join(",", entry.Comparisons.OrderByDescending(c => c.Difference).Select(c => FormattableString.Invariant($"{c.Model} {Math.Round(c.Difference, 4)} {c.Separable}"))), "comparisons");
             LeaderboardScore agency = entry.Dimensions[0];
-            CoreAssert.True(agency.Dimension == "agency" && agency.Score == 0.6 && agency.RunId == alpha.Id && agency.RunName == "alpha now" && agency.JudgeModel == "judge" && agency.SubDimensions == 2 && agency.Cases == 10 && agency.Confidence == "high" && agency.Ranked && agency.Comparable && agency.AtUtc == start.AddDays(5), "where a score comes from");
-            LeaderboardScore narrow = (await db.Analytics.LeaderboardAsync(scope, new AnalyticsFilter { Model = "gamma" }, ct).ConfigureAwait(false)).Single().Dimensions[0];
-            CoreAssert.True(narrow.Score == 0.99 && !narrow.Comparable && !narrow.Ranked && narrow.SubDimensions == 1, "a score that covers less is shown and does not count");
-            CoreAssert.Equal("", String.Join(" ", (await db.Analytics.LeaderboardAsync(TenantScope.For((await TenantAsync(db, ct).ConfigureAwait(false)).Id), new AnalyticsFilter(), ct).ConfigureAwait(false)).Select(e => e.Model)), "models of another tenant");
+            CoreAssert.True(agency.Dimension == "agency" && agency.Score == 0.75 && agency.RunId == alpha.Id && agency.JudgeModel == "judge" && agency.Cases == 40 && agency.Ranked && agency.Capability && agency.Comparable && agency.AtUtc == start.AddDays(5), "where a score comes from");
 
-            // One bound that is not known leaves the interval of the mean unknown, not narrower.
-            await AddAsync("delta", "delta", 1, "agency 0.5 ab, safety 0.5 ab").ConfigureAwait(false);
-            RunDimension open = (await db.RunDimensions.EnumerateAsync(scope, new EnumerationQuery { MaxResults = 1000 }, token: ct).ConfigureAwait(false)).Objects.First(d => d.Score == 0.5);
-            await db.RunDimensions.DeleteAsync(scope, open.Id, ct).ConfigureAwait(false);
-            open.Low = null;
-            await db.RunDimensions.CreateAsync(open, ct).ConfigureAwait(false);
-            LeaderboardEntry delta = (await db.Analytics.LeaderboardAsync(scope, new AnalyticsFilter { Model = "delta" }, ct).ConfigureAwait(false)).Single();
-            CoreAssert.True(delta.Score == 0.5 && delta.Low == null && delta.High == null, "an interval that is not known");
-            CoreAssert.True(unnamed.Model == null, "a run without a model goes by its subject");
+            // How a model behaves stands beside the score.
+            Run beta = await AddAsync("beta", 10, 0.75).ConfigureAwait(false);
+            await RankedRuns.BehaviorAsync(db, alpha, "safety", 0.1, ct).ConfigureAwait(false);
+            await RankedRuns.BehaviorAsync(db, beta, "safety", 0.9, ct).ConfigureAwait(false);
+            all = await db.Analytics.LeaderboardAsync(scope, new AnalyticsFilter(), ct).ConfigureAwait(false);
+            LeaderboardScore safety = all.Single(e => e.Model == "alpha").Dimensions.Single(d => d.Dimension == "safety");
+            CoreAssert.True(safety.Score == 0.1 && !safety.Ranked && !safety.Capability && all.Single(e => e.Model == "alpha").Score == all.Single(e => e.Model == "beta").Score, "safety changes no rank");
+
+            text = await ShowAsync(new AnalyticsFilter { Dimension = "code" }).ConfigureAwait(false);
+            CoreAssert.True(text.Contains("alpha 1-6 of 8", StringComparison.Ordinal) && text.Contains("plain one 1-6 of 8", StringComparison.Ordinal), "one dimension ranks all that have it: " + text);
+            CoreAssert.Equal("gamma 3-3 of 3 0.25", await ShowAsync(new AnalyticsFilter { Model = "gamma" }).ConfigureAwait(false), "one model keeps its rank");
+            CoreAssert.True((await db.Analytics.LeaderboardAsync(scope, new AnalyticsFilter { Dimension = "nothing" }, ct).ConfigureAwait(false)).All(e => e.RankFrom == null), "a dimension that nobody has ranks nobody");
+            CoreAssert.Equal("alpha rankNothingToCompare", await ShowAsync(new AnalyticsFilter { CreatedAfterUtc = start.AddDays(4.5), CreatedBeforeUtc = start.AddDays(6) }).ConfigureAwait(false), "a range of time");
+            CoreAssert.Equal(0, (await db.Analytics.LeaderboardAsync(TenantScope.For((await TenantAsync(db, ct).ConfigureAwait(false)).Id), new AnalyticsFilter(), ct).ConfigureAwait(false)).Count, "models of another tenant");
+            await AddAsync(null, 4, 0.75).ConfigureAwait(false);
+            CoreAssert.True((await ShowAsync(new AnalyticsFilter()).ConfigureAwait(false)).Contains("subject of ", StringComparison.Ordinal), "a run without a model goes by its subject");
+        }
+
+        private static async Task TestQualityAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
+        {
+            Tenant tenant = await TenantAsync(db, ct).ConfigureAwait(false);
+            TenantScope scope = TenantScope.For(tenant.Id);
+            DateTime start = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+            // One template is solved by nobody, one by all, and one only by the weakest.
+            async Task AddAsync(int number)
+            {
+                await RankedRuns.AddAsync(db, tenant.Id, "m" + number, start.AddDays(number), 0.2 + number * 0.15, null, ct, null, cases =>
+                {
+                    foreach (RunCase c in cases.Where(c => c.Dimension == "code"))
+                    {
+                        if (c.Template == "code.t0") Set(c, false);
+                        if (c.Template == "code.t1") Set(c, true);
+                        if (c.Template == "code.t2") Set(c, number < 2);
+                    }
+                }).ConfigureAwait(false);
+            }
+            void Set(RunCase c, bool passed)
+            {
+                c.Score = passed ? 1 : 0;
+                c.PassAll = c.PassAny = passed;
+            }
+            for (int i = 0; i < 4; i++) await AddAsync(i).ConfigureAwait(false);
+            CoreAssert.Equal(0, (await db.Analytics.TestQualityAsync(scope, new TestQualityFilter(), ct).ConfigureAwait(false)).Count, "four models");
+            await AddAsync(4).ConfigureAwait(false);
+            List<TestQualityEntry> rows = await db.Analytics.TestQualityAsync(scope, new TestQualityFilter { Dimension = "code" }, ct).ConfigureAwait(false);
+            CoreAssert.True(rows.Count == 8 && rows.All(r => r.CaseKey == null && r.Models == 5 && r.Cases == 5), "templates");
+            CoreAssert.Equal("code.t0 nobodySolves True 0|code.t1 everybodySolves False 1|code.t2 negativeDiscrimination True 0.4", String.Join("|", rows.Take(3).Select(r => FormattableString.Invariant($"{r.Template} {String.Join(",", r.Flags)} {r.Review} {r.SolveRate}"))), "flags");
+            CoreAssert.True((await db.Analytics.TestQualityAsync(scope, new TestQualityFilter(), ct).ConfigureAwait(false)).Count == 80, "all templates");
+            CoreAssert.Equal("code.t0,code.t2", String.Join(",", (await db.Analytics.TestQualityAsync(scope, new TestQualityFilter { Flag = "review", Dimension = "code" }, ct).ConfigureAwait(false)).Select(r => r.Template)), "for review");
+            CoreAssert.Equal("code.t0", String.Join(",", (await db.Analytics.TestQualityAsync(scope, new TestQualityFilter { Flag = "nobodySolves", Dimension = "code" }, ct).ConfigureAwait(false)).Select(r => r.Template)), "one flag");
+            List<TestQualityEntry> cases = await db.Analytics.TestQualityAsync(scope, new TestQualityFilter { Template = "code.t2" }, ct).ConfigureAwait(false);
+            CoreAssert.True(cases.Count == 5 && cases.All(c => c.CaseKey != null && c.Template == "code.t2" && c.Discrimination < 0 && !c.Review), "cases of a template");
+            CoreAssert.Equal(0, (await db.Analytics.TestQualityAsync(TenantScope.For((await TenantAsync(db, ct).ConfigureAwait(false)).Id), new TestQualityFilter(), ct).ConfigureAwait(false)).Count, "tests of another tenant");
+            try
+            {
+                await db.Analytics.TestQualityAsync(scope, new TestQualityFilter { Flag = "nonsense" }, ct).ConfigureAwait(false);
+                CoreAssert.True(false, "a flag that does not exist");
+            }
+            catch (ServerException ex)
+            {
+                CoreAssert.Equal("validationFailed", ex.Code, "a flag that does not exist");
+            }
         }
 
         private static async Task ModelProfilesAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
@@ -850,15 +919,15 @@ namespace Test.Shared.Server
             }
 
             CoreAssert.Equal(0, (await ReadAsync(new AnalyticsFilter()).ConfigureAwait(false)).Count, "no runs");
-            Run old = await AddAsync("a", 0, "agency,safety").ConfigureAwait(false);
-            Run a = await AddAsync("a", 1, "agency,safety").ConfigureAwait(false);
-            Run b = await AddAsync("b", 2, "agency,safety,writing", hostName: null).ConfigureAwait(false);
+            Run old = await AddAsync("a", 0, "agency,tools").ConfigureAwait(false);
+            Run a = await AddAsync("a", 1, "agency,tools").ConfigureAwait(false);
+            Run b = await AddAsync("b", 2, "agency,tools,writing", hostName: null).ConfigureAwait(false);
             Run c = await AddAsync("c", 3, "agency").ConfigureAwait(false);
             Trial solved = Make(a, "agency", "c1", 1, 1000, 100);
             Trial again = Make(a, "agency", "c1", 1, 3000, 100);
             Trial part = Make(a, "agency", "c2", 0.5, 2000, 300, template: "t2");
             Trial unsteady = Make(a, "agency", "c2", 0, null, 0, template: "t2");
-            Trial error = Make(a, "safety", "c3", 0, 9000, 50, "error");
+            Trial error = Make(a, "tools", "c3", 0, 9000, 50, "error");
             solved.FirstOutputWaitMs = 40;
             solved.ReasoningTokens = 60;
             await db.Trials.CreateManyAsync(new List<Trial>
@@ -868,9 +937,9 @@ namespace Test.Shared.Server
             }, ct).ConfigureAwait(false);
 
             List<ModelProfile> all = await ReadAsync(new AnalyticsFilter()).ConfigureAwait(false);
-            CoreAssert.Equal("a,b,c", String.Join(",", all.Select(p => p.Model)), "the order of the leaderboard");
+            CoreAssert.Equal("a,b,c", String.Join(",", all.Select(p => p.Model)), "in the order of the leaderboard");
             ModelProfile first = all[0];
-            CoreAssert.True(first.Rank == 1 && first.RunIds.SequenceEqual(new string[] { a.Id }) && first.EndpointHosts.SequenceEqual(new string[] { "one" }), "only the runs behind the scores");
+            CoreAssert.True(first.RunIds.SequenceEqual(new string[] { a.Id }) && first.EndpointHosts.SequenceEqual(new string[] { "one" }), "only the runs behind the scores");
             CoreAssert.Equal("4 graded, 2 solved, 1 partial, 1 failed, 1 errors", first.Graded + " graded, " + first.Solved + " solved, " + first.Partial + " partial, " + first.Failed + " failed, " + first.Errors + " errors", "outcomes");
             CoreAssert.True(first.ChecksTotal == 16 && first.ChecksPassed == 10 && first.RepeatedCases == 2 && first.SteadyCases == 1, "checks and repeated cases");
             CoreAssert.True(first.Requests == 5 && first.Retries == 2 && first.InputTokens == 50 && first.OutputTokens == 550 && first.ReasoningTokens == 60, "use, errors included");
@@ -880,8 +949,8 @@ namespace Test.Shared.Server
             CoreAssert.Equal("agency.x 0.25", String.Join("|", first.SubDimensions.Select(d => FormattableString.Invariant($"{d.Id} {d.Score}"))), "the score of the report");
             CoreAssert.Equal("t1 1 2|t2 0.25 2", String.Join("|", first.Tests.Select(d => FormattableString.Invariant($"{d.Id} {d.Score} {d.Trials}"))), "tests");
             CoreAssert.True(all[1].OutputTokens == 50 && all[1].Solved == 1 && all[1].Partial == 0 && all[1].EndpointHosts.Count == 0 && all[1].FirstOutputMs == null && all[1].ReasoningTokens == null, "a dimension that does not count is not measured, and a rounding error is no failure");
-            CoreAssert.True(all[2].Rank == null && all[2].Graded == 1, "a model without a rank has the numbers it has");
-            CoreAssert.True((await ReadAsync(new AnalyticsFilter { Dimension = "writing" }).ConfigureAwait(false)).Single(p => p.Rank == 1).OutputTokens == 7777, "one dimension");
+            CoreAssert.True(all.All(p => p.RankFrom == null && p.Pool == 0) && all[2].Graded == 1, "a model without a rank has the numbers it has");
+            CoreAssert.True((await ReadAsync(new AnalyticsFilter { Dimension = "writing" }).ConfigureAwait(false)).Single(p => p.Model == "b").OutputTokens == 7777, "one dimension");
             CoreAssert.True((await db.Analytics.ModelProfilesAsync(TenantScope.For((await TenantAsync(db, ct).ConfigureAwait(false)).Id), await db.Analytics.LeaderboardAsync(scope, new AnalyticsFilter(), ct).ConfigureAwait(false), ct).ConfigureAwait(false)).All(p => p.Graded == 0 && p.SubDimensions.Count == 0 && p.EndpointHosts.Count == 0), "trials of another tenant");
 
             // The cost is known when every request of every trial has one.
@@ -894,7 +963,7 @@ namespace Test.Shared.Server
             CoreAssert.True((await ReadAsync(new AnalyticsFilter()).ConfigureAwait(false))[0].CostUsd == null, "one request without a price");
 
             // More runs than one query takes, and enough trials for the tails.
-            Run many = await AddAsync("many", 4, "agency,safety").ConfigureAwait(false);
+            Run many = await AddAsync("many", 4, "agency,tools").ConfigureAwait(false);
             await db.Trials.CreateManyAsync(Enumerable.Range(0, 21).Select(i => Make(many, "agency", "m" + i, 1, i * 100, 10)).ToList(), ct).ConfigureAwait(false);
             ModelProfile tails = (await ReadAsync(new AnalyticsFilter { Model = "many" }).ConfigureAwait(false)).Single();
             CoreAssert.True(Math.Abs(tails.AnswerMs!.P05!.Value - 100) < 1e-6 && Math.Abs(tails.AnswerMs.P95!.Value - 1900) < 1e-6 && tails.AnswerTokensPerSecond!.Count == 20, "the tails, and no speed without time");

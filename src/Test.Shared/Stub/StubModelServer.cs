@@ -72,6 +72,11 @@ namespace Test.Shared.Stub
         public StubReply? ModelsReply { get; set; } = null;
 
         /// <summary>
+        /// Answers paths that are not those of a chat, by path. Null, or a reply of null, gives 404. Default null.
+        /// </summary>
+        public Func<string, StubReply?>? OtherRoutes { get; set; } = null;
+
+        /// <summary>
         /// Model ids answered to GET .../models (OpenAI and Anthropic shape under /v1, Gemini shape under /v1beta).
         /// </summary>
         public List<string> Models { get; set; } = new List<string> { "stub-model-a", "stub-model-b" };
@@ -230,7 +235,9 @@ namespace Test.Shared.Stub
                 else if (path.Contains(":generateContent", StringComparison.Ordinal)) req.Provider = "gemini";
                 else
                 {
-                    await WriteAsync(ctx, 404, "{\"error\":\"not found\"}", null).ConfigureAwait(false);
+                    StubReply? other = OtherRoutes?.Invoke(path);
+                    if (other != null) await WriteAsync(ctx, other.StatusCode ?? 200, other.RawBody ?? "{}", null).ConfigureAwait(false);
+                    else await WriteAsync(ctx, 404, "{\"error\":\"not found\"}", null).ConfigureAwait(false);
                     return;
                 }
 

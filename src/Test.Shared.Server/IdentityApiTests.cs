@@ -56,7 +56,7 @@ namespace Test.Shared.Server
             JsonElement openApi = (await host.Anonymous.GetAsync("/openapi.json", ct).ConfigureAwait(false)).Expect(200).Json;
             CoreAssert.True(openApi.GetProperty("paths").GetProperty("/api/v1/users/{id}").TryGetProperty("put", out _), "a route in OpenAPI");
             ServerInfo info = (await host.Viewer.GetAsync("/api/v1/server/info", ct).ConfigureAwait(false)).Expect(200).As<ServerInfo>();
-            CoreAssert.True(info.Product == "Waffle" && info.DevelopmentKeys && info.SchemaVersion == 4 && info.Version.StartsWith("0.", StringComparison.Ordinal) && info.InstanceId.Length > 0, "server info");
+            CoreAssert.True(info.Product == "Waffle" && info.DevelopmentKeys && info.SchemaVersion == 5 && info.Version.StartsWith("0.", StringComparison.Ordinal) && info.InstanceId.Length > 0, "server info");
         }
 
         private static async Task HeadersAsync(ServerHost host, CancellationToken ct)

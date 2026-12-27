@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "name": "quick",
-  "description": "A first look: at least 40 cases per dimension, one trial each. The same as --depth quick.",
+  "description": "A smoke test: at least 40 cases per dimension, one trial each. It shows that a model and its setup work, and never gives a rank. The same as --depth quick.",
   "defaults": { "trials": 1 },
   "steps": {
     "behavior": { "minCases": 40, "minCasesPerSubDimension": 0 }

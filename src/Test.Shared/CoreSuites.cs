@@ -9,6 +9,7 @@ namespace Test.Shared
     using Test.Shared.KnownFlaw;
     using Test.Shared.Packs;
     using Test.Shared.Performance;
+    using Test.Shared.Ranking;
     using Test.Shared.Subjects;
     using Test.Shared.Telemetry;
     using Test.Shared.Runs;
@@ -29,6 +30,9 @@ namespace Test.Shared
             return new List<TestSuiteDescriptor>
             {
                 CatalogTests.Suite(),
+                RankingStatisticsTests.Suite(),
+                ModelRankerTests.Suite(),
+                TestQualityTests.Suite(),
                 HashingTests.Suite(),
                 SuiteValidationTests.Suite(),
                 SuiteFieldTests.Suite(),

@@ -430,7 +430,7 @@ namespace Test.Shared.Configuration
         {
             using (JsonDocument schema = JsonDocument.Parse(SchemaText()))
             {
-                CoreAssert.Equal("packs, performance, quick, standard, thorough", String.Join(", ", RunProfileLibrary.Names.OrderBy(n => n, StringComparer.Ordinal)), "names");
+                CoreAssert.Equal("packs, performance, quick, ranking, standard, thorough", String.Join(", ", RunProfileLibrary.Names.OrderBy(n => n, StringComparer.Ordinal)), "names");
                 foreach (string name in RunProfileLibrary.Names)
                 {
                     RunProfile p = RunProfileLibrary.Get(name)!;

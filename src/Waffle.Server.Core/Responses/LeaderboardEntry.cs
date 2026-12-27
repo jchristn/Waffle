@@ -186,7 +186,7 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// Graded cases behind all scores of the entry. Below zero counts as zero. Default 0.
+        /// Cases behind the score that every model of the pool has in common. Without a rank the graded cases of the dimensions that count. Below zero counts as zero. Default 0.
         /// </summary>
         public int Cases
         {
