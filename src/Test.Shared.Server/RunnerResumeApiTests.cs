@@ -353,14 +353,30 @@ namespace Test.Shared.Server
             await using RunnerMachine second = await RunnerMachine.StartAsync(host, "second", null, ct).ConfigureAwait(false);
             await first.DisconnectAsync().ConfigureAwait(false);
             await ExecutorApiTests.UntilAsync(() => host.Server.Services.RunnerHub.Find(first.Id) == null, "the first runner is away", ct).ConfigureAwait(false);
-            int sent = model.Count;
+            int sent = await SteadyAsync(model, ct).ConfigureAwait(false);
             await ActAsync(host, run.Id, "resume", null, ct).ConfigureAwait(false);
             await Task.Delay(1500, ct).ConfigureAwait(false);
             Run waiting = await ExecutorApiTests.ReadAsync(host, run.Id, ct).ConfigureAwait(false);
-            CoreAssert.True(model.Count == sent && waiting.RunnerId != second.Id && waiting.State != RunStateEnum.Completed, "the second runner leaves it alone: " + waiting.State);
+            CoreAssert.Equal(sent, model.Count, "the second runner sends nothing");
+            CoreAssert.True(waiting.RunnerId != second.Id && waiting.State != RunStateEnum.Completed, "the second runner leaves it alone: " + waiting.State);
             await first.ConnectAsync(ct).ConfigureAwait(false);
             run = await ExecutorApiTests.WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             CoreAssert.True(run.RunnerId == first.Id && run.EarlierRequests == 0, "it went on where it began");
+        }
+
+        /// <summary>The requests of a model once those on their way have arrived. It counts a request after its delay.</summary>
+        private static async Task<int> SteadyAsync(ModelHost model, CancellationToken ct)
+        {
+            int count = model.Count;
+            for (int quiet = 0; quiet < 20; quiet++)
+            {
+                await Task.Delay(50, ct).ConfigureAwait(false);
+                if (model.Count == count) continue;
+                count = model.Count;
+                quiet = -1;
+            }
+
+            return count;
         }
 
         private static async Task RemovedAsync(ServerHost host, CancellationToken ct)
