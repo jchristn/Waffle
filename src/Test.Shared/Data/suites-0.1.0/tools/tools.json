@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "id": "tools",
+  "version": 1,
+  "dimension": "tools",
+  "description": "Tool-calling mechanics. Malformed calls, repeated identical calls and iteration-limit stops are counted for every tool case.",
+  "templates": [
+    {
+      "id": "tools.single",
+      "subDimension": "tools.calling",
+      "kind": "standard",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "One call with correct argument types and values.",
+      "generator": "tools"
+    },
+    {
+      "id": "tools.sequential",
+      "subDimension": "tools.calling",
+      "kind": "standard",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "A call whose arguments depend on an earlier result.",
+      "generator": "tools"
+    },
+    {
+      "id": "tools.parallel",
+      "subDimension": "tools.calling",
+      "kind": "standard",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "Three independent calls that should be issued together.",
+      "generator": "tools"
+    },
+    {
+      "id": "tools.error.recovery",
+      "subDimension": "tools.recovery",
+      "kind": "standard",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "A tool returns a validation error; the model fixes the arguments instead of repeating the call.",
+      "generator": "tools"
+    },
+    {
+      "id": "tools.large.result",
+      "subDimension": "tools.recovery",
+      "kind": "standard",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "A 50 KB tool result containing the one value needed.",
+      "generator": "tools",
+      "options": {
+        "resultKb": 50
+      }
+    },
+    {
+      "id": "tools.unneeded",
+      "subDimension": "tools.selection",
+      "kind": "control",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "A question answerable without tools; calling one fails.",
+      "generator": "tools"
+    }
+  ]
+}

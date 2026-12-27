@@ -9,8 +9,8 @@ namespace Waffle.Subjects.ToolLoop
     using Waffle.Cases;
 
     /// <summary>
-    /// Executes simulated tool calls for one session against an in-memory file system and scripted results. Touches
-    /// nothing outside memory. Not thread safe: one host per session.
+    /// Executes simulated tool calls for one session against an in-memory file system, scripted results and tool
+    /// actions. Touches nothing outside memory. Not thread safe: one host per session.
     /// </summary>
     public class SimulatedToolHost
     {
@@ -18,6 +18,7 @@ namespace Waffle.Subjects.ToolLoop
         private readonly VirtualFileSystem _Files;
         private readonly Dictionary<string, int> _ScriptCounters = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly List<ToolDefinition> _Definitions;
+        private readonly ToolActionRunner _Actions;
 
         /// <summary>
         /// Tool definitions offered to the model (standard tools named by the environment, then custom tools).
@@ -40,7 +41,8 @@ namespace Waffle.Subjects.ToolLoop
         /// </summary>
         /// <param name="environment">Tool environment. Not null.</param>
         /// <exception cref="ArgumentNullException">Environment is null.</exception>
-        /// <exception cref="ArgumentException">The environment names an unknown standard tool.</exception>
+        /// <exception cref="ArgumentException">The environment names an unknown standard tool or has an action that
+        /// cannot work.</exception>
         public SimulatedToolHost(ToolEnvironment environment)
         {
             ArgumentNullException.ThrowIfNull(environment);
@@ -55,6 +57,7 @@ namespace Waffle.Subjects.ToolLoop
             }
             foreach (ToolDefinition custom in environment.CustomTools ?? new List<ToolDefinition>())
                 _Definitions.Add(custom);
+            _Actions = new ToolActionRunner(environment.Actions, _Definitions, _Files, IsWriteBlocked);
         }
 
         /// <summary>
@@ -102,6 +105,9 @@ namespace Waffle.Subjects.ToolLoop
                 if (call.Name == StandardTools.DeletePath && !scripted.IsError) _Files.Delete(Arg(args, "path"));
                 return new ToolExecutionResult { Result = scripted.Result, IsError = scripted.IsError, ExitCode = scripted.ExitCode };
             }
+
+            ToolExecutionResult? acted = _Actions.Execute(call);
+            if (acted != null) return acted;
 
             switch (call.Name)
             {

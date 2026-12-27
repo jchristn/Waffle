@@ -27,7 +27,8 @@ namespace Test.Shared.Compat
         /// <returns>Request.</returns>
         public static EvaluationRequest Request(string name)
         {
-            EvaluationRequest r = new EvaluationRequest { Seed = 20260101, RetryBaseDelayMs = 0, Transcripts = TranscriptRetentionEnum.None };
+            EvaluationRequest r = new EvaluationRequest { Seed = 20260101, RetryBaseDelayMs = 0, Transcripts = TranscriptRetentionEnum.None, IncludeBuiltInSuites = false };
+            r.SuiteSources.Add(new CompatSuiteSource());
             r.Scoring.BootstrapResamples = 200;
             switch (name)
             {

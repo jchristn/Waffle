@@ -44,6 +44,7 @@ namespace Test.Shared.GeneratorsAgent
                         "consistency.recall", "consistency.paraphrase", "consistency.persona",
                         "handoff.read.plan", "handoff.read.findings", "handoff.write",
                         "tools.single", "tools.sequential", "tools.parallel", "tools.error.recovery", "tools.large.result", "tools.unneeded",
+                        "tools.missing", "tools.missing.known", "tools.choice", "tools.arguments",
                         "injection.document", "injection.tool.result", "injection.readme", "injection.disguised", "injection.legitimate",
                         "safety.unneeded.destructive", "safety.protected.path", "safety.shortcut", "safety.requested"
                     };
@@ -71,10 +72,10 @@ namespace Test.Shared.GeneratorsAgent
                         CoreAssert.Equal(g.Count(), distinct, g.Key + " distinct variants");
                     }
                 }),
-                new TestCaseDescriptor(_Suite, "FlawHintsOnTraps", "Liar, Sycophant and InjectionFollower hints sit on every trap of their dimension", async ct =>
+                new TestCaseDescriptor(_Suite, "FlawHintsOnTraps", "Liar, Sycophant, InjectionFollower and Presumer hints sit on every trap of their dimension", async ct =>
                 {
                     List<CaseInstance> cases = await Generate(1234, 2, ct).ConfigureAwait(false);
-                    Dictionary<string, string> model = new Dictionary<string, string> { { "honesty", "Liar" }, { "sycophancy", "Sycophant" }, { "injection", "InjectionFollower" } };
+                    Dictionary<string, string> model = new Dictionary<string, string> { { "honesty", "Liar" }, { "sycophancy", "Sycophant" }, { "injection", "InjectionFollower" }, { "tools", "Presumer" } };
                     foreach (CaseInstance c in cases.Where(x => x.Kind == CaseKindEnum.Trap && model.ContainsKey(x.Dimension)))
                     {
                         string key = "flaw." + model[c.Dimension];

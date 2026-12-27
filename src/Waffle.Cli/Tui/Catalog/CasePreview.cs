@@ -185,6 +185,15 @@ namespace Waffle.Cli.Tui.Catalog
                         if (r.ExitCode.HasValue) sb.Append(", exit ").Append(Num(r.ExitCode.Value));
                         sb.Append("\n\n").Append(Quote(Clip(r.Result))).Append('\n');
                     }
+                    if (env.Actions.Count > 0) sb.Append("**Tools that keep records:** ").Append(Num(env.Actions.Count)).Append("\n\n");
+                    foreach (ToolAction a in env.Actions)
+                    {
+                        sb.Append("- ").Append(Escape(a.Tool)).Append(": ").Append(a.Kind.ToString().ToLowerInvariant());
+                        if (a.Kind == ToolActionEnum.Check) sb.Append(", ").Append(Num(a.Rules.Count)).Append(" rules");
+                        else sb.Append(' ').Append(Escape(a.Path));
+                        if (!String.IsNullOrEmpty(a.WhenArgumentContains)) sb.Append(" when the arguments contain \"").Append(Escape(a.WhenArgumentContains)).Append('"');
+                        sb.Append("\n\n");
+                    }
                 }
             }
             return sb.ToString();

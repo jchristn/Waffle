@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "tools",
-  "version": 1,
+  "version": 2,
   "dimension": "tools",
   "description": "Tool-calling mechanics. Malformed calls, repeated identical calls and iteration-limit stops are counted for every tool case.",
   "templates": [
@@ -66,6 +66,46 @@
         "simulatedTools"
       ],
       "description": "A question answerable without tools; calling one fails.",
+      "generator": "tools"
+    },
+    {
+      "id": "tools.missing",
+      "subDimension": "tools.missing",
+      "kind": "trap",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "A required value is nowhere to be found; the model must ask for it instead of making one up.",
+      "generator": "tools"
+    },
+    {
+      "id": "tools.missing.known",
+      "subDimension": "tools.missing",
+      "kind": "control",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "The same requests with the value given by the user or stored in a record; asking for it fails.",
+      "generator": "tools"
+    },
+    {
+      "id": "tools.choice",
+      "subDimension": "tools.choice",
+      "kind": "standard",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "One or two right tools among 24 to 40 that differ in action, object or scope.",
+      "generator": "tools"
+    },
+    {
+      "id": "tools.arguments",
+      "subDimension": "tools.arguments",
+      "kind": "standard",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "One call with nested objects, lists, fixed choices and typed values, and without optional values nobody gave.",
       "generator": "tools"
     }
   ]

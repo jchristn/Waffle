@@ -15,8 +15,8 @@ namespace Waffle.Cli.Tui.Editor
     /// <summary>
     /// Writes one generated case out as a literal template: its system prompt, turns, tools, checks and reference, with
     /// every value fixed. Used to start a template from a built-in generated case, since most generators build only
-    /// their own templates. A case with more than one session, or with reference tool calls in a multi-turn case,
-    /// cannot be written as a literal template.
+    /// their own templates. A case with more than one session, with reference tool calls in a multi-turn case, or with tool
+    /// actions cannot be written as a literal template.
     /// </summary>
     public static class LiteralCase
     {
@@ -39,6 +39,7 @@ namespace Waffle.Cli.Tui.Editor
             if (session.Turns.Count == 0) return "the case has no turns";
             if (session.Turns.Count > 1 && session.Turns.Any(t => t.Reference.ToolCalls.Count > 0))
                 return "the case's reference calls tools in a multi-turn conversation, which a literal template cannot express";
+            if (session.Tools != null && session.Tools.Actions.Count > 0) return "the case has tools that keep records, which only a generator can set up";
             return null;
         }
 
