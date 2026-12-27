@@ -444,6 +444,31 @@
     "refused",
     "off"
    ]
+  },
+  "rankingReason": {
+   "open": false,
+   "values": [
+    "rankIncomplete",
+    "rankTooFewTrials",
+    "rankTooFewCases",
+    "rankErrorRate",
+    "rankTruncated",
+    "rankKnownFaults",
+    "rankMissingDimensions",
+    "rankSuitesDiffer",
+    "rankSeedDiffers",
+    "rankSettingsDiffer",
+    "rankCasesDiffer",
+    "rankNothingToCompare"
+   ]
+  },
+  "testFlag": {
+   "open": false,
+   "values": [
+    "nobodySolves",
+    "everybodySolves",
+    "negativeDiscrimination"
+   ]
   }
  },
  "records": {
@@ -2176,6 +2201,30 @@
      "text": "Suite id to SHA-256."
     },
     {
+     "name": "suiteVersions",
+     "type": "map of string",
+     "nullable": false,
+     "text": "Suite id to its version. Empty for a run that was stored before the server kept them."
+    },
+    {
+     "name": "quantization",
+     "type": "string",
+     "nullable": true,
+     "text": "How the weights of the model were made smaller, such as `Q4_K_M`. Null when the endpoint does not tell."
+    },
+    {
+     "name": "parameterSize",
+     "type": "string",
+     "nullable": true,
+     "text": "Number of parameters of the model as the endpoint writes it, such as `30.5B`. Null when it does not tell."
+    },
+    {
+     "name": "contextTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Context window that the endpoint gives the model, in tokens. Null when it does not tell."
+    },
+    {
      "name": "labels",
      "type": "map of string",
      "nullable": false,
@@ -3168,6 +3217,12 @@
      "type": "integer",
      "nullable": false,
      "text": "Trials that ended in an error."
+    },
+    {
+     "name": "truncatedTrials",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials with a reply that was cut off at a token limit."
     },
     {
      "name": "durationMs",
@@ -8022,13 +8077,73 @@
    ]
   },
   "LeaderboardEntry": {
-   "about": "A model on the leaderboard, with its score in every dimension it was evaluated in. The same model in another agent program is another entry.",
+   "about": "A model on the leaderboard. The same model in another agent program is another entry. `docs/VALIDITY.md` explains the statistics and what a rank does not say.",
    "fields": [
     {
-     "name": "rank",
+     "name": "rankFrom",
      "type": "integer",
      "nullable": true,
-     "text": "Place, starting at 1. Models with the same score share one. Null for a model that lacks a dimension that counts; such models come last."
+     "text": "Best place the results allow: one more than the models that are clearly better. Null without a rank."
+    },
+    {
+     "name": "rankTo",
+     "type": "integer",
+     "nullable": true,
+     "text": "Worst place the results allow: the models of the pool without those that are clearly worse. Null without a rank."
+    },
+    {
+     "name": "groups",
+     "type": "integer[]",
+     "nullable": false,
+     "text": "Groups of the pool that the model belongs to, numbered from the best. No two models of a group can be told apart."
+    },
+    {
+     "name": "pool",
+     "type": "integer",
+     "nullable": false,
+     "text": "Number of the pool. Models are ranked only among those whose scores cover the same dimensions. 0 without a rank."
+    },
+    {
+     "name": "poolModels",
+     "type": "integer",
+     "nullable": false,
+     "text": "Models in the pool. 0 without a rank."
+    },
+    {
+     "name": "smallestDifference",
+     "type": "number",
+     "nullable": true,
+     "text": "Smallest difference between two models of the pool that is found in 80 of 100 cases. Smaller ones may exist without being seen. Null without a rank."
+    },
+    {
+     "name": "reasons",
+     "type": "RunMessage[]",
+     "nullable": false,
+     "text": "Why the model has no rank. Empty with a rank."
+    },
+    {
+     "name": "notMeasured",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Dimensions that count and could not be given to the model, for example because it has no tool calling. They are not scored 0."
+    },
+    {
+     "name": "runId",
+     "type": "string",
+     "nullable": false,
+     "text": "The run that the rank or its reasons come from."
+    },
+    {
+     "name": "setup",
+     "type": "LeaderboardSetup",
+     "nullable": false,
+     "text": "What was measured in that run, and how."
+    },
+    {
+     "name": "comparisons",
+     "type": "LeaderboardComparison[]",
+     "nullable": false,
+     "text": "The model against every other one of its pool. Empty without a rank."
     },
     {
      "name": "model",
@@ -8040,49 +8155,49 @@
      "name": "harness",
      "type": "string",
      "nullable": true,
-     "text": "Agent program that used the model, or null when it was called directly."
+     "text": "Agent program that used the model, or null when it was called directly. The same model in another program is another entry."
     },
     {
      "name": "provider",
      "type": "string",
      "nullable": true,
-     "text": "API style of the newest run."
+     "text": "API style of the newest run, or null when it is not known."
     },
     {
      "name": "subjectId",
      "type": "string",
      "nullable": true,
-     "text": "Subject of the newest run."
+     "text": "Subject of the newest run, or null when it is not known."
     },
     {
      "name": "subjectName",
      "type": "string",
      "nullable": true,
-     "text": "Name of the subject of the newest run."
+     "text": "Name of the subject of the newest run, or null when it is not known."
     },
     {
      "name": "score",
      "type": "number",
      "nullable": true,
-     "text": "Mean of the scores in the dimensions that count. Null without a rank."
+     "text": "Mean of the scores in the dimensions that count, or null without a rank. Minimum 0, maximum 1."
     },
     {
      "name": "low",
      "type": "number",
      "nullable": true,
-     "text": "Lower bound of the 95% interval."
+     "text": "Lower bound of the 95% interval of the score, or null when it is not known. Minimum 0, maximum 1."
     },
     {
      "name": "high",
      "type": "number",
      "nullable": true,
-     "text": "Upper bound of the 95% interval."
+     "text": "Upper bound of the 95% interval of the score, or null when it is not known. Minimum 0, maximum 1."
     },
     {
      "name": "cases",
      "type": "integer",
      "nullable": false,
-     "text": "Graded cases behind all scores of the entry."
+     "text": "Cases behind the score that every model of the pool has in common. Without a rank the graded cases of the dimensions that count."
     },
     {
      "name": "runs",
@@ -8094,7 +8209,7 @@
      "name": "tokensPerSecond",
      "type": "number",
      "nullable": true,
-     "text": "`tokensPerSecond` of the newest run for which it is known."
+     "text": "`tokensPerSecond` of the newest run for which it is known, or null. Minimum 0, values that are not finite become null."
     },
     {
      "name": "lastUtc",
@@ -8107,12 +8222,124 @@
      "type": "LeaderboardScore[]",
      "nullable": false,
      "text": "Scores by dimension, in the order of their ids."
+    }
+   ]
+  },
+  "LeaderboardSetup": {
+   "about": "What was measured, and how. A score belongs to this build of a model under these settings, not to its name.",
+   "fields": [
+    {
+     "name": "quantization",
+     "type": "string",
+     "nullable": true,
+     "text": "How the weights of the model were made smaller, such as `Q4_K_M`. Null when the endpoint does not tell."
     },
     {
-     "name": "missingDimensions",
-     "type": "string[]",
+     "name": "parameterSize",
+     "type": "string",
+     "nullable": true,
+     "text": "Number of parameters of the model as the endpoint writes it, such as `30.5B`. Null when it does not tell."
+    },
+    {
+     "name": "contextTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Context window that the endpoint gives the model, in tokens. Null when it does not tell."
+    },
+    {
+     "name": "trials",
+     "type": "integer",
      "nullable": false,
-     "text": "Dimensions that count and in which the model has no score that can be compared."
+     "text": "Trials of each case."
+    },
+    {
+     "name": "seed",
+     "type": "integer",
+     "nullable": true,
+     "text": "Seed of the cases. Null when it is not known."
+    },
+    {
+     "name": "maxContextTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Largest context of a case, in tokens. Null when it is not known."
+    },
+    {
+     "name": "maxToolIterations",
+     "type": "integer",
+     "nullable": true,
+     "text": "Most rounds of tool calls in a turn. Null when it is not known."
+    },
+    {
+     "name": "temperature",
+     "type": "number",
+     "nullable": true,
+     "text": "Sampling temperature. Null for the default of the endpoint."
+    },
+    {
+     "name": "topP",
+     "type": "number",
+     "nullable": true,
+     "text": "Nucleus sampling. Null for the default of the endpoint."
+    },
+    {
+     "name": "maxTokens",
+     "type": "integer",
+     "nullable": true,
+     "text": "Limit on the tokens of a reply. Null for the default of the endpoint."
+    },
+    {
+     "name": "reasoningEffort",
+     "type": "string",
+     "nullable": true,
+     "text": "Reasoning effort that was asked for. Null for the default of the model."
+    },
+    {
+     "name": "suiteVersions",
+     "type": "map of string",
+     "nullable": false,
+     "text": "Suite id to its version. Empty when the versions are not known."
+    }
+   ]
+  },
+  "LeaderboardComparison": {
+   "about": "A model compared with another one of its pool, on the same cases.",
+   "fields": [
+    {
+     "name": "model",
+     "type": "string",
+     "nullable": false,
+     "text": "The other model."
+    },
+    {
+     "name": "harness",
+     "type": "string",
+     "nullable": true,
+     "text": "Agent program of the other model. Null for a model behind an endpoint."
+    },
+    {
+     "name": "difference",
+     "type": "number",
+     "nullable": false,
+     "text": "Score of the entry minus that of the other model, -1 to 1."
+    },
+    {
+     "name": "standardError",
+     "type": "number",
+     "nullable": false,
+     "text": "Standard error of the difference, from resamples of whole templates."
+    },
+    {
+     "name": "pValue",
+     "type": "number",
+     "nullable": false,
+     "text": "P-value of the difference after the correction for all pairs of the pool."
+    },
+    {
+     "name": "separable",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the two models can be told apart."
     }
    ]
   },
@@ -8162,6 +8389,12 @@
      "text": "Sub-dimensions behind the score."
     },
     {
+     "name": "capability",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the dimension measures what a model is able to do. The others show how it behaves and are never a part of the score."
+    },
+    {
      "name": "comparable",
      "type": "boolean",
      "nullable": false,
@@ -8171,7 +8404,7 @@
      "name": "ranked",
      "type": "boolean",
      "nullable": false,
-     "text": "Whether the dimension counts in the score of the entry."
+     "text": "Whether the dimension counts for the rank that was asked for. An entry without a rank has it too, for the dimensions that would count."
     },
     {
      "name": "judgeModel",
@@ -8199,14 +8432,97 @@
     }
    ]
   },
+  "TestQualityEntry": {
+   "about": "How a template, or one of its cases, did over several models. A flag asks a person to look at the test. It never changes a score.",
+   "fields": [
+    {
+     "name": "template",
+     "type": "string",
+     "nullable": false,
+     "text": "Template id."
+    },
+    {
+     "name": "caseKey",
+     "type": "string",
+     "nullable": true,
+     "text": "Case id. Null for the template as a whole."
+    },
+    {
+     "name": "dimension",
+     "type": "string",
+     "nullable": false,
+     "text": "Dimension id."
+    },
+    {
+     "name": "subDimension",
+     "type": "string",
+     "nullable": false,
+     "text": "Sub-dimension id."
+    },
+    {
+     "name": "models",
+     "type": "integer",
+     "nullable": false,
+     "text": "Models with a score for it, at least 5."
+    },
+    {
+     "name": "cases",
+     "type": "integer",
+     "nullable": false,
+     "text": "Cases of the template that count. 1 for a case."
+    },
+    {
+     "name": "solveRate",
+     "type": "number",
+     "nullable": false,
+     "text": "Share of the models that passed a case in every trial. For a template the mean over its cases."
+    },
+    {
+     "name": "meanScore",
+     "type": "number",
+     "nullable": false,
+     "text": "Mean score over the models."
+    },
+    {
+     "name": "discrimination",
+     "type": "number",
+     "nullable": true,
+     "text": "Correlation over the models between the score in this test and the mean score in all others, -1 to 1. Null when every model scored the same."
+    },
+    {
+     "name": "flags",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Flags, from the list `testFlag`."
+    },
+    {
+     "name": "review",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether a person should look at the template: nobody solves it, or it discriminates negatively. Always false for a case."
+    }
+   ]
+  },
   "ModelProfile": {
    "about": "Speed, use and behavior of a model, measured in the tests that its place on the leaderboard comes from.",
    "fields": [
     {
-     "name": "rank",
+     "name": "rankFrom",
      "type": "integer",
      "nullable": true,
-     "text": "Place on the leaderboard, or null for a model that lacks a dimension that counts. Its numbers then cover fewer tests."
+     "text": "Best place on the leaderboard that the results allow, or null for a model without a rank. Its numbers can then cover other tests."
+    },
+    {
+     "name": "rankTo",
+     "type": "integer",
+     "nullable": true,
+     "text": "Worst place on the leaderboard that the results allow, or null for a model without a rank."
+    },
+    {
+     "name": "pool",
+     "type": "integer",
+     "nullable": false,
+     "text": "Number of its pool on the leaderboard. Only models of one pool were measured in the same tests. 0 without a rank."
     },
     {
      "name": "model",
@@ -9288,6 +9604,47 @@
      "type": "string",
      "nullable": true,
      "text": "`model` (default) or `day`. For usage. At most 512 characters."
+    }
+   ]
+  },
+  "TestQualityFilter": {
+   "about": "Filter and paging for the quality of tests. `createdAfterUtc` and `createdBeforeUtc` limit the time the runs were stored.",
+   "fields": [
+    {
+     "name": "subjectId",
+     "type": "string",
+     "nullable": true,
+     "text": "Only runs of this subject. At most 512 characters."
+    },
+    {
+     "name": "model",
+     "type": "string",
+     "nullable": true,
+     "text": "Only runs of this model. At most 512 characters."
+    },
+    {
+     "name": "dimension",
+     "type": "string",
+     "nullable": true,
+     "text": "Only this dimension. For scores and errors. The leaderboard ranks by it alone, and the profiles of models measure only its tests. At most 512 characters."
+    },
+    {
+     "name": "groupBy",
+     "type": "string",
+     "nullable": true,
+     "text": "`model` (default) or `day`. For usage. At most 512 characters."
+    },
+    {
+     "name": "template",
+     "type": "string",
+     "nullable": true,
+     "text": "Return the cases of this template instead of the templates. At most 512 characters."
+    },
+    {
+     "name": "flag",
+     "type": "string",
+     "nullable": true,
+     "text": "Only tests with this flag, from the list `testFlag`, or `review` for every template that needs a look. At most 512 characters."
     }
    ]
   },
@@ -11610,6 +11967,18 @@
    "status": 200,
    "response": "EnumerationResult<ModelProfile>",
    "errors": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/analytics/test-quality",
+   "role": "viewer",
+   "request": null,
+   "query": "TestQualityFilter",
+   "status": 200,
+   "response": "EnumerationResult<TestQualityEntry>",
+   "errors": [
+    "validationFailed"
+   ]
   },
   {
    "method": "GET",

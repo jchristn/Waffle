@@ -305,7 +305,7 @@ test('the path and the title of a page stand on one line', async ({ page }) => {
 
 test('the time range of the analytics stands level with its filters', async ({ page }) => {
   await signIn(page);
-  for (const route of ['/analytics/leaderboard', '/analytics/quality', '/analytics/performance', '/analytics/usage', '/analytics/errors']) {
+  for (const route of ['/analytics/leaderboard', '/analytics/quality', '/analytics/tests', '/analytics/performance', '/analytics/usage', '/analytics/errors']) {
     await go(page, route);
     const range = (await page.locator('.filter-row .segmented').boundingBox())!, first = (await page.locator('.filter-row select').first().boundingBox())!;
     expect([Math.round(range.y - first.y), Math.round(range.height - first.height)], route).toEqual([0, 0]);

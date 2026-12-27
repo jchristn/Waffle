@@ -11,7 +11,7 @@ export const COMPARED_CASE = '/compare/@changed';
 /** Every page of the dashboard. */
 export const ROUTES = [
   '/home', '/runs', '/runs/new', ...RUN_TABS.map((t) => `${RUN}/${t}`), TRIAL, '/compare', COMPARISON, COMPARED_CASE, '/baselines', '/subjects', '/judges', '/secrets', '/profiles', '/suites', '/packs', '/runners', '/jobs',
-  '/analytics/leaderboard', '/analytics/quality', '/analytics/performance', '/analytics/usage', '/analytics/errors', '/telemetry/requests', '/telemetry/tool-calls', '/telemetry/commands', '/telemetry/checks', '/telemetry/catalog',
+  '/analytics/leaderboard', '/analytics/quality', '/analytics/tests', '/analytics/tests?template=tools.selection.basic', '/analytics/leaderboard?view=pairs', '/analytics/leaderboard?view=setup', '/analytics/performance', '/analytics/usage', '/analytics/errors', '/telemetry/requests', '/telemetry/tool-calls', '/telemetry/commands', '/telemetry/checks', '/telemetry/catalog',
   '/request-history', '/api-explorer', '/mcp-explorer', '/settings', '/server', '/tenants', '/users', '/credentials', '/audit', '/no-such-page',
 ];
 export type Account = 'admin' | 'team' | 'viewer' | 'research';

@@ -636,6 +636,14 @@ export interface Run {
   messages: RunMessage[];
   /** Suite id to SHA-256. */
   suiteHashes: Record<string, string>;
+  /** Suite id to its version. Empty for a run that was stored before the server kept them. */
+  suiteVersions: Record<string, string>;
+  /** How the weights of the model were made smaller, such as `Q4_K_M`. Null when the endpoint does not tell. */
+  quantization: string | null;
+  /** Number of parameters of the model as the endpoint writes it, such as `30.5B`. Null when it does not tell. */
+  parameterSize: string | null;
+  /** Context window that the endpoint gives the model, in tokens. Null when it does not tell. */
+  contextTokens: number | null;
   /** Free labels. Filter with `labelName` and `labelValue`. */
   labels: Record<string, string>;
   /** Machine name from the report. */
@@ -986,6 +994,8 @@ export interface RunCase {
   completedTrials: number;
   /** Trials that ended in an error. */
   errorCount: number;
+  /** Trials with a reply that was cut off at a token limit. */
+  truncatedTrials: number;
   /** Total time of its trials. */
   durationMs: number;
   /** Input tokens. */
@@ -2768,38 +2778,100 @@ export interface ComparisonRequest {
   tolerance?: number | null;
 }
 
-/** A model on the leaderboard, with its score in every dimension it was evaluated in. The same model in another agent program is another entry. */
+/** A model on the leaderboard. The same model in another agent program is another entry. `docs/VALIDITY.md` explains the statistics and what a rank does not say. */
 export interface LeaderboardEntry {
-  /** Place, starting at 1. Models with the same score share one. Null for a model that lacks a dimension that counts; such models come last. */
-  rank: number | null;
+  /** Best place the results allow: one more than the models that are clearly better. Null without a rank. */
+  rankFrom: number | null;
+  /** Worst place the results allow: the models of the pool without those that are clearly worse. Null without a rank. */
+  rankTo: number | null;
+  /** Groups of the pool that the model belongs to, numbered from the best. No two models of a group can be told apart. */
+  groups: number[];
+  /** Number of the pool. Models are ranked only among those whose scores cover the same dimensions. 0 without a rank. */
+  pool: number;
+  /** Models in the pool. 0 without a rank. */
+  poolModels: number;
+  /** Smallest difference between two models of the pool that is found in 80 of 100 cases. Smaller ones may exist without being seen. Null without a rank. */
+  smallestDifference: number | null;
+  /** Why the model has no rank. Empty with a rank. */
+  reasons: RunMessage[];
+  /** Dimensions that count and could not be given to the model, for example because it has no tool calling. They are not scored 0. */
+  notMeasured: string[];
+  /** The run that the rank or its reasons come from. */
+  runId: string;
+  /** What was measured in that run, and how. */
+  setup: LeaderboardSetup;
+  /** The model against every other one of its pool. Empty without a rank. */
+  comparisons: LeaderboardComparison[];
   /** Model, or the name of the subject when its model is not known. */
   model: string;
-  /** Agent program that used the model, or null when it was called directly. */
+  /** Agent program that used the model, or null when it was called directly. The same model in another program is another entry. */
   harness: string | null;
-  /** API style of the newest run. */
+  /** API style of the newest run, or null when it is not known. */
   provider: string | null;
-  /** Subject of the newest run. */
+  /** Subject of the newest run, or null when it is not known. */
   subjectId: string | null;
-  /** Name of the subject of the newest run. */
+  /** Name of the subject of the newest run, or null when it is not known. */
   subjectName: string | null;
-  /** Mean of the scores in the dimensions that count. Null without a rank. */
+  /** Mean of the scores in the dimensions that count, or null without a rank. Minimum 0, maximum 1. */
   score: number | null;
-  /** Lower bound of the 95% interval. */
+  /** Lower bound of the 95% interval of the score, or null when it is not known. Minimum 0, maximum 1. */
   low: number | null;
-  /** Upper bound of the 95% interval. */
+  /** Upper bound of the 95% interval of the score, or null when it is not known. Minimum 0, maximum 1. */
   high: number | null;
-  /** Graded cases behind all scores of the entry. */
+  /** Cases behind the score that every model of the pool has in common. Without a rank the graded cases of the dimensions that count. */
   cases: number;
   /** Finished runs of the model with a score. */
   runs: number;
-  /** `tokensPerSecond` of the newest run for which it is known. */
+  /** `tokensPerSecond` of the newest run for which it is known, or null. Minimum 0, values that are not finite become null. */
   tokensPerSecond: number | null;
   /** Start of the newest run. */
   lastUtc: string;
   /** Scores by dimension, in the order of their ids. */
   dimensions: LeaderboardScore[];
-  /** Dimensions that count and in which the model has no score that can be compared. */
-  missingDimensions: string[];
+}
+
+/** What was measured, and how. A score belongs to this build of a model under these settings, not to its name. */
+export interface LeaderboardSetup {
+  /** How the weights of the model were made smaller, such as `Q4_K_M`. Null when the endpoint does not tell. */
+  quantization: string | null;
+  /** Number of parameters of the model as the endpoint writes it, such as `30.5B`. Null when it does not tell. */
+  parameterSize: string | null;
+  /** Context window that the endpoint gives the model, in tokens. Null when it does not tell. */
+  contextTokens: number | null;
+  /** Trials of each case. */
+  trials: number;
+  /** Seed of the cases. Null when it is not known. */
+  seed: number | null;
+  /** Largest context of a case, in tokens. Null when it is not known. */
+  maxContextTokens: number | null;
+  /** Most rounds of tool calls in a turn. Null when it is not known. */
+  maxToolIterations: number | null;
+  /** Sampling temperature. Null for the default of the endpoint. */
+  temperature: number | null;
+  /** Nucleus sampling. Null for the default of the endpoint. */
+  topP: number | null;
+  /** Limit on the tokens of a reply. Null for the default of the endpoint. */
+  maxTokens: number | null;
+  /** Reasoning effort that was asked for. Null for the default of the model. */
+  reasoningEffort: string | null;
+  /** Suite id to its version. Empty when the versions are not known. */
+  suiteVersions: Record<string, string>;
+}
+
+/** A model compared with another one of its pool, on the same cases. */
+export interface LeaderboardComparison {
+  /** The other model. */
+  model: string;
+  /** Agent program of the other model. Null for a model behind an endpoint. */
+  harness: string | null;
+  /** Score of the entry minus that of the other model, -1 to 1. */
+  difference: number;
+  /** Standard error of the difference, from resamples of whole templates. */
+  standardError: number;
+  /** P-value of the difference after the correction for all pairs of the pool. */
+  pValue: number;
+  /** Whether the two models can be told apart. */
+  separable: boolean;
 }
 
 /** Score of a model in one dimension of the leaderboard, from one run. */
@@ -2818,9 +2890,11 @@ export interface LeaderboardScore {
   confidence: string;
   /** Sub-dimensions behind the score. */
   subDimensions: number;
+  /** Whether the dimension measures what a model is able to do. The others show how it behaves and are never a part of the score. */
+  capability: boolean;
   /** Whether it covers the same sub-dimensions as the scores of most models. Only then can it count. */
   comparable: boolean;
-  /** Whether the dimension counts in the score of the entry. */
+  /** Whether the dimension counts for the rank that was asked for. An entry without a rank has it too, for the dimensions that would count. */
   ranked: boolean;
   /** Model of the judge of the run. Null when it had none. */
   judgeModel: string | null;
@@ -2832,10 +2906,40 @@ export interface LeaderboardScore {
   atUtc: string;
 }
 
+/** How a template, or one of its cases, did over several models. A flag asks a person to look at the test. It never changes a score. */
+export interface TestQualityEntry {
+  /** Template id. */
+  template: string;
+  /** Case id. Null for the template as a whole. */
+  caseKey: string | null;
+  /** Dimension id. */
+  dimension: string;
+  /** Sub-dimension id. */
+  subDimension: string;
+  /** Models with a score for it, at least 5. */
+  models: number;
+  /** Cases of the template that count. 1 for a case. */
+  cases: number;
+  /** Share of the models that passed a case in every trial. For a template the mean over its cases. */
+  solveRate: number;
+  /** Mean score over the models. */
+  meanScore: number;
+  /** Correlation over the models between the score in this test and the mean score in all others, -1 to 1. Null when every model scored the same. */
+  discrimination: number | null;
+  /** Flags, from the list `testFlag`. */
+  flags: string[];
+  /** Whether a person should look at the template: nobody solves it, or it discriminates negatively. Always false for a case. */
+  review: boolean;
+}
+
 /** Speed, use and behavior of a model, measured in the tests that its place on the leaderboard comes from. */
 export interface ModelProfile {
-  /** Place on the leaderboard, or null for a model that lacks a dimension that counts. Its numbers then cover fewer tests. */
-  rank: number | null;
+  /** Best place on the leaderboard that the results allow, or null for a model without a rank. Its numbers can then cover other tests. */
+  rankFrom: number | null;
+  /** Worst place on the leaderboard that the results allow, or null for a model without a rank. */
+  rankTo: number | null;
+  /** Number of its pool on the leaderboard. Only models of one pool were measured in the same tests. 0 without a rank. */
+  pool: number;
   /** Model, or the name of the subject when its model is not known. */
   model: string;
   /** Agent program that used the model, or null when it was called directly. */

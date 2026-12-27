@@ -48,7 +48,7 @@ namespace Waffle.Ranking
         public const string SuitesDiffer = "rankSuitesDiffer";
 
         /// <summary>
-        /// The seed differs from that of the other runs, so the cases have other content. Parameters `seed` and `expected`.
+        /// The seed differs from that of the other runs, so the cases have other content. Parameters `seed` and `needed`.
         /// </summary>
         public const string SeedDiffers = "rankSeedDiffers";
 

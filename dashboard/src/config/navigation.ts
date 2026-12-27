@@ -34,6 +34,7 @@ export const NAVIGATION: readonly NavGroup[] = [
     { key: 'analytics', icon: 'gauge', keep: ['days'], pages: [
       { key: 'leaderboard', path: '/analytics/leaderboard', role: 'viewer' },
       { key: 'quality', path: '/analytics/quality', role: 'viewer' },
+      { key: 'testQuality', path: '/analytics/tests', role: 'viewer' },
       { key: 'performance', path: '/analytics/performance', role: 'viewer' },
       { key: 'usage', path: '/analytics/usage', role: 'viewer' },
       { key: 'errors', path: '/analytics/errors', role: 'viewer' },

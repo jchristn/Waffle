@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { entryKey, entryName } from './leaderboard.ts';
+import { aloneInFront, entryKey, entryName, leaders } from './leaderboard.ts';
 import { exactly, facts, MEASURES, measure, measureHelp, ofBest, partRows, ranked, type Measure, type PartRow } from './measures.ts';
 import type { LeaderboardEntry, ModelProfile, ModelProfilePart, ValueSpread } from '../../api/types.ts';
 import BarList from '../../charts/BarList.tsx';
@@ -49,11 +49,15 @@ function SpreadPlot({ profiles, title, help, note, of, format, more, time }: Pro
   return <BoxPlot title={title} help={help} note={`${note ? `${note} ` : ''}${t('charts.boxNote')}`} nameHead={label('field', 'model')} format={format} time={time} rows={rows.slice(0, MODELS).map(({ p, spread }) => ({ key: entryKey(p), name: entryName(p), spread, details: facts(p, t).slice(0, 1), onPick: open(p) }))} />;
 }
 
-/** The winners in a few disciplines. */
+/** The best in a few disciplines. For the score that is one model only when the data can tell it from all others. */
 export function BestTiles({ profiles }: Props) {
   const { t } = useText();
   const tiles = ['score', 'speed', 'answer', 'tokensPerSolved', 'costPerSolved'].flatMap((k) => { const m = measure(k), first = ranked(profiles, m)[0]; return first ? [{ k, m, first }] : []; });
-  return <div className="tiles">{tiles.map(({ k, m, first }) => <Tile key={k} label={t(`charts.best.${k}`)} hint={`${t('hint.best', { name: entryName(first.profile), value: exactly(m, first.value) })}\n${measureHelp(m, t)}`} value={entryName(first.profile)} note={m.format(first.value)} to={first.profile.runIds[0] ? `/runs/${first.profile.runIds[0]}` : undefined} />)}</div>;
+  const front = leaders(profiles);
+  const shared = front.length > 1 && !front.some(aloneInFront);
+  return <div className="tiles">{tiles.map(({ k, m, first }) => (k === 'score' && shared
+    ? <Tile key={k} label={t('charts.best.score')} hint={`${t('hint.bestShared', { names: formatList(front.map(entryName)) })}\n${measureHelp(m, t)}`} value={t('charts.best.shared')} note={t('charts.best.sharedNote')} />
+    : <Tile key={k} label={t(`charts.best.${k}`)} hint={`${t('hint.best', { name: entryName(first.profile), value: exactly(m, first.value) })}\n${measureHelp(m, t)}`} value={entryName(first.profile)} note={m.format(first.value)} to={first.profile.runIds[0] ? `/runs/${first.profile.runIds[0]}` : undefined} />))}</div>;
 }
 
 /** Two measurements against each other. */
@@ -231,7 +235,7 @@ export function SideBySide({ profiles, entries }: Props & { entries: readonly Le
             <p className="muted small">{t('charts.numbersNote')}</p>
             <LocalTable label={t('charts.numbers')} rows={known} rowId={(m) => m.key} columns={[
               { key: 'name', label: t('charts.measure'), help: t('hint.sideMeasure'), hint: (m: Measure) => measureHelp(m, t), pinned: true, render: (m: Measure) => m.text(t) },
-              ...chosen.map(({ p }) => ({ key: `model ${entryKey(p)}`, label: entryName(p), help: t('hint.sideModel'), hint: (m: Measure) => { const v = m.value(p); return `${v === null ? '' : `${m.text(t)}: ${exactly(m, v)}\n`}${measureHelp(m, t)}`; }, numeric: true, render: (m: Measure) => { const v = m.value(p), best = ranked(chosen.map((x) => x.p), m)[0]?.value; return v === null ? NO_VALUE : v === best && chosen.length > 1 ? <strong>{m.format(v)}</strong> : m.format(v); } })),
+              ...chosen.map(({ p }) => ({ key: `model ${entryKey(p)}`, label: entryName(p), help: t('hint.sideModel'), hint: (m: Measure) => { const v = m.value(p); return `${v === null ? '' : `${m.text(t)}: ${exactly(m, v)}\n`}${measureHelp(m, t)}`; }, numeric: true, render: (m: Measure) => { const v = m.value(p), best = ranked(chosen.map((x) => x.p), m)[0]?.value; return v === null ? NO_VALUE : v === best && chosen.length > 1 && (m.key !== 'score' || aloneInFront(p)) ? <strong>{m.format(v)}</strong> : m.format(v); } })),
             ]} />
           </section>
         </>

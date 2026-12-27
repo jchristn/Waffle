@@ -32,7 +32,11 @@ namespace Test.Shared.Server
             SampleWorld? world = null;
             ApiSuite suite = new ApiSuite("ServerAccessApi", "Access to every route", kind);
             suite.Settings["WAFFLE_REQUEST_HISTORY_ENABLED"] = "true";
-            suite.Add("World", "One of everything can be created", async (host, ct) => world = await SampleWorld.CreateAsync(host, ct).ConfigureAwait(false));
+            suite.Add("World", "One of everything can be created", async (host, ct) =>
+            {
+                world = await SampleWorld.CreateAsync(host, ct).ConfigureAwait(false);
+                await RankedRuns.AddFiveAsync(host.Server.Services.Database, host.Admin.TenantId, new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc), ct).ConfigureAwait(false);
+            });
             suite.Add("Contract", "The contract, the route table and OpenAPI name the same routes, roles and answers", ContractAsync);
             suite.Add("Roles", "Every route refuses callers without sign-in or without the role", (host, ct) => RolesAsync(host, world!, ct));
             suite.Add("Read", "Every record can be read by a viewer when its route allows it", (host, ct) => ReadAsync(host, world!, ct));

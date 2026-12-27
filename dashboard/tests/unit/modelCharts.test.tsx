@@ -16,7 +16,7 @@ import { BestTiles, HostsNotice, SideBySide, SpeedCharts, UseCharts } from '../.
 const spread = (median: number, extra: Partial<ValueSpread> = {}): ValueSpread => ({ count: 30, mean: median, minimum: median / 4, p05: median / 3, p25: median / 2, median, p75: median * 2, p95: median * 3, maximum: median * 9, ...extra });
 const part = (id: string, score: number | null): ModelProfilePart => ({ id, dimension: id.split('.')[0]!, score, trials: 4, solved: 2, medianAnswerMs: null, meanOutputTokens: null });
 const profile = (model: string, extra: Partial<ModelProfile> = {}): ModelProfile => ({
-  rank: 1, model, harness: null, score: 0.5, runIds: ['run_1'], endpointHosts: ['one'], graded: 10, solved: 5, partial: 3, failed: 2, errors: 0, checksTotal: 20, checksPassed: 15, repeatedCases: 0, steadyCases: 0, requests: 10, retries: 0,
+  rankFrom: 1, rankTo: 1, pool: 1, model, harness: null, score: 0.5, runIds: ['run_1'], endpointHosts: ['one'], graded: 10, solved: 5, partial: 3, failed: 2, errors: 0, checksTotal: 20, checksPassed: 15, repeatedCases: 0, steadyCases: 0, requests: 10, retries: 0,
   inputTokens: 100, outputTokens: 1000, reasoningTokens: null, costUsd: null, tokensPerSecond: 50, answerMs: spread(2000), firstOutputMs: null, answerTokensPerSecond: spread(20), answerTokens: spread(100), dimensions: [], subDimensions: [], tests: [], ...extra,
 });
 const empty = profile('none', { score: null, graded: 0, solved: 0, partial: 0, failed: 0, checksTotal: 0, checksPassed: 0, requests: 0, inputTokens: 0, outputTokens: 0, tokensPerSecond: null, answerMs: null, answerTokensPerSecond: null, answerTokens: null, runIds: [], endpointHosts: [] });
