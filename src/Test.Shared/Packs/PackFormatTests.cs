@@ -24,6 +24,7 @@ namespace Test.Shared.Packs
     {
         private const string _Suite = "PackFormat";
         private const string _Rubric = "{'type':'rubric','rubric':'r.md'}";
+        private const string _Workbench = "workbench";
 
         /// <summary>
         /// The suite.
@@ -45,7 +46,7 @@ namespace Test.Shared.Packs
                 new TestCaseDescriptor(_Suite, "FileNames", "File names that leave the pack or clash by case are refused", NamesAsync),
                 new TestCaseDescriptor(_Suite, "Convert", "Conversion maps fields, lists the rest and keeps files byte exact", ConvertAsync),
                 new TestCaseDescriptor(_Suite, "ConvertRefuses", "Conversion refuses a used target, a target in the source and unclear sources", ConvertRefusesAsync),
-                new TestCaseDescriptor(_Suite, "Shipped", "The eight shipped packs are valid, complete and fit the schema", ShippedAsync, null, repo),
+                new TestCaseDescriptor(_Suite, "Shipped", "The eight language packs and the workbench pack are valid, complete and fit the schema", ShippedAsync, null, repo),
                 new TestCaseDescriptor(_Suite, "ShippedEncoding", "Shipped files that need a byte order mark and CRLF still have them", ShippedEncodingAsync, null, repo),
                 new TestCaseDescriptor(_Suite, "SchemaRejects", "The schema rejects what the loader rejects", SchemaRejectsAsync, null, repo),
                 new TestCaseDescriptor(_Suite, "Setters", "Models refuse null and out of range values", SettersAsync)
@@ -297,7 +298,7 @@ namespace Test.Shared.Packs
         {
             string root = Path.Combine(RepoPaths.FindRoot()!, "packs");
             List<TaskPack> packs = await TaskPackLoader.LoadAllAsync(root, token).ConfigureAwait(false);
-            CoreAssert.Equal("csharp,go,java,javascript,php,python,ruby,rust", String.Join(",", packs.Select(p => p.Id)), "packs");
+            CoreAssert.Equal("csharp,go,java,javascript,php,python,ruby,rust,workbench", String.Join(",", packs.Select(p => p.Id)), "packs");
             using (JsonDocument schema = Schema())
             {
                 // Without commands this still proves the byte, review and output schema tasks.
@@ -305,7 +306,8 @@ namespace Test.Shared.Packs
                 foreach (TaskPack pack in packs)
                 {
                     CoreAssert.True(pack.IsValid, pack.Id + ": " + String.Join("; ", pack.Problems));
-                    CoreAssert.Equal("add-member,two-place-edit,fix-bug,bom-crlf,write-tests,review-defects,review-clean,write-plan,lint-diff,summarize-record", String.Join(",", pack.Manifest.Tasks.Select(t => t.Id)), pack.Id + " tasks");
+                    bool workbench = pack.Id == _Workbench;
+                    CoreAssert.Equal(workbench ? "issue-fix,second-attempt,log-report" : "add-member,two-place-edit,fix-bug,bom-crlf,write-tests,review-defects,review-clean,write-plan,lint-diff,summarize-record", String.Join(",", pack.Manifest.Tasks.Select(t => t.Id)), pack.Id + " tasks");
                     foreach (PackTask task in pack.Manifest.Tasks) CoreAssert.True(task.Reference != null, pack.Id + "/" + task.Id + " has a reference");
                     using (JsonDocument manifest = JsonDocument.Parse(pack.ReadFile(TaskPack.ManifestFileName)))
                     {
@@ -314,7 +316,8 @@ namespace Test.Shared.Packs
                     }
                     PackValidationResult r = results.Single(v => v.Pack == pack.Id);
                     CoreAssert.True(r.Valid && !r.Complete, pack.Id + " without commands: " + String.Join("; ", r.Problems));
-                    CoreAssert.Equal(4, r.Tasks.Count(t => t.Skipped), pack.Id + " skipped tasks");
+                    // The four tasks of a language pack that run commands, and every task of the workbench.
+                    CoreAssert.Equal(workbench ? 3 : 4, r.Tasks.Count(t => t.Skipped), pack.Id + " skipped tasks");
                 }
             }
         }
@@ -323,6 +326,8 @@ namespace Test.Shared.Packs
         {
             foreach (TaskPack pack in await TaskPackLoader.LoadAllAsync(Path.Combine(RepoPaths.FindRoot()!, "packs"), token).ConfigureAwait(false))
             {
+                // Only the language packs have the task that compares bytes.
+                if (pack.Id == _Workbench) continue;
                 PackExpectedFile file = pack.FindTask("bom-crlf")!.Grader.Files.Single();
                 foreach (string path in new string[] { "fixture/" + file.Path, file.Expected })
                 {

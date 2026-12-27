@@ -1,0 +1,4 @@
+# number | name
+B1 | Wood bench
+B2 | Metal bench
+B3 | Electronics bench

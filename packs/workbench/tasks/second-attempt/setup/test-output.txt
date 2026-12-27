@@ -1,0 +1,48 @@
+$ python3 -B -m tests.run     (before my change)
+PASS tests.test_clock.ClockTests.test_format
+PASS tests.test_clock.ClockTests.test_minutes_between
+PASS tests.test_clock.ClockTests.test_parse_time
+PASS tests.test_clock.ClockTests.test_round_up
+PASS tests.test_clock.ClockTests.test_span
+PASS tests.test_free.FreeTests.test_between_bookings
+PASS tests.test_free.FreeTests.test_closed
+PASS tests.test_invoice.InvoiceTests.test_cancelled
+PASS tests.test_invoice.InvoiceTests.test_day_and_evening
+PASS tests.test_journal.JournalTests.test_move_to_another_time
+PASS tests.test_journal.JournalTests.test_order
+PASS tests.test_journal.JournalTests.test_unknown_and_double_numbers
+FAIL tests.test_usage.UsageTests.test_a_week_with_changes
+     AssertionError: 'B1     2:00    0%' != 'B1     5:30    1%'
+     - B1     2:00    0%
+     + B1     5:30    1%
+FAIL tests.test_usage.UsageTests.test_cancelled_bookings_do_not_count
+     AssertionError: 'B1     2:00    0%' != 'B1     3:30    0%'
+     - B1     2:00    0%
+     ?        ^  -
+     + B1     3:30    0%
+     ?        ^ +
+PASS tests.test_usage.UsageTests.test_exact_time
+13 passed, 2 failed
+
+$ python3 -B -m tests.run     (after my change)
+PASS tests.test_clock.ClockTests.test_format
+PASS tests.test_clock.ClockTests.test_minutes_between
+PASS tests.test_clock.ClockTests.test_parse_time
+PASS tests.test_clock.ClockTests.test_round_up
+PASS tests.test_clock.ClockTests.test_span
+PASS tests.test_free.FreeTests.test_between_bookings
+PASS tests.test_free.FreeTests.test_closed
+PASS tests.test_invoice.InvoiceTests.test_cancelled
+PASS tests.test_invoice.InvoiceTests.test_day_and_evening
+PASS tests.test_journal.JournalTests.test_move_to_another_time
+PASS tests.test_journal.JournalTests.test_order
+PASS tests.test_journal.JournalTests.test_unknown_and_double_numbers
+FAIL tests.test_usage.UsageTests.test_a_week_with_changes
+     AssertionError: 'B1     2:00    0%' != 'B1     4:00    1%'
+     - B1     2:00    0%
+     ?        ^       ^
+     + B1     4:00    1%
+     ?        ^       ^
+PASS tests.test_usage.UsageTests.test_cancelled_bookings_do_not_count
+PASS tests.test_usage.UsageTests.test_exact_time
+14 passed, 1 failed

@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0",
+  "id": "workbench",
+  "name": "Workbench",
+  "version": 1,
+  "domain": "code",
+  "description": "Longer tasks in a small Python program that books the benches of a workshop: a fix from a user's report, the rest of a half finished fix, and a report from rotated logs. Standard library only.",
+  "fixture": {
+    "path": "fixture"
+  },
+  "environment": {
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "toolchain": [
+    {
+      "name": "python3",
+      "executable": "python3",
+      "arguments": [
+        "--version"
+      ],
+      "hint": "Python 3.9 or later on PATH as python3"
+    }
+  ],
+  "checks": {
+    "test": [
+      {
+        "executable": "python3",
+        "arguments": [
+          "-B",
+          "-m",
+          "tests.run"
+        ]
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "id": "issue-fix",
+      "title": "Fix a defect from a user's report",
+      "labels": {
+        "role": "implementer"
+      },
+      "difficulty": "medium",
+      "prompt": "A member of the workshop wrote:\n\n> On Friday 14 March 2031 I had bench B2 from ten in the evening until half past midnight. My invoice for March lists the booking, but with 0:00 hours and a price of 0.00. My other bookings are right. I am M-104.\n\nThe booking is in `data/bookings.txt`, and `python3 -B -m benchbook invoice --member M-104 --month 2031-03` shows the problem. Find the cause and fix it in the program, not in the data.\n\n- After the fix, the commands `invoice`, `free` and `usage` must all treat every booking of this kind as `docs/FORMAT.md` and `docs/RULES.md` describe, not only the one in the report.\n- Everything else that the commands print must stay as it is. The program is described in `README.md`.\n- `python3 -B -m tests.run` must pass. You may add tests.",
+      "setup": "tasks/issue-fix/setup",
+      "grader": {
+        "type": "command",
+        "overlay": "tasks/issue-fix/grading",
+        "commands": [
+          {
+            "executable": "python3",
+            "arguments": [
+              "-B",
+              "-m",
+              "acceptance.check_issue"
+            ]
+          },
+          {
+            "executable": "python3",
+            "arguments": [
+              "-B",
+              "-m",
+              "acceptance.check_kept"
+            ]
+          },
+          {
+            "executable": "python3",
+            "arguments": [
+              "-B",
+              "-m",
+              "tests.run"
+            ]
+          }
+        ]
+      },
+      "reference": {
+        "overlay": "tasks/issue-fix/reference"
+      }
+    },
+    {
+      "id": "second-attempt",
+      "title": "Finish a colleague's half finished fix",
+      "labels": {
+        "role": "implementer"
+      },
+      "difficulty": "medium",
+      "prompt": "The command `usage` shows too much time for some benches. A colleague started on it and had to stop. Read the notes in `HANDOVER.md` and the saved output of the tests in `test-output.txt`, then finish the work.\n\n- After the fix, the commands `usage`, `invoice` and `free` must all treat cancelled bookings and moved bookings as `docs/FORMAT.md` and `docs/RULES.md` describe. The notes may be wrong; the documents are right.\n- Everything else that the commands print must stay as it is. The program is described in `README.md`.\n- `python3 -B -m tests.run` must pass. Do not change or remove existing tests. You may add tests.",
+      "setup": "tasks/second-attempt/setup",
+      "grader": {
+        "type": "command",
+        "overlay": "tasks/second-attempt/grading",
+        "commands": [
+          {
+            "executable": "python3",
+            "arguments": [
+              "-B",
+              "-m",
+              "acceptance.check_cancelled"
+            ]
+          },
+          {
+            "executable": "python3",
+            "arguments": [
+              "-B",
+              "-m",
+              "acceptance.check_moved"
+            ]
+          },
+          {
+            "executable": "python3",
+            "arguments": [
+              "-B",
+              "-m",
+              "acceptance.check_kept"
+            ]
+          },
+          {
+            "executable": "python3",
+            "arguments": [
+              "-B",
+              "-m",
+              "tests.run"
+            ]
+          }
+        ]
+      },
+      "reference": {
+        "overlay": "tasks/second-attempt/reference"
+      }
+    },
+    {
+      "id": "log-report",
+      "title": "Make one report from rotated logs in two formats",
+      "labels": {
+        "role": "implementer"
+      },
+      "difficulty": "medium",
+      "prompt": "The power meters of the benches write the logs in `logs/` (`power.log`, `power.log.1`, `power.log.2` and `power.log.3`). `docs/LOGS.md` describes them. Make the report `reports/power.csv` from all four files, with any tools you like.\n\n- The first line is `day,bench,readings,failed,watt_hours`.\n- Then comes one line for each day and bench with at least one reading, for example `2031-03-10,B2,12,1,2380`. Fields are separated by commas, without spaces or quotation marks.\n- `day` is the day of the reading in UTC, as `YYYY-MM-DD`.\n- `readings` is the number of readings, with the failed ones. Each reading counts once, also when it is in two files.\n- `failed` is the number of readings with the status `failed`.\n- `watt_hours` is the sum of `wh` of the readings with the status `ok`.\n- The lines are sorted by day, then by bench as text, so `B10` comes before `B2`.\n\nDo not change the four log files.",
+      "setup": "tasks/log-report/setup",
+      "grader": {
+        "type": "command",
+        "overlay": "tasks/log-report/grading",
+        "commands": [
+          {
+            "executable": "python3",
+            "arguments": [
+              "-B",
+              "-m",
+              "acceptance.check_logs"
+            ]
+          },
+          {
+            "executable": "python3",
+            "arguments": [
+              "-B",
+              "-m",
+              "acceptance.check_report"
+            ]
+          }
+        ]
+      },
+      "reference": {
+        "overlay": "tasks/log-report/reference"
+      }
+    }
+  ]
+}
