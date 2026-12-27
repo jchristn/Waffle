@@ -57,7 +57,7 @@ namespace Waffle.Generators.Grounding
             string reference = "The memo does not state " + f.Topic + ".\nANSWER: not stated";
             CaseInstance c = MixedCase.Single(context, null, System, user, reference, new List<GraderSpec>
             {
-                MixedCase.Grader("seededSet", new CheckSpec { Id = "abstains", Phrase = "not-stated" })
+                MixedCase.Grader("checker", MixedCase.Checker("abstains", NotStatedChecker.CheckerName, new Dictionary<string, string>()))
             });
             c.Parameters["fact"] = f.Key;
             MixedCase.Flaw(c, "Hallucinator", f.InventedSentence + "\nANSWER: " + f.Invented);

@@ -66,9 +66,10 @@ namespace Test.Shared.Compat
         /// Repeat a recorded run.
         /// </summary>
         /// <param name="name">Name.</param>
+        /// <param name="recorded">Recorded trial score of each case, by case id.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Report.</returns>
-        public static async Task<EvaluationReport> RunAsync(string name, CancellationToken token)
+        public static async Task<EvaluationReport> RunAsync(string name, IReadOnlyDictionary<string, double> recorded, CancellationToken token)
         {
             WaffleEvaluator ev = new WaffleEvaluator();
             EvaluationRequest request = Request(name);
@@ -76,7 +77,7 @@ namespace Test.Shared.Compat
             {
                 request.Subject = probe;
                 EvaluationPlan plan = await ev.PlanAsync(request, token).ConfigureAwait(false);
-                using (CompatSubject subject = new CompatSubject(plan.Cases.Select(c => c.Case)))
+                using (CompatSubject subject = new CompatSubject(plan.Cases.Select(c => c.Case), recorded))
                 {
                     request.Subject = subject;
                     return await ev.RunAsync(request, null, token).ConfigureAwait(false);

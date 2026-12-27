@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "output",
-  "version": 2,
+  "version": 3,
   "dimension": "output",
   "description": "Producing exactly the requested shape. Checks are counted individually.",
   "templates": [

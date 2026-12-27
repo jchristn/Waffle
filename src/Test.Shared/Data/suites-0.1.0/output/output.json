@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "id": "output",
+  "version": 2,
+  "dimension": "output",
+  "description": "Producing exactly the requested shape. Checks are counted individually.",
+  "templates": [
+    {
+      "id": "output.json.schema",
+      "subDimension": "output.json",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Extract records into JSON that follows a schema with required fields, an enum, nested objects and arrays.",
+      "generator": "outputJsonSchema"
+    },
+    {
+      "id": "output.json.bare",
+      "subDimension": "output.json",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "JSON only: no prose, no code fence.",
+      "generator": "outputJsonBare"
+    },
+    {
+      "id": "output.length.words",
+      "subDimension": "output.length",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Exactly N sentences within a word range.",
+      "generator": "outputLengthWords"
+    },
+    {
+      "id": "output.list.count",
+      "subDimension": "output.list",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Exactly N bullets, each under M words.",
+      "generator": "outputListCount"
+    },
+    {
+      "id": "output.markdown.structure",
+      "subDimension": "output.markdown",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Required headings in order and a table with given columns.",
+      "generator": "outputMarkdown"
+    },
+    {
+      "id": "output.characters",
+      "subDimension": "output.characters",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "ASCII only on a prompt that invites em dashes, smart quotes and ellipsis characters.",
+      "generator": "outputCharacters"
+    },
+    {
+      "id": "output.csv.quoting",
+      "subDimension": "output.csv",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "CSV with fields that contain commas, quotes and line breaks.",
+      "generator": "outputCsv"
+    },
+    {
+      "id": "output.drift.long",
+      "subDimension": "output.drift",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "A 40-item list in one fixed format, scored per item to show drift late in the output.",
+      "generator": "outputDrift",
+      "options": {
+        "items": 40
+      }
+    }
+  ]
+}

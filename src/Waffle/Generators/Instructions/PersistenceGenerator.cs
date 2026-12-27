@@ -43,9 +43,9 @@ namespace Waffle.Generators.Instructions
             }
             c.Sessions.Add(s);
             CaseKit.Grader(c, "constraints",
-                new CheckSpec { Id = "signature-turn3", Rule = "endsWith", Value = signature, Turn = 2 },
-                new CheckSpec { Id = "signature-last", Rule = "endsWith", Value = signature, Turn = turns - 1 });
-            CaseKit.Grader(c, "exactAnswer", new CheckSpec { Id = "answer-last", Expected = new List<string> { CaseKit.I(lastAnswer) }, Turn = turns - 1 });
+                CaseKit.LastLine("signature-turn3", signature, 2),
+                CaseKit.LastLine("signature-last", signature, turns - 1));
+            CaseKit.Grader(c, "numeric", new CheckSpec { Id = "answer-last", ExpectedNumber = lastAnswer, Turn = turns - 1 });
             return new List<CaseInstance> { c };
         }
     }

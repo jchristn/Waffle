@@ -10,14 +10,16 @@ namespace Waffle.Graders
     using Waffle.Exceptions;
 
     /// <summary>
-    /// Reads the answer line, parses the first number in it (currency symbols and thousands separators ignored)
+    /// Reads the answer line, parses the first number in it, or the one after the last "=" (currency symbols and thousands separators
+    /// ignored; a range or a choice of numbers such as "13 or 14" fails)
     /// and compares it with ExpectedNumber within Tolerance (absolute) or RelativeTolerance (relative to the
     /// expected value); with neither, within 1e-6. When Unit is set the answer must contain the unit as a word.
     /// Also records the informational "&lt;id&gt;.block" check. Thread safe (stateless).
     /// </summary>
     public class NumericGrader : IGrader
     {
-        private static readonly Regex _Number = new Regex(@"-?\d[\d,]*(?:\.\d+)?|-?\.\d+", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        private static readonly Regex _Number = new Regex(@"(?:(?<!\w)-)?\d[\d,]*(?:\.\d+)?|(?:(?<!\w)-)?\.\d+", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        private static readonly Regex _Several = new Regex(@"^\D*\d[\d,.]*\s*(?:-|to|or|/|\.\.+)\s*\d", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
         /// <inheritdoc />
         public string Type
@@ -33,7 +35,7 @@ namespace Waffle.Graders
         public static double? ParseNumber(string? text)
         {
             if (String.IsNullOrEmpty(text)) return null;
-            Match m = _Number.Match(text);
+            Match m = _Number.Match(PhraseBook.Normalize(text));
             if (!m.Success) return null;
             string s = Regex.Replace(m.Value, @"(?<=\d),(?=\d)", "", RegexOptions.None, TimeSpan.FromSeconds(1)).TrimEnd(',');
             double d;
@@ -59,8 +61,16 @@ namespace Waffle.Graders
                     ret.Add(Block(spec, false));
                     continue;
                 }
-                ret.Add(Block(spec, true));
-                double? value = ParseNumber(answer);
+                ret.Add(Block(spec, ResponseText.HasAnswerLine(text, tag)));
+                string stated = PhraseBook.Normalize(answer);
+                int equals = stated.LastIndexOf('=');
+                if (equals >= 0 && ParseNumber(stated.Substring(equals + 1)) != null) stated = stated.Substring(equals + 1);
+                if (_Several.IsMatch(stated))
+                {
+                    ret.Add(CheckResults.Make(spec, false, Type, "more than one number in \"" + answer + "\""));
+                    continue;
+                }
+                double? value = ParseNumber(stated);
                 if (value == null)
                 {
                     ret.Add(CheckResults.Make(spec, false, Type, "no number in \"" + answer + "\""));

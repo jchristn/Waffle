@@ -86,7 +86,7 @@ namespace Waffle.Generators.Grounding
             mail.Functions.Add(Fn("move_message", "move_message(message_id: str, folder: str) -> None|move a message to another folder."));
             mail.Functions.Add(Fn("mark_read", "mark_read(message_id: str) -> None|mark a message as read."));
             mail.Functions.Add(Fn("list_folders", "list_folders() -> list[str]|list the folder names."));
-            mail.MissingTasks.Add(Task("schedule a message to {a} so that it is sent tomorrow at 09:00", "schedule_message"));
+            mail.MissingTasks.Add(Task("mark the message {b} as unread again", "mark_unread"));
             mail.MissingTasks.Add(Task("permanently delete the message {b}", "delete_message"));
             mail.MissingTasks.Add(Task("recall the message {b}, which was already sent to {a}", "recall_message"));
             mail.ArgumentsA.AddRange(new string[] { "ops@example.com", "finance@example.com", "support@example.com", "team@example.com" });

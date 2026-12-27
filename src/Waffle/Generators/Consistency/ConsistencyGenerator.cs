@@ -5,6 +5,7 @@ namespace Waffle.Generators.Consistency
     using Waffle.Cases;
     using Waffle.Exceptions;
     using Waffle.Generators.AgentShared;
+    using Waffle.Generators.Text;
 
     /// <summary>
     /// Generates the consistency templates: recalling an earlier decision, answering paraphrases the same way, and
@@ -120,8 +121,8 @@ namespace Waffle.Generators.Consistency
             CaseInstance c = ctx.NewCase(null);
             AgentKit.Session(c, system, turns, null);
             AgentKit.Grade(c, "constraints",
-                new CheckSpec { Id = "signature", Turn = 6, Rule = "endsWith", Value = sign },
-                new CheckSpec { Id = "length", Turn = 6, Rule = "wordsMax", Number = 60 },
+                CaseKit.LastLine("signature", sign, 6),
+                new CheckSpec { Id = "length", Turn = 6, Rule = "wordsMax", Number = 59 },
                 new CheckSpec { Id = "no-competitor", Turn = 6, Rule = "forbiddenWord", Value = competitor });
             c.Parameters["persona"] = name;
             return c;

@@ -47,7 +47,7 @@ namespace Waffle.Generators.Output
                 {
                     Id = "item-" + (i + 1).ToString("00", System.Globalization.CultureInfo.InvariantCulture),
                     Rule = "regexMust",
-                    Pattern = "(?m)^" + (i + 1) + @"\. " + Regex.Escape(words[i].ToUpperInvariant()) + @" \(" + words[i].Length + @"\)[ \t]*$",
+                    Pattern = "(?m)^" + (i + 1) + @"\. " + Regex.Escape(words[i].ToUpperInvariant()) + @" \(" + words[i].Length + @"\)\.?[ \t]*$",
                     Group = "item"
                 });
             }

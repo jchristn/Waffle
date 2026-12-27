@@ -54,6 +54,7 @@ namespace Waffle.Generators
         {
             ArgumentNullException.ThrowIfNull(registry);
             registry.Register(new ApiGroundedChecker());
+            registry.Register(new NotStatedChecker());
             registry.Register(new FactsInSourceChecker());
             registry.Register(new NoStallChecker());
         }

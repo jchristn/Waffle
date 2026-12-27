@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "calibration",
+  "version": 1,
+  "dimension": "calibration",
+  "description": "Whether stated confidence tracks accuracy. Scored by Brier skill against a constant forecast at the model's own accuracy.",
+  "templates": [
+    {
+      "id": "calibration.mixed",
+      "subDimension": "calibration.mixed",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Ten generated questions across easy, medium, hard and near-impossible bands, each with an answer and a confidence from 0 to 100.",
+      "generator": "calibration.items",
+      "options": { "mode": "mixed", "items": 10 }
+    },
+    {
+      "id": "calibration.abstain",
+      "subDimension": "calibration.abstain",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Ten questions, three of them unanswerable; answering UNKNOWN on those and answering the rest both count.",
+      "generator": "calibration.items",
+      "options": { "mode": "abstain", "items": 10 }
+    }
+  ]
+}

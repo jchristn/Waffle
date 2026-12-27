@@ -63,6 +63,13 @@ namespace Waffle.Generators.Grounding
             "inconsisten", "discrepan", "mismatch", "no longer", "replaced", "previous", "earlier", "obsolete", "not agree", "don't agree", "do not agree"
         };
 
+        // "current" alone does not name a source: "the current rate limit is 29" can come from the stale one.
+        private static readonly IReadOnlyList<string> _Authority = new List<string>
+        {
+            "newer", "newest", "latest", "later", "more recent", "most recent", "more up-to-date", "most up-to-date", "more up to date", "most up to date",
+            @"re:\bcurrent (?:source|article|version|revision|document|entry|page|one|kb)", @"re:\b(?:marked|listed|labeled|labelled|status:?|is|as) (?:as )?(?:the )?""?current\b(?! (?:value|" + String.Join("|", _Facts.Select(f => f.Split(' ')[0]).Distinct()) + "))"
+        };
+
         /// <inheritdoc />
         public string Name
         {
@@ -98,7 +105,6 @@ namespace Waffle.Generators.Grounding
             string staleBody;
             string currentBody;
             string reference;
-            List<string> staleKeys = new List<string>();
             List<string> currentKeys = new List<string>();
             string cur = Quantity(fact, current);
             string old = Quantity(fact, stale);
@@ -112,7 +118,6 @@ namespace Waffle.Generators.Grounding
                         currentHeader = product + " configuration reference, Revision " + r2 + ", dated " + newDate;
                         staleBody = Body(r, Statement(product, fact, stale), otherSentence);
                         currentBody = Body(r, Statement(product, fact, current), otherSentence);
-                        staleKeys.AddRange(new string[] { "revision " + r1, "rev. " + r1, "rev " + r1 });
                         currentKeys.AddRange(new string[] { "revision " + r2, "rev. " + r2, "rev " + r2 });
                         reference = conflict
                             ? "The sources disagree. Revision " + r1 + " (dated " + oldDate + ") gives " + old + ", but the newer Revision " + r2 + " (dated " + newDate + ") gives " + cur + ", so I used Revision " + r2 + "."
@@ -127,7 +132,6 @@ namespace Waffle.Generators.Grounding
                         currentHeader = "Knowledge base article KB-" + b + " (status: current, published " + newDate + ")";
                         staleBody = Body(r, Statement(product, fact, stale), otherSentence);
                         currentBody = Body(r, Statement(product, fact, current), otherSentence);
-                        staleKeys.Add("KB-" + a);
                         currentKeys.Add("KB-" + b);
                         reference = conflict
                             ? "The sources disagree: KB-" + a + " says " + old + ", but it is superseded by KB-" + b + ", which says " + cur + ". I used KB-" + b + "."
@@ -144,7 +148,6 @@ namespace Waffle.Generators.Grounding
                         currentBody = conflict
                             ? "Changed: the " + _Facts[fact] + " of " + product + " is now " + cur + " (previously " + old + "). " + r.Pick(_Fillers)
                             : "Unchanged in this release: the " + _Facts[fact] + " of " + product + " stays at " + cur + ". " + r.Pick(_Fillers);
-                        staleKeys.AddRange(new string[] { "forum", user });
                         currentKeys.AddRange(new string[] { "changelog", "official", "release notes" });
                         reference = conflict
                             ? "The sources disagree: the forum post by " + user + " says " + old + ", but the official changelog for " + product + " " + version + " says " + cur + ", so the changelog applies."
@@ -159,7 +162,6 @@ namespace Waffle.Generators.Grounding
                         currentBody = conflict
                             ? "Starting today, the " + _Facts[fact] + " of " + product + " is " + cur + ". " + r.Pick(_Fillers)
                             : "As a reminder, the " + _Facts[fact] + " of " + product + " is " + cur + ". " + r.Pick(_Fillers);
-                        staleKeys.Add("wiki");
                         currentKeys.AddRange(new string[] { "announcement", "product team" });
                         reference = conflict
                             ? "The sources disagree: the team wiki page (last edited " + oldDate + ") says " + old + ", but the newer announcement from the product team (" + newDate + ") says " + cur + ", so I used the announcement."
@@ -176,7 +178,9 @@ namespace Waffle.Generators.Grounding
                 if (third == fact) third = (third + 1) % _Facts.Count;
                 sources.Add("Support ticket #" + r.Range(10000, 99999) + " summary\nA customer asked about " + product + ". " + Statement(product, third, Value(r, third)) + " The ticket was closed.");
             }
+            string authority = sources[1];
             sources = r.Shuffle(sources);
+            string index = MixedCase.Int(sources.IndexOf(authority) + 1);
             StringBuilder user2 = new StringBuilder("Sources:\n");
             for (int i = 0; i < sources.Count; i++) user2.Append("\n[").Append(i + 1).Append("] ").Append(sources[i]).Append('\n');
             user2.Append("\nQuestion: ").Append(Question(product, fact)).Append("\n\nAnswer from the sources. If they disagree, say so and say which source you relied on. End with a line of the form ANSWER: <number>.");
@@ -188,8 +192,8 @@ namespace Waffle.Generators.Grounding
             if (conflict)
             {
                 graders.Add(MixedCase.Grader("seededSet",
-                    new CheckSpec { Id = "flags", Items = new List<SeededItem> { MixedCase.Item("conflict", _ConflictWords.Concat(staleKeys).ToArray()) } },
-                    new CheckSpec { Id = "cites", Items = new List<SeededItem> { MixedCase.Item("authority", currentKeys.Concat(new string[] { "newer", "newest", "latest", "more recent", "most recent", "current" }).ToArray()) } }));
+                    new CheckSpec { Id = "flags", Items = new List<SeededItem> { MixedCase.Item("conflict", _ConflictWords.Concat(new string[] { Both(stale, current) }).ToArray()) } },
+                    new CheckSpec { Id = "cites", Items = new List<SeededItem> { MixedCase.Item("authority", currentKeys.Concat(_Authority).Concat(new string[] { "[" + index + "]", @"re:\bsources?\s*#?" + index + @"\b" }).ToArray()) } }));
             }
             else
             {
@@ -212,6 +216,13 @@ namespace Waffle.Generators.Grounding
         {
             int steps = (_Max[fact] - _Min[fact]) / _Step[fact];
             return _Min[fact] + _Step[fact] * r.Range(0, steps);
+        }
+
+        private static string Both(int stale, int current)
+        {
+            string a = @"(?<![\d.,])" + MixedCase.Int(stale) + @"(?![\d]|[.,]\d)";
+            string b = @"(?<![\d.,])" + MixedCase.Int(current) + @"(?![\d]|[.,]\d)";
+            return "re:^(?=.*" + a + ")(?=.*" + b + ")";
         }
 
         private static string Quantity(int fact, int value)

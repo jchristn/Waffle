@@ -28,6 +28,10 @@ namespace Test.Shared.Grading
             Add(cases, "WordsMaxBoundary", new CheckSpec { Rule = "wordsMax", Number = 3 }, "one two three", "one two three four");
             Add(cases, "WordsRange", new CheckSpec { Rule = "wordsRange", Min = 2, Max = 3 }, "don't well-known x", "a");
             Add(cases, "SentencesExact", new CheckSpec { Rule = "sentencesExact", Number = 2 }, "Pi is 3.14 today. It is round!", "One. Two. Three.");
+            Add(cases, "SentencesMax", new CheckSpec { Rule = "sentencesMax", Number = 2 }, "One, e.g. this. Two.", "One. Two. Three.");
+            Add(cases, "SentencesMaxEmpty", new CheckSpec { Rule = "sentencesMax", Number = 2 }, "One.", " ");
+            Add(cases, "HeadingsExact", new CheckSpec { Rule = "headingsExact", Values = new List<string> { "Intro", "Risks" } }, "# Title\n## Intro\n### Detail\n## **Risks**", "## Title\n## Intro\n## Risks");
+            Add(cases, "HeadingsExactLevel", new CheckSpec { Rule = "headingsExact", Number = 3, Values = new List<string> { "Intro" } }, "```markdown\n### Intro\n```", "## Intro");
             Add(cases, "BulletsExactBoundary", new CheckSpec { Rule = "bulletsExact", Number = 3 }, "- a\n* b\n1. c", "- a\n- b");
             Add(cases, "BulletMaxWords", new CheckSpec { Rule = "bulletMaxWords", Number = 3 }, "- one two three\n- four", "- one two three four");
             Add(cases, "ForbiddenWord", new CheckSpec { Rule = "forbiddenWord", Value = "cat" }, "concatenate things", "a Cat sat");

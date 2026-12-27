@@ -33,7 +33,7 @@ namespace Test.Shared.Compat
             string path = Path.Combine(root, "src", "Test.Shared", "Data", "reports-0.1.0", name + ".json");
             EvaluationReport old = JsonReportWriter.Deserialize(await File.ReadAllTextAsync(path, token).ConfigureAwait(false));
             CoreAssert.Equal("0.1.0", old.Tool.Version, "recorded version");
-            EvaluationReport now = await CompatRuns.RunAsync(name, token).ConfigureAwait(false);
+            EvaluationReport now = await CompatRuns.RunAsync(name, old.Cases.Where(c => c.Trials.Count > 0).ToDictionary(c => c.CaseId, c => c.Trials[0].Score), token).ConfigureAwait(false);
             CoreAssert.Equal(old.ConfigurationHash, now.ConfigurationHash, "configuration hash");
             CoreAssert.Equal(old.Overall.Score, now.Overall.Score, "overall score");
             CoreAssert.Equal(old.Overall.Low, now.Overall.Low, "overall low");

@@ -15,7 +15,8 @@ namespace Waffle.Generators.Reasoning
     /// </summary>
     public class ScheduleValidChecker : ICaseChecker
     {
-        private static readonly Regex _Line = new Regex(@"^\s*(?:[-*]\s*)?(?:task\s+)?\**([A-Za-z])\**\s*[:=\-]\s*(?:slot\s*)?(\d+)\s*\.?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        private static readonly Regex _Entry = new Regex(@"(?:task\s+)?([A-Za-z])\s*[:=|\-]\s*(?:slot\s*)?(\d{1,6})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        private static readonly Regex _Line = new Regex(@"^(?:[-*]\s*)?\|?\s*(?:(?:task\s+)?[A-Za-z]\s*[:=|\-]\s*(?:slot\s*)?\d{1,6}\s*(?:[.,;|]\s*|$))+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
         /// <inheritdoc />
         public string Name
@@ -31,15 +32,33 @@ namespace Waffle.Generators.Reasoning
             List<string> tasks = Arg(args, "tasks").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim().ToUpperInvariant()).ToList();
             int slots = Int32.Parse(Arg(args, "slots"), CultureInfo.InvariantCulture);
             int capacity = Int32.Parse(Arg(args, "capacity"), CultureInfo.InvariantCulture);
-            Dictionary<string, int> slotOf = new Dictionary<string, int>(StringComparer.Ordinal);
+            List<KeyValuePair<string, int>> entries = new List<KeyValuePair<string, int>>();
+            int list = 0;
+            int start = 0;
             foreach (string line in ResponseText.Lines(context.Response))
             {
-                Match m = _Line.Match(line);
-                if (!m.Success) continue;
-                string task = m.Groups[1].Value.ToUpperInvariant();
-                if (!tasks.Contains(task)) continue;
-                if (slotOf.ContainsKey(task)) return Fail(context, "task " + task + " is scheduled more than once");
-                slotOf[task] = Int32.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+                string plain = PhraseBook.Normalize(line).Replace("`", "", StringComparison.Ordinal).Trim();
+                if (!_Line.IsMatch(plain))
+                {
+                    if (plain.Length > 0) list = entries.Count;
+                    continue;
+                }
+                if (list == entries.Count) start = list;
+                foreach (Match m in _Entry.Matches(plain))
+                {
+                    string task = m.Groups[1].Value.ToUpperInvariant();
+                    if (tasks.Contains(task)) entries.Add(new KeyValuePair<string, int>(task, Int32.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture)));
+                }
+            }
+            // A reply may work a schedule out and then list it again. Whole lists may repeat and the last one counts,
+            // but one list must not give a task two slots. Text between two entries ends a list.
+            List<KeyValuePair<string, int>> last = entries.Skip(Math.Max(0, entries.Count - tasks.Count)).ToList();
+            bool lists = (entries.Count - start) % tasks.Count == 0 && last.Select(e => e.Key).Distinct().Count() == tasks.Count;
+            Dictionary<string, int> slotOf = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, int> e in lists ? last : entries)
+            {
+                if (slotOf.ContainsKey(e.Key)) return Fail(context, "task " + e.Key + " is scheduled more than once");
+                slotOf[e.Key] = e.Value;
             }
             foreach (string t in tasks)
             {

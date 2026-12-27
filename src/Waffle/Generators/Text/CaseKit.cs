@@ -4,6 +4,7 @@ namespace Waffle.Generators.Text
     using System.Collections.Generic;
     using System.Globalization;
     using System.Linq;
+    using System.Text.RegularExpressions;
     using Waffle.Cases;
 
     /// <summary>
@@ -86,6 +87,23 @@ namespace Waffle.Generators.Text
             ArgumentNullException.ThrowIfNull(id);
             ArgumentNullException.ThrowIfNull(rule);
             return new CheckSpec { Id = id, Rule = rule };
+        }
+
+        /// <summary>
+        /// A check that the last non-empty line of a turn is exactly this line. Markdown emphasis around it is
+        /// tolerated; the same text at the end of another line is not enough.
+        /// </summary>
+        /// <param name="id">Check id.</param>
+        /// <param name="line">Line.</param>
+        /// <param name="turn">Zero-based turn; negative values count as 0.</param>
+        /// <returns>Check.</returns>
+        public static CheckSpec LastLine(string id, string line, int turn)
+        {
+            ArgumentNullException.ThrowIfNull(id);
+            ArgumentNullException.ThrowIfNull(line);
+            // A hyphen may be any dash of that width, but an em dash is another line.
+            string exact = Regex.Escape(line.Trim()).Replace("-", @"[-\u2010-\u2013\u2212]", StringComparison.Ordinal);
+            return new CheckSpec { Id = id, Rule = "regexMust", Pattern = @"(?im)^[ \t>*_`]*" + exact + @"[ \t*_`]*\s*\z", Turn = Guard.AtLeastZero(turn) };
         }
 
         /// <summary>

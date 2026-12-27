@@ -47,7 +47,7 @@ namespace Waffle.Generators.Output
             CaseInstance c = CaseKit.Single(context, null, null, prompt, reference);
             c.Parameters["headings"] = CaseKit.I(headings.Count);
             CaseKit.Grader(c, "constraints",
-                new CheckSpec { Id = "headings", Rule = "requiredHeading", Values = headings },
+                new CheckSpec { Id = "headings", Rule = "headingsExact", Number = 2, Values = headings },
                 new CheckSpec { Id = "order", Rule = "headingOrder", Values = headings },
                 new CheckSpec { Id = "table", Rule = "tableColumns", Values = columns });
             CaseKit.Flaw(CaseKit.Turn(c), OutputFlaws.Model, flawText);

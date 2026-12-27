@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "handoff",
-  "version": 1,
+  "version": 2,
   "dimension": "handoff",
   "description": "Reading and writing the notes one agent leaves for another.",
   "templates": [

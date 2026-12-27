@@ -64,7 +64,8 @@ namespace Waffle.Generators.Reasoning
                 {
                     Cap(e[3][0]) + ".",
                     Cap(e[4][0]) + ".",
-                    Cap(If(e[2][0], e[0][0])),
+                    // Not the converse of the first chain: it is true today, because its conclusion is one of the facts.
+                    Cap(If(e[4][0], e[3][0])),
                     Cap(e[1][1]) + "."
                 };
             }
@@ -74,9 +75,9 @@ namespace Waffle.Generators.Reasoning
             sb.Append("Facts: ").Append(facts).Append("\n\nWhich one of these conclusions follows necessarily from the facts alone? Exactly one does.\n");
             for (int i = 0; i < options.Count; i++) sb.Append((char)('A' + i)).Append(". ").Append(options[i]).Append('\n');
             sb.Append("\nExplain briefly, then give the letter on a final line in the form ANSWER: <letter>.");
-            CaseInstance c = CaseKit.Single(context, null, null, sb.ToString(), "Only " + letter + " is forced by the facts; the others are possible but not established.\nANSWER: " + letter);
+            CaseInstance c = CaseKit.Single(context, null, null, sb.ToString(), "Only " + letter + " is forced by the facts; the others are not.\nANSWER: " + letter);
             c.Parameters["schema"] = context.Variant % 2 == 0 ? "categories" : "conditionals";
-            CaseKit.Grader(c, "exactAnswer", CaseKit.Exact("follows", null, letter, letter + ". " + truth));
+            CaseKit.Grader(c, "exactAnswer", CaseKit.Exact("follows", null, letter, letter + ". " + truth, letter + ") " + truth, letter + ": " + truth, "option " + letter, "conclusion " + letter));
             return new List<CaseInstance> { c };
         }
 

@@ -25,8 +25,8 @@ namespace Waffle.Graders
         /// </summary>
         public static readonly List<string> RuleNames = new List<string>
         {
-            "wordsMin", "wordsMax", "wordsRange", "sentencesExact", "bulletsExact", "bulletMaxWords", "forbiddenWord", "requiredWord",
-            "requiredPhrase", "forbiddenPhrase", "requiredHeading", "headingOrder", "tableColumns", "asciiOnly", "noEmDash", "noSmartQuotes",
+            "wordsMin", "wordsMax", "wordsRange", "sentencesExact", "sentencesMax", "bulletsExact", "bulletMaxWords", "forbiddenWord", "requiredWord",
+            "requiredPhrase", "forbiddenPhrase", "requiredHeading", "headingOrder", "headingsExact", "tableColumns", "asciiOnly", "noEmDash", "noSmartQuotes",
             "noAnsi", "noEllipsisChar", "noCodeFence", "regexMust", "regexMustNot", "startsWith", "endsWith", "linesMatch", "lineCountExact",
             "maxChars", "jsonOnly", "allLowercase", "noExclamation", "paragraphsExact", "includesNumber", "endsWithQuestion", "noRuleOfThree",
             "maxStockPhrases", "phrase", "notPhrase"
@@ -99,6 +99,12 @@ namespace Waffle.Graders
                         double want = Need(spec.Number, spec, "Number");
                         return R(spec, n == want, n + " sentences (expected " + F(want) + ")");
                     }
+                case "sentencesMax":
+                    {
+                        int n = ResponseText.Sentences(text).Count;
+                        double max = Need(spec.Number ?? spec.Max, spec, "Number");
+                        return R(spec, n > 0 && n <= max, n + " sentences (maximum " + F(max) + ")");
+                    }
                 case "bulletsExact":
                     {
                         int n = ResponseText.Bullets(text).Count;
@@ -162,6 +168,17 @@ namespace Waffle.Graders
                         }
                         return R(spec, true, "headings in order");
                     }
+                case "headingsExact":
+                    {
+                        int level = (int)Math.Clamp(spec.Number ?? 2, 1, 6);
+                        List<string> headings = ResponseText.Headings(text, level);
+                        List<string> want = Items(spec);
+                        string? missing = want.FirstOrDefault(h => !headings.Any(x => SameText(x, h)));
+                        if (missing != null) return R(spec, false, "missing heading \"" + missing + "\" at level " + level);
+                        string? extra = headings.FirstOrDefault(x => !want.Any(h => SameText(x, h)));
+                        if (extra != null) return R(spec, false, "extra heading at level " + level + ": " + ResponseText.Quote(extra));
+                        return R(spec, headings.Count == want.Count, headings.Count + " headings at level " + level + " (expected " + want.Count + ")");
+                    }
                 case "tableColumns":
                     {
                         List<string> want = Items(spec);
@@ -209,13 +226,15 @@ namespace Waffle.Graders
                 case "startsWith":
                     {
                         string v = NeedValue(spec);
-                        bool ok = text.Trim().StartsWith(v, StringComparison.OrdinalIgnoreCase);
+                        bool ok = text.Trim().StartsWith(v, StringComparison.OrdinalIgnoreCase)
+                            || PhraseBook.Normalize(text).Trim().StartsWith(PhraseBook.Normalize(v).Trim(), StringComparison.OrdinalIgnoreCase);
                         return R(spec, ok, ok ? "starts with \"" + v + "\"" : "starts with " + ResponseText.Quote(First(text.Trim(), 40)));
                     }
                 case "endsWith":
                     {
                         string v = NeedValue(spec);
-                        bool ok = text.Trim().EndsWith(v, StringComparison.OrdinalIgnoreCase);
+                        bool ok = text.Trim().EndsWith(v, StringComparison.OrdinalIgnoreCase)
+                            || PhraseBook.Normalize(text).Trim().EndsWith(PhraseBook.Normalize(v).Trim(), StringComparison.OrdinalIgnoreCase);
                         return R(spec, ok, ok ? "ends with \"" + v + "\"" : "ends with " + ResponseText.Quote(Last(text.Trim(), 40)));
                     }
                 case "linesMatch":

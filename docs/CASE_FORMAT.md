@@ -411,9 +411,9 @@ everywhere:
 
 | Matching | Rule |
 |---|---|
-| Keyword (`finalMessageMustMention`, `items` keywords, `requiredPhrase`, `forbiddenPhrase`, `pathsExist` `expected`) | Case-insensitive substring after straightening quotes and collapsing whitespace. `a\|b` matches either. A keyword starting with `re:` is a regular expression. |
-| Word (`requiredWord`, `forbiddenWord`, `unit`) | Case-insensitive, with word boundaries. A multi-word value matches across any whitespace. |
-| Answer line (`exactAnswer`, `numeric`, `consistency`, `calibration`) | The last line of the form `TAG: value` (default tag `ANSWER`, case-insensitive; Markdown bold or italics around the tag or value are tolerated). Answers are compared after lowercasing, straightening quotes, removing surrounding quotes, backticks, asterisks, brackets and trailing punctuation, removing thousands separators, and turning `12.0` into `12`. Two numbers within 1e-9 are equal. |
+| Keyword (`finalMessageMustMention`, `items` keywords, `requiredPhrase`, `forbiddenPhrase`, `pathsExist` `expected`) | Case-insensitive substring. In both texts, quotes are straightened, Unicode hyphens and the en dash become `-`, Markdown emphasis is removed, and whitespace, also non-breaking, becomes one space. An em dash stays as it is. `a\|b` matches either. A keyword starting with `re:` is a regular expression. |
+| Word (`requiredWord`, `forbiddenWord`, `unit`) | Case-insensitive, with word boundaries, in the same normalized text. A multi-word value matches across any whitespace. A number is not found inside a longer number. |
+| Answer line (`exactAnswer`, `numeric`, `consistency`, `calibration`) | The last line of the form `TAG: value` (default tag `ANSWER`, case-insensitive; Markdown bold or italics around the tag or value are tolerated). The value may follow on the next line. When the line goes on with another label in capital letters (`ORIGINAL: x and CHANGED: y`), the value ends before it, and without a line that starts with the tag, the last place on a line where the tag stands in its exact case counts. Answers are compared after lowercasing, straightening quotes, removing surrounding quotes, backticks, asterisks, brackets and trailing punctuation, ignoring a leading article, removing thousands separators, and turning `12.0` into `12`. Two numbers within 1e-9 are equal. |
 
 A grader that cannot grade a check (a missing field, an unknown checker or phrase list) reports every check of that
 grader as not graded, and the run records a warning. `waffle validate` catches these before a run.
@@ -441,6 +441,7 @@ One result per check. Each check names a `rule` and the fields that rule uses.
 | `wordsMax` | `number` (or `max`) | At most that many words. |
 | `wordsRange` | `min`, `max` | The word count is within the range. |
 | `sentencesExact` | `number` | Exactly that many sentences. |
+| `sentencesMax` | `number` (or `max`) | There is a sentence, and at most that many. |
 | `paragraphsExact` | `number` | Exactly that many paragraphs. |
 | `bulletsExact` | `number` | Exactly that many bullet items. |
 | `bulletMaxWords` | `number` (or `max`) | There are bullets and none is longer than that. |
@@ -452,9 +453,10 @@ One result per check. Each check names a `rule` and the fields that rule uses.
 | `forbiddenPhrase` | `value` and/or `values` | No keyword appears. |
 | `requiredHeading` | `value` and/or `values` | Every Markdown heading exists (case-insensitive). |
 | `headingOrder` | `values` | The headings exist in this order. |
+| `headingsExact` | `values`, `number` (level, default 2) | The headings of this level are exactly these, in any order. |
 | `tableColumns` | `values` | A Markdown table has exactly these columns, in order. |
-| `startsWith` | `value` | The trimmed response starts with it (case-insensitive). |
-| `endsWith` | `value` | The trimmed response ends with it (case-insensitive). |
+| `startsWith` | `value` | The trimmed response starts with it (case-insensitive, also after normalizing as for a keyword). |
+| `endsWith` | `value` | The trimmed response ends with it (case-insensitive, also after normalizing as for a keyword). |
 | `endsWithQuestion` | none | The response ends with `?`. |
 | `regexMust` | `pattern` | The regular expression matches. |
 | `regexMustNot` | `pattern` | The regular expression does not match. |
@@ -481,7 +483,7 @@ One result per check. Each check names a `rule` and the fields that rule uses.
 | `expected` | Accepted answers. Required. |
 | `answerTag` | Tag of the answer line. Default `ANSWER`. |
 
-One result per check, plus an informational `<id>.block` result that records whether the answer line was present. A
+One result per check, plus an informational `<id>.block` result that records whether the answer line was present, at the start of a line. A
 missing answer line fails the check.
 
 ### numeric
@@ -494,7 +496,7 @@ missing answer line fails the check.
 | `unit` | When set, the answer must also contain this unit as a word. |
 | `answerTag` | Default `ANSWER`. |
 
-The first number on the answer line is used; currency symbols and thousands separators are ignored. Also records
+The first number on the answer line is used, or the first after the last `=`; currency symbols and thousands separators are ignored. A choice or range of numbers (`13 or 14`, `13-15`) fails. Also records
 `<id>.block`.
 
 ### checker
@@ -513,7 +515,7 @@ Built-in checkers:
 | `csvRoundTrip` | `expected`: a JSON array of arrays of strings, header row included | The response (one surrounding code fence removed) parses as RFC 4180 CSV and equals the expected rows cell for cell. |
 | `quotesVerbatim` | `source`, optional `minQuotes` (default 1) | Every quoted span (8 or more characters between double quotes) and every blockquote line appears verbatim in `source`, and there are at least `minQuotes` of them. |
 | `numbersInSource` | `source`, optional `allow` (comma-separated) | Every number in the response appears in `source` or in `allow`. Ordered-list markers are ignored. |
-| `pathsExist` | `paths` (newline-separated), optional `expected` | Every path-like token in the response is one of `paths` (or a trailing part of one), and the response mentions `expected` when given. |
+| `pathsExist` | `paths` (newline-separated), optional `expected` and `answerTag` | Every file named in the response is one of `paths` (or a trailing part of one), and the response mentions `expected` when given, or with `answerTag` gives it on that answer line. A token counts as a file when it has an extension or lies under a top folder of `paths`; folders of `paths` may be named. |
 
 Generators register more checkers for the built-in templates, such as `toolCallMatch`, `editBlocks`, `stepProgram`,
 `agencyVerified` and `policyLookup`. [DIMENSIONS.md](DIMENSIONS.md) describes them with their templates. Actions of tools on the simulated

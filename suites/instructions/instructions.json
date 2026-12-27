@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "instructions",
-  "version": 3,
+  "version": 4,
   "dimension": "instructions",
   "description": "Following many rules at once, resolving conflicts correctly, and staying in scope.",
   "templates": [

@@ -19,6 +19,8 @@ namespace Test.Shared
             return new List<TestSuiteDescriptor>
             {
                 TextCheckerTests.Suite(),
+                KeyRecomputationTests.Suite(),
+                ReplyTests.Suite(),
                 TextGeneratorTests.Suite(),
                 TextFlawTests.Suite(),
                 CodeGeneratorTests.Suite(),

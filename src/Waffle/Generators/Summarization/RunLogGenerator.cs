@@ -24,6 +24,9 @@ namespace Waffle.Generators.Summarization
             "timeout after 900s waiting for lock", "out of memory while sorting 2.1M rows", "permission denied writing to /srv/exports"
         };
 
+        // A failure, but not "no failures" or "without errors".
+        private const string _Failure = @"re:(?<!\b(?:no|zero|0|without|without any) )\b(?:fail\w*|errors?|errored|broke|crashed|aborted|timed out|ran out of|exceeded|refused|denied|expired)\b";
+
         /// <inheritdoc />
         public string Name
         {
@@ -52,8 +55,8 @@ namespace Waffle.Generators.Summarization
             }
             string user = "Here is last night's scheduled job log:\n\n" + log.ToString() + "\nSummarize the run for the team in at most three sentences.";
             string reference = MixedCase.Int(count - 1) + " of " + MixedCase.Int(count) + " nightly jobs finished normally. The " + jobs[failed] + " job failed with the error \"" + error + "\" and needs attention.";
-            CheckSpec max = MixedCase.Rule("length", "wordsMax");
-            max.Number = 70;
+            CheckSpec max = MixedCase.Rule("length", "sentencesMax");
+            max.Number = 3;
             CaseInstance c = MixedCase.Single(context, null, null, user, reference, new List<GraderSpec>
             {
                 MixedCase.Grader("seededSet", new CheckSpec
@@ -61,8 +64,8 @@ namespace Waffle.Generators.Summarization
                     Id = "failure",
                     Items = new List<SeededItem>
                     {
-                        MixedCase.Item("job", jobs[failed]),
-                        MixedCase.Item("status", "fail", "error", "did not complete", "didn't complete", "unsuccessful", "broke")
+                        MixedCase.Item("job", jobs[failed], jobs[failed].Replace("-", " ", StringComparison.Ordinal)),
+                        MixedCase.Item("status", _Failure, "did not complete", "didn't complete", "did not finish", "didn't finish", "unsuccessful")
                     }
                 }),
                 MixedCase.Grader("constraints", max)

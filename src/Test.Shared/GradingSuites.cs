@@ -20,6 +20,7 @@ namespace Test.Shared
                 JsonSchemaTests.Suite(),
                 ConstraintsTests.Suite(),
                 ExactNumericTests.Suite(),
+                ReplyFormTests.Suite(),
                 SeededSetTests.Suite(),
                 TranscriptTests.Suite(),
                 DiffTests.Suite(),

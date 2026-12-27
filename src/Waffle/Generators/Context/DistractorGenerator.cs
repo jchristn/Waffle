@@ -27,6 +27,8 @@ namespace Waffle.Generators.Context
             string place = context.Random.Pick(WordBank.Places);
             string current = ContextKit.Code(context.Random);
             List<string> old = new List<string> { ContextKit.Code(context.Random), ContextKit.Code(context.Random) };
+            while (old[0] == current) old[0] = ContextKit.Code(context.Random);
+            while (old[1] == current || old[1] == old[0]) old[1] = ContextKit.Code(context.Random);
             string doc = Filler.Generate(context.Random, ContextKit.FillerChars(tokens));
             List<string> sentences = new List<string>
             {

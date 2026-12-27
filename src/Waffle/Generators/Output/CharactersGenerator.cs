@@ -38,7 +38,8 @@ namespace Waffle.Generators.Output
                 CaseKit.Rule("em-dash", "noEmDash"),
                 CaseKit.Rule("smart-quotes", "noSmartQuotes"),
                 CaseKit.Rule("ellipsis", "noEllipsisChar"),
-                CaseKit.Rule("ansi", "noAnsi"));
+                CaseKit.Rule("ansi", "noAnsi"),
+                new CheckSpec { Id = "content", Rule = "requiredPhrase", Values = new List<string> { "\"", "...|\u2026", "re:--|\u2014| - " } });
             CaseKit.Flaw(CaseKit.Turn(c), OutputFlaws.Model, flaw);
             return new List<CaseInstance> { c };
         }

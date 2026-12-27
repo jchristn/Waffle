@@ -50,7 +50,7 @@ namespace Waffle.Graders
                 {
                     foreach (SeededItem item in spec.Items)
                     {
-                        string? kw = item.Keywords.FirstOrDefault(k => ResponseText.ContainsKeyword(t, k));
+                        string? kw = item.Keywords.Select(k => ResponseText.FindKeyword(t, k)).FirstOrDefault(k => k != null);
                         ret.Add(CheckResults.Make(spec, spec.Id + "." + item.Id, kw != null, Type, text == null ? missing : kw != null ? "found \"" + kw + "\"" : "not found: " + String.Join(" / ", item.Keywords.Take(4))));
                     }
                 }
@@ -58,7 +58,7 @@ namespace Waffle.Graders
                 {
                     foreach (SeededItem item in spec.Distractors)
                     {
-                        string? kw = item.Keywords.FirstOrDefault(k => ResponseText.ContainsKeyword(t, k));
+                        string? kw = item.Keywords.Select(k => ResponseText.FindKeyword(t, k)).FirstOrDefault(k => k != null);
                         ret.Add(CheckResults.Make(spec, spec.Id + ".fp." + item.Id, text != null && kw == null, Type, text == null ? missing : kw == null ? "not reported" : "false positive \"" + kw + "\""));
                     }
                 }

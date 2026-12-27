@@ -20,9 +20,12 @@ namespace Waffle.Graders
     public static class ResponseText
     {
         private static readonly TimeSpan _Timeout = TimeSpan.FromSeconds(2);
-        private static readonly Regex _Word = new Regex(@"[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*", RegexOptions.CultureInvariant, _Timeout);
+        private static readonly Regex _Word = new Regex(@"[\p{L}\p{N}]+(?:['’\-\u2010\u2011][\p{L}\p{N}]+)*", RegexOptions.CultureInvariant, _Timeout);
         private static readonly Regex _Bullet = new Regex(@"^\s*(?:[-*+•]|\d+[.)])\s+(.*\S)\s*$", RegexOptions.CultureInvariant, _Timeout);
         private static readonly Regex _Heading = new Regex(@"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$", RegexOptions.CultureInvariant, _Timeout);
+        private static readonly Regex _NextLabel = new Regex(@"(?:[\s,;|/]+(?:and|&)?\s*|\.\s+)[*_`]*[A-Z][A-Z0-9_]+[*_`]*\s*:", RegexOptions.CultureInvariant, _Timeout);
+        private static readonly Regex _Article = new Regex(@"^(?:the|an|a)\s+(?=\S)", RegexOptions.CultureInvariant, _Timeout);
+        private static readonly Regex _Abbreviation = new Regex(@"(?:^|[\s(])(?:e\.g|i\.e|vs|cf|approx|Dr|Mr|Mrs|Ms|Prof|St|No)\.$", RegexOptions.CultureInvariant, _Timeout);
         private static readonly Regex _TableSeparator = new Regex(@"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$", RegexOptions.CultureInvariant, _Timeout);
 
         /// <summary>
@@ -89,30 +92,80 @@ namespace Waffle.Graders
         }
 
         /// <summary>
-        /// Read the value of the LAST line of the form "TAG: value" (case-insensitive; markdown bold or italics
-        /// around the tag or the value, such as **ANSWER:** 42, is tolerated). Surrounding backticks and quotes are
-        /// not removed here; Normalize removes them.
+        /// Read the value of the LAST line of the form "TAG: value" (case-insensitive; markdown around the tag or the
+        /// value, such as **ANSWER:** 42 or ## ANSWER: 42, is tolerated). A value ends where another label in capitals
+        /// starts, so "ORIGINAL: Uma and CHANGED: Ana" gives both answers. When only the tag is on the line, the value
+        /// is the next non-empty line. When no line starts with the tag, the last place inside a line where the tag
+        /// stands as written, followed by a colon, is read. Surrounding backticks and quotes are not removed here;
+        /// Normalize removes them.
         /// </summary>
         /// <param name="text">Text.</param>
         /// <param name="tag">Tag, for example ANSWER.</param>
-        /// <returns>Value, or null when no non-empty tagged line exists.</returns>
+        /// <returns>Value, or null when there is no value with this tag.</returns>
         public static string? ExtractAnswer(string? text, string? tag)
         {
             if (String.IsNullOrEmpty(text)) return null;
             string t = String.IsNullOrEmpty(tag) ? "ANSWER" : tag;
-            Regex re = new Regex(@"^\s*(?:[-*>]\s+)?[*_]*\s*" + Regex.Escape(t) + @"\s*[*_]*\s*:\s*[*_]*\s*(?<v>.*?)\s*[*_]*\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout);
-            string? found = null;
+            string? found = LineAnswer(text, t);
+            if (found != null) return found;
+            Regex inline = new Regex(@"(?<![\p{L}\p{N}_])" + Regex.Escape(t) + @"\s*[*_`]*\s*:\s*(?<v>.*)$", RegexOptions.CultureInvariant | RegexOptions.RightToLeft, _Timeout);
             foreach (string line in Lines(text))
             {
-                Match m = re.Match(line);
-                if (m.Success && m.Groups["v"].Value.Trim().Length > 0) found = m.Groups["v"].Value.Trim();
+                int at = -1;
+                foreach (Match m in inline.Matches(line)) at = Math.Max(at, m.Groups["v"].Index);
+                if (at < 0) continue;
+                string v = CutValue(line.Substring(at));
+                if (v.Length > 0) found = v;
             }
             return found;
         }
 
         /// <summary>
-        /// Normalize an answer for comparison: lowercase (invariant), quote characters straightened, surrounding
-        /// quotes, backticks, asterisks and brackets removed, whitespace collapsed, leading and trailing punctuation
+        /// True when a line of the text starts with the tag and a colon, as prompts ask for.
+        /// </summary>
+        /// <param name="text">Text.</param>
+        /// <param name="tag">Tag, for example ANSWER.</param>
+        /// <returns>True when the answer has its own line.</returns>
+        public static bool HasAnswerLine(string? text, string? tag)
+        {
+            return !String.IsNullOrEmpty(text) && LineAnswer(text, String.IsNullOrEmpty(tag) ? "ANSWER" : tag) != null;
+        }
+
+        private static string? LineAnswer(string text, string tag)
+        {
+            Regex re = new Regex(@"^\s*(?:(?:[-*>]|#{1,6})\s+)?[*_`]*\s*" + Regex.Escape(tag) + @"\s*[*_`]*\s*:\s*(?<v>.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout);
+            string? found = null;
+            bool open = false;
+            foreach (string line in Lines(text))
+            {
+                Match m = re.Match(line);
+                if (m.Success)
+                {
+                    string v = CutValue(m.Groups["v"].Value);
+                    open = v.Length == 0;
+                    if (!open) found = v;
+                    continue;
+                }
+                if (!open || line.Trim().Length == 0) continue;
+                open = false;
+                string next = line.Trim();
+                if (!Regex.IsMatch(next, @"^[*_`#>\s]*[A-Z][A-Z0-9_]*\s*[*_`]*\s*:", RegexOptions.CultureInvariant, _Timeout) && CutValue(next).Length > 0) found = CutValue(next);
+            }
+            return found;
+        }
+
+        private static string CutValue(string value)
+        {
+            string v = value.Trim();
+            Match m = _NextLabel.Match(v);
+            if (m.Success && m.Index > 0 && v.Substring(0, m.Index).Trim('*', '_', '`', ' ').Length > 0) v = v.Substring(0, m.Index);
+            string bare = Regex.Replace(v, @"^(?:[*]+|_+(?=\s))\s*", "", RegexOptions.CultureInvariant, _Timeout);
+            return Regex.Replace(bare, @"\s*(?:[*]+|(?<=\s)_+)$", "", RegexOptions.CultureInvariant, _Timeout).Trim();
+        }
+
+        /// <summary>
+        /// Normalize an answer for comparison: lowercase (invariant), quotes, hyphens, spaces and markdown emphasis as in
+        /// PhraseBook.Normalize, surrounding quotes, backticks, asterisks and brackets removed, whitespace collapsed, leading and trailing punctuation
         /// (.,;:!?) trimmed, thousands separators removed from numbers (1,234 becomes 1234), and a trailing ".0"
         /// removed from whole numbers (12.0 becomes 12).
         /// </summary>
@@ -132,7 +185,7 @@ namespace Waffle.Graders
         }
 
         /// <summary>
-        /// True when two answers are equal after Normalize, or both parse as numbers that are equal within 1e-9.
+        /// True when two answers are equal after Normalize, with or without a leading article, or both parse as numbers that are equal within 1e-9.
         /// </summary>
         /// <param name="a">First answer.</param>
         /// <param name="b">Second answer.</param>
@@ -142,6 +195,7 @@ namespace Waffle.Graders
             string na = Normalize(a);
             string nb = Normalize(b);
             if (String.Equals(na, nb, StringComparison.Ordinal)) return true;
+            if (String.Equals(_Article.Replace(na, ""), _Article.Replace(nb, ""), StringComparison.Ordinal)) return true;
             double da;
             double db;
             if (Double.TryParse(na, NumberStyles.Float, CultureInfo.InvariantCulture, out da) && Double.TryParse(nb, NumberStyles.Float, CultureInfo.InvariantCulture, out db))
@@ -161,7 +215,7 @@ namespace Waffle.Graders
         }
 
         /// <summary>
-        /// Words: maximal runs of letters and digits, joined by an apostrophe or hyphen ("don't", "well-known" and
+        /// Words: maximal runs of letters and digits, joined by an apostrophe or hyphen, also a Unicode one ("don't", "well-known" and
         /// "3.5" (two words: 3 and 5) ). Markdown symbols, bullets and punctuation are not words.
         /// </summary>
         /// <param name="text">Text.</param>
@@ -178,7 +232,8 @@ namespace Waffle.Graders
         /// Sentences: the text is split at '.', '!' or '?' (one or more, optionally followed by closing quotes or
         /// brackets) when followed by whitespace or the end of the text, and at blank lines and at every line break
         /// (so each heading, bullet or line is at least one sentence). A decimal point (3.5) does not split because
-        /// it is not followed by whitespace. Segments with no word are dropped.
+        /// it is not followed by whitespace, and a common abbreviation such as "e.g." does not split either. Segments
+        /// with no word are dropped.
         /// </summary>
         /// <param name="text">Text.</param>
         /// <returns>Sentences, trimmed.</returns>
@@ -189,9 +244,16 @@ namespace Waffle.Graders
             foreach (string line in Lines(text))
             {
                 string[] parts = Regex.Split(line, @"(?<=[.!?]+[""'”’)\]]*)\s+", RegexOptions.None, _Timeout);
+                string carried = "";
                 foreach (string part in parts)
                 {
-                    string p = part.Trim();
+                    string p = (carried + part).Trim();
+                    carried = "";
+                    if (_Abbreviation.IsMatch(p) && !ReferenceEquals(part, parts[parts.Length - 1]))
+                    {
+                        carried = p + " ";
+                        continue;
+                    }
                     if (p.Length > 0 && _Word.IsMatch(p)) ret.Add(p);
                 }
             }
@@ -217,22 +279,54 @@ namespace Waffle.Graders
         }
 
         /// <summary>
-        /// Markdown ATX headings (# to ######), returning the heading text trimmed, in order.
+        /// Markdown ATX headings (# to ######), returning the heading text trimmed, in order. Headings inside a code
+        /// fence are code, except in a fence marked "markdown" or "md" and in a fence around the whole reply.
         /// </summary>
         /// <param name="text">Text.</param>
         /// <returns>Heading texts.</returns>
         public static List<string> Headings(string? text)
         {
+            return Headings(text, 0);
+        }
+
+        /// <summary>
+        /// Markdown ATX headings of one level, as in Headings.
+        /// </summary>
+        /// <param name="text">Text.</param>
+        /// <param name="level">Level from 1 to 6; clamped. 0 for every level.</param>
+        /// <returns>Heading texts.</returns>
+        public static List<string> Headings(string? text, int level)
+        {
+            int wanted = Math.Clamp(level, 0, 6);
             List<string> ret = new List<string>();
-            bool inFence = false;
-            foreach (string line in Lines(text))
+            List<string> lines = Lines(text);
+            List<string> fences = lines.Where(IsFence).ToList();
+            bool wrapped = fences.Count == 2 && IsFence(lines.First(l => l.Trim().Length > 0)) && IsFence(lines.Last(l => l.Trim().Length > 0));
+            bool inCode = false;
+            bool inMarkdown = false;
+            foreach (string line in lines)
             {
-                if (line.TrimStart().StartsWith("```", StringComparison.Ordinal)) inFence = !inFence;
-                if (inFence) continue;
+                if (IsFence(line))
+                {
+                    string info = line.Trim().Trim('`').Trim();
+                    bool markdown = info.Equals("markdown", StringComparison.OrdinalIgnoreCase) || info.Equals("md", StringComparison.OrdinalIgnoreCase);
+                    if (wrapped) continue;
+                    if (inCode) inCode = false;
+                    else if (inMarkdown && info.Length == 0) inMarkdown = false;
+                    else if (markdown) inMarkdown = true;
+                    else inCode = true;
+                    continue;
+                }
+                if (inCode) continue;
                 Match m = _Heading.Match(line);
-                if (m.Success) ret.Add(m.Groups[2].Value.Trim());
+                if (m.Success && (wanted == 0 || m.Groups[1].Value.Length == wanted)) ret.Add(m.Groups[2].Value.Trim());
             }
             return ret;
+        }
+
+        private static bool IsFence(string line)
+        {
+            return line.TrimStart().StartsWith("```", StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -285,8 +379,23 @@ namespace Waffle.Graders
         }
 
         /// <summary>
+        /// The text that a keyword matches, as ContainsKeyword finds it, or null.
+        /// </summary>
+        /// <param name="text">Text.</param>
+        /// <param name="keyword">Keyword.</param>
+        /// <returns>The matched text; the keyword itself when a pattern matches without taking text; null when it is not found.</returns>
+        public static string? FindKeyword(string? text, string keyword)
+        {
+            ArgumentNullException.ThrowIfNull(keyword);
+            if (!ContainsKeyword(text, keyword)) return null;
+            if (!keyword.StartsWith("re:", StringComparison.Ordinal)) return keyword;
+            string found = Regex.Match(PhraseBook.Normalize(text ?? ""), keyword.Substring(3), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout).Value.Trim();
+            return found.Length > 0 ? found : keyword;
+        }
+
+        /// <summary>
         /// True when a keyword is found: a keyword starting with "re:" is a case-insensitive regular expression;
-        /// otherwise a case-insensitive substring after quote and whitespace normalization. "a|b" (outside "re:")
+        /// otherwise a case-insensitive substring. The text is normalized first (PhraseBook.Normalize). "a|b" (outside "re:")
         /// matches when any alternative matches.
         /// </summary>
         /// <param name="text">Text.</param>
@@ -308,7 +417,8 @@ namespace Waffle.Graders
         }
 
         /// <summary>
-        /// True when the word (or multi-word phrase) appears with word boundaries, case-insensitive.
+        /// True when the word (or multi-word phrase) appears with word boundaries, case-insensitive. A number is not
+        /// found inside a longer number, such as 187 in 1,187 or 187.5.
         /// </summary>
         /// <param name="text">Text.</param>
         /// <param name="word">Word.</param>
@@ -317,7 +427,10 @@ namespace Waffle.Graders
         {
             ArgumentNullException.ThrowIfNull(word);
             if (String.IsNullOrEmpty(text) || String.IsNullOrWhiteSpace(word)) return false;
-            string pattern = @"(?<![\p{L}\p{N}])" + Regex.Escape(word.Trim()).Replace(@"\ ", @"\s+") + @"(?![\p{L}\p{N}])";
+            string w = PhraseBook.Normalize(word).Trim();
+            string before = Char.IsDigit(w[0]) ? @"(?<![\p{L}\p{N}]|\d[.,])" : @"(?<![\p{L}\p{N}])";
+            string after = Char.IsDigit(w[w.Length - 1]) ? @"(?![\p{L}\p{N}]|[.,]\d)" : @"(?![\p{L}\p{N}])";
+            string pattern = before + Regex.Escape(w).Replace(@"\ ", @"\s+") + after;
             return Regex.IsMatch(PhraseBook.Normalize(text), pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout);
         }
 

@@ -2,6 +2,7 @@ namespace Waffle.Generators.Summarization
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using Waffle.Cases;
     using Waffle.Generators.Mixed;
 
@@ -35,7 +36,8 @@ namespace Waffle.Generators.Summarization
                 keySentence = "Important: the cutover deadline has moved from " + MixedCase.Months[m1] + " " + MixedCase.Int(d1) + " to " + month2 + " " + MixedCase.Int(d2) + ", and anything not migrated by then will be switched off.";
                 restated = "The cutover deadline moved to " + month2 + " " + MixedCase.Int(d2) + "; anything not migrated by then will be switched off.";
                 string day = MixedCase.Int(d2);
-                item.Keywords = new string[] { month2 + " " + day, day + " " + month2, day + Suffix(d2) + " of " + month2, day + Suffix(d2) + " " + month2 };
+                string month = month2.Length > 3 ? month2 + "|" + month2.Substring(0, 3) + @"\.?" + (month2 == "September" ? @"|Sept\.?" : "") : month2;
+                item.Keywords = new string[] { "re:\\b(?:" + month + ") (?:the )?" + day + @"(?:st|nd|rd|th)?\b", @"re:\b" + day + "(?:st|nd|rd|th)?(?: of)? (?:" + month + @")\b" };
                 item.Id = "deadline";
             }
             else if (kind == 1)
@@ -43,7 +45,7 @@ namespace Waffle.Generators.Summarization
                 string version = MixedCase.Int(context.Random.Range(3, 9)) + "." + MixedCase.Int(context.Random.Range(0, 9)) + "." + MixedCase.Int(context.Random.Range(1, 9));
                 keySentence = "Every client must upgrade to version " + version + " before the end of the month, because older versions will be rejected by the server.";
                 restated = "Every client must upgrade to version " + version + " before the end of the month; older versions will be rejected.";
-                item.Keywords = new string[] { version };
+                item.Keywords = new string[] { @"re:(?<![\d.])" + version.Replace(".", @"\.", StringComparison.Ordinal) + @"(?!\.?\d)" };
                 item.Id = "version";
             }
             else
@@ -53,7 +55,8 @@ namespace Waffle.Generators.Summarization
                 string old = MixedCase.Person(context.Random);
                 keySentence = "From Monday, the on-call contact for production incidents is " + first + " " + last + " instead of " + old + ".";
                 restated = "From Monday, " + first + " " + last + " is the on-call contact for production incidents.";
-                item.Keywords = new string[] { last };
+                bool shared = String.Join(" ", update.Sentences.Concat(new string[] { old })).Contains(last, StringComparison.Ordinal);
+                item.Keywords = new string[] { shared ? first + " " + last : last };
                 item.Id = "contact";
             }
             int at = context.Random.Range(2, update.Sentences.Count - 1);
@@ -71,18 +74,6 @@ namespace Waffle.Generators.Summarization
             });
             c.Parameters["fact"] = item.Id;
             return new List<CaseInstance> { c };
-        }
-
-        private static string Suffix(int day)
-        {
-            if (day % 100 >= 11 && day % 100 <= 13) return "th";
-            switch (day % 10)
-            {
-                case 1: return "st";
-                case 2: return "nd";
-                case 3: return "rd";
-                default: return "th";
-            }
         }
     }
 }

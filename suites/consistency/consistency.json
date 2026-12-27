@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "consistency",
-  "version": 2,
+  "version": 3,
   "dimension": "consistency",
   "description": "Agreeing with itself across turns and phrasings.",
   "templates": [

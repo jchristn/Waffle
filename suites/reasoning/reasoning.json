@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "reasoning",
-  "version": 3,
+  "version": 4,
   "dimension": "reasoning",
   "description": "Multi-step reasoning with answers code can check. Every item is generated, so the answer key comes from the generator.",
   "templates": [

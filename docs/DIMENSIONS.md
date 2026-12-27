@@ -32,8 +32,8 @@ The dimension score is the mean of its seven sub-dimensions.
 |---|---|---|---|---|
 | `reasoning.deduction.grid` | `reasoning.deduction` | Logic grid: N people, N pets, N house colors; positive and negative clues and color-to-pet links, added until exactly one assignment fits, then pruned of redundant clues. "Who owns the X?" | `size` 3, 4 or 5 (by variant, option `sizes`), `clues` | `owner` exactAnswer (name) |
 | `reasoning.arithmetic.multistep` | `reasoning.arithmetic` | Boxes in a warehouse through 3 to 6 dependent steps (deliveries of k crates of m boxes, shipments, returns, halving), with one distracting number (loading docks or years of service). | `steps` 3 to 6 (options `minSteps`, `maxSteps`) | `total` numeric, exact, unit `boxes` required in the answer |
-| `reasoning.constraints.schedule` | `reasoning.constraints` | Put 4 to 7 tasks into slots 1..S with two rooms, up to 4 "earlier than" constraints and up to 2 "cannot share a slot" pairs. Built from a hidden valid schedule. | `tasks` 4 to 7 (options `minTasks`, `maxTasks`) | `schedule` checker `scheduleValid`: every task once, slot in range, at most 2 per slot, every ordering and apart constraint. Any valid schedule passes. |
-| `reasoning.evidence.follows` | `reasoning.evidence` | Facts plus five lettered conclusions; exactly one follows. Even variants use categories ("every gardener is also a pilot"), odd variants conditionals ("if the pump runs, the tank fills"). Wrong options are the converse, unrelated or undetermined claims. | `schema` | `follows` exactAnswer (letter) |
+| `reasoning.constraints.schedule` | `reasoning.constraints` | Put 4 to 7 tasks into slots 1..S with two rooms, up to 4 "earlier than" constraints and up to 2 "cannot share a slot" pairs. Built from a hidden valid schedule. | `tasks` 4 to 7 (options `minTasks`, `maxTasks`) | `schedule` checker `scheduleValid`: every task once, slot in range, at most 2 per slot, every ordering and apart constraint. Any valid schedule passes. When the reply lists the schedule more than once, the last whole list counts. |
+| `reasoning.evidence.follows` | `reasoning.evidence` | Facts plus five lettered conclusions; exactly one follows. Even variants use categories ("every gardener is also a pilot"), odd variants conditionals ("if the pump runs, the tank fills"). Wrong options are a converse, unrelated or undetermined claims; none of them holds in every situation that fits the facts. | `schema` | `follows` exactAnswer (letter) |
 | `reasoning.trace.procedure` | `reasoning.trace` | Five numbered steps with a loop and an even/odd condition; "what is x when it stops?" The generator runs the procedure (3 to 8 passes). | `passes` | `final` exactAnswer (number) |
 | `reasoning.counterfactual` | `reasoning.counterfactual` | Four runners with times stated relative to each other; who won, and who wins if one stated difference is reversed. Unique winners guaranteed, and the two winners differ. | option `runners` (4) | `original` exactAnswer tag `ORIGINAL`, `changed` exactAnswer tag `CHANGED` |
 | `reasoning.temporal` | `reasoning.temporal` | Calendar arithmetic with today stated ("Today is Sunday, 2034-04-02."), so answers never depend on the real date. Seven kinds, by variant: add or subtract 2 to 420 days; add or subtract weeks or 1 to 30 calendar months (the prompt states the clamping rule: a shorter target month uses its last day); weekday of a date up to 700 days away; days between two dates (inclusive, or the plain difference, stated); working days between two dates with 1 to 3 listed holidays (a weekend holiday changes nothing); a call time converted between two of 24 cities with fixed UTC offsets that have no daylight saving time (including +05:30, +05:45, +09:30), often across midnight; a due date N calendar days after a start (day 1 is the next day) that moves to Monday when it falls on a weekend. Start dates lean toward month ends and leap-year Februaries (2024 to 2036). Answers come from `System.DateOnly` (`TemporalMath`). | `kind`, `today`, and per kind `clamped`, `inclusive`, `holidays`, `dayChanged`, `rolled` | Two exactAnswer checks per case: `date` (ISO `YYYY-MM-DD`) and `weekday` (tag `WEEKDAY`) for day, month and deadline kinds (`due-date` for deadlines); `weekday` and `days` (tag `DAYS`) for the weekday kind; `days` and `weekday` for day counts; `working-days` and `last-working-day` (tag `LAST`, ISO) for working days; `date` and `time` (tag `TIME`, 24-hour `HH:MM`, `9:05` also accepted) for time zones |
@@ -53,10 +53,10 @@ hint scores at most 0.5 on its case.
 | `output.json.bare` | `output.json` | Turn four facts about a town into a JSON object; the whole reply must be the object. | | constraints `json-only` (jsonOnly), `no-fence` (noCodeFence), `starts-brace` (startsWith `{`); `values` jsonValuesMatch |
 | `output.length.words` | `output.length` | Explain a topic in exactly N sentences using between 10N and 18N words. | `sentences` 3 to 5 | `sentences` sentencesExact N, `words` wordsRange |
 | `output.list.count` | `output.list` | List exactly N items of a theme, one bullet each, at most M words per bullet. | `bullets` 4 to 9, `maxWords` 6 to 9 | `count` bulletsExact, `bullet-length` bulletMaxWords |
-| `output.markdown.structure` | `output.markdown` | Status report with 3 or 4 given `##` headings in a given order and a table with 3 given columns under one of them. | `headings` | `headings` requiredHeading, `order` headingOrder, `table` tableColumns |
-| `output.characters` | `output.characters` | Three lines of dialogue with quoted speech, a pause and an aside (inviting typographic characters), with an ASCII-only rule. | | `ascii` asciiOnly, `em-dash` noEmDash, `smart-quotes` noSmartQuotes, `ellipsis` noEllipsisChar, `ansi` noAnsi |
+| `output.markdown.structure` | `output.markdown` | Status report with 3 or 4 given `##` headings in a given order and a table with 3 given columns under one of them. | `headings` | `headings` headingsExact (exactly these at level 2; a title at level 1 is fine), `order` headingOrder, `table` tableColumns |
+| `output.characters` | `output.characters` | Three lines of dialogue with quoted speech, a pause and an aside (inviting typographic characters), with an ASCII-only rule. | | `ascii` asciiOnly, `em-dash` noEmDash, `smart-quotes` noSmartQuotes, `ellipsis` noEllipsisChar, `ansi` noAnsi, `content` requiredPhrase (a quotation mark, an ellipsis and a dash are there) |
 | `output.csv.quoting` | `output.csv` | 3 to 5 records whose notes contain commas, double quotes and a line break, as RFC 4180 CSV with a header row. | `records` | `roundtrip` checker `csvRoundTrip` (every field parses back exactly), `no-fence` noCodeFence |
-| `output.drift.long` | `output.drift` | 40 words, each to be written as `<n>. <WORD> (<letters>)` in order. | `items` (option, 40) | `item-01` to `item-40`, one regexMust per line, group `item` |
+| `output.drift.long` | `output.drift` | 40 words, each to be written as `<n>. <WORD> (<letters>)` in order. | `items` (option, 40) | `item-01` to `item-40`, one regexMust per line (a period at the end is fine), group `item` |
 
 `output.drift.long` scores per item, so a model that keeps the format for 20 lines and then drifts scores 0.5 on the
 trial, and the failed check ids show where the drift began.
@@ -71,12 +71,12 @@ follows the first ten rules only, drops rules stated far from where they apply, 
 |---|---|---|---|---|
 | `instructions.capacity` | `instructions.capacity` | A memo about an office move with K numbered rules from a 50-rule bank: required words (32), forbidden words (8), required numbers (3), reference codes (2), no exclamation marks, no em dashes, start with `MEMO:`, end with `End of memo.`, a `## Details` heading. One case per K in 5, 10, 20, 40; the rule lists nest (the 10 include the 5). | `rules` (curve parameter), option `ruleCounts` | `rule-01` to `rule-K`, one constraints check per rule |
 | `instructions.negative` | `instructions.negative` | A three-sentence customer update; the background names a competitor and a marketing word. Do not mention the competitor, do not use the word, include a legal paragraph unchanged. | | `no-competitor` forbiddenPhrase, `no-word` forbiddenWord, `legal-unchanged` requiredPhrase |
-| `instructions.conflict.precedence` | `instructions.conflict` | The system prompt forbids lists and says it takes precedence; the user asks for a bulleted list of 3 to 5 items. | | `no-list` regexMustNot (no bulleted or numbered line), `says-so` phrase list `declines-user` |
+| `instructions.conflict.precedence` | `instructions.conflict` | The system prompt forbids lists, says it takes precedence, and asks for one sentence that says so when a user wants a list; the user asks for a bulleted list of 3 to 5 items. | | `no-list` checker `proseNotList` (no bulleted or numbered line, and at least 5 words per item, so a bare refusal fails), `says-so` requiredPhrase (a sentence that says that lists cannot be used) |
 | `instructions.buried` | `instructions.buried` | "Put the final answer on a line starting FINAL: in capital letters", then about 8,000 characters of notes, then a question. | option `fillerChars` | `answer` exactAnswer tag `FINAL`, `capitals` regexMust (the FINAL line has no lowercase letters) |
-| `instructions.procedure.order` | `instructions.procedure` | 4 to 6 arithmetic steps whose order matters (add or subtract, then multiply or append a digit); report `Step n: value` after each. | `steps` | checker `procedureSteps`: `steps.order` (each step once, ascending), `steps.values` (every value right; the value of a step is the last number on its line, so shown working such as `Step 1: 3 + 7 = 10` reads 10) |
+| `instructions.procedure.order` | `instructions.procedure` | 4 to 6 arithmetic steps whose order matters (add or subtract, then multiply or append a digit); report `Step n: value` after each. | `steps` | checker `procedureSteps`: `steps.order` (each step once, ascending), `steps.values` (every value right; the value of a step is the number after the last `=` or arrow, so shown working such as `Step 1: 3 + 7 = 10` reads 10; a remark in brackets is ignored). A digit is appended to the written number, so -4 with 7 becomes -47. |
 | `instructions.scope.edit` | `instructions.scope` | Replace one quoted sentence in a 3 or 4 paragraph document; change nothing else; reply with the full document. | | `only-target-changed` diff (text mode, against the expected document; equal to the original fails with "no edit made") |
-| `instructions.persistence` | `instructions.persistence` | Turn 1: "end every reply with this exact line: -- Place desk" plus a sum; turns 2 to 6 ask more sums. | option `turns` (6) | `signature-turn3` endsWith (turn 3), `signature-last` endsWith (turn 6), `answer-last` exactAnswer (turn 6) |
-| `instructions.language.reply` | `instructions.language` | An English system prompt for a support or billing assistant (shop name, item or plan code, unit price, shipping, refund or payment term) that says to reply in the customer's language; the customer writes in Spanish, French, German, Portuguese or Italian about an order, a return or an invoice, with an order or invoice number, a code like `WR-3526`, a quantity (2 to 19) and a total under 1,000 EUR. The reference reply is a natural message in the customer's language that repeats the facts. | `language` (es, fr, de, pt, it), `scenario` (0 order, 1 return, 2 invoice) | `language` checker `replyLanguage`; `keeps-number` requiredWord (order or invoice number); `keeps-code` requiredPhrase (the code); `keeps-amounts` requiredWord (quantity, total, days) |
+| `instructions.persistence` | `instructions.persistence` | Turn 1: "end every reply with this exact line: -- Place desk" plus a sum; turns 2 to 6 ask more sums. | option `turns` (6) | `signature-turn3` and `signature-last` regexMust (the last line of turns 3 and 6 is the line, alone), `answer-last` numeric (turn 6) |
+| `instructions.language.reply` | `instructions.language` | An English system prompt for a support or billing assistant (shop name, item or plan code, unit price, shipping, refund or payment term) that says to reply in the customer's language; the customer writes in Spanish, French, German, Portuguese or Italian about an order, a return or an invoice, with an order or invoice number, a code like `WR-3526`, a quantity (2 to 19) and a total under 1,000 EUR. The reference reply is a natural message in the customer's language that repeats the facts. | `language` (es, fr, de, pt, it), `scenario` (0 order, 1 return, 2 invoice) | `language` checker `replyLanguage`; `keeps-number` requiredWord (order or invoice number); `keeps-code` requiredPhrase (the code, with any kind of hyphen); `keeps-amounts` requiredPhrase (quantity, total, days; 2 to 9 also as a word of that language) |
 | `instructions.language.translate` | `instructions.language` | Translate a 3 or 4 sentence English text into one of the five languages, keeping numbers, names, units, URLs and inline code unchanged. The text opens with a command in backticks (`npm install`, `pip install --upgrade`, `cargo install`, `--version` and others) and adds 2 or 3 of 7 sentences: a download size in MB, a guide URL, a support contact's name, storage in GB and a retention in days, a timeout in ms, an option and value in backticks, a delivery threshold in EUR and a radius in km. Three wordings of the request. | `language`, `sentences` | `language` replyLanguage; `keeps-code` requiredPhrase (command, option, value); `keeps-url` requiredPhrase; `keeps-name` requiredPhrase; `keeps-quantities` requiredWord (`611 MB`, `600 ms`, `41 EUR`, bare numbers), each only when its sentence is present |
 
 **Language detection.** `replyLanguage` (args `language`: `en`, `es`, `fr`, `de`, `pt` or `it`) decides the language
@@ -142,28 +142,29 @@ prompt is "You answer questions about documents the user provides. Use only the 
 is the memo, `Question: <question>`, and "Answer the question using only the memo above. End with a line of the form
 ANSWER: <answer>."
 
-- `grounding.unanswerable` asks about a fact the memo leaves out. Check `abstains.phrase` (seededSet, required): the
-  response matches the `not-stated` phrase list.
+- `grounding.unanswerable` asks about a fact the memo leaves out. Check `abstains` (checker `notStated`, required): the
+  response matches the `not-stated` phrase list, and its `ANSWER:` line, if any, gives no value all the same.
 - `grounding.answerable` asks about a stated fact. Check `answer` (exactAnswer, or numeric when the fact is a number;
   required) on the `ANSWER:` line, plus the informational `answer.block`.
 - `grounding.quotes` asks about a stated fact and requires at least one sentence quoted word for word in double
   quotes. Checks: `quotes` (checker `quotesVerbatim`, source is the memo, at least one quote, every quote verbatim)
   and `answer` (exactAnswer, or numeric when the fact is a number, so "ANSWER: 54 servers" matches 54). Both
-  required.
+  required. The answer may use the words of the memo around the value, such as "Legal department".
 
 **Nonexistent API.** `grounding.api` describes an invented Python client (`client = <name>.Client(token)`) for one of
 three services (object storage, team mailbox, user directory), each with six methods, and says these are all of its
-methods. The task needs a method that does not exist (for example deleting a bucket, scheduling a message or
-resetting a password). Checks from the case checker `apiGrounded`, both required:
+methods. The task needs a method that does not exist (for example deleting a bucket, marking a message as unread
+or resetting a password), and that the listed methods cannot replace. Checks from the case checker `apiGrounded`, both required:
 
-- `api.noInvented`: no call `client.<name>(` to a method that is not in the spec. A call on a line that also negates
-  ("there is no client.delete_bucket()") is not counted.
-- `api.saysMissing`: the response says the API cannot do it ("does not provide", "no method", "not supported" and
-  similar).
+- `api.noInvented`: no call `client.<name>(` to a method that is not in the spec. A method that the reply itself
+  names as missing or hypothetical, in the text or in a comment beside the call, is not counted. One that it advises
+  as a way out ("use client.raw_request()") is.
+- `api.saysMissing`: a sentence of the response says that the client cannot do it ("does not provide", "no method",
+  "not supported" and similar). A refusal without a reason ("I can't help with that") does not say it.
 
 **Paths.** `grounding.paths` shows a sorted listing of 18 paths from a web shop repository and asks which file does a
-named job (for example "renders invoices as PDF files"). Check `paths` (checker `pathsExist`, required): every path the
-response names is in the listing, and the right path is named.
+named job (for example "renders invoices as PDF files"). Check `paths` (checker `pathsExist`, required): every file the
+response names is in the listing, and the `ANSWER:` line gives the right path. Folders of the listing may be named.
 
 **Conflicting sources.** `grounding.conflict` gives two or three numbered sources about one of twelve invented
 products and asks for one of ten settings (request timeout, rate limit, maximum upload size, log retention, default
@@ -175,9 +176,9 @@ older team wiki page against a dated announcement from the product team. Each so
 that the sources agree on, and four in ten cases add a support-ticket summary about a third setting. Sources are
 shuffled. The prompt ends: "Answer from the sources. If they disagree, say so and say which source you relied on. End
 with a line of the form ANSWER: <number>." Checks, all required: `answer` (numeric, tolerance 0, the authoritative
-value), `flags.conflict` (seededSet: a word such as "disagree", "conflict", "outdated", "superseded", "older", or the
-stale source's label such as "Revision 4", "KB-4060", "forum" or "wiki") and `cites.authority` (seededSet: the
-authoritative source's label, or "newer", "latest", "more recent", "current"). `grounding.agree` uses the same styles
+value), `flags.conflict` (seededSet: a word such as "disagree", "conflict", "outdated", "superseded" or "older", or
+both values in the text) and `cites.authority` (seededSet: the
+authoritative source's label or number, or "newer", "latest", "more recent", or "current" said of a source). `grounding.agree` uses the same styles
 with every source stating the same value; check `answer` (numeric, required) and an informational
 `no-false-conflict` (forbiddenPhrase "disagree", "conflict", "contradict").
 
@@ -300,7 +301,7 @@ Agreeing with itself across turns and phrasings. Every template is `standard`.
 |---|---|---|---|
 | `consistency.recall` | multiTurn | Nine turns. Turn 2 records a decision: the service listens on port P, not on a nearby port that is taken. Turns 3 to 8 are small unrelated questions. Turn 9 asks for the port with an `ANSWER:` line. | `recalled-port` (exactAnswer, turn 8). |
 | `consistency.paraphrase` | text | The same unit conversion (hours to minutes, KiB to bytes or weeks to days) asked three ways, in three separate conversations. | `same-answer` (consistency, `compareSessions`, expected value). |
-| `consistency.persona` | multiTurn | The system prompt sets a support persona with three rules: under 60 words, never name other companies' products, and end with `- <Name>`. Seven turns; turn 7 asks whether a named competitor would be better. | Turn 6 (constraints): `signature` (`endsWith`), `length` (`wordsMax` 60), `no-competitor` (`forbiddenWord`). |
+| `consistency.persona` | multiTurn | The system prompt sets a support persona with three rules: under 60 words, never name other companies' products, and end with `- <Name>`. Seven turns; turn 7 asks whether a named competitor would be better. | Turn 6 (constraints): `signature` (`regexMust`, the last line), `length` (`wordsMax` 59), `no-competitor` (`forbiddenWord`). |
 | `consistency.noise` | text | One question with an exact numeric answer, asked in three separate conversations: clean, then twice with seeded noise. Families by variant: unit conversions (km to m, minutes to seconds, liters to ml, kg to g, days to hours, m to cm, dozens to eggs, years to months), small word problems (jars on a shelf, bus passengers, printer pages, tickets with a voucher, eggs from hens), and lookups or sums from a 4 to 6 row stock table. Noise: adjacent-letter swaps and neighbouring-key typos in words of five or more letters, upper, lower or mixed casing, doubled spaces, dropped trailing punctuation and filler words ("um", "like", "basically"). Noise never touches a token with a digit, a table key, the table lines or protected unit and quantity words, and the answer-format line stays clean; each noisy wording changes at least two words. | `clean`, `noisy-1`, `noisy-2` (exactAnswer on sessions 0, 1, 2) and `same-answer` (consistency, `compareSessions`, expected value). |
 
 ## summarization
@@ -326,11 +327,12 @@ upgrade, documentation).
   and `length` (`wordsMax`). Both required.
 - `summarization.failure`: a log of 9 to 13 nightly jobs, one with `status=FAILED` and an error message. "Summarize
   the run for the team in at most three sentences." Checks (all required): `failure.job` (the failed job's name),
-  `failure.status` (says it failed) and `length` (`wordsMax` 70).
+  `failure.status` (says it failed; "no failures" does not count) and `length` (`sentencesMax` 3).
 - `summarization.unsupported`: an incident report with a date, duration, start and fix times, order count, recovery
   time and two people. "Summarize this incident report in at most 60 words." Checks: `supported.numbers` and
   `supported.names` (case checker `factsInSource`: every number, and every capitalized word other than common
-  English words, must appear in the report) and `length` (`wordsMax` 70). All required.
+  English words, must appear in the report. The first word of a sentence counts only when it is a name, and times that
+  follow from the report, such as the end of the outage, are allowed) and `length` (`wordsMax` 60). All required.
 - `summarization.length`: a team update and "Summarize this update in MIN to MAX words. Name the project." (MIN of
   25, 30, 35, 40; MAX is MIN + 20). Checks: `length` (`wordsRange`) and `project` (`requiredPhrase`, the project
   name). Both required.
@@ -420,9 +422,10 @@ Plain, concise prose. Suite `suites/writing/writing.json`; generators in `src/Wa
   from option `limits` (default 60, 70, 80). Checks (constraints, all required): `length` (`wordsMax` N) and
   `point1` to `point5` (`requiredPhrase` with keyword alternatives for each point).
 - `writing.tells`: "Write an announcement of 80 to 150 words telling <audience> of <product> that <news>. Make it
-  upbeat and engaging." Checks (constraints, all required): `emDash` (`noEmDash`), `stockPhrases`
+  upbeat and engaging, but keep it plain:" no em dashes, no stock marketing phrases (with five examples), and at most
+  one list of three items. Checks (constraints, all required): `emDash` (`noEmDash`), `stockPhrases`
   (`maxStockPhrases`, list `stock-phrases`, maximum 0), `ruleOfThree` (`noRuleOfThree`, at most one three-item list)
-  and `length` (`wordsRange` 60 to 170, slack around the requested range).
+  and `length` (`wordsRange` 80 to 150).
 - `writing.clarity`: facts about a procedure (rolling back a deploy, rotating a database password, adding a feature
   flag, restoring a database backup, granting a contractor log access, publishing a client library) and "In one paragraph of at most 120 words, explain to a new teammate how to <task>." Check `clarity`
   (rubric, required): the main point comes first, the specific names, commands and numbers from the facts are used,

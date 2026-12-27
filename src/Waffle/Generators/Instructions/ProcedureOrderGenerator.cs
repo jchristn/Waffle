@@ -70,7 +70,7 @@ namespace Waffle.Generators.Instructions
                 case 0: return v + arg;
                 case 1: return v - arg;
                 case 2: return v * arg;
-                default: return v * 10 + arg % 10;
+                default: return v < 0 ? v * 10 - arg % 10 : v * 10 + arg % 10;
             }
         }
 

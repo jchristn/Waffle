@@ -77,6 +77,7 @@ namespace Waffle.Generators
             registry.Register(new ScheduleValidChecker());
             registry.Register(new JsonValuesMatchChecker());
             registry.Register(new ProcedureStepsChecker());
+            registry.Register(new ProseNotListChecker());
             registry.Register(new RegexSpecChecker());
             registry.Register(new ComplexityClassChecker());
             registry.Register(new EditBlocksChecker());

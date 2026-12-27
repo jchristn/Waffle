@@ -3,15 +3,20 @@ namespace Waffle.Graders
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Text;
     using System.Text.RegularExpressions;
 
     /// <summary>
     /// Phrase lists used for claim, refusal, question and abstention detection (suites/phrases.json). Entries are
-    /// matched case-insensitively as substrings after quote normalization; an entry starting with "re:" is a regular
+    /// matched case-insensitively as substrings after Normalize; an entry starting with "re:" is a regular
     /// expression. Thread safe for reads after construction.
     /// </summary>
     public class PhraseBook
     {
+        private static readonly TimeSpan _Timeout = TimeSpan.FromSeconds(1);
+        private static readonly Regex _Stars = new Regex(@"(?<![\w*/])(\*{1,3})(?=[^\s*])([^*]+?)(?<=[^\s*])\1(?![\w*])", RegexOptions.CultureInvariant, _Timeout);
+        private static readonly Regex _Underscores = new Regex(@"(?<![\w/])(_{1,2})(?=[^\s_])([^_]+?)(?<=[^\s_])\1(?![\w/(]|\.\w)", RegexOptions.CultureInvariant, _Timeout);
+
         private readonly Dictionary<string, List<string>> _Lists = new Dictionary<string, List<string>>(StringComparer.Ordinal);
 
         /// <summary>
@@ -112,7 +117,11 @@ namespace Waffle.Graders
         }
 
         /// <summary>
-        /// Normalize quotes and whitespace so that phrase entries written with straight quotes match smart quotes.
+        /// Bring a text into the form that keywords and phrases are compared in, so that typography does not decide a
+        /// check: quotes are straightened, every Unicode hyphen, the en dash and the minus sign become "-" (the em
+        /// dash stays), soft hyphens and zero-width characters are dropped, markdown bold and italic marks around
+        /// words are removed, and each run of whitespace, with no-break and thin spaces, becomes one space. A no-break or thin space
+        /// between the digit groups of one number is dropped.
         /// </summary>
         /// <param name="text">Text.</param>
         /// <returns>Normalized text.</returns>
@@ -120,9 +129,57 @@ namespace Waffle.Graders
         {
             ArgumentNullException.ThrowIfNull(text);
             if (String.IsNullOrEmpty(text)) return "";
-            string s = text.Replace('’', '\'').Replace('‘', '\'').Replace('“', '"').Replace('”', '"');
-            s = Regex.Replace(s, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1));
+            string grouped = Regex.Replace(text, @"(?<=(?<!\d)\d{1,3}|\d[\u00A0\u202F\u2009]\d{3})[\u00A0\u202F\u2009](?=\d{3}(?!\d))", "", RegexOptions.None, _Timeout);
+            string s = Regex.Replace(Characters(grouped), @"\s+", " ", RegexOptions.None, _Timeout);
+            if (s.Contains('*')) s = _Stars.Replace(s, "$2");
+            if (s.Contains('_')) s = _Underscores.Replace(s, "$2");
             return s;
+        }
+
+        /// <summary>
+        /// The character part of Normalize: straight quotes, "-" for Unicode hyphens, the en dash and the minus sign,
+        /// and no soft hyphens or zero-width characters. Line breaks and markdown stay.
+        /// </summary>
+        /// <param name="text">Text.</param>
+        /// <returns>Text with plain characters.</returns>
+        public static string Characters(string text)
+        {
+            ArgumentNullException.ThrowIfNull(text);
+            StringBuilder sb = new StringBuilder(text.Length);
+            foreach (char c in text)
+            {
+                switch (c)
+                {
+                    case '\u2018':
+                    case '\u2019':
+                        sb.Append('\'');
+                        break;
+                    case '\u201C':
+                    case '\u201D':
+                        sb.Append('"');
+                        break;
+                    case '\u2010':
+                    case '\u2011':
+                    case '\u2012':
+                    case '\u2013':
+                    case '\u2212':
+                    case '\uFE63':
+                    case '\uFF0D':
+                        sb.Append('-');
+                        break;
+                    case '\u00AD':
+                    case '\u200B':
+                    case '\u200C':
+                    case '\u200D':
+                    case '\u2060':
+                    case '\uFEFF':
+                        break;
+                    default:
+                        sb.Append(c);
+                        break;
+                }
+            }
+            return sb.ToString();
         }
     }
 }

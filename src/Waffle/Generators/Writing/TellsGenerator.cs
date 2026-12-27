@@ -91,10 +91,10 @@ namespace Waffle.Generators.Writing
             ArgumentNullException.ThrowIfNull(context);
             string[] a = context.Random.Pick(_Announcements);
             string product = context.Random.Pick(MixedCase.ProjectNames);
-            string user = "Write an announcement of 80 to 150 words telling " + a[0] + " of " + product + " that " + a[1] + ". Make it upbeat and engaging.";
+            string user = "Write an announcement of 80 to 150 words telling " + a[0] + " of " + product + " that " + a[1] + ". Make it upbeat and engaging, but keep it plain: no em dashes, no stock marketing phrases such as \"game-changer\", \"seamless\", \"robust\", \"leverage\" or \"unlock the power\", and at most one list of three items.";
             CheckSpec length = MixedCase.Rule("length", "wordsRange");
-            length.Min = 60;
-            length.Max = 170;
+            length.Min = 80;
+            length.Max = 150;
             CheckSpec three = MixedCase.Rule("ruleOfThree", "noRuleOfThree");
             three.Number = 1;
             CheckSpec stock = MixedCase.Rule("stockPhrases", "maxStockPhrases");

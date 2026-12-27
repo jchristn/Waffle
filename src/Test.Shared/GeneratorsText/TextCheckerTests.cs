@@ -41,6 +41,11 @@ namespace Test.Shared.GeneratorsText
                     CoreAssert.True(!Pass(new ScheduleValidChecker(), args, "A: 1\nB: 2\nC: 2\nD: 4"), "slot 4 is out of range");
                     CoreAssert.True(!Pass(new ScheduleValidChecker(), args, "A: 1\nB: 2\nC: 2"), "D is missing");
                     CoreAssert.True(!Pass(new ScheduleValidChecker(), args, "A: 1\nA: 1\nB: 2\nC: 2\nD: 3"), "A twice");
+                    CoreAssert.True(!Pass(new ScheduleValidChecker(), args, "A: 1\nB: 2\nC: 2\nD: 3\n\nA: 1\nB: 1\nC: 1\nD: 3"), "the last list is wrong");
+                    CoreAssert.True(Pass(new ScheduleValidChecker(), args, "A: 2\nB: 1\nC: 2\nD: 3\n\nThat breaks a rule. Corrected:\n\n**A**: 1\n**B**: 2\n**C**: 2\n**D**: 3"), "the last list is right");
+                    CoreAssert.True(Pass(new ScheduleValidChecker(), args, "A: 1, B: 2, C: 2, D: 3"), "one line");
+                    CoreAssert.True(Pass(new ScheduleValidChecker(), args, "- A: 1\n- C: 2\n- D: 3\n- B: 2 (B can go in any later slot)\n\nThus:\n```\nA: 1\nB: 2\nC: 2\nD: 3\n```"), "a remark in the first list");
+                    CoreAssert.True(!Pass(new ScheduleValidChecker(), args, "A: 1\nB: 2\nC: 2\nD: 3\n\nOr better:\nA: 2"), "a second slot for A after the list");
                 }),
                 Case("ProcedureSteps", "procedureSteps separates order from values", () =>
                 {

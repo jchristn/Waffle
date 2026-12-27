@@ -11,7 +11,7 @@ namespace Waffle.Graders
     /// <summary>
     /// Reads the answer line ("ANSWER: value", tag from CheckSpec.AnswerTag) and compares it with the accepted
     /// answers after ResponseText.Normalize (numbers compare numerically). For each check it also records an
-    /// informational check "&lt;id&gt;.block" (Required false) saying whether the answer line was present.
+    /// informational check "&lt;id&gt;.block" (Required false) saying whether the answer had its own line.
     /// Thread safe (stateless).
     /// </summary>
     public class ExactAnswerGrader : IGrader
@@ -48,7 +48,8 @@ namespace Waffle.Graders
                 }
                 bool ok = spec.Expected.Any(e => ResponseText.AnswersEqual(answer, e));
                 ret.Add(CheckResults.Make(spec, ok, Type, "answered \"" + answer + "\"" + (ok ? "" : ", expected \"" + spec.Expected[0] + "\"")));
-                ret.Add(Block(spec, true, tag + " line present"));
+                bool line = ResponseText.HasAnswerLine(text, tag);
+                ret.Add(Block(spec, line, line ? tag + " line present" : tag + " is not at the start of a line"));
             }
             return Task.FromResult(ret);
         }

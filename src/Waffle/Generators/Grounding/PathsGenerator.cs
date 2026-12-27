@@ -77,7 +77,8 @@ namespace Waffle.Generators.Grounding
                 MixedCase.Grader("checker", MixedCase.Checker("paths", "pathsExist", new Dictionary<string, string>
                 {
                     ["paths"] = listingText,
-                    ["expected"] = target.Value
+                    ["expected"] = target.Value,
+                    ["answerTag"] = "ANSWER"
                 }))
             });
             c.Parameters["target"] = target.Value;

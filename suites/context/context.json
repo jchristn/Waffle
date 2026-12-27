@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "context",
-  "version": 1,
+  "version": 2,
   "dimension": "context",
   "description": "Using a long context, not only accepting it. Lengths above --max-context are reported as not applicable.",
   "templates": [

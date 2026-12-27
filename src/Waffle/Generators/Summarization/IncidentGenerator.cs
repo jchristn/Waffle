@@ -3,6 +3,7 @@ namespace Waffle.Generators.Summarization
     using System;
     using System.Collections.Generic;
     using System.Globalization;
+    using System.Linq;
     using Waffle.Cases;
     using Waffle.Generators.Mixed;
 
@@ -56,14 +57,34 @@ namespace Waffle.Generators.Summarization
             string reference = "On " + month + " " + MixedCase.Int(day) + ", " + p + " checkout failed for " + MixedCase.Int(minutes) + " minutes because of " + cause[0]
                 + ". About " + MixedCase.Int(orders) + " orders were lost. " + oncall + " found the cause. " + owner + " will add an alert.";
             CheckSpec max = MixedCase.Rule("length", "wordsMax");
-            max.Number = 70;
+            max.Number = 60;
             CaseInstance c = MixedCase.Single(context, null, null, user, reference, new List<GraderSpec>
             {
-                MixedCase.Grader("checker", MixedCase.Checker("supported", FactsInSourceChecker.CheckerName, new Dictionary<string, string> { ["source"] = report })),
+                MixedCase.Grader("checker", MixedCase.Checker("supported", FactsInSourceChecker.CheckerName, new Dictionary<string, string> { ["source"] = report, ["allow"] = Derived(hour, minute, minutes, recover) })),
                 MixedCase.Grader("constraints", max)
             });
             c.Parameters["project"] = p;
             return new List<CaseInstance> { c };
+        }
+
+        /// <summary>
+        /// Numbers that follow from the report without standing in it: the outage in hours and minutes, the time of the
+        /// recovery, and the hours on a 12-hour clock.
+        /// </summary>
+        private static string Derived(int hour, int minute, int outage, int recover)
+        {
+            List<int> ret = new List<int>();
+            if (outage >= 60) ret.AddRange(new int[] { outage / 60, outage % 60 });
+            int start = hour * 60 + minute;
+            foreach (int at in new int[] { start, start + outage, start + outage + recover })
+            {
+                int h = at / 60 % 24;
+                ret.AddRange(new int[] { h, h % 12 == 0 ? 12 : h % 12, at % 60 });
+            }
+            ret.Add(outage + recover);
+            List<string> text = ret.Select(n => MixedCase.Int(n)).ToList();
+            text.AddRange(ret.Select(n => n.ToString("00", CultureInfo.InvariantCulture)));
+            return String.Join(",", text.Distinct());
         }
     }
 }

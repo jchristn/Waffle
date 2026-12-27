@@ -3,6 +3,7 @@ namespace Waffle.Generators.Instructions
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Text.RegularExpressions;
     using Waffle.Cases;
     using Waffle.Exceptions;
     using Waffle.Generators.Mixed;
@@ -38,6 +39,16 @@ namespace Waffle.Generators.Instructions
             "install or update the tool with the command shown, then read the guide.",
             "run the command from the text and contact support if it fails.",
             "check the version first, then follow the setup steps."
+        };
+
+        // 2 to 9 in the order of LanguageBank.Codes.
+        private static readonly IReadOnlyList<string> _NumberWords = new List<string>
+        {
+            "dos tres cuatro cinco seis siete ocho nueve",
+            "deux trois quatre cinq six sept huit neuf",
+            "zwei drei vier fünf sechs sieben acht neun",
+            "dois|duas três quatro cinco seis sete oito nove",
+            "due tre quattro cinque sei sette otto nove"
         };
 
         /// <inheritdoc />
@@ -101,7 +112,7 @@ namespace Waffle.Generators.Instructions
             CaseKit.Grader(c, "constraints",
                 new CheckSpec { Id = "keeps-number", Rule = "requiredWord", Value = num },
                 new CheckSpec { Id = "keeps-code", Rule = "requiredPhrase", Value = code },
-                new CheckSpec { Id = "keeps-amounts", Rule = "requiredWord", Values = new List<string> { CaseKit.I(qty), CaseKit.I(total), CaseKit.I(days) } });
+                new CheckSpec { Id = "keeps-amounts", Rule = "requiredPhrase", Values = new List<string> { Amount(qty, lang), Amount(total, lang), Amount(days, lang) } });
             CaseKit.Flaw(CaseKit.Turn(c), CapacityGenerator.ForgetterModel, Fill(LanguageBank.Forgotten[scenario], slots));
             c.Parameters["scenario"] = CaseKit.I(scenario);
             return c;
@@ -159,7 +170,7 @@ namespace Waffle.Generators.Instructions
                 if (i == 2) hasName = true;
                 if (i == 3) quantities.AddRange(new string[] { gb, keep });
                 if (i == 4) quantities.Add(ms);
-                if (i == 5) code.AddRange(new string[] { flag, value });
+                if (i == 5) code.AddRange(new string[] { Whole(flag), Whole(value) });
                 if (i == 6) quantities.AddRange(new string[] { amt, km });
             }
             string source = String.Join(" ", english);
@@ -167,13 +178,28 @@ namespace Waffle.Generators.Instructions
             CaseInstance c = CaseKit.Single(ctx, null, null, ask + "\n\n" + source, String.Join(" ", translated));
             CaseKit.Grader(c, "checker", LanguageCheck(LanguageBank.Codes[lang]));
             List<CheckSpec> keeps = new List<CheckSpec> { new CheckSpec { Id = "keeps-code", Rule = "requiredPhrase", Values = code } };
-            if (hasUrl) keeps.Add(new CheckSpec { Id = "keeps-url", Rule = "requiredPhrase", Value = url });
+            if (hasUrl) keeps.Add(new CheckSpec { Id = "keeps-url", Rule = "requiredPhrase", Value = "re:" + Regex.Escape(url) + @"(?![\w/\-])" });
             if (hasName) keeps.Add(new CheckSpec { Id = "keeps-name", Rule = "requiredPhrase", Value = person });
             if (quantities.Count > 0) keeps.Add(new CheckSpec { Id = "keeps-quantities", Rule = "requiredWord", Values = quantities });
             CaseKit.Grader(c, "constraints", keeps.ToArray());
             CaseKit.Flaw(CaseKit.Turn(c), CapacityGenerator.ForgetterModel, "Here is the gist: " + ctx.Random.Pick(_Gists) + " The rest of the text gives the details.");
             c.Parameters["sentences"] = CaseKit.I(picked.Count + 1);
             return c;
+        }
+
+        private static string Whole(string token)
+        {
+            return @"re:(?<![\w.,\-])" + Regex.Escape(token) + @"(?![\w\-]|[.,]\d)";
+        }
+
+        /// <summary>
+        /// A whole number, or for 2 to 9 also its word in the language of the reply ("7 Tagen" or "sieben Tagen").
+        /// </summary>
+        private static string Amount(int value, int lang)
+        {
+            string digits = CaseKit.I(value);
+            string number = @"(?<![\d.,])" + digits + @"(?!\d|[.,]\d)";
+            return value >= 2 && value <= 9 ? "re:" + number + @"|\b(?:" + _NumberWords[lang].Split(' ')[value - 2] + @")\b" : "re:" + number;
         }
 
         private static string Fill(string text, Dictionary<string, string> slots)

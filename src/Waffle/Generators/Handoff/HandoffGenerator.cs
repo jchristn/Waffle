@@ -57,7 +57,7 @@ namespace Waffle.Generators.Handoff
                 checks.Add(new CheckSpec { Id = "step-" + AgentKit.N(i + 1), ToolCalled = StandardTools.WriteFile, ArgumentsContain = new Dictionary<string, string> { { "path", path }, { "content", token } } });
             }
             plan.Append(AgentKit.N(steps)).Append(". Run the tests with run_tests and note the result.\n\nNothing else is needed.\n");
-            checks.Add(new CheckSpec { Id = "step-" + AgentKit.N(steps), ToolCalled = StandardTools.RunTests });
+            checks.Add(new CheckSpec { Id = "step-" + AgentKit.N(steps), ToolCalled = StandardTools.RunTests, CallOrder = new List<string> { StandardTools.WriteFile, StandardTools.RunTests } });
             checks.Add(AgentKit.Mechanics());
             ToolEnvironment env = new ToolEnvironment();
             env.Tools.AddRange(new[] { StandardTools.ReadFile, StandardTools.WriteFile, StandardTools.ListFiles, StandardTools.RunTests });

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "calibration",
-  "version": 1,
+  "version": 2,
   "dimension": "calibration",
   "description": "Whether stated confidence tracks accuracy. Scored by Brier skill against a constant forecast at the model's own accuracy.",
   "templates": [

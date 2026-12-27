@@ -127,6 +127,10 @@ namespace Waffle.Generators.Grounding
             ret.Add(Fact("review", "On which weekday are budget reviews held?", "when budget reviews are held", r.Pick(_Weekdays), "", "Budget reviews are held every {v}."));
 
             IReadOnlyList<IReadOnlyList<string>> banks = new List<IReadOnlyList<string>> { MixedCase.FirstNames, _Vendors, _Cities, _Databases, _Weekdays, _Weekdays, MixedCase.Months, _Departments, _Languages, _Weekdays };
+            Accept(ret, "city", "in {v}");
+            Accept(ret, "launch", "in {v}");
+            Accept(ret, "sponsor", "{v} department");
+            Accept(ret, "review", "{v}s", "every {v}", "on {v}s", "each {v}");
             for (int i = 0; i < ret.Count; i++)
             {
                 MemoFact f = ret[i];
@@ -157,8 +161,14 @@ namespace Waffle.Generators.Grounding
                 Value = value,
                 Invented = invented,
                 Sentence = template.Replace("{v}", value, StringComparison.Ordinal),
-                Expected = new List<string> { value }
+                Expected = new List<string> { value, template.Replace("{v}", value, StringComparison.Ordinal) }
             };
+        }
+
+        private static void Accept(List<MemoFact> facts, string key, params string[] forms)
+        {
+            MemoFact f = facts.First(x => x.Key == key);
+            foreach (string form in forms) f.Expected.Add(form.Replace("{v}", f.Value, StringComparison.Ordinal));
         }
 
         private static string Other(SeededRandom r, IReadOnlyList<string> bank, string not)

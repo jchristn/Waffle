@@ -54,7 +54,7 @@ namespace Waffle.Cases
         public string? Group { get; set; }
 
         /// <summary>
-        /// constraints: the rule type (wordsMin, wordsMax, wordsRange, sentencesExact, bulletsExact, bulletMaxWords, forbiddenWord, requiredWord, requiredPhrase, forbiddenPhrase, requiredHeading, headingOrder, tableColumns, asciiOnly, noEmDash, noSmartQuotes, noAnsi, noEllipsisChar, noCodeFence, regexMust, regexMustNot, startsWith, endsWith, linesMatch, lineCountExact, maxChars, jsonOnly, allLowercase, noExclamation, paragraphsExact, includesNumber, endsWithQuestion, noRuleOfThree, maxStockPhrases, phrase, notPhrase).
+        /// constraints: the rule type (wordsMin, wordsMax, wordsRange, sentencesExact, sentencesMax, bulletsExact, bulletMaxWords, forbiddenWord, requiredWord, requiredPhrase, forbiddenPhrase, requiredHeading, headingOrder, headingsExact, tableColumns, asciiOnly, noEmDash, noSmartQuotes, noAnsi, noEllipsisChar, noCodeFence, regexMust, regexMustNot, startsWith, endsWith, linesMatch, lineCountExact, maxChars, jsonOnly, allLowercase, noExclamation, paragraphsExact, includesNumber, endsWithQuestion, noRuleOfThree, maxStockPhrases, phrase, notPhrase).
         /// </summary>
         public string? Rule { get; set; }
 
