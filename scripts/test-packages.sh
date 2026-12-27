@@ -26,6 +26,7 @@ tool="$work/Waffle.Eval.Cli.$version.nupkg"
 
 for package in "$library" "$tool"; do
   cmp "$root/README.md" "$package/README.md"
+  cmp "$root/THIRD_PARTY_NOTICES.md" "$package/THIRD_PARTY_NOTICES.md"
   cmp "$root/assets/logo-nuget.png" "$package/logo-nuget.png"
   for text in '<license type="expression">MIT</license>' '<icon>logo-nuget.png</icon>' '<readme>README.md</readme>' "<version>$version</version>"; do
     grep -qF "$text" "$package"/*.nuspec || fail "$(basename "$package") does not say $text."
@@ -44,7 +45,7 @@ done
 # Everything else must be of a known kind, so that a report, a key or a settings file cannot slip in.
 strange="$(cd "$work" && find "$(basename "$library")" "$(basename "$symbols")" "$(basename "$tool")" -type f ! -path '*/any/packs/*' \
   ! -name '*.dll' ! -name '*.pdb' ! -name 'Waffle*.xml' ! -name '*.nuspec' ! -name '.rels' ! -name '*.psmdcp' ! -name '[[]Content_Types[]].xml' \
-  ! -name README.md ! -name logo-nuget.png ! -name DotnetToolSettings.xml ! -name Waffle.Cli.deps.json ! -name Waffle.Cli.runtimeconfig.json)"
+  ! -name README.md ! -name THIRD_PARTY_NOTICES.md ! -name logo-nuget.png ! -name DotnetToolSettings.xml ! -name Waffle.Cli.deps.json ! -name Waffle.Cli.runtimeconfig.json)"
 [ -z "$strange" ] || fail "unexpected files: $strange"
 # Neither the folder of the checkout nor the home folder may be named in our own files.
 for private in "$root" "$HOME"; do
