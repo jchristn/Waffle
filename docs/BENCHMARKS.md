@@ -1,0 +1,152 @@
+# Public benchmarks
+
+`waffle benchmark` runs public benchmarks through the same requests, retries and limits as every other run, scores them as
+their authors do, and compares the result with published scores of the same model. It answers one question: does Waffle
+measure what others measure? If the numbers for a known model are right, the path from the request to the score works.
+
+A benchmark result is a file of its own. It never changes a score, a report or an exit code of `waffle run`.
+
+## Quick start
+
+```sh
+waffle benchmark list
+waffle benchmark download ifeval
+waffle benchmark run ifeval --model phi4:14b --provider ollama --output ifeval-phi4.json
+waffle benchmark compare ifeval-phi4.json
+```
+
+| Action | What it does |
+|---|---|
+| `list` | Shows the benchmarks with source, license and citation. |
+| `download` | Gets the files of one or more benchmarks from their official source. Files that are there already stay. |
+| `run` | Sends every item to a model and scores the replies. |
+| `score` | Scores the replies of a result file again, without a model. Useful after a scoring rule was corrected. |
+| `compare` | Shows result files beside the published scores of their model, with sources and differences. |
+
+Exit codes are those of the [command line](CLI.md#exit-codes). A run in which a request failed exits 3.
+
+## The benchmarks
+
+| Name | Items | Prompts | Scoring |
+|---|---|---|---|
+| `ifeval` | 541 | The prompts as they are. | 25 kinds of instructions, each checked by a program. Strict and loose, by prompt and by instruction. |
+| `mmlu-pro` | 12,032; a run draws 700 | `evaluate_from_local.py` of the authors: chain of thought with five worked examples of the same field. | The authors' three rules to find the letter. |
+| `gsm8k` | 1,319 | The English MGSM instruction of simple-evals, without examples. | The last number after `Answer`, compared as a number. |
+| `gpqa-diamond` | 198 | The multiple choice prompt of simple-evals, without examples. | The letter after `Answer:`. |
+
+No benchmark that runs code written by a model is included.
+
+### Sources and licenses
+
+| Name | Source and revision | License | Citation |
+|---|---|---|---|
+| `ifeval` | [google-research](https://github.com/google-research/google-research/tree/master/instruction_following_eval), commit `e6890f85` | Data CC BY 4.0, code Apache 2.0, as the [README of the repository](https://github.com/google-research/google-research/blob/master/README.md) says | Zhou et al. (2023), [arXiv:2311.07911](https://arxiv.org/abs/2311.07911) |
+| `mmlu-pro` | [TIGER-Lab/MMLU-Pro](https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro), commit `b189ec76` | Data MIT, code Apache 2.0 | Wang et al. (2024), [arXiv:2406.01574](https://arxiv.org/abs/2406.01574) |
+| `gsm8k` | [openai/grade-school-math](https://github.com/openai/grade-school-math), commit `3101c7d5` | MIT | Cobbe et al. (2021), [arXiv:2110.14168](https://arxiv.org/abs/2110.14168) |
+| `gpqa-diamond` | [Idavidrein/gpqa](https://huggingface.co/datasets/Idavidrein/gpqa), a file that you supply | CC BY 4.0, after agreeing not to reveal examples online | Rein et al. (2023), [arXiv:2311.12022](https://arxiv.org/abs/2311.12022) |
+
+IFEval also needs two files for its checkers: the language profiles of [langdetect](https://pypi.org/project/langdetect/) 1.0.9
+and the English [Punkt](https://github.com/nltk/nltk_data) model of NLTK. Both come from their own sources too.
+
+Waffle contains none of this data. `waffle benchmark download` gets each file at a pinned revision, checks its SHA-256 and
+keeps it in `waffle/benchmarks` in your cache folder (`XDG_CACHE_HOME` or `~/.cache`, on Windows the local application data),
+or in the folder of `--data-dir`. The hash is checked again whenever a file is read. Parts of the scoring code were translated
+from the authors' Python; [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) lists them.
+
+### GPQA Diamond
+
+The authors ask everyone to accept their terms first, and not to show questions online. Waffle therefore does not download
+the file. Accept the terms at the source, get `gpqa_diamond.csv`, and name it:
+
+```sh
+waffle benchmark run gpqa-diamond --dataset-file gpqa_diamond.csv --model gpt-oss:20b --provider ollama --reasoning-effort low --output gpqa.json
+```
+
+The result and the journal have the identifier of each question, the letter and whether it is right, never a question or a
+reply. Therefore `score` cannot be used for GPQA. The questions do go to the model you name, so use one that you trust.
+
+## Settings of a run
+
+A run sends one user message for each item, without a system prompt, with temperature 0 and at most 4,096 output tokens.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--sample <n>` | all; 700 of `mmlu-pro` | Draws a fixed sample in which each category has its share. |
+| `--all-items` | off | Takes every item. |
+| `--sample-seed <n>` | 20260601 | Another value draws another sample. |
+| `--shots <n>` | 5 | Worked examples before each question of `mmlu-pro`, 0 to 5. |
+| `--provider-sampling` | off | Sends no temperature, so that the default of the provider applies. |
+| `--max-tokens <n>` | 4096 | Output limit of a reply, reasoning included. Reasoning models need more. |
+| `--data-dir <dir>` | cache folder | Folder with the downloaded files. |
+| `--dataset-file <file>` | none | The file of `gpqa-diamond`. |
+| `--journal <file>` | output file with `.journal` | Keeps each reply. The same command continues an interrupted run from it. |
+| `--published-as <model>` | model of the result | For `compare`, when the server uses another name for the model. |
+
+The options for the model, for `--concurrency`, `--max-retries`, `--rpm`, `--max-tokens-total`, `--temperature`, `--top-p`,
+`--reasoning-effort`, `--output`, `--format` and `--redact-endpoint` work as in `waffle run`. An agent program cannot be used,
+because its own prompt and tools would make the score incomparable.
+
+A run without `--journal` and without `--output` cannot be continued. The journal is removed when its run is complete.
+
+## Result
+
+The JSON file has the pinned files with their hashes, the model that was asked for and the one that answered, the settings,
+the metrics with 95% Wilson intervals, and for each item the reply, what was read from it, tokens, duration and finish reason.
+
+| Metric | Benchmark | Meaning |
+|---|---|---|
+| `promptStrict` | `ifeval` | Prompts whose instructions were all followed. The usual IFEval score. |
+| `promptLoose` | `ifeval` | The same, also accepting the reply without its first line, last line or asterisks. |
+| `instructionStrict`, `instructionLoose` | `ifeval` | Single instructions that were followed. |
+| `meanOfFour` | `ifeval` | Mean of the four, the definition of Meta. |
+| `accuracy` | all others | Share of correct answers. |
+| `macroAccuracy` | `mmlu-pro` | Mean of the accuracy of each category. |
+| `answerLine` | `gsm8k` | Only answers in the line that the prompt asks for. |
+
+A cut-off reply is scored as it is. A reply in which no answer is found is wrong. A failed request is not scored and makes the
+run incomplete. All three are counted in the result, and `compare` mentions them when they are more than 1%.
+
+## When scores agree
+
+The published scores and this rule were committed before the first run: **a published score agrees when it is inside the
+measured 95% interval, widened by two points on each side.** Otherwise it deviates, whatever the explanation. `compare` applies
+the rule and lists differences that can matter. An incomplete run, another reasoning effort or a missing metric is not comparable.
+
+Keep in mind:
+
+- An interval covers the choice of items, not differences in prompts, quantization or chat templates.
+- Many reports do not say which IFEval metric they use. `compare` then assumes `promptStrict`, as most do, and says so.
+- Published scores belong to the original weights. Local servers often use 4-bit weights and their own chat template.
+
+RESULTS
+
+## Differences from the official code
+
+The C# checkers were compared with the authors' Python code (langdetect with its seed set to 0): 33,280 verdicts on instructions with
+real and altered replies, 5,382 texts each for sentences, words and languages, and 2,708 texts for JSON were equal, except one
+word count in Hindi, where the newest NLTK counts differently from the version of the time. The MMLU-Pro prompts of all
+12,032 questions are identical, and so is the letter found in 80,213 replies.
+
+What differs on purpose:
+
+- langdetect draws random numbers without a seed, so official IFEval scores can change slightly from run to run. Waffle uses seed 0.
+- Two IFEval prompts ask for the signs `#` and `!`. The official code replaces them with a random letter; Waffle counts the sign.
+  This can change a score by at most 0.4 points.
+- The official MMLU-Pro code guesses a letter when it finds none. Waffle counts such a reply as wrong.
+- GSM8K numbers are compared as numbers, so `18.00` equals `18`, and a reply without the answer line is read by its `\boxed` or last number.
+  `answerLine` shows the score without the second rule.
+
+## In your own program
+
+```csharp
+using Waffle.Benchmarks;
+using Waffle.Subjects;
+using Waffle.Subjects.Api;
+
+BenchmarkDefinition benchmark = BenchmarkCatalog.Find(BenchmarkCatalog.IfEval)!;
+await new BenchmarkStore("benchmarks").DownloadAsync(benchmark, CancellationToken.None);
+using ISubject subject = new OllamaSubject(new ApiSubjectOptions { Model = "phi4:14b", Endpoint = new Uri("http://127.0.0.1:11434") });
+BenchmarkResult result = await new BenchmarkRunner().RunAsync(
+    new BenchmarkRequest { Benchmark = benchmark, Subject = subject, DataDirectory = "benchmarks" }, null, CancellationToken.None);
+foreach (BenchmarkMetric metric in result.Metrics) Console.WriteLine(metric.Name + " " + metric.Accuracy);
+```

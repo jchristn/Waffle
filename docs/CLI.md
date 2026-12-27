@@ -75,6 +75,7 @@ new terminal afterwards. The WSL scripts ignore the Windows PATH, so the Linux `
 | `waffle list harnesses` | Built-in harness adapters and whether each executable is found on PATH. |
 | `waffle check` | Connects to the subject (and judge) with one tiny request and reports model, served model, tool support and latency. |
 | `waffle perf` | Measures latency, throughput, scaling and context window, and suggests timeouts. See [Performance measurements](PERFORMANCE.md). |
+| `waffle benchmark list\|download\|run\|score\|compare` | Public benchmarks and published scores. See [Public benchmarks](BENCHMARKS.md). |
 | `waffle trace <file>` | Summarizes a telemetry trace. `trace list` shows records, `trace export` writes them as JSON lines or CSV, and `trace check` verifies that every record fits into the tree. See [Telemetry](TELEMETRY.md). |
 | `waffle pack list\|show\|validate\|convert\|run` | Task packs for agents that edit files. See [Task packs](PACKS.md). |
 | `waffle runner <action>` | Connects this computer to a Waffle server and runs evaluations for it. See [Runner](RUNNER.md). |
@@ -105,7 +106,7 @@ terminal was closed) act like Ctrl+C, also in the TUI. Under `nohup`, SIGHUP sta
 
 A journal that cannot be written, for example on a full disk, is a warning. The exit code is that of the run.
 
-Before the first request, `run`, `resume`, `perf`, `pack run`, `replay` and `judge calibrate` test whether every file they will
+Before the first request, `run`, `resume`, `perf`, `benchmark run`, `pack run`, `replay` and `judge calibrate` test whether every file they will
 write can be written, also with `--dry-run`. If not, they exit 1 and name the option. The test leaves nothing behind and does not
 change a file that exists. When a report cannot be written after the run, the others are still written, the exit code is 1, and
 the message has the `waffle resume` command that writes the reports from the journal without sending finished trials again.
