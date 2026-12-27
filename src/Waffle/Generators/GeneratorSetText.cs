@@ -2,6 +2,11 @@ namespace Waffle.Generators
 {
     using System;
     using Waffle.Generators.Code;
+    using Waffle.Generators.Code.Algorithm;
+    using Waffle.Generators.Code.Edits;
+    using Waffle.Generators.Code.Locate;
+    using Waffle.Generators.Code.Patch;
+    using Waffle.Generators.Code.Steps;
     using Waffle.Generators.Context;
     using Waffle.Generators.Instructions;
     using Waffle.Generators.Output;
@@ -54,6 +59,11 @@ namespace Waffle.Generators
             registry.Register(new CodeRegexGenerator());
             registry.Register(new CodeComplexityGenerator());
             registry.Register(new CodeEditGenerator());
+            registry.Register(new CodePatchGenerator());
+            registry.Register(new CodeLocateGenerator());
+            registry.Register(new CodeBlocksGenerator());
+            registry.Register(new CodeProgramGenerator());
+            registry.Register(new CodeAlgorithmGenerator());
             registry.Register(new ReviewGenerator());
         }
 
@@ -69,6 +79,8 @@ namespace Waffle.Generators
             registry.Register(new ProcedureStepsChecker());
             registry.Register(new RegexSpecChecker());
             registry.Register(new ComplexityClassChecker());
+            registry.Register(new EditBlocksChecker());
+            registry.Register(new StepProgramChecker());
             registry.Register(new ReplyLanguageChecker());
         }
     }

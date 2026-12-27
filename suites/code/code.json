@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "code",
-  "version": 1,
+  "version": 2,
   "dimension": "code",
-  "description": "Reading, debugging and writing code, with answers Waffle can check without running a language runtime. Programs are generated in Python or JavaScript together with a C# model that computes their results; model-written code is never executed, and regular expressions are only matched with .NET Regex under a timeout.",
+  "description": "Reading, debugging and writing code, with answers Waffle can check without running a language runtime. Programs are generated in Python or JavaScript together with a C# model that computes their results; model-written code is never executed, and regular expressions are only matched with .NET Regex under a timeout, and programs in the small step language of code.program run in a bounded interpreter without files or processes.",
   "templates": [
     {
       "id": "code.trace",
@@ -54,6 +54,56 @@
       "requires": [ "text" ],
       "description": "A numbered function and a described one-line change; the answers are what a call returns before and after the change.",
       "generator": "codeEdit"
+    },
+    {
+      "id": "code.patch",
+      "subDimension": "code.repair",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "A function with one bug, four tests of which one fails, and four patches; the answers are the patch that is right for every input and the test that another patch breaks.",
+      "generator": "codePatch",
+      "options": { "fixable": true }
+    },
+    {
+      "id": "code.patch.none",
+      "subDimension": "code.repair",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "The same, but none of the four patches makes the function right; the answers are NONE and the test that one patch breaks.",
+      "generator": "codePatch",
+      "options": { "fixable": false }
+    },
+    {
+      "id": "code.locate",
+      "subDimension": "code.repair",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "The rules and the 5 to 7 modules of a program and a report of a wrong result; the answers are the file and the line that break a rule.",
+      "generator": "codeLocate"
+    },
+    {
+      "id": "code.blocks",
+      "subDimension": "code.editing",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Two files with nearly the same functions and two or three described changes; the answer is find and replace blocks with seeded markers, or a unified diff, that Waffle applies.",
+      "generator": "codeBlocks"
+    },
+    {
+      "id": "code.program",
+      "subDimension": "code.programming",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "A small step language for tables with seeded operation names, a task and an example; the program is run on hidden tables in a bounded interpreter.",
+      "generator": "codeProgram"
+    },
+    {
+      "id": "code.algorithm",
+      "subDimension": "code.programming",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "A stated problem with an unusual rule from one of six families; the answer is what the rules give, never what the usual shortcut gives.",
+      "generator": "codeAlgorithm"
     }
   ]
 }
