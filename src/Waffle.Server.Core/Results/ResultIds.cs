@@ -58,6 +58,29 @@ namespace Waffle.Server.Core.Results
             return "jvt_" + Short(Require.NotBlank(checkId, nameof(checkId)) + "|" + number.ToString(CultureInfo.InvariantCulture));
         }
 
+        /// <summary>
+        /// Id of the scores so far of a dimension.
+        /// </summary>
+        /// <param name="runId">Run.</param>
+        /// <param name="dimension">Dimension.</param>
+        /// <returns>Id.</returns>
+        internal static string Dimension(string runId, string dimension)
+        {
+            return Ids.RunDimension + Short(Require.NotBlank(runId, nameof(runId)) + "|" + Require.NotNull(dimension, nameof(dimension)));
+        }
+
+        /// <summary>
+        /// Id of the scores so far of a sub-dimension.
+        /// </summary>
+        /// <param name="runId">Run.</param>
+        /// <param name="dimension">Dimension.</param>
+        /// <param name="subDimension">Sub-dimension.</param>
+        /// <returns>Id.</returns>
+        internal static string SubDimension(string runId, string dimension, string subDimension)
+        {
+            return Ids.RunSubDimension + Short(Require.NotBlank(runId, nameof(runId)) + "|" + Require.NotNull(dimension, nameof(dimension)) + "|" + Require.NotNull(subDimension, nameof(subDimension)));
+        }
+
         private static string Short(string text)
         {
             return Tokens.Hash(text).Substring(0, 24);

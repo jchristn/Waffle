@@ -19,6 +19,8 @@ namespace Waffle.Server.Core.Models
         private double? _Low = null;
         private double? _High = null;
         private int _Cases = 0;
+        private int _PlannedCases = 0;
+        private int _CompletedCases = 0;
         private int _Trials = 0;
         private double? _TrapScore = null;
         private double? _ControlScore = null;
@@ -118,6 +120,24 @@ namespace Waffle.Server.Core.Models
         {
             get { return _Cases; }
             set { _Cases = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Cases the run is to run, without those that do not apply.
+        /// </summary>
+        public int PlannedCases
+        {
+            get { return _PlannedCases; }
+            set { _PlannedCases = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Planned cases whose trials have all ended.
+        /// </summary>
+        public int CompletedCases
+        {
+            get { return _CompletedCases; }
+            set { _CompletedCases = Require.AtLeastZero(value); }
         }
 
         /// <summary>

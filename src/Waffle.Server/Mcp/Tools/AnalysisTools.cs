@@ -139,17 +139,21 @@ namespace Waffle.Server.Mcp.Tools
             ServerServices services = call.Services;
             Run run = await services.Runs.ReadAsync(call.Caller, call.Id("runId"), call.Token).ConfigureAwait(false);
             EnumerationResult<RunDimension> found = await services.Results.ListAsync(call.Caller, services.Database.RunDimensions, run.Id, new RunDimensionFilter { MaxResults = McpLists.MaxPage, Ordering = EnumerationOrderEnum.ScoreAscending }, call.Token).ConfigureAwait(false);
-            if (found.Objects.Count < 1) throw ServerException.InvalidState(ServerJson.EnumText(run.State), "The run has no scores yet.");
+            bool over = RunStates.Ended.Contains(run.State);
+            // A run that goes on has rows for what is planned.
+            if (found.Objects.Count < 1 || (!over && found.Objects.TrueForAll(d => d.Score == null))) throw ServerException.InvalidState(ServerJson.EnumText(run.State), "The run has no scores yet.");
             string? id = call.Text("dimension");
             if (id == null)
             {
                 return new JsonObject
                 {
                     ["runId"] = run.Id,
+                    ["final"] = over,
                     ["overallScore"] = run.OverallScore,
                     ["overallLow"] = run.OverallLow,
                     ["overallHigh"] = run.OverallHigh,
-                    ["how"] = "The overall score is the plain mean of the dimension scores. A dimension without a score is left out. The interval is a 95% bootstrap interval over the cases.",
+                    ["how"] = "The overall score is the plain mean of the dimension scores. A dimension without a score is left out. The interval is a 95% bootstrap interval over the cases."
+                        + (over ? "" : " The run goes on: these are the scores so far, from completedCases of plannedCases, and the overall score follows at the end."),
                     ["dimensions"] = McpShape.Small(found.Objects, ResultTools.DimensionFields),
                     ["strengths"] = McpShape.First(run.Strengths, 10),
                     ["weaknesses"] = McpShape.First(run.Weaknesses, 10),
@@ -166,12 +170,13 @@ namespace Waffle.Server.Mcp.Tools
             return new JsonObject
             {
                 ["runId"] = run.Id,
+                ["final"] = over,
                 ["dimension"] = McpShape.Small(McpShape.Object(dimension), ResultTools.DimensionFields),
                 ["how"] = "The dimension score is the plain mean of its sub-dimension scores. "
                     + (calibration ? "A sub-dimension with calibration measurements is scored by the Brier skill of the stated confidence, not by the share of right answers. " : "A sub-dimension score is the mean of its trap, control and standard case groups. ")
                     + "A case scores the mean of its trials, a trial the share of its required checks that passed. A trial that ended in an error scores 0. A check that could not be graded does not count.",
                 ["confidenceReasons"] = McpShape.First(dimension.ConfidenceReasons, 20),
-                ["subDimensions"] = McpShape.Small(parts.Objects, new List<string> { "subDimension", "score", "low", "high", "cases", "trials", "indicative", "trapScore", "controlScore", "confidence", "metrics" }),
+                ["subDimensions"] = McpShape.Small(parts.Objects, new List<string> { "subDimension", "score", "low", "high", "cases", "plannedCases", "completedCases", "trials", "indicative", "trapScore", "controlScore", "confidence", "metrics" }),
                 ["weakestCases"] = McpShape.Small(cases.Objects, ResultTools.CaseFields),
                 ["casesNotPassed"] = cases.TotalRecords,
                 ["failedChecks"] = McpShape.Small(checks.Objects, CheckFields),

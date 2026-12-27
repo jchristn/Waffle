@@ -9,6 +9,7 @@ namespace Waffle
     {
         private CaseInstance _Case = new CaseInstance();
         private int _EstimatedInputTokens = 0;
+        private int _Trials = 0;
 
         /// <summary>
         /// The case.
@@ -28,6 +29,16 @@ namespace Waffle
         /// Why the case is not applicable.
         /// </summary>
         public string? Reason { get; set; }
+
+        /// <summary>
+        /// Planned trials, also when the case is not applicable. Default 0.
+        /// Minimum 0; lower values are raised to it.
+        /// </summary>
+        public int Trials
+        {
+            get { return _Trials; }
+            set { _Trials = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Estimated input tokens per trial (four characters per token).

@@ -316,7 +316,7 @@ namespace Waffle
             {
                 string? reason = config.Applicability(c, request.Subject?.Capabilities);
                 int trials = config.For(c.TemplateId).Trials;
-                PlannedCase pc = new PlannedCase { Case = c, Applicable = reason == null, Reason = reason, EstimatedInputTokens = (int)Math.Min(Int32.MaxValue, CaseApplicability.EstimateContextTokens(c)) };
+                PlannedCase pc = new PlannedCase { Case = c, Trials = trials, Applicable = reason == null, Reason = reason, EstimatedInputTokens = (int)Math.Min(Int32.MaxValue, CaseApplicability.EstimateContextTokens(c)) };
                 plan.Cases.Add(pc);
                 if (reason != null) continue;
                 plan.ApplicableCases++;

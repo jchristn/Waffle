@@ -8,7 +8,7 @@ const TONES: Record<string, Tone> = {
   completed: 'good', passed: 'good', ready: 'good', healthy: 'good', online: 'good', connected: 'good', success: 'good', succeeded: 'good', valid: 'good', active: 'good', met: 'good', ok: 'good', improved: 'good',
   failed: 'bad', failure: 'bad', denied: 'warn', error: 'bad', invalid: 'bad', revoked: 'bad', unhealthy: 'bad', regressed: 'bad', timeout: 'bad',
   incomplete: 'warn', cancelled: 'warn', cancelling: 'warn', paused: 'warn', pausing: 'warn', waitingForRunner: 'warn', couldNotRun: 'warn', tooFewCases: 'warn', uncertain: 'warn', warning: 'warn', degraded: 'warn', offline: 'warn', disconnected: 'warn', abandoned: 'warn', expired: 'warn', retried: 'warn',
-  running: 'info', queued: 'info', pending: 'info', info: 'info',
+  running: 'info', queued: 'info', waiting: 'neutral', pending: 'info', info: 'info',
 };
 const ICONS: Record<Tone, IconName> = { good: 'check', bad: 'close', warn: 'alert', info: 'dot', neutral: 'minus' };
 

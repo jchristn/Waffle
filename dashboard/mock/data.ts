@@ -140,7 +140,7 @@ function seedRuns(s: Store): void {
       { code: 'strong', text: 'Strong: tools. 6 of 6 cases fully compliant (Medium).', parameters: { id: 'tools', compliant: '6', cases: '6', confidence: 'medium' } }, { code: 'weak', text: 'Weak: output. Score 0.55; 2 of 6 cases fully compliant (Low).', parameters: { id: 'output', score: '0.55', compliant: '2', cases: '6', confidence: 'low' } }, { code: 'fromTheFuture', text: 'A warning of a newer server.', parameters: {} }] } },
     { name: 'Small local model, wrong address', subject: 'sub_small', daysAgo: 0.8, skill: 0, dims: [], state: 'failed', extra: { errorCode: 'endpointFailed', errorMessage: 'The endpoint refused the connection.' } },
     { name: 'Small local model, tonight', subject: 'sub_small', daysAgo: 0.01, skill: 0.65, dims: quick, state: 'running' },
-    { name: 'Coding agent, waiting', subject: 'sub_agent', daysAgo: 0.005, skill: 0, dims: [], state: 'waitingForRunner' },
+    { name: 'Coding agent, waiting', subject: 'sub_agent', daysAgo: 0.005, skill: 0.7, dims: quick, state: 'waitingForRunner' },
     { name: 'Large cloud model, only measured', subject: 'sub_large', daysAgo: 8, skill: 0.8, dims: [], measured: true, extra: { steps: ['performance'], hasReport: true } },
     { name: 'Medium cloud model, judged again', subject: 'sub_medium', daysAgo: 7, skill: 0.72, dims: quick, extra: { source: 'replay', parentRunId: 'run_1002', inputTokens: 0, outputTokens: 0, requests: 0, retries: 0, judgeRequests: 30, judgeInputTokens: 21000, judgeOutputTokens: 1800, judgeCostUsd: 0.081, estimatedCostUsd: null, replayBlockedBy: 'noConversations' } },
     { name: 'Small local model, runner revoked', subject: 'sub_small', daysAgo: 9, skill: 0.6, dims: quick, state: 'failed', extra: { executor: 'runner', executorName: 'old-laptop', runnerId: 'rnr_gone', overallScore: null, overallLow: null, overallHigh: null, replayBlockedBy: 'noReport', hasReport: false, errorCode: 'credentialRevoked', errorMessage: 'The runner of this run was revoked, so its results cannot arrive.', resume: { possible: false, startsOver: false, reason: { code: 'resumeRunnerRevoked', text: 'The runner old-laptop, which has the finished trials of this run, was revoked. Start a new run instead.', parameters: { runner: 'old-laptop' } } } } },
@@ -177,7 +177,7 @@ function seedRun(s: Store, seed: Seed, number: number): void {
   const scores: number[] = [];
   seed.dims.forEach((dimension, d) => {
     const subScores: number[] = [];
-    const dimension0 = { cases: 0, trials: 0, checks: 0 };
+    const dimension0 = { done: 0, cases: 0, trials: 0, checks: 0 };
     DIMENSIONS[dimension]!.forEach((sub, si) => {
       const kinds: Record<string, number[]> = {};
       for (const [k, kind] of ['standard', 'trap', 'control'].entries()) {
@@ -188,7 +188,8 @@ function seedRun(s: Store, seed: Seed, number: number): void {
         const trialScores: number[] = [];
         const caseTotals = { ms: 0, input: 0, output: 0, errors: 0 };
         for (let trial = 1; trial <= 3; trial += 1) {
-          if (state === 'running' && d >= 2) break;
+          // Half done: the first dimension is through, the second has begun, and the others wait.
+          if (state === 'waitingForRunner' || (state === 'running' && (d >= 2 || (d === 1 && si * 3 + k + (trial > 1 ? 1 : 0) > 2)))) break;
           const failed = next() < 0.02;
           const wait = 40 + next() * 300;
           const modelMs = 500 + next() * (4200 - seed.skill * 1500);
@@ -242,25 +243,27 @@ function seedRun(s: Store, seed: Seed, number: number): void {
         }
         const mean = trialScores.length === 0 ? null : trialScores.reduce((a, b) => a + b, 0) / trialScores.length;
         if (mean !== null) (kinds[kind] ??= []).push(mean);
-        s.add('RunCase', { ...own, id: caseId, position: cases, caseKey, template, dimension, subDimension: `${dimension}.${sub}`, kind, variant: 1, paraphraseIndex: 0, parameters: { order: '7741', day: 'Friday' }, status: mean === null ? 'notRun' : caseTotals.errors === trialScores.length ? 'error' : 'graded', score: mean, passAll: trialScores.length > 0 && trialScores.every((x) => x === 1), passAny: trialScores.some((x) => x === 1), trialCount: trialScores.length, errorCount: caseTotals.errors, durationMs: caseTotals.ms, inputTokens: caseTotals.input, outputTokens: caseTotals.output, createdUtc: at(0) });
-        cases += 1; dimension0.cases += 1;
+        s.add('RunCase', { ...own, id: caseId, position: cases, caseKey, template, dimension, subDimension: `${dimension}.${sub}`, kind, variant: 1, paraphraseIndex: 0, parameters: { order: '7741', day: 'Friday' }, status: mean === null ? 'notRun' : trialScores.length < 3 ? 'running' : caseTotals.errors === trialScores.length ? 'error' : 'graded', score: mean, passAll: trialScores.length > 0 && trialScores.every((x) => x === 1), passAny: trialScores.some((x) => x === 1), trialCount: 3, completedTrials: trialScores.length, errorCount: caseTotals.errors, durationMs: caseTotals.ms, inputTokens: caseTotals.input, outputTokens: caseTotals.output, createdUtc: at(0) });
+        cases += 1; if (trialScores.length > 0) dimension0.cases += 1; if (trialScores.length === 3) dimension0.done += 1;
       }
       const means = Object.values(kinds).filter((x) => x.length > 0).map((x) => x.reduce((a, b) => a + b, 0) / x.length);
-      if (means.length === 0) return;
+      const rows = s.all('RunCase').slice(-3), live = { plannedCases: 3, completedCases: rows.filter((c) => c.completedTrials === 3).length };
+      if (means.length === 0) { s.add('RunSubDimension', { ...own, position: s.all('RunSubDimension').length, dimension, subDimension: `${dimension}.${sub}`, score: null, low: null, high: null, cases: 0, trials: 0, indicative: true, confidence: 'insufficient', confidenceReasons: [], metrics: {}, ...live, createdUtc: at(0) }); return; }
       const score = means.reduce((a, b) => a + b, 0) / means.length;
       subScores.push(score);
-      s.add('RunSubDimension', { ...own, position: s.all('RunSubDimension').length, dimension, subDimension: `${dimension}.${sub}`, score, low: Math.max(0, score - 0.14), high: Math.min(1, score + 0.12), cases: 3, trials: 9, indicative: si === 1, trapScore: kinds.trap?.[0] ?? null, controlScore: kinds.control?.[0] ?? null, confidence: si === 1 ? 'low' : 'medium', confidenceReasons: si === 1 ? ['Only 3 cases were graded.'] : [], metrics: { meanWords: 41.2 }, curve: dimension === 'instructions' && si === 0 ? { parameter: 'rules', points: [1, 2, 4, 8, 16, 32].map((x, n) => ({ x, compliance: Math.max(0.2, 0.98 - n * n * 0.028), trials: 9, fullyCompliant: 0.5 })), knee: 16, threshold: 0.8 } : null, grid: dimension === 'context' && si === 0 ? { rowParameter: 'tokens', columnParameter: 'depth', cells: [8000, 32000, 128000].flatMap((row, a) => ['0%', '50%', '100%'].map((column, b) => ({ row, column, compliance: Math.max(0.3, 1 - a * 0.2 - (b === 1 ? 0.12 : 0)), trials: 3 }))) } : null, calibration: dimension === 'calibration' ? { brier: 0.19, skill: 0.31 } : null, createdUtc: at(clock) });
+      s.add('RunSubDimension', { ...own, position: s.all('RunSubDimension').length, dimension, subDimension: `${dimension}.${sub}`, score, low: Math.max(0, score - 0.14), high: Math.min(1, score + 0.12), cases: rows.filter((c) => c.score !== null).length, trials: rows.reduce((n, c) => n + Number(c.completedTrials), 0), ...live, indicative: si === 1, trapScore: kinds.trap?.[0] ?? null, controlScore: kinds.control?.[0] ?? null, confidence: si === 1 ? 'low' : 'medium', confidenceReasons: si === 1 ? ['Only 3 cases were graded.'] : [], metrics: { meanWords: 41.2 }, curve: dimension === 'instructions' && si === 0 ? { parameter: 'rules', points: [1, 2, 4, 8, 16, 32].map((x, n) => ({ x, compliance: Math.max(0.2, 0.98 - n * n * 0.028), trials: 9, fullyCompliant: 0.5 })), knee: 16, threshold: 0.8 } : null, grid: dimension === 'context' && si === 0 ? { rowParameter: 'tokens', columnParameter: 'depth', cells: [8000, 32000, 128000].flatMap((row, a) => ['0%', '50%', '100%'].map((column, b) => ({ row, column, compliance: Math.max(0.3, 1 - a * 0.2 - (b === 1 ? 0.12 : 0)), trials: 3 }))) } : null, calibration: dimension === 'calibration' ? { brier: 0.19, skill: 0.31 } : null, createdUtc: at(clock) });
     });
-    if (subScores.length === 0) return;
+    const plan = { plannedCases: DIMENSIONS[dimension]!.length * 3, completedCases: dimension0.done };
+    if (subScores.length === 0) { s.add('RunDimension', { ...own, position: d, dimension, score: null, low: null, high: null, cases: 0, trials: 0, confidence: 'insufficient', confidenceReasons: [], ...plan, createdUtc: at(0) }); return; }
     const score = subScores.reduce((a, b) => a + b, 0) / subScores.length;
     scores.push(score);
-    s.add('RunDimension', { ...own, position: d, dimension, score, low: Math.max(0, score - 0.11), high: Math.min(1, score + 0.09), cases: dimension0.cases, trials: dimension0.trials, checksDeterministic: dimension0.checks, confidence: dimension0.cases > 6 ? 'high' : 'medium', confidenceReasons: ['Fewer than 20 cases were graded.'], trialAgreement: 0.8, paraphraseSpread: 0.04, createdUtc: at(clock) });
+    s.add('RunDimension', { ...own, position: d, dimension, score, low: Math.max(0, score - 0.11), high: Math.min(1, score + 0.09), cases: dimension0.cases, trials: dimension0.trials, ...plan, checksDeterministic: dimension0.checks, confidence: dimension0.cases > 6 ? 'high' : 'medium', confidenceReasons: ['Fewer than 20 cases were graded.'], trialAgreement: 0.8, paraphraseSpread: 0.04, createdUtc: at(clock) });
   });
-  const overall = scores.length > 0 && state !== 'running' ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
+  const overall = scores.length > 0 && !['running', 'waitingForRunner'].includes(state) ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
   const ended = ['completed', 'incomplete', 'failed'].includes(state);
   const values = (name: string, initial: string | undefined) => ({ seed: String(number), trials: '3', temperature: '0', judge: 'Main judge' })[name] ?? initial ?? null;
   RUN_SETTINGS.forEach((x, i) => x.steps.forEach((step) => s.add('RunSetting', { ...own, position: i, step, name: x.name, value: values(x.name, x.initial), origin: x.name === 'trials' ? 'dimension' : x.name === 'seed' ? 'drawn' : x.name === 'temperature' ? 'request' : 'default', originName: x.name === 'trials' ? 'tools' : null, group: x.group, unit: x.unit ?? null, affectsResults: x.affectsResults, createdUtc: at(0) })));
-  if (seed.dims.length > 0) {
+  if (seed.dims.length > 0 && state !== 'waitingForRunner') {
     const phase = (p: number, name: string, from: number, ms: number, status = 'completed', items = 0, doneItems = items) => s.add('RunPhase', { ...own, position: p, name, status, startedUtc: at(from), startOffsetMs: from, durationMs: status === 'running' ? null : ms, queuedMs: 0, activeMs: ms, itemCount: items, completedCount: doneItems, limitReached: state === 'incomplete' && name === 'evaluate' ? 'limits.maxCostUsd' : null, createdUtc: at(from) });
     phase(0, 'load', 0, 200); phase(1, 'plan', 200, 400); phase(2, 'generate', 600, 600, 'completed', cases); phase(3, 'evaluate', 1200, clock - 1200, state === 'running' ? 'running' : 'completed', cases * 3, trials);
     if (ended) { phase(4, 'judge', clock, 900, 'completed', judge); if (subject.access !== 'harness') phase(5, 'performance', clock + 900, 5000, state === 'completed' ? 'completed' : 'failed', 24, state === 'completed' ? 24 : 18); phase(6, 'score', clock + 5900, 80); }
@@ -271,7 +274,7 @@ function seedRun(s: Store, seed: Seed, number: number): void {
   const measures = ended && state !== 'failed' && (seed.dims.length > 0 || seed.measured === true) && subject.access !== 'harness' && seed.extra?.source !== 'replay';
   if (measures) seedPerformance(s, own, next, seed.skill, at(clock));
   // As on the server, the trial of a task is listed after those of the cases, and no count of the run includes it.
-  if (subject.id === 'sub_agent' && seed.dims.length > 0) for (const [i, task] of ['fix-total', 'add-discount', 'rename-field'].entries()) {
+  if (subject.id === 'sub_agent' && seed.dims.length > 0 && state !== 'waitingForRunner') for (const [i, task] of ['fix-total', 'add-discount', 'rename-field'].entries()) {
     const start = clock + i * 9000;
     const trial = { ...own, trialId: s.add('Trial', { ...own, position: position++, caseId: `case_${number}_${task}`, caseKey: `pack:shop/${task}`, template: task, dimension: 'pack:shop', subDimension: 'Command', trialNumber: 1, status: 'graded', score: i === 1 ? 0.5 : 1, startedUtc: at(start), startOffsetMs: start, durationMs: 61000 + i * 9000, queueMs: 0, modelMs: null, toolMs: null, gradingMs: 900, inputTokens: 0, outputTokens: 0, requests: 1, retries: 0, checksTotal: 1, checksPassed: i === 1 ? 0 : 1, hasTranscript: false, createdUtc: at(start) }).id, createdUtc: at(start) };
     s.add('WorkspaceCommand', { ...trial, position: 0, executable: 'python3', arguments: ['-m', 'unittest'], workingDirectory: 'shop', environmentNames: ['PATH', 'HOME'], exitCode: i === 1 ? 1 : 0, startOffsetMs: start + 60000, durationMs: 800, stdoutBytes: 40, stderrBytes: 0, stdoutPayloadId: s.put(T, i === 1 ? 'FAILED (failures=1)\n' : 'OK\n', at(start)) });

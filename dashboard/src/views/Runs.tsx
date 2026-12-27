@@ -1,25 +1,27 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { choiceFilter, columnsFor, options, percentFilter, searchFilter, textFilter, timeFilters, withCell, withTenant, yesNoFilter } from '../components/columns.tsx';
+import Badge from '../components/Badge.tsx';
 import DataTable from '../components/DataTable.tsx';
 import Icon from '../components/Icon.tsx';
 import PageHeader from '../components/PageHeader.tsx';
 import UploadDialog from '../components/UploadDialog.tsx';
 import type { Query } from '../api/query.ts';
-import type { Run, RunState } from '../api/types.ts';
+import type { Run, RunProgress, RunState } from '../api/types.ts';
 import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
-import { useLiveReload } from '../hooks/useLive.ts';
-import { formatCompactCount, formatCurrency, formatDateTime, formatPercent } from '../i18n/formatters.ts';
+import { useLive, useLiveReload } from '../hooks/useLive.ts';
+import { formatCompactCount, formatCurrency, formatDateTime, formatOf, formatPercent } from '../i18n/formatters.ts';
 import { useTenantNames } from '../hooks/useTenantField.ts';
 import { hint } from '../i18n/hints.ts';
 import { labelFor, useText } from '../i18n/useText.ts';
 import { usePartNotes } from '../components/RunNotes.tsx';
 import { compareProblem, exportProblem, olderFirst } from '../utils/compareRuns.ts';
 import { runTotals } from '../utils/runNumbers.ts';
-import { noScoreKey } from '../utils/runResult.ts';
+import { noScoreKey, onlyPacks } from '../utils/runResult.ts';
 import { costHint, countHint, ratioHint } from './run/exact.ts';
-import { useRunActions } from './run/runActions.tsx';
+import { counted } from './run/progress.ts';
+import { isActive, useRunActions } from './run/runActions.tsx';
 import { DoneCell, RanCell } from './run/WhatRan.tsx';
 
 export const RUN_STATES: readonly RunState[] = ['queued', 'waitingForRunner', 'running', 'pausing', 'paused', 'cancelling', 'completed', 'incomplete', 'failed', 'cancelled'];
@@ -60,6 +62,9 @@ function RunList() {
   const [importing, setImporting] = useState(false);
   const reload = useCallback(() => setVersion((n) => n + 1), []);
   useLiveReload(['run.created', 'run.updated', 'run.stateChanged', 'run.deleted'], reload);
+  // An active run reports how far it is about twice a second, and its record follows less often.
+  const [progress, setProgress] = useState<ReadonlyMap<string, RunProgress>>(new Map());
+  useLive((events) => { const mine = events.filter((e) => e.type === 'run.progress' && e.runId); if (mine.length > 0) setProgress((old) => new Map([...old, ...mine.map((e) => [e.runId!, e.data as unknown as RunProgress] as const)])); });
   const { actions, dialogs, exportRuns, removeRuns } = useRunActions(reload);
   const admin = can('tenantAdministrator');
   const notes = usePartNotes();
@@ -71,6 +76,7 @@ function RunList() {
   columns = withCell(columns, 'totalTokens', (r) => { const total = runTotals(r); return withPart(<span {...hint(countHint(total.tokens, 'tokens', t('hint.totalTokens')), t('newRun.tokens'))}>{formatCompactCount(total.tokens, 'tokens')}</span>, total.parts.length > 1 ? notes.tokens(total) : ''); }, { label: t('newRun.tokens'), help: t('hint.totalTokens'), numeric: true });
   columns = withCell(columns, 'totalCostUsd', (r) => { const total = runTotals(r); return withPart(<span {...hint(costHint(total.costUsd, t('hint.totalCost')), labelFor('field', 'totalCostUsd'))}>{formatCurrency(total.costUsd)}</span>, total.parts.length > 1 ? notes.cost(total) : ''); }, { help: t('hint.totalCost'), numeric: true });
   columns = withCell(columns, 'overallScore', (r) => <ScoreCell run={r} stacked />);
+  columns = withCell(columns, 'state', (r) => <StateCell run={r} progress={progress.get(r.id) ?? r.progress} />);
   columns = withCell(columns, 'selection', (r) => <RanCell run={r} />, { label: t('run.whatRan'), help: t('hint.whatRan') });
   columns = withCell(columns, 'completedTrials', (r) => <DoneCell run={r} />, { label: t('run.trials'), help: t('hint.doneOfPlanned'), numeric: true });
   columns = withTenant(columns, useTenantNames());
@@ -92,6 +98,14 @@ function RunList() {
       {importing && <UploadDialog title={t('run.import')} help={t('run.importHelp')} accept=".json,application/json" maxBytes={256 * 1024 * 1024} withDescription={false} onClose={() => setImporting(false)} onSend={async (file, name, _description, tenantId) => { await api.importReport(file, name, tenantId); setImporting(false); notify('success', t('run.importStarted')); void navigate('/jobs'); }} />}
     </>
   );
+}
+
+/** State of a run, and below it how much of an active one is done. */
+function StateCell({ run, progress }: { run: Run; progress: RunProgress | null }) {
+  const { t } = useText();
+  if (!isActive(run)) return <Badge status={run.state} />;
+  const { step, done, total } = counted(progress ?? { phase: onlyPacks(run) ? 'packs' : 'running', totalTrials: run.trialCount, completedTrials: run.completedTrials, measurements: 0, totalMeasurements: 0, packTrials: run.packTrials, completedPackTrials: run.completedPackTrials });
+  return <span className="with-part"><Badge status={run.state} />{total > 0 && <><br /><span className="muted small num nowrap" {...hint(t(`hint.progress.${step}`), t('run.progress'))}>{formatOf(done, total)}</span></>}</span>;
 }
 
 /** Overall score with its interval. A dash means no graded trial, which is not a score of zero. */

@@ -41,32 +41,46 @@ import RequestInspector from './RequestInspector.tsx';
 import RunTable from './RunTable.tsx';
 import { isActive } from './runActions.tsx';
 import { costHint, countHint, durationHint, ratioHint } from './exact.ts';
-import { isUnscored } from './timelineStatus.ts';
+import { useLive } from '../../hooks/useLive.ts';
+import { PartProgress, RunStanding, useRunProgress } from './RunProgressBar.tsx';
+import { CASE_RESULTS, caseStatus, casesOf, isProvisional, partOf, pendingCase, scoreSoFar } from './standing.ts';
 
 interface Props { run: Run }
 
 export function Overview({ run, onExplain }: Props & { onExplain: () => void }) {
   const { t, label } = useText();
-  const { api, can } = useSession();
+  const { api, can, epoch } = useSession();
   const navigate = useNavigate();
   const [sub, setSub] = useState<RunSubDimension | null>(null);
-  const dims = useRemote(useCallback((s: AbortSignal) => { void run.updatedUtc; return api.runList(run.id, 'dimensions', { maxResults: 1000 }, s); }, [api, run.id, run.updatedUtc]));
+  const dims = useRemote(useCallback((s: AbortSignal) => { void run.updatedUtc; void epoch; return api.runList(run.id, 'dimensions', { maxResults: 1000 }, s); }, [api, run.id, run.updatedUtc, epoch]));
+  const reloadDims = dims.reload;
+  // The scores so far are written again every few seconds, without a change of the run itself.
+  useLive((events) => { if (events.some((e) => e.type === 'run.results' && e.runId === run.id && Array.isArray(e.data.kinds) && e.data.kinds.includes('dimensions'))) reloadDims(); });
+  const active = isActive(run), provisional = isProvisional(run);
+  const at = useRunProgress(run);
+  // Events are ahead of the record of the run, and one page must not show two counts.
+  const trialsDone = Math.min(run.trialCount, active ? Math.max(run.completedTrials, at.p.completedTrials) : run.completedTrials);
+  const soFar = active ? scoreSoFar(dims.data?.objects ?? []) : null;
   const base = `/runs/${run.id}`;
   const rate = run.checksTotal > 0 ? run.checksPassed / run.checksTotal : null;
   const measured = onlyMeasured(run);
   const lists = [['strengths', run.strengths, 'check'], ['weaknesses', run.weaknesses, 'alert'], ['warnings', run.warnings, 'info']] as const;
   // A low confidence that comes from the number of cases alone says so, because the score of the whole dimension can still be firm.
-  const subColumns = withCell(withCell(columnsFor<RunSubDimension>('!subDimension', 'dimension', 'score=score', 'low', 'high', 'confidence', 'cases', 'trials', '-trapScore', '-controlScore', '-indicative'), 'trials', (d) => formatNumber(d.trials)),
+  const finalColumns = withCell(withCell(columnsFor<RunSubDimension>('!subDimension', 'dimension', 'score=score', 'low', 'high', 'confidence', 'cases', 'trials', '-trapScore', '-controlScore', '-indicative'), 'trials', (d) => formatNumber(d.trials)),
     'confidence', (d) => (d.indicative && d.confidence === 'low' ? <span className="muted" {...fieldHint('indicative')}>{label('field', 'indicative')}</span> : <Badge status={d.confidence} group="confidence" />));
+  // What says how sure a score is belongs to a score that no longer changes.
+  const subColumns = !provisional ? finalColumns : withCell(columnsFor<RunSubDimension>('!subDimension', 'dimension', 'completedCases', 'score=score', 'trials', '-trapScore', '-controlScore'), 'completedCases', (d) => <PartProgress part={partOf(d)} active={active} name={d.subDimension} />, { label: t('run.casesDone'), help: t('hint.casesDone'), numeric: false })
+    .map((c) => (c.key === 'score' ? { ...c, label: t('run.overallSoFar'), help: t('hint.scoreSoFar') } : c));
   if (onlyPacks(run)) return <PackOverview run={run} lists={lists} />;
   return (
     <>
       <ReplayNote run={run} />
       {measured && <Notice>{t('run.onlyMeasured')} <Link to={`${base}/performance`} data-hint={t('runTabHelp.performance')}>{t('run.tab.performance')}</Link></Notice>}
+      {active && <RunStanding run={run} at={at} cases={casesOf(dims.data?.objects ?? [])} />}
       <div className="tiles">
-        {!measured && <><button type="button" className="tile" {...hint(ratioHint(run.overallScore, [t('hint.overallScore'), run.overallScore === null ? t(noScoreKey(run)) : t('hint.overallInterval')].join('\n')), t('run.overall'))} onClick={onExplain} disabled={run.overallScore === null}><span className="tile-label">{t('run.overall')}</span><span className="tile-value num">{formatPercent(run.overallScore)}</span><span className="tile-note ltr">{run.overallScore === null ? t(noScoreKey(run)) : `${formatPercent(run.overallLow)} - ${formatPercent(run.overallHigh)}`}</span></button>
+        {!measured && <>{soFar !== null ? <Tile label={t('run.overallSoFar')} hint={ratioHint(soFar, t('hint.overallSoFar'))} value={formatPercent(soFar)} note={t('run.soFarNote')} /> : <button type="button" className="tile" {...hint(ratioHint(run.overallScore, [t('hint.overallScore'), run.overallScore === null ? t(noScoreKey(run)) : t('hint.overallInterval')].join('\n')), t('run.overall'))} onClick={onExplain} disabled={run.overallScore === null}><span className="tile-label">{t('run.overall')}</span><span className="tile-value num">{formatPercent(run.overallScore)}</span><span className="tile-note ltr">{run.overallScore === null ? t(noScoreKey(run)) : `${formatPercent(run.overallLow)} - ${formatPercent(run.overallHigh)}`}</span></button>}
         {run.packTrials > 0 && <PackTile run={run} />}
-        <Tile label={label('field', 'caseCount')} hint={t('hint.runCases')} value={formatNumber(run.caseCount)} note={<>{label('field', 'trialCount')}: {run.completedTrials < run.trialCount ? formatOf(run.completedTrials, run.trialCount) : formatNumber(run.trialCount)}{run.notApplicableCount > 0 && <><br />{t('newRun.notApplicable', { count: run.notApplicableCount })}</>}</>} to={`${base}/cases`} />
+        <Tile label={label('field', 'caseCount')} hint={t('hint.runCases')} value={formatNumber(run.caseCount)} note={<>{label('field', 'trialCount')}: {trialsDone < run.trialCount ? formatOf(trialsDone, run.trialCount) : formatNumber(run.trialCount)}{run.notApplicableCount > 0 && <><br />{t('newRun.notApplicable', { count: run.notApplicableCount })}</>}</>} to={`${base}/cases`} />
         <Tile label={t('run.checksPassed')} hint={ratioHint(rate, t('hint.checksPassed'))} value={formatPercent(rate)} note={formatOf(run.checksPassed, run.checksTotal)} />
         <Tile label={label('field', 'errorCount')} hint={t('hint.errorTrials')} value={formatNumber(run.errorCount)} to={`${base}/cases?t.status=error`} /></>}
         {measured && <Tile label={label('field', 'measurementRequests')} hint={t('hint.measurementRequests')} value={formatNumber(run.measurementRequests)} to={`${base}/performance`} />}
@@ -74,25 +88,25 @@ export function Overview({ run, onExplain }: Props & { onExplain: () => void }) 
         {!measured && <RateTile run={run} />}
         <TotalTiles run={run} to={`${base}/usage`} />
       </div>
-      {measured ? null : dims.error && !dims.data ? <ErrorState error={dims.error} onRetry={dims.reload} /> : !dims.data ? <Loading /> : isActive(run) && dims.data.objects.length === 0 ? (
+      {measured ? null : dims.error && !dims.data ? <ErrorState error={dims.error} onRetry={dims.reload} /> : !dims.data ? <Loading /> : active && dims.data.objects.length === 0 ? (
         <section className="panel"><h2 data-hint={t('run.scorePending')}>{t('run.dimensions')}</h2><Empty title={t('run.notScoredYet')} icon="clock">{t('run.scorePending')}</Empty></section>
       ) : (
         <ScorePlot
-          title={t('run.dimensions')} note={t('run.dimensionsNote')}
-          rows={dims.data.objects.map((d) => ({ key: d.id, name: label('dimension', d.dimension), entries: [{ score: d.score, low: d.low, high: d.high }], confidence: d.confidence, details: [{ name: label('field', 'cases'), value: formatNumber(d.cases) }, { name: label('field', 'trials'), value: formatNumber(d.trials) }, { name: t('run.checksPassed'), value: formatOf(d.checksPassed, d.checksTotal) }], onPick: () => void navigate(`${base}/cases?dimension=${encodeURIComponent(d.dimension)}`) }))}
+          title={t('run.dimensions')} note={t(provisional ? 'run.dimensionsSoFar' : 'run.dimensionsNote')}
+          rows={dims.data.objects.map((d) => ({ key: d.id, name: label('dimension', d.dimension), ...(provisional ? { entries: [{ score: d.score, low: null, high: null }], progress: <PartProgress part={partOf(d)} active={active} name={label('dimension', d.dimension)} /> } : { entries: [{ score: d.score, low: d.low, high: d.high }], confidence: d.confidence }), details: [...(provisional ? [{ name: t('run.casesDone'), value: formatOf(partOf(d).done, partOf(d).planned) }] : []), { name: label('field', 'cases'), value: formatNumber(d.cases) }, { name: label('field', 'trials'), value: formatNumber(d.trials) }, { name: t('run.checksPassed'), value: formatOf(d.checksPassed, d.checksTotal) }], onPick: () => void navigate(`${base}/cases?dimension=${encodeURIComponent(d.dimension)}`) }))}
         />
       )}
       {run.packTrials > 0 && <PackResults run={run} />}
       <div className="grid-3">{lists.filter(([, items]) => !measured || items.length > 0).map((x) => <Sentences key={x[0]} run={run} list={x} />)}</div>
-      {dims.data && dims.data.objects.some((d) => d.confidenceReasons.length > 0) && (
+      {!provisional && dims.data && dims.data.objects.some((d) => d.confidenceReasons.length > 0) && (
         <details className="panel"><summary data-hint={t('hint.confidenceReasons')}>{t('run.confidenceReasons')}</summary><ul className="run-list">{dims.data.objects.filter((d) => d.confidenceReasons.length > 0).map((d) => <li key={d.id} {...hint(label('dimensionHelp', d.dimension), label('dimension', d.dimension))}><strong>{label('dimension', d.dimension)}</strong><span className="muted small" dir="auto">{d.confidenceReasons.join('; ')}</span><Badge status={d.confidence} group="confidence" /></li>)}</ul></details>
       )}
       {!measured && <RunTable
         runId={run.id} kind="subdimensions" record="RunSubDimension" title={t('run.subDimensions')} about={t('hint.subDimensions')} name={(d) => d.subDimension} onOpen={setSub} filters={[textFilter('dimension')]}
         tools={can('tenantAdministrator') && run.source !== 'import' && <Link className="btn btn-small" to={`/runs/new?from=${run.id}&subCases=${FIRM_CASES}`} data-hint={t('hint.moreCases')}><Icon name="plus" />{t('run.moreCases', { value: formatNumber(FIRM_CASES) })}</Link>}
-        columns={subColumns} empty={isActive(run) ? { title: t('run.notScoredYet'), body: t('run.scorePending'), icon: 'clock' } : undefined}
+        columns={subColumns} empty={active ? { title: t('run.notScoredYet'), body: t('run.scorePending'), icon: 'clock' } : undefined}
       />}
-      {!measured && <p className="muted small">{t('run.subConfidence', { label: label('field', 'indicative'), value: formatNumber(FEW_CASES) })}</p>}
+      {!measured && !provisional && <p className="muted small">{t('run.subConfidence', { label: label('field', 'indicative'), value: formatNumber(FEW_CASES) })}</p>}
       {sub && <SubDimension run={run} sub={sub} onClose={() => setSub(null)} />}
     </>
   );
@@ -162,7 +176,7 @@ function SubDimension({ run, sub, onClose }: { run: Run; sub: RunSubDimension; o
           {tip}
         </figure>
       )}
-      <RecordFields kind="RunSubDimension" record={sub} />
+      <RecordFields kind="RunSubDimension" record={isProvisional(run) ? { ...sub, low: null, high: null, confidence: null, missing: { low: t('run.scorePending'), high: t('run.scorePending'), confidence: t('run.scorePending') } } : sub} />
     </Modal>
   );
 }
@@ -182,7 +196,7 @@ export function Cases({ run }: Props) {
         <RunTable
           runId={run.id} kind="cases" record="RunCase" title={label('field', 'caseCount')} about={t('hint.showCases')} name={(c) => c.caseKey} onOpen={setOpen} viewOpens={active}
           columns={caseColumns(active)}
-          filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), textFilter('template'), choiceFilter('kind', 'kind', ['trap', 'control', 'standard']), choiceFilter('status', 'status', ['graded', 'error', 'notApplicable', 'notRun']), ...scoreFilters(), yesNoFilter('passAll')]}
+          filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), textFilter('template'), choiceFilter('kind', 'kind', ['trap', 'control', 'standard']), { ...choiceFilter('status', 'status', []), choices: ['graded', 'error', 'running', 'notRun', 'notApplicable'].map((status) => ({ value: status, label: label('status', caseStatus(active, { status })) })) }, ...scoreFilters(), yesNoFilter('passAll')]}
         />
       ) : (
         <RunTable
@@ -195,21 +209,29 @@ export function Cases({ run }: Props) {
         <Modal title={open.caseKey} subtitle={`${label('dimension', open.dimension)}, ${label('kind', open.kind)}`} about={t('hint.caseDialog')} size="large" onClose={() => setOpen(null)}>
           <CaseTrials run={run} row={open} />
           <h3 data-hint={t('hint.fieldList')}>{t('inspector.allFields')}</h3>
-          <RecordFields kind="RunCase" record={isUnscored(active, open) ? unscored(open) : open} />
+          <RecordFields kind="RunCase" record={caseRecord(active, open)} />
         </Modal>
       )}
     </>
   );
 }
 
-const LATER = ['status', 'score', 'passAll', 'passAny', 'errorCount', 'durationMs', 'inputTokens', 'outputTokens'] as const;
+const waitsFor = (what: 'first' | 'all'): string => (what === 'all' ? i18next.t('hint.trialsLeft') : i18next.t('hint.notScoredYet'));
 
-/** A case that its run has not scored: what the server fills in at the end is missing, with the reason, instead of 0 and No. */
-const unscored = (row: RunCase): object => ({ ...row, ...Object.fromEntries(LATER.map((k) => [k, null])), missing: Object.fromEntries(LATER.map((k) => [k, i18next.t('run.notScoredYet')])) });
+/** A case with what is not known yet named as missing, with the reason, instead of 0 and No. */
+function caseRecord(active: boolean, row: RunCase): object {
+  const missing = CASE_RESULTS.flatMap((k) => { const why = pendingCase(active, row, k); return why === null ? [] : [[k, waitsFor(why)] as const]; });
+  return { ...row, status: caseStatus(active, row), ...Object.fromEntries(missing.map(([k]) => [k, null])), ...(missing.length > 0 && { missing: Object.fromEntries(missing) }) };
+}
 
 function caseColumns(active: boolean) {
   const columns = columnsFor<RunCase>('!caseKey=name', 'dimension', 'subDimension', 'kind', 'status', 'score=score', 'passAll', 'trialCount', 'errorCount', 'durationMs=duration', '-parameters', '-template', '-variant', '-inputTokens', '-outputTokens=tokens', '-reason');
-  return columns.map((c) => ((LATER as readonly string[]).includes(c.key) ? { ...c, render: (row: RunCase) => (!isUnscored(active, row) ? c.render(row) : <span className="muted" data-hint={i18next.t('hint.notScoredYet')}>{c.key === 'status' ? i18next.t('run.notScoredYet') : '-'}</span>) } : c));
+  return columns.map((c) => ({ ...c, render: (row: RunCase) => {
+    if (c.key === 'status') return <Badge status={caseStatus(active, row)} />;
+    if (c.key === 'trialCount' && row.trialCount > 1 && row.completedTrials < row.trialCount) return <span className="nowrap" {...fieldHint('completedTrials')}>{formatOf(row.completedTrials, row.trialCount)}</span>;
+    const why = pendingCase(active, row, c.key);
+    return why === null ? c.render(row) : <span className="muted" data-hint={waitsFor(why)}>-</span>;
+  } }));
 }
 
 function CaseTrials({ run, row }: { run: Run; row: RunCase }) {

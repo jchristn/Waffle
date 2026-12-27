@@ -75,6 +75,19 @@ namespace Test.Shared.Server
             return (await host.Admin.GetAsync("/api/v1/runs/" + run + "/" + list + "?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<T>>().Objects;
         }
 
+        /// <summary>Wait until the two trials of each case count in its score so far.</summary>
+        internal static async Task CasesEndedAsync(ServerHost host, string run, CancellationToken ct)
+        {
+            List<RunCase> cases = new List<RunCase>();
+            for (int i = 0; i < 800; i++)
+            {
+                cases = await ListAsync<RunCase>(host, run, "cases", ct).ConfigureAwait(false);
+                if (cases.Count == 2 && cases.TrueForAll(c => c.Status == "graded" && c.CompletedTrials == 2 && c.TrialCount == 2 && c.Score != null)) return;
+                await Task.Delay(20, ct).ConfigureAwait(false);
+            }
+            throw new InvalidOperationException("Cases: " + String.Join(", ", cases.Select(c => c.CaseKey + " " + c.Status + " " + c.CompletedTrials)));
+        }
+
         internal static async Task<string> CountsAsync(ServerHost host, string run, CancellationToken ct)
         {
             List<string> ret = new List<string>();
@@ -181,7 +194,9 @@ namespace Test.Shared.Server
             CoreAssert.Equal(Expected(4, 20, 22), counts, "rows during the run");
             await WaitAsync(host, run.Id, RunStateEnum.Running, ct).ConfigureAwait(false);
             await ConnectedAsync(host, run.Id, ct).ConfigureAwait(false);
-            CoreAssert.True((await ListAsync<JudgeVote>(host, run.Id, "judge-votes", ct).ConfigureAwait(false)).Count == 12 && (await ListAsync<RunCase>(host, run.Id, "cases", ct).ConfigureAwait(false)).All(c => c.Status == "notRun" && c.TrialCount == 2), "cases have no result yet");
+            CoreAssert.True((await ListAsync<JudgeVote>(host, run.Id, "judge-votes", ct).ConfigureAwait(false)).Count == 12, "votes");
+            await CasesEndedAsync(host, run.Id, ct).ConfigureAwait(false);
+            CoreAssert.True((await ExecutorApiTests.ReadAsync(host, run.Id, ct).ConfigureAwait(false)).OverallScore == null, "the run has no score yet");
             executor.Release.TrySetResult();
             await WaitAsync(host, run.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             CoreAssert.True((await ListAsync<RunCase>(host, run.Id, "cases", ct).ConfigureAwait(false)).All(c => c.Status == "graded" && c.Score == 0.75), "cases have the results of the report");

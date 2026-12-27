@@ -44,6 +44,8 @@ namespace Waffle.Server.Core.Database
             Require.NotNull(filter, nameof(filter));
             SqlConditions conditions = Runs(scope, filter);
             conditions.Equal("s.dimension", filter.Dimension);
+            // A run that goes on has only the scores so far.
+            conditions.Raw("runs.overall_score IS NOT NULL AND runs.state NOT IN (" + String.Join(", ", RunStates.Active.Concat(RunStates.Waiting).Select(x => "'" + ServerJson.EnumText(x) + "'")) + ")");
             int offset = Offset(filter);
             string from = " FROM runs JOIN (SELECT run_id, dimension, score, low, high, cases, position FROM run_dimensions UNION ALL SELECT id, 'overall', overall_score, overall_low, overall_high, case_count, -1 FROM runs WHERE overall_score IS NOT NULL) s ON s.run_id = runs.id";
             string where = conditions.Where;

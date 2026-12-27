@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import '../../src/i18n/index.ts';
 import { costHint, countHint, durationHint, ratioHint } from '../../src/views/run/exact.ts';
-import { isUnscored, namedStatus, trialStart } from '../../src/views/run/timelineStatus.ts';
+import { casesOf, caseStatus, isProvisional, partOf, pendingCase, scoreSoFar } from '../../src/views/run/standing.ts';
+import { namedStatus, trialStart } from '../../src/views/run/timelineStatus.ts';
 import { runQuery } from '../../src/views/Runs.tsx';
 
 describe('the exact value in an explanation', () => {
@@ -34,10 +35,43 @@ describe('the timeline', () => {
 });
 
 describe('a case of a run that goes on', () => {
-  it('is not scored yet, and one of a run that ended was not run', () => {
-    expect(isUnscored(true, { status: 'notRun' })).toBe(true);
-    expect(isUnscored(false, { status: 'notRun' })).toBe(false);
-    expect(isUnscored(true, { status: 'graded' })).toBe(false);
+  it('waits, and one of a run that ended was not run', () => {
+    expect(caseStatus(true, { status: 'notRun' })).toBe('waiting');
+    expect(caseStatus(false, { status: 'notRun' })).toBe('notRun');
+    expect(caseStatus(true, { status: 'running' })).toBe('running');
+    expect(caseStatus(true, { status: 'graded' })).toBe('graded');
+  });
+  it('has a score from its first trial on, and a verdict on all of them at the end', () => {
+    expect(pendingCase(true, { status: 'notRun', completedTrials: 0 }, 'score')).toBe('first');
+    expect(pendingCase(true, { status: 'running', completedTrials: 0 }, 'score')).toBe('first');
+    expect(pendingCase(true, { status: 'running', completedTrials: 1 }, 'score')).toBeNull();
+    expect(pendingCase(true, { status: 'running', completedTrials: 2 }, 'passAll')).toBe('all');
+    expect(pendingCase(true, { status: 'graded', completedTrials: 3 }, 'passAll')).toBeNull();
+    expect(pendingCase(false, { status: 'notRun', completedTrials: 0 }, 'score')).toBeNull();
+    expect(pendingCase(true, { status: 'notRun', completedTrials: 0 }, 'template')).toBeNull();
+  });
+});
+
+describe('the scores so far', () => {
+  const row = (score: number | null, completedCases: number, plannedCases: number) => ({ score, completedCases, plannedCases });
+  it('are the mean of the dimensions that have one', () => {
+    expect(scoreSoFar([row(0.5, 1, 4), row(1, 2, 4), row(null, 0, 4)])).toBe(0.75);
+    expect(scoreSoFar([row(0, 4, 4)])).toBe(0);
+    expect(scoreSoFar([row(null, 0, 4)])).toBeNull();
+    expect(scoreSoFar([])).toBeNull();
+  });
+  it('come with how much is done', () => {
+    expect(partOf(row(null, 0, 63))).toEqual({ done: 0, planned: 63, waits: true });
+    expect(partOf(row(0.5, 0, 3)).waits).toBe(false);
+    expect(partOf(row(1, 9, 3))).toEqual({ done: 3, planned: 3, waits: false });
+    expect(casesOf([row(1, 3, 6), row(null, 0, 4)])).toEqual({ done: 3, planned: 10, waits: false });
+    expect(casesOf([])).toBeNull();
+  });
+  it('are provisional until there is a report', () => {
+    expect(isProvisional({ state: 'running', overallScore: null, hasReport: false })).toBe(true);
+    expect(isProvisional({ state: 'cancelled', overallScore: null, hasReport: false })).toBe(true);
+    expect(isProvisional({ state: 'cancelled', overallScore: 0.5, hasReport: true })).toBe(false);
+    expect(isProvisional({ state: 'completed', overallScore: null, hasReport: true })).toBe(false);
   });
 });
 

@@ -30,6 +30,8 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<RunDimension>("confidence_reasons", x => x.ConfidenceReasons, (x, r, i) => x.ConfidenceReasons = r.Texts(i)),
             new Column<RunDimension>("trial_agreement", x => x.TrialAgreement, (x, r, i) => x.TrialAgreement = r.NumberOrNull(i)),
             new Column<RunDimension>("paraphrase_spread", x => x.ParaphraseSpread, (x, r, i) => x.ParaphraseSpread = r.NumberOrNull(i)),
+            new Column<RunDimension>("planned_cases", x => x.PlannedCases, (x, r, i) => x.PlannedCases = r.Int(i)),
+            new Column<RunDimension>("completed_cases", x => x.CompletedCases, (x, r, i) => x.CompletedCases = r.Int(i)),
             new Column<RunDimension>("created_utc", x => x.CreatedUtc, (x, r, i) => x.CreatedUtc = r.Time(i))
         })
         {

@@ -60,6 +60,19 @@ namespace Waffle.Server.Core.Runs
         internal List<string> Ended { get; } = new List<string>();
 
         /// <summary>
+        /// Whether the first cases of the run take the place of those that were planned. Default false.
+        /// </summary>
+        internal bool ReplacesPlan { get; init; } = false;
+
+        /// <summary>
+        /// Whether there are rows of cases.
+        /// </summary>
+        internal bool HasCases
+        {
+            get { return _CaseRows.Count > 0; }
+        }
+
+        /// <summary>
         /// Trials whose earlier rows this batch removes.
         /// </summary>
         internal IEnumerable<TelemetryTrial> Cleared
@@ -150,7 +163,12 @@ namespace Waffle.Server.Core.Runs
             foreach (string trial in _Clear) batch.DeleteTrace(trial);
             batch.Save(_Phases.Values.ToList());
             if (_IsContinued) batch.AddNew(_CaseRows.Values.ToList());
-            else batch.Save(_CaseRows.Values.ToList());
+            else
+            {
+                // The cases that were planned when the run was created. A runner with other suites can have others.
+                if (_CaseRows.Count > 0 && ReplacesPlan) batch.DeleteChildren<RunCase>(_Run.Id);
+                batch.Save(_CaseRows.Values.ToList());
+            }
             batch.Save(_TrialRows.Values.ToList()).Save(_Sessions.Values.ToList()).Save(_Turns.Values.ToList())
                 .Save(_Requests.Values.ToList()).Save(_Attempts.Values.ToList()).Save(_Calls.Values.ToList()).Save(_Commands.Values.ToList()).Save(_Files.Values.ToList())
                 .Save(_HarnessEvents.Values.ToList()).Save(_Checks.Values.ToList()).Save(_Votes.Values.ToList()).Save(_Samples.Values.ToList());

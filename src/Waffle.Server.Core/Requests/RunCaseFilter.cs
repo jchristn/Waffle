@@ -62,7 +62,7 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// Only records with this value: <c>graded</c>, <c>error</c>, <c>notApplicable</c> or <c>notRun</c>.
+        /// Only records with this value: <c>graded</c>, <c>error</c>, <c>notApplicable</c>, <c>notRun</c> or <c>running</c>.
         /// </summary>
         public string? Status
         {

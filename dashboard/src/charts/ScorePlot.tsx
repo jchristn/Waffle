@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import ChartFrame from './ChartFrame.tsx';
 import { seriesColor } from './scale.ts';
 import { tipText, useTip, type TipRow } from './Tip.tsx';
@@ -7,7 +7,7 @@ import { formatPercent, NO_VALUE } from '../i18n/formatters.ts';
 import { useText } from '../i18n/useText.ts';
 
 export interface ScoreEntry { score: number | null; low: number | null; high: number | null }
-export interface ScoreRow { key: string; name: string; entries: readonly (ScoreEntry | null)[]; confidence?: string | null; note?: string; /** More values for the readout, below the scores. */ details?: readonly TipRow[]; /** A sentence for the readout. */ hint?: string; onPick?: () => void }
+export interface ScoreRow { key: string; name: string; entries: readonly (ScoreEntry | null)[]; confidence?: string | null; note?: string; /** More values for the readout, below the scores. */ details?: readonly TipRow[]; /** A sentence for the readout. */ hint?: string; /** Shown in place of the confidence while the score can still change. Its mark is then hollow. */ progress?: ReactNode; onPick?: () => void }
 
 const pct = (v: number) => `${Math.min(100, Math.max(0, v * 100))}%`;
 
@@ -31,12 +31,13 @@ export default function ScorePlot({ title, note, help, rows, series, slots }: { 
                 {r.entries.map((e, i) => (e && e.score !== null ? (
                   <Fragment key={i}>
                     {e.low !== null && e.high !== null && <b style={{ left: pct(e.low), width: pct(e.high - e.low), top: 11 + i * 14, background: color(i) }} />}
-                    <em style={{ left: pct(e.score), top: 7 + i * 14, background: color(i) }} />
+                    <em className={r.progress === undefined ? undefined : 'open'} style={{ left: pct(e.score), top: 7 + i * 14, ...(r.progress === undefined ? { background: color(i) } : { borderColor: color(i) }) }} />
                   </Fragment>
                 ) : null))}
               </span>
               <span className="score-value num">{r.entries.map((e, i) => <span key={i}>{formatPercent(e?.score)}</span>)}</span>
-              {r.confidence !== undefined && <span className="score-badge">{r.confidence ? <Badge status={r.confidence} group="confidence" /> : <span className="muted small">{r.note ?? label('confidence', 'none')}</span>}</span>}
+              {r.progress !== undefined && <span className="score-badge">{r.progress}</span>}
+              {r.progress === undefined && r.confidence !== undefined && <span className="score-badge">{r.confidence ? <Badge status={r.confidence} group="confidence" /> : <span className="muted small">{r.note ?? label('confidence', 'none')}</span>}</span>}
             </>
           );
           const one = r.entries.length === 1 ? r.entries[0] : undefined;

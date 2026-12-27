@@ -23,6 +23,7 @@ namespace Waffle.Server.Core.Models
         private string _Status = "";
         private double? _Score = null;
         private int _TrialCount = 0;
+        private int _CompletedTrials = 0;
         private int _ErrorCount = 0;
         private long _DurationMs = 0;
         private long _InputTokens = 0;
@@ -138,7 +139,7 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// <c>graded</c>, <c>error</c> when every trial ended in an error, <c>notApplicable</c> or <c>notRun</c>.
+        /// <c>graded</c>, <c>error</c> when every trial ended in an error, <c>notApplicable</c>, <c>notRun</c>, or <c>running</c> when a trial has started and not all have ended.
         /// </summary>
         public string Status
         {
@@ -177,6 +178,15 @@ namespace Waffle.Server.Core.Models
         {
             get { return _TrialCount; }
             set { _TrialCount = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Trials that have ended.
+        /// </summary>
+        public int CompletedTrials
+        {
+            get { return _CompletedTrials; }
+            set { _CompletedTrials = Require.AtLeastZero(value); }
         }
 
         /// <summary>

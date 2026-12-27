@@ -840,7 +840,7 @@ export interface RunEvent {
   createdUtc: string;
 }
 
-/** Result of one dimension. */
+/** Result of one dimension. Stored when the run is created, with what is planned. While the run goes on, it is updated with the trials that ended, so its score is the score so far. The report replaces it at the end. */
 export interface RunDimension {
   /** Record id, prefix `rdm_`. */
   id: string;
@@ -862,6 +862,10 @@ export interface RunDimension {
   high: number | null;
   /** Graded cases. */
   cases: number;
+  /** Cases the run is to run, without those that do not apply. */
+  plannedCases: number;
+  /** Planned cases whose trials have all ended. */
+  completedCases: number;
   /** Graded trials. */
   trials: number;
   /** Checks that count for the score. */
@@ -890,7 +894,7 @@ export interface RunDimension {
   createdUtc: string;
 }
 
-/** Result of one sub-dimension. */
+/** Result of one sub-dimension. Stored when the run is created, with what is planned. While the run goes on, it is updated with the trials that ended, so its score is the score so far. The report replaces it at the end. */
 export interface RunSubDimension {
   /** Record id, prefix `rsd_`. */
   id: string;
@@ -912,6 +916,10 @@ export interface RunSubDimension {
   high: number | null;
   /** Graded cases. */
   cases: number;
+  /** Cases the run is to run, without those that do not apply. */
+  plannedCases: number;
+  /** Planned cases whose trials have all ended. */
+  completedCases: number;
   /** Graded trials. */
   trials: number;
   /** Whether there are too few cases for a firm score. */
@@ -936,7 +944,7 @@ export interface RunSubDimension {
   createdUtc: string;
 }
 
-/** One generated case and its result. */
+/** One generated case and its result. Stored when the run is created, with what is planned. While the run goes on, it is updated with the trials that ended, so its score is the score so far. The report replaces it at the end. */
 export interface RunCase {
   /** Record id, prefix `cas_`. */
   id: string;
@@ -962,7 +970,7 @@ export interface RunCase {
   paraphraseIndex: number;
   /** Generated parameters. */
   parameters: Record<string, string>;
-  /** `graded`, `error` when every trial ended in an error, `notApplicable` or `notRun`. */
+  /** `graded`, `error` when every trial ended in an error, `notApplicable`, `notRun`, or `running` when a trial has started and not all have ended. */
   status: string;
   /** Why it was not graded. */
   reason: string | null;
@@ -974,6 +982,8 @@ export interface RunCase {
   passAny: boolean;
   /** Trials. */
   trialCount: number;
+  /** Trials that have ended. */
+  completedTrials: number;
   /** Trials that ended in an error. */
   errorCount: number;
   /** Total time of its trials. */

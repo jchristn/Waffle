@@ -72,8 +72,14 @@ left out.
 The Live tab lists each step from its start, also after a reload. When the run has ended, it shows the result with a sentence
 on how to read it. A screen reader hears the start, each quarter, each new step and the end.
 
-A run on a [runner](RUNNER.md) fills these tabs while it is running, like a run on the server. Its scores and the results of
-its tasks come when it ends.
+The overview shows a run from the moment it is created. All of its cases, sub-dimensions and dimensions are listed as waiting. While
+the run goes on, a bar shows the trials done, each dimension and sub-dimension shows its cases done and planned, and "Score so far"
+counts the trials that have ended. These scores are written again every few seconds, change until the end, and have no interval or
+confidence. The report of the run replaces them. A run that ends without a report keeps the scores it had, marked as scores so far. They never
+count in a trend or on the leaderboard.
+
+A run on a [runner](RUNNER.md) fills these tabs while it is running, like a run on the server. The results of its tasks come
+when it ends.
 
 The list of runs starts with those that have not ended, so a run that waits for a runner stands on the first page. Several runs
 can be chosen and compared, exported or deleted. The question before a deletion names the runs and how many there are. Pinned

@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import { COMPARED_CASE, COMPARISON, accessibility, go, settled, showRunColumns, signIn, watch } from './support.ts';
 
 test('runs that have not ended stand on the first page, and an old link keeps its order', async ({ page }) => {
@@ -209,24 +209,126 @@ test('a suite with errors lists them once and loads no templates', async ({ page
 
 const RUN = '/runs/run_1008';
 
-test('a case of a run that goes on is not scored yet', async ({ page }) => {
-  await signIn(page);
-  await page.route('**/api/v1/runs/run_1008', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...(await r.json() as object), state: 'running' } }); });
-  await page.route('**/api/v1/runs/run_1008/cases?*', async (route) => {
-    const r = await route.fetch(), body = await r.json() as { objects: object[] };
-    await route.fulfill({ response: r, json: { ...body, objects: body.objects.map((c) => ({ ...c, status: 'notRun', score: null, passAll: false, passAny: false, durationMs: 0, errorCount: 0 })) } });
+/** Holds the lists and events of a run still, so a run that goes on in the mock can be compared with what the page shows. */
+async function held(page: Page, id: string, change: (list: string, objects: Record<string, unknown>[]) => void = () => undefined): Promise<void> {
+  await page.route(new RegExp(`/api/v1/runs/${id}/(cases|(sub)?dimensions)(\\?|$)`), async (route) => {
+    const r = await route.fetch(), body = await r.json() as { objects: Record<string, unknown>[] };
+    change(/runs\/[^/]+\/(\w+)/.exec(route.request().url())![1]!, body.objects);
+    await route.fulfill({ response: r, json: body });
   });
-  await go(page, `${RUN}/cases`);
-  const row = page.locator('tbody tr').first();
-  await expect(row).toContainText('Not scored yet');
-  await expect(row).not.toContainText(/Not run|\bNo\b|0 ms/);
-  await row.locator('button').first().click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.locator('[data-field="status"] dd')).toHaveText('Not scored yet');
-  await expect(dialog.locator('[data-field="passAll"] dd')).toHaveText('Not scored yet');
+}
+const main = (page: Page) => page.locator('#main');
+const part = { plannedCases: 6, completedCases: 0, cases: 0, trials: 0, score: null, low: null, high: null };
+
+test('a run that waits shows what it is going to do', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs/run_1012');
+  await expect(main(page).getByTestId('run-standing')).toContainText(/Waiting for a runner.*0 \/ 81 \(0%\).*Cases done.*0 \/ 27/s);
+  await expect(main(page).locator('.score-row')).toHaveCount(4);
+  for (const row of await main(page).locator('.score-row').all()) await expect(row).toContainText(/0 \/ [69]\s*Waiting/);
+  await expect(main(page).locator('tbody tr')).toHaveCount(9);
+  await expect(main(page).locator('tbody tr').first()).toContainText(/0 \/ 3\s*Waiting/);
+  await go(page, '/runs/run_1012/cases');
+  await expect(main(page).locator('tbody tr')).toHaveCount(25);
+  await expect(main(page).locator('tbody tr').first()).toContainText('Waiting');
+  await expect(main(page).locator('tbody tr').first()).toContainText('0 / 3');
+  await expect(main(page).locator('tbody')).not.toContainText(/Not run|\bNo\b|0 ms/);
 });
 
-test('the overview of a run that goes on says that its scores follow at the end', async ({ page }) => {
+test('a half done run shows its scores so far, and nothing about them looks final', async ({ page }) => {
+  await signIn(page);
+  await held(page, 'run_1011', (list, objects) => {
+    if (list === 'dimensions') objects.forEach((d, i) => Object.assign(d, part, i === 0 ? { score: 0.8, completedCases: 6, cases: 6 } : i === 1 ? { score: 0.6, completedCases: 2, cases: 3 } : {}));
+    if (list === 'subdimensions') objects.forEach((d, i) => Object.assign(d, part, { plannedCases: 3 }, i === 0 ? { score: 0.8, completedCases: 3, cases: 3 } : {}));
+  });
+  await go(page, '/runs/run_1011');
+  await expect(main(page).getByTestId('run-standing')).toContainText(/Cases done.*8 \/ 24.*Active trials.*Elapsed/s);
+  const tile = main(page).locator('.tile', { hasText: 'Score so far' });
+  await expect(tile).toContainText(/70(\.0)?%/);
+  await expect(tile).toContainText('Changes until the run ends');
+  const rows = main(page).locator('.score-row');
+  await expect(rows.nth(0)).toContainText('6 / 6');
+  await expect(rows.nth(1)).toContainText('2 / 6');
+  await expect(rows.nth(2)).toContainText('Waiting');
+  await expect(rows.locator('b')).toHaveCount(0);
+  await expect(rows.locator('em.open')).toHaveCount(2);
+  const table = main(page).locator('table').last();
+  await expect(table.locator('thead')).toContainText('Score so far');
+  await expect(table.locator('thead')).not.toContainText(/Confidence|Upper|Lower/);
+  await expect(table.locator('tbody tr').first()).toContainText('3 / 3');
+  await expect(main(page)).not.toContainText(/High confidence|Medium confidence|Few cases/);
+});
+
+test('the overview of a run follows its trials without a reload', async ({ page }) => {
+  let socket: WebSocketRoute | null = null, sequence = 1, done = 1;
+  await page.routeWebSocket('**/api/v1/events', (ws) => {
+    socket = ws;
+    ws.onMessage((text) => {
+      const message = JSON.parse(String(text)) as { type: string };
+      if (message.type === 'authenticate') ws.send(JSON.stringify({ type: 'welcome', instanceId: 'test', sequence: 0, heartbeatSeconds: 15, tenantId: null, role: 'systemAdministrator' }));
+      if (message.type === 'subscribe') ws.send(JSON.stringify({ type: 'subscribed', sequence: 0 }));
+    });
+  });
+  const send = (type: string, data: unknown) => socket!.send(JSON.stringify({ type, sequence: sequence++, timestampUtc: new Date().toISOString(), tenantId: null, runId: 'run_1011', data }));
+  await signIn(page);
+  await held(page, 'run_1011', (list, objects) => objects.forEach((d, i) => { if (list !== 'cases') Object.assign(d, part, i === 0 ? { score: done / 4, completedCases: done, cases: done } : {}); }));
+  await go(page, '/runs/run_1011');
+  const first = main(page).locator('.score-row').first(), line = main(page).locator('tbody tr').first();
+  await expect(first).toContainText('1 / 6');
+  done = 2;
+  send('run.results', { id: 'run_1011', kinds: ['trials', 'cases', 'dimensions', 'subdimensions'] });
+  await expect(first).toContainText('2 / 6');
+  await expect(first).toContainText(/50(\.0)?%/);
+  await expect(line).toContainText('2 / 6');
+  await expect(main(page).locator('.tile', { hasText: 'Score so far' })).toContainText(/50(\.0)?%/);
+  send('run.progress', { phase: 'running', totalTrials: 72, completedTrials: 36, activeTrials: 3, errors: 0, elapsedMs: 60000 });
+  await expect(main(page).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '36');
+  await expect(main(page).getByTestId('run-standing')).toContainText(/36 \/ 72 \(50%\).*Active trials\s*3/s);
+});
+
+test('cases of a run that goes on wait, run or have a score', async ({ page }) => {
+  await signIn(page);
+  await held(page, 'run_1011', (list, objects) => {
+    if (list !== 'cases') return;
+    const none = { passAll: false, passAny: false, errorCount: 0, durationMs: 0, trialCount: 3 };
+    objects.forEach((c, i) => Object.assign(c, none, i === 0 ? { status: 'graded', score: 1, completedTrials: 3, passAll: true, durationMs: 1500 } : i === 1 ? { status: 'running', score: 0.5, completedTrials: 1, durationMs: 705 } : i === 2 ? { status: 'running', score: null, completedTrials: 0 } : { status: 'notRun', score: null, completedTrials: 0 }));
+  });
+  await go(page, '/runs/run_1011/cases');
+  const row = main(page).locator('tbody tr');
+  await expect(row.nth(0)).toContainText(/Graded.*100(\.0)?%.*Yes/s);
+  await expect(row.nth(1)).toContainText(/Running.*50(\.0)?%.*1 \/ 3/s);
+  await expect(row.nth(2)).toContainText(/Running.*0 \/ 3/s);
+  await expect(row.nth(3)).toContainText(/Waiting.*0 \/ 3/s);
+  for (const n of [1, 2, 3]) await expect(row.nth(n)).not.toContainText(/Not run|\bNo\b|0 ms/);
+  await row.nth(3).locator('button').first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('[data-field="status"] dd')).toHaveText('Waiting');
+  await expect(dialog.locator('[data-field="score"] dd')).toHaveText('No trial of this case has ended yet.');
+  await expect(dialog.locator('[data-field="passAll"] dd')).toHaveText('This is known when all trials of the case have ended.');
+  await expect(dialog.locator('[data-field="completedTrials"] dd')).toHaveText('0');
+});
+
+test('a finished run has its final scores and no bar', async ({ page }) => {
+  await signIn(page);
+  await go(page, RUN);
+  await expect(main(page).locator('.score-row').first()).toBeVisible();
+  await expect(main(page).getByTestId('run-standing')).toHaveCount(0);
+  await expect(main(page)).not.toContainText(/so far|Cases done/);
+  expect(await main(page).locator('.score-row b').count()).toBeGreaterThan(3);
+  await expect(main(page).locator('thead').last()).toContainText('Confidence');
+  await go(page, '/runs/run_1015');
+  await expect(main(page).locator('.score-row').first()).toContainText('6 / 6');
+});
+
+test('the list of runs shows how much of an active run is done', async ({ page }) => {
+  await signIn(page);
+  await go(page, '/runs');
+  await expect(main(page).getByRole('row', { name: /Coding agent, waiting/ })).toContainText('0 / 81');
+  await expect(main(page).getByRole('row', { name: /Small local model, tonight/ })).toContainText(/\d+ \/ 81/);
+  expect(await page.evaluate(() => document.querySelector('.table-wrap, .table-scroll')?.scrollWidth ?? 0)).toBeLessThanOrEqual(await page.evaluate(() => document.querySelector('.table-wrap, .table-scroll')?.clientWidth ?? 0));
+});
+
+test('the overview of a run that goes on and has no rows says that its scores follow at the end', async ({ page }) => {
   await signIn(page);
   let state = 'running';
   await page.route('**/api/v1/runs/run_1008', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...(await r.json() as object), state, overallScore: null, strengths: [], weaknesses: [], warnings: [] } }); });

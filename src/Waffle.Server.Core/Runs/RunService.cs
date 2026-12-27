@@ -120,7 +120,7 @@ namespace Waffle.Server.Core.Runs
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             caller = await InRunTenantAsync(caller, request, token).ConfigureAwait(false);
             RunDraft draft = await DraftAsync(caller, request, token).ConfigureAwait(false);
-            EvaluationPlan plan = await PlanAsync(draft, token).ConfigureAwait(false);
+            EvaluationPlan plan = await PlanAsync(draft, 0, token).ConfigureAwait(false);
             string level = Level(draft, false);
             List<RunMessage> warnings = await WarningsAsync(draft, plan, token).ConfigureAwait(false);
             List<RunMessage> measuring = new List<RunMessage>();
@@ -251,7 +251,7 @@ namespace Waffle.Server.Core.Runs
                 Provider = parent.Provider, Model = parent.Model, Selection = parent.Selection, Steps = parent.Steps, RecordNames = new Dictionary<string, string>(parent.RecordNames) { [judge.Id] = judge.Name }, Seed = parent.Seed, Trials = parent.Trials, CaseCount = parent.CaseCount, TrialCount = parent.TrialCount, CreatedByUserId = caller.User.Id,
                 IdempotencyKey = request.IdempotencyKey, RequestHash = hash, QueuedUtc = Require.Now(), Labels = parent.Labels
             };
-            return await StoreAsync(owner, run, new List<RunSetting>(), token).ConfigureAwait(false);
+            return await StoreAsync(owner, run, new List<RunSetting>(), null, token).ConfigureAwait(false);
         }
 
         /// <summary>Change the name or labels.</summary>
@@ -571,7 +571,7 @@ namespace Waffle.Server.Core.Runs
             }
         }
 
-        private async Task<EvaluationPlan> PlanAsync(RunDraft draft, CancellationToken token)
+        private async Task<EvaluationPlan> PlanAsync(RunDraft draft, int seed, CancellationToken token)
         {
             if (Main(draft).Limits?.MaxCostUsd != null && draft.Subject.InputPricePerMillionTokens == null && draft.Subject.OutputPricePerMillionTokens == null)
             {
@@ -581,7 +581,7 @@ namespace Waffle.Server.Core.Runs
             try
             {
                 request = EvaluationRequestBuilder.Build(draft.Selection, draft.Profile, draft.Settings, draft.Suites, draft.Subject);
-                request.Seed ??= 0;
+                request.Seed ??= seed;
                 request.Judge = draft.Judge == null ? null : new PlanJudge(draft.JudgeSubject);
                 foreach (KeyValuePair<string, RunJudge> named in draft.NamedJudges) request.Judges[named.Key] = new PlanJudge(named.Value.Subject);
                 using ISubject? subject = draft.Subject.Access == SubjectAccessEnum.Api ? SubjectFactory.Create(new SubjectSpec { Access = "api", Provider = draft.Subject.Provider ?? "openai", Endpoint = draft.Subject.Endpoint, Model = draft.Subject.Model ?? "", EnableTools = draft.Subject.EnableTools }, name => null, null).Subject : new PlanSubject(draft.Subject);
@@ -677,7 +677,8 @@ namespace Waffle.Server.Core.Runs
             if (first != null) return new RunCreated(first, true);
 
             RunDraft draft = await DraftAsync(caller, request, token).ConfigureAwait(false);
-            EvaluationPlan plan = await PlanAsync(draft, token).ConfigureAwait(false);
+            // The run gets the cases that are planned here, so both have one seed.
+            EvaluationPlan plan = await PlanAsync(draft, RandomNumberGenerator.GetInt32(1, Int32.MaxValue), token).ConfigureAwait(false);
             // Also here, so that a step which cannot work is refused now and not after the cases.
             Performance(draft, new List<RunMessage>(), new List<RunMessage>());
             RunExecutorOption option = await _Router.ChooseAsync(draft.Work, token).ConfigureAwait(false);
@@ -721,7 +722,7 @@ namespace Waffle.Server.Core.Runs
                 EndpointHost = Uri.TryCreate(draft.Subject.Endpoint, UriKind.Absolute, out Uri? uri) ? uri.Host : null,
                 Harness = draft.Subject.Harness,
                 JudgeModel = draft.JudgeSubject?.Model,
-                Seed = main.Seed ?? draft.Settings?.Seed ?? RandomNumberGenerator.GetInt32(1, Int32.MaxValue),
+                Seed = plan.Seed,
                 Trials = main.Trials ?? 1,
                 DimensionCount = plan.Dimensions.Count,
                 CaseCount = plan.Cases.Count,
@@ -742,12 +743,13 @@ namespace Waffle.Server.Core.Runs
             run.ReplayBlockedBy = ReportStore.WithoutReport(run.Steps);
             int position = 0;
             List<RunSetting> settings = Resolve(draft, level).Select(r => new RunSetting { TenantId = run.TenantId, RunId = run.Id, Position = position++, Step = r.Step, Scope = r.Scope, Name = r.Name, Value = r.Name == "seed" && r.Value == null ? run.Seed.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : r.Value, Origin = r.Name == "seed" && r.Value == null ? SettingOrigins.Drawn : r.Origin, OriginName = r.OriginName, Group = r.Group, Unit = r.Unit, AffectsResults = r.AffectsResults }).ToList();
-            return await StoreAsync(caller, run, settings, token).ConfigureAwait(false);
+            return await StoreAsync(caller, run, settings, Standing.Planned(run, plan), token).ConfigureAwait(false);
         }
 
-        private async Task<RunCreated> StoreAsync(Caller caller, Run run, List<RunSetting> settings, CancellationToken token)
+        private async Task<RunCreated> StoreAsync(Caller caller, Run run, List<RunSetting> settings, Standing? planned, CancellationToken token)
         {
             WriteBatch batch = new WriteBatch().Add(new List<Run> { run }).Add(settings).Add(run.Labels.Select(l => new RunLabel { TenantId = run.TenantId, RunId = run.Id, Name = l.Key, Value = l.Value }).ToList());
+            if (planned != null) batch.Add(planned.Changed).Add(planned.Rows.Dimensions).Add(planned.Rows.SubDimensions);
             try
             {
                 await _Database.ApplyAsync(batch, token).ConfigureAwait(false);

@@ -127,7 +127,6 @@ namespace Waffle.Server.Core.Results
             if (create) batch.Add(Settings(run, report));
             if (create && report.Packs != null) batch.Add(PackRows.From(run, report.Packs));
             if (report.Performance != null) batch.Add(PerformanceRows.Samples(run, report.Performance)).Add(PerformanceRows.Summaries(run, report.Performance));
-            AddDimensions(batch, run, report);
             await AddCasesAsync(batch, payloads, run, report, timed, stored, token).ConfigureAwait(false);
             payloads.AddTo(batch);
             return await _Database.ApplyAsync(batch, token).ConfigureAwait(false);
@@ -295,7 +294,7 @@ namespace Waffle.Server.Core.Results
         }
 
         // A report calls a case graded when it ran. With nothing but errors there is no grade.
-        private static string StatusOf(CaseResult c)
+        internal static string StatusOf(CaseResult c)
         {
             string ret = Lower(c.Status);
             return ret == "graded" && c.Trials.Count > 0 && c.Trials.TrueForAll(t => t.Status == TrialStatusEnum.Error) ? "error" : ret;
@@ -306,7 +305,7 @@ namespace Waffle.Server.Core.Results
             return String.IsNullOrWhiteSpace(value) ? null : value;
         }
 
-        private static string Lower(string value)
+        internal static string Lower(string value)
         {
             return value.Length < 1 ? value : Char.ToLowerInvariant(value[0]) + value.Substring(1);
         }
@@ -332,31 +331,6 @@ namespace Waffle.Server.Core.Results
                 });
             }
             return ret;
-        }
-
-        private static void AddDimensions(WriteBatch batch, Run run, EvaluationReport report)
-        {
-            List<RunDimension> dimensions = new List<RunDimension>();
-            List<RunSubDimension> subDimensions = new List<RunSubDimension>();
-            foreach (DimensionResult d in report.Dimensions)
-            {
-                dimensions.Add(new RunDimension
-                {
-                    TenantId = run.TenantId, RunId = run.Id, Position = dimensions.Count, Dimension = d.Id, Name = d.Name, Score = d.Score, Low = d.Low, High = d.High, Cases = d.Cases, Trials = d.Trials,
-                    ChecksTotal = d.Checks.Total, ChecksPassed = d.Checks.Passed, ChecksDeterministic = d.Checks.Deterministic, ChecksJudged = d.Checks.Judged, ChecksNotGraded = d.Checks.NotGraded,
-                    Errors = d.Errors, NotApplicable = d.NotApplicable, Confidence = Lower(d.Confidence.Label.ToString()), ConfidenceReasons = d.Confidence.Reasons, TrialAgreement = d.Stability.TrialAgreement, ParaphraseSpread = d.Stability.ParaphraseSpread
-                });
-                foreach (SubDimensionResult s in d.SubDimensions)
-                {
-                    subDimensions.Add(new RunSubDimension
-                    {
-                        TenantId = run.TenantId, RunId = run.Id, Position = subDimensions.Count, Dimension = d.Id, SubDimension = s.Id, Score = s.Score, Low = s.Low, High = s.High, Cases = s.Cases, Trials = s.Trials,
-                        Indicative = s.Indicative, TrapScore = s.TrapScore, ControlScore = s.ControlScore, Confidence = Lower(s.Confidence.Label.ToString()), ConfidenceReasons = s.Confidence.Reasons, Metrics = s.Metrics,
-                        Curve = s.Curve == null ? null : ServerJson.ToElement(s.Curve), Grid = s.Grid == null ? null : ServerJson.ToElement(s.Grid), Calibration = s.Calibration == null ? null : ServerJson.ToElement(s.Calibration)
-                    });
-                }
-            }
-            batch.Add(dimensions).Add(subDimensions);
         }
 
         private async Task<Dictionary<string, Trial>> TimedAsync(Run run, CancellationToken token)
@@ -389,7 +363,7 @@ namespace Waffle.Server.Core.Results
                 {
                     Id = ResultIds.Case(run.Id, c.CaseId), TenantId = run.TenantId, RunId = run.Id, Position = cases.Count, CaseKey = c.CaseId, Template = c.Template, Dimension = c.Dimension, SubDimension = c.SubDimension,
                     Kind = Lower(c.Kind), Variant = c.Variant, ParaphraseIndex = c.ParaphraseIndex, Parameters = c.Parameters, Status = StatusOf(c), Reason = c.Reason, Score = c.Score, PassAll = c.PassAll, PassAny = c.PassAny,
-                    TrialCount = c.Trials.Count, ErrorCount = c.Trials.Count(t => t.Status == TrialStatusEnum.Error), DurationMs = c.Trials.Sum(t => t.DurationMs), InputTokens = c.Trials.Sum(t => (long)(t.Usage?.InputTokens ?? 0)), OutputTokens = c.Trials.Sum(t => (long)(t.Usage?.OutputTokens ?? 0))
+                    TrialCount = c.Trials.Count, CompletedTrials = c.Trials.Count(t => t.Status == TrialStatusEnum.Graded || t.Status == TrialStatusEnum.Error), ErrorCount = c.Trials.Count(t => t.Status == TrialStatusEnum.Error), DurationMs = c.Trials.Sum(t => t.DurationMs), InputTokens = c.Trials.Sum(t => (long)(t.Usage?.InputTokens ?? 0)), OutputTokens = c.Trials.Sum(t => (long)(t.Usage?.OutputTokens ?? 0))
                 };
                 cases.Add(row);
                 HashSet<int> numbers = new HashSet<int>();
@@ -450,6 +424,8 @@ namespace Waffle.Server.Core.Results
             // First, because it removes the checks of trials that ran again.
             rows.AddTo(batch);
             batch.Add(cases).Add(trials).Add(checks).Add(votes);
+            DimensionRows dimensions = DimensionRows.From(run, report.Dimensions, cases);
+            batch.Add(dimensions.Dimensions).Add(dimensions.SubDimensions);
         }
 
         private static List<JudgeVote> VotesOf(Run run, string trialId, string checkId, string? model, CheckResult check)

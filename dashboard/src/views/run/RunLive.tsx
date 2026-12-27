@@ -10,16 +10,16 @@ import { readAll } from '../../api/waffle.ts';
 import { useSession } from '../../context/SessionContext.tsx';
 import { useLive } from '../../hooks/useLive.ts';
 import { useRemote } from '../../hooks/useRemote.ts';
-import { formatCompact, formatDuration, formatList, formatNumber, formatOf, formatPercent, formatRate, formatTime, formatTimestamp } from '../../i18n/formatters.ts';
+import { formatCompact, formatDuration, formatList, formatNumber, formatOf, formatRate, formatTime, formatTimestamp } from '../../i18n/formatters.ts';
 import { hint } from '../../i18n/hints.ts';
 import { labelFor, useText } from '../../i18n/useText.ts';
 import { runEventText } from '../../utils/messages.ts';
-import { onlyPacks } from '../../utils/runResult.ts';
 import { counted } from './progress.ts';
 import { countHint, durationHint } from './exact.ts';
-import { onlyMeasured, runTotals } from '../../utils/runNumbers.ts';
+import { runTotals } from '../../utils/runNumbers.ts';
 import { isActive } from './runActions.tsx';
 import { namedStatus, trialStart } from './timelineStatus.ts';
+import { RunProgressBar, useRunProgress } from './RunProgressBar.tsx';
 import RunResult from './RunResult.tsx';
 
 const EVENT_LIMIT = 500;
@@ -54,7 +54,8 @@ function limitText(names: string): string {
 export function Live({ run }: { run: Run }) {
   const { t, label } = useText();
   const { api, link, epoch } = useSession();
-  const [latest, setLatest] = useState<RunProgress | null>(null);
+  const at = useRunProgress(run);
+  const { p, step, done, total } = at;
   // A run may have been paused for hours before this page opened, so the rate counts from the first report seen, and only while cases run.
   const [cases, setCases] = useState<{ from: RunProgress; to: RunProgress } | null>(null);
   const [live, setLive] = useState<RunEvent[]>([]);
@@ -66,7 +67,6 @@ export function Live({ run }: { run: Run }) {
     const last = mine.filter((e) => e.type === 'run.progress').at(-1);
     if (last) {
       const next = last.data as unknown as RunProgress;
-      setLatest(next);
       if (counted(next).step === 'evaluate') setCases((old) => ({ from: old?.from ?? next, to: next }));
     }
     // A step is written when it starts, so the list needs no reload of the page to show it.
@@ -76,25 +76,18 @@ export function Live({ run }: { run: Run }) {
   });
   const events = useMemo(() => mergeEvents(stored.data?.objects ?? [], live), [stored.data, live]);
   const active = isActive(run);
-  // The last report of a runner can be older than the end of its run, and then the record is right. The record has the progress for a page that opens now.
-  const p: Omit<RunProgress, 'message'> = (active ? latest ?? run.progress : null) ?? { ...run, phase: onlyPacks(run) ? 'packs' : active ? 'running' : 'done', totalTrials: run.trialCount, activeTrials: 0, errors: run.errorCount, measurements: 0, totalMeasurements: 0, elapsedMs: run.durationMs ?? (run.startedUtc ? Date.now() - Date.parse(run.startedUtc) : 0) };
   // What the run used so far, in the same parts as at its end.
   const now: Run = active ? { ...run, inputTokens: p.inputTokens, outputTokens: p.outputTokens, requests: p.requests, estimatedCostUsd: p.estimatedCostUsd, judgeRequests: p.judgeRequests, judgeInputTokens: p.judgeInputTokens, judgeOutputTokens: p.judgeOutputTokens, judgeCostUsd: p.judgeCostUsd } : run;
   const sent = runTotals(now).requests;
-  const measured = !active && onlyMeasured(run);
-  const { step, done, total } = measured ? { step: 'performance', done: run.measurementRequests, total: run.measurementRequests } : counted(p);
-  const share = total > 0 ? done / total : 0;
   const steps = useMemo(() => mergeSteps(phases.data?.objects ?? []), [phases.data]);
   const rate = active ? (cases ? rateOf(cases.to.outputTokens - cases.from.outputTokens, cases.to.elapsedMs - cases.from.elapsedMs) : null) : run.tokensPerSecond ?? null;
-  const phase = active && run.state !== 'running' ? label('status', run.state) : label('phase', active ? p.phase : 'done');
   const waiting = Math.max(0, p.totalTrials - p.completedTrials - p.activeTrials);
   return (
     <>
       {active && link !== 'live' && <Notice tone="warning">{t('live.disconnected')}</Notice>}
       {!active && <RunResult run={run} />}
       <section className="panel stack-sm">
-        <div className="row spread" {...hint(t(`hint.progress.${step}`), t('run.progress'))}><strong>{phase}</strong>{total > 0 && <span className="num">{formatOf(done, total)} ({formatPercent(share, 0)})</span>}</div>
-        <div className="meter meter-big" {...hint(t(`hint.progress.${step}`), t('run.progress'))} role="progressbar" aria-label={t('run.progress')} aria-valuemin={0} aria-valuemax={Math.max(1, total)} aria-valuenow={done}><span style={{ width: `${share * 100}%` }} /></div>
+        <RunProgressBar run={run} at={at} />
         {!active && run.notApplicableCount > 0 && <p className="muted small" {...hint(t('hint.notApplicable'))}>{t('newRun.notApplicable', { count: run.notApplicableCount })}</p>}
       </section>
       <div className="tiles">

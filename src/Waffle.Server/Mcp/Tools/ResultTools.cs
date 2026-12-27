@@ -17,12 +17,12 @@ namespace Waffle.Server.Mcp.Tools
         /// <summary>
         /// Fields that describe a dimension in a list.
         /// </summary>
-        public static IReadOnlyList<string> DimensionFields { get; } = new List<string> { "dimension", "name", "score", "low", "high", "cases", "trials", "checksPassed", "checksTotal", "checksNotGraded", "errors", "notApplicable", "confidence" };
+        public static IReadOnlyList<string> DimensionFields { get; } = new List<string> { "dimension", "name", "score", "low", "high", "cases", "plannedCases", "completedCases", "trials", "checksPassed", "checksTotal", "checksNotGraded", "errors", "notApplicable", "confidence" };
 
         /// <summary>
         /// Fields that describe a case in a list.
         /// </summary>
-        public static IReadOnlyList<string> CaseFields { get; } = new List<string> { "id", "caseKey", "template", "dimension", "subDimension", "kind", "status", "reason", "score", "passAll", "trialCount", "errorCount" };
+        public static IReadOnlyList<string> CaseFields { get; } = new List<string> { "id", "caseKey", "template", "dimension", "subDimension", "kind", "status", "reason", "score", "passAll", "trialCount", "completedTrials", "errorCount" };
 
         private const string _Group = "Results";
         private static readonly string[] _Run = new string[] { "runId" };

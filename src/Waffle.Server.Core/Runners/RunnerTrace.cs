@@ -149,6 +149,7 @@ namespace Waffle.Server.Core.Runners
             await _Execution.WriteAsync(batch, new List<string> { "phases", "trials", "sessions", "turns", "requests", "attempts", "tool-calls", "commands", "file-changes", "harness-events", "checks", "judge-votes", "performance", "tasks" }).ConfigureAwait(false);
             // What the runner said since then is about the new start.
             _Execution.ForgetProgress(!repeats);
+            _Execution.Standings.Forget();
         }
 
         /// <summary>

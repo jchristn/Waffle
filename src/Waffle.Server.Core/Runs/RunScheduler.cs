@@ -467,6 +467,8 @@ namespace Waffle.Server.Core.Runs
         private async Task FinishAsync(Run run, RunExecution? execution, RunOutcome? outcome)
         {
             execution?.EndProgress();
+            // Nothing else may write from here on, because the result has a fixed place in the order of the writes.
+            if (execution != null) await execution.Standings.EndAsync(outcome?.Report == null).ConfigureAwait(false);
             Run? stored = await _Database.Runs.ReadAsync(TenantScope.All, run.Id).ConfigureAwait(false);
             if (stored == null || stored.Epoch != run.Epoch) return;
             // A server that stops looks like a cancellation to the executor. The run goes on after the start.

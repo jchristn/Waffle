@@ -615,11 +615,27 @@ function greet(ws: WebSocket): void {
   ws.on('close', () => { clearTimeout(late); sockets.delete(ws); });
 }
 setInterval(() => { for (const ws of sockets.keys()) ws.send(JSON.stringify({ type: 'heartbeat', sequence })); }, 15000).unref();
+/** Stores one more trial with the scores so far, as the server does, for a run that has rows. */
+function advance(run: Row): void {
+  const mine = (kind: string) => store.all(kind).filter((x) => x.runId === run.id), cases = mine('RunCase');
+  const at = cases.findIndex((c) => Number(c.completedTrials) < Number(c.trialCount) && c.status !== 'notApplicable'), row = cases[at];
+  if (!row) return;
+  const ended = Number(row.completedTrials) + 1;
+  Object.assign(row, { completedTrials: ended, status: ended >= Number(row.trialCount) ? 'graded' : 'running', score: ended === 2 ? 0.75 : 1, durationMs: Number(row.durationMs) + 1400, inputTokens: Number(row.inputTokens) + 420, outputTokens: Number(row.outputTokens) + 130 });
+  const mean = (values: number[]) => (values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length);
+  const update = (target: Row | undefined, of: Row[], score: number | null) => { if (target) Object.assign(target, { score, cases: of.filter((c) => c.score !== null).length, trials: of.reduce((n, c) => n + Number(c.completedTrials), 0), completedCases: of.filter((c) => Number(c.completedTrials) >= Number(c.trialCount)).length }); };
+  const scores = (rows: Row[]) => mean(rows.flatMap((x) => (x.score === null ? [] : [Number(x.score)])));
+  const part = cases.filter((c) => c.subDimension === row.subDimension), whole = cases.filter((c) => c.dimension === row.dimension);
+  update(mine('RunSubDimension').find((x) => x.subDimension === row.subDimension), part, scores(part));
+  update(mine('RunDimension').find((x) => x.dimension === row.dimension), whole, scores(mine('RunSubDimension').filter((x) => x.dimension === row.dimension)));
+  emit('run.results', String(run.tenantId), run.id, { id: run.id, kinds: ['trials', 'cases', 'dimensions', 'subdimensions'] });
+}
 // Active runs move a little every second, so the live view has something to show.
 setInterval(() => {
   for (const run of store.all('Run').filter((r) => r.state === 'running')) {
     const tasks = Number(run.trialCount) === 0 && Number(run.packTrials) > 0;
     const done = tasks ? 0 : Math.min(Number(run.trialCount) - 2, Number(run.completedTrials) + 1);
+    if (!tasks && done > Number(run.completedTrials)) advance(run);
     if (tasks) run.completedPackTrials = Math.min(Number(run.packTrials) - 1, Number(run.completedPackTrials) + 1);
     Object.assign(run, { completedTrials: done, inputTokens: Number(run.inputTokens) + 420, outputTokens: Number(run.outputTokens) + 130, totalTokens: Number(run.totalTokens) + 550, totalTokensWithoutJudge: Number(run.totalTokensWithoutJudge) + 550, totalRequests: Number(run.totalRequests) + 1, totalRequestsWithoutJudge: Number(run.totalRequestsWithoutJudge) + 1, requests: Number(run.requests) + 1 });
     run.progress = record('RunProgress', { ...Object.fromEntries(contract.records.RunProgress!.fields.filter((f) => f.name in run).map((f) => [f.name, run[f.name]])), phase: tasks ? 'packs' : 'running', totalTrials: run.trialCount, activeTrials: 2, errors: run.errorCount, elapsedMs: Date.now() - Date.parse(String(run.startedUtc)), message: null });

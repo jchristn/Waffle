@@ -12,7 +12,7 @@ import { hint } from '../../i18n/hints.ts';
 import { useText } from '../../i18n/useText.ts';
 import { ratioHint } from './exact.ts';
 import { isActive } from './runState.ts';
-import { isUnscored } from './timelineStatus.ts';
+import { caseStatus } from './standing.ts';
 
 export interface ScorePath { dimension?: string; subDimension?: string; caseId?: string; trialId?: string; checkId?: string }
 
@@ -58,7 +58,7 @@ export default function ExplainScore({ run, start = {}, onClose }: { run: Run; s
       {path.subDimension && (
         <Level name={path.subDimension} value={sub?.score ?? null} rule={sub?.calibration ? t('explain.calibrationRule') : t('explain.subRule')} state={cases}>
           {kindMeans.map((k) => <li key={k.kind} className="explain-kind" {...hint(`${label('kindHelp', k.kind)}\n${t('hint.kindMean')}`, label('kind', k.kind))}>{t('explain.kindMean', { kind: label('kind', k.kind), count: k.count, value: formatPercent(k.mean) })}</li>)}
-          {cases.data?.objects.map((c) => <Input key={c.id} name={c.caseKey} value={c.score} note={isUnscored(isActive(run), c) ? t('run.notScoredYet') : c.status === 'graded' ? label('kind', c.kind) : label('status', c.status)} chosen={c.id === path.caseId} onPick={() => setPath({ dimension: path.dimension, subDimension: path.subDimension, caseId: c.id })} />)}
+          {cases.data?.objects.map((c) => <Input key={c.id} name={c.caseKey} value={c.score} note={c.status === 'graded' ? label('kind', c.kind) : label('status', caseStatus(isActive(run), c))} chosen={c.id === path.caseId} onPick={() => setPath({ dimension: path.dimension, subDimension: path.subDimension, caseId: c.id })} />)}
         </Level>
       )}
       {path.caseId && (

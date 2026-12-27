@@ -3,6 +3,7 @@ namespace Waffle.Server.Core.Runs
     using System;
     using System.Collections.Generic;
     using System.Diagnostics;
+    using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Configuration;
@@ -131,6 +132,7 @@ namespace Waffle.Server.Core.Runs
             Require.NotNull(store, nameof(store));
             _Events = Require.NotNull(events, nameof(events));
             _Sequence = run.LastSequence;
+            Standings = new RunStandings(this, database);
             NewPayloads = () => new PayloadBatch(store, run.TenantId, run.Id);
         }
 
@@ -156,6 +158,7 @@ namespace Waffle.Server.Core.Runs
             {
                 _Writing.Release();
             }
+            if (!ReferenceEquals(kinds, RunStandings.Kinds) && kinds.Any(k => k == "trials" || k == "sessions" || k == "cases")) Standings.Changed();
             if (kinds.Count > 0) _Events.Publish("run.results", Run.TenantId, Run.Id, new Dictionary<string, object> { { "id", Run.Id }, { "kinds", kinds } });
             return true;
         }
@@ -253,6 +256,11 @@ namespace Waffle.Server.Core.Runs
                 if (!waiting) _ = ReleaseAsync(_ProgressInterval - since);
             }
         }
+
+        /// <summary>
+        /// Cases and scores so far.
+        /// </summary>
+        internal RunStandings Standings { get; }
 
         /// <summary>
         /// The progress with the most requests since the run started or started over, or null. A runner that starts again counts from 0.

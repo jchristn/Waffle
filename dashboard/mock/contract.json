@@ -2749,7 +2749,7 @@
    ]
   },
   "RunDimension": {
-   "about": "Result of one dimension.",
+   "about": "Result of one dimension. Stored when the run is created, with what is planned. While the run goes on, it is updated with the trials that ended, so its score is the score so far. The report replaces it at the end.",
    "fields": [
     {
      "name": "id",
@@ -2810,6 +2810,18 @@
      "type": "integer",
      "nullable": false,
      "text": "Graded cases."
+    },
+    {
+     "name": "plannedCases",
+     "type": "integer",
+     "nullable": false,
+     "text": "Cases the run is to run, without those that do not apply."
+    },
+    {
+     "name": "completedCases",
+     "type": "integer",
+     "nullable": false,
+     "text": "Planned cases whose trials have all ended."
     },
     {
      "name": "trials",
@@ -2892,7 +2904,7 @@
    ]
   },
   "RunSubDimension": {
-   "about": "Result of one sub-dimension.",
+   "about": "Result of one sub-dimension. Stored when the run is created, with what is planned. While the run goes on, it is updated with the trials that ended, so its score is the score so far. The report replaces it at the end.",
    "fields": [
     {
      "name": "id",
@@ -2953,6 +2965,18 @@
      "type": "integer",
      "nullable": false,
      "text": "Graded cases."
+    },
+    {
+     "name": "plannedCases",
+     "type": "integer",
+     "nullable": false,
+     "text": "Cases the run is to run, without those that do not apply."
+    },
+    {
+     "name": "completedCases",
+     "type": "integer",
+     "nullable": false,
+     "text": "Planned cases whose trials have all ended."
     },
     {
      "name": "trials",
@@ -3023,7 +3047,7 @@
    ]
   },
   "RunCase": {
-   "about": "One generated case and its result.",
+   "about": "One generated case and its result. Stored when the run is created, with what is planned. While the run goes on, it is updated with the trials that ended, so its score is the score so far. The report replaces it at the end.",
    "fields": [
     {
      "name": "id",
@@ -3101,7 +3125,7 @@
      "name": "status",
      "type": "string",
      "nullable": false,
-     "text": "`graded`, `error` when every trial ended in an error, `notApplicable` or `notRun`."
+     "text": "`graded`, `error` when every trial ended in an error, `notApplicable`, `notRun`, or `running` when a trial has started and not all have ended."
     },
     {
      "name": "reason",
@@ -3132,6 +3156,12 @@
      "type": "integer",
      "nullable": false,
      "text": "Trials."
+    },
+    {
+     "name": "completedTrials",
+     "type": "integer",
+     "nullable": false,
+     "text": "Trials that have ended."
     },
     {
      "name": "errorCount",

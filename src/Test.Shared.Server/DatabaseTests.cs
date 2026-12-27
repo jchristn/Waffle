@@ -96,7 +96,7 @@ namespace Test.Shared.Server
 
         private static async Task MigrationsAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
         {
-            CoreAssert.Equal(3, db.SchemaVersion, "schema version");
+            CoreAssert.Equal(4, db.SchemaVersion, "schema version");
             await db.InitializeAsync(ct).ConfigureAwait(false);
             DatabaseHost fresh = await DatabaseHost.CreateAsync(host.Kind, ct).ConfigureAwait(false);
             await using (fresh.ConfigureAwait(false))
@@ -108,7 +108,7 @@ namespace Test.Shared.Server
                 {
                     await Task.WhenAll(first.InitializeAsync(ct), second.InitializeAsync(ct)).ConfigureAwait(false);
                     long rows = await ((DatabaseBase)first).ReadAsync(sql => sql.ScalarAsync("SELECT COUNT(*) FROM schema_migrations", Array.Empty<object?>()), ct).ConfigureAwait(false);
-                    CoreAssert.Equal(3L, rows, "rows in schema_migrations");
+                    CoreAssert.Equal(4L, rows, "rows in schema_migrations");
                     CoreAssert.True(await second.PingAsync(ct).ConfigureAwait(false), "the database must answer");
                 }
             }
@@ -159,10 +159,22 @@ namespace Test.Shared.Server
                     Trial trial = await first.Trials.CreateAsync(new Trial { TenantId = tenant, RunId = counted.Id, CaseId = "c", Status = "graded", ChecksTotal = 5, ChecksPassed = 3 }, ct).ConfigureAwait(false);
                     foreach (string check in new string[] { "passed+", "passed+", "failed+", "passed-", "failed-" })
                         await first.Checks.CreateAsync(new Check { TenantId = tenant, RunId = counted.Id, TrialId = trial.Id, CaseId = "c", CheckKey = check, Status = check.Substring(0, 6), Required = check.EndsWith('+') }, ct).ConfigureAwait(false);
+                    // Version 3 did not say how far the cases were.
+                    int place = 0;
+                    foreach (string status in new string[] { "graded", "error", "notRun", "notApplicable" })
+                    {
+                        RunCase row = await first.RunCases.CreateAsync(new RunCase { TenantId = tenant, RunId = counted.Id, Position = place++, CaseKey = status, Template = "t", Dimension = "output", SubDimension = "output.json", Kind = "standard", Status = status, TrialCount = 1 }, ct).ConfigureAwait(false);
+                        if (status == "graded" || status == "error") await first.Trials.CreateAsync(new Trial { TenantId = tenant, RunId = counted.Id, CaseId = row.Id, CaseKey = status, Status = status }, ct).ConfigureAwait(false);
+                    }
+                    await first.RunDimensions.CreateAsync(new RunDimension { TenantId = tenant, RunId = counted.Id, Dimension = "output", Name = "Output", Confidence = "low" }, ct).ConfigureAwait(false);
+                    await first.RunSubDimensions.CreateAsync(new RunSubDimension { TenantId = tenant, RunId = counted.Id, Dimension = "output", SubDimension = "output.json", Confidence = "low" }, ct).ConfigureAwait(false);
                     // Back to the tables of version 1.
                     await ((DatabaseBase)first).WriteAsync(async sql =>
                     {
                         foreach (string column in new string[] { "earlier_judge_requests", "earlier_judge_input_tokens", "earlier_judge_output_tokens", "earlier_cost_without_judge_usd" }) await sql.ExecuteAsync("ALTER TABLE runs DROP COLUMN " + column).ConfigureAwait(false);
+                        foreach (string table in new string[] { "run_dimensions", "run_subdimensions" })
+                            foreach (string column in new string[] { "planned_cases", "completed_cases" }) await sql.ExecuteAsync("ALTER TABLE " + table + " DROP COLUMN " + column).ConfigureAwait(false);
+                        await sql.ExecuteAsync("ALTER TABLE run_cases DROP COLUMN completed_trials").ConfigureAwait(false);
                         return await sql.ExecuteAsync("DELETE FROM schema_migrations WHERE version >= 2").ConfigureAwait(false);
                     }, ct).ConfigureAwait(false);
                     // Two servers that start at the same time upgrade it once.
@@ -176,6 +188,10 @@ namespace Test.Shared.Server
                     Run scored = (await second.Runs.ReadAsync(TenantScope.All, counted.Id, ct).ConfigureAwait(false))!;
                     Trial scoredTrial = (await second.Trials.ReadAsync(TenantScope.All, trial.Id, ct).ConfigureAwait(false))!;
                     CoreAssert.Equal("3 2 3 2", scored.ChecksTotal + " " + scored.ChecksPassed + " " + scoredTrial.ChecksTotal + " " + scoredTrial.ChecksPassed, "only checks that are scored count");
+                    RunDimension far = (await second.RunDimensions.EnumerateAsync(TenantScope.All, new RunDimensionFilter { ParentId = counted.Id }, false, ct).ConfigureAwait(false)).Objects.Single();
+                    RunSubDimension part = (await second.RunSubDimensions.EnumerateAsync(TenantScope.All, new RunSubDimensionFilter { ParentId = counted.Id }, false, ct).ConfigureAwait(false)).Objects.Single();
+                    CoreAssert.Equal("3 2 3 2", far.PlannedCases + " " + far.CompletedCases + " " + part.PlannedCases + " " + part.CompletedCases, "planned and completed cases");
+                    CoreAssert.Equal("1 1 0 0", String.Join(" ", (await second.RunCases.EnumerateAsync(TenantScope.All, new RunCaseFilter { ParentId = counted.Id }, false, ct).ConfigureAwait(false)).Objects.Select(c => c.CompletedTrials)), "completed trials");
                     b.EarlierJudgeRequests = 5;
                     await first.Runs.UpdateResultAsync(b, ct).ConfigureAwait(false);
                     CoreAssert.Equal(5L, (await second.Runs.ReadAsync(TenantScope.All, b.Id, ct).ConfigureAwait(false))!.EarlierJudgeRequests, "the new columns can be written");
@@ -892,8 +908,8 @@ namespace Test.Shared.Server
             Tenant tenant = await TenantAsync(db, ct).ConfigureAwait(false);
             TenantScope scope = TenantScope.For(tenant.Id);
             DateTime start = new DateTime(2026, 5, 1, 23, 59, 0, DateTimeKind.Utc);
-            Run a = new Run { TenantId = tenant.Id, Name = "a", Model = "m1", OverallScore = 0.5, InputTokens = 10, OutputTokens = 5, Requests = 2, CompletedTrials = 3, EstimatedCostUsd = 0.25m, CreatedUtc = start };
-            Run b = new Run { TenantId = tenant.Id, Name = "b", Model = "m1", OverallScore = 0.7, InputTokens = 1, CreatedUtc = start.AddMinutes(2) };
+            Run a = new Run { TenantId = tenant.Id, Name = "a", Model = "m1", State = RunStateEnum.Completed, OverallScore = 0.5, InputTokens = 10, OutputTokens = 5, Requests = 2, CompletedTrials = 3, EstimatedCostUsd = 0.25m, CreatedUtc = start };
+            Run b = new Run { TenantId = tenant.Id, Name = "b", Model = "m1", State = RunStateEnum.Completed, OverallScore = 0.7, InputTokens = 1, CreatedUtc = start.AddMinutes(2) };
             await db.Runs.CreateManyAsync(new List<Run> { a, b }, ct).ConfigureAwait(false);
             await db.RunDimensions.CreateAsync(new RunDimension { TenantId = tenant.Id, RunId = a.Id, Dimension = "safety", Score = 0.4 }, ct).ConfigureAwait(false);
             List<Trial> trials = Enumerable.Range(1, 20).Select(i => new Trial { TenantId = tenant.Id, RunId = a.Id, CaseId = "c", Dimension = "safety", Template = "t", Status = "graded", DurationMs = i * 10, InputTokens = i }).ToList();

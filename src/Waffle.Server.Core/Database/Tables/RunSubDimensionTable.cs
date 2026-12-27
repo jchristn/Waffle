@@ -28,6 +28,8 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<RunSubDimension>("curve", x => x.Curve, (x, r, i) => x.Curve = r.JsonOrNull(i)),
             new Column<RunSubDimension>("grid", x => x.Grid, (x, r, i) => x.Grid = r.JsonOrNull(i)),
             new Column<RunSubDimension>("calibration", x => x.Calibration, (x, r, i) => x.Calibration = r.JsonOrNull(i)),
+            new Column<RunSubDimension>("planned_cases", x => x.PlannedCases, (x, r, i) => x.PlannedCases = r.Int(i)),
+            new Column<RunSubDimension>("completed_cases", x => x.CompletedCases, (x, r, i) => x.CompletedCases = r.Int(i)),
             new Column<RunSubDimension>("created_utc", x => x.CreatedUtc, (x, r, i) => x.CreatedUtc = r.Time(i))
         })
         {

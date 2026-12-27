@@ -8,6 +8,7 @@ namespace Waffle.Server.Core.Runs
     using Waffle.Server.Core.Content;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Results;
     using Waffle.Telemetry;
 
     /// <summary>
@@ -29,6 +30,7 @@ namespace Waffle.Server.Core.Runs
         private long _LastSequence = -1;
         private string? _LastId = null;
         private bool _Closed = false;
+        private bool _HasCases = false;
 
         /// <summary>
         /// Whether another attempt took over the run. Records are ignored from then on.
@@ -71,8 +73,9 @@ namespace Waffle.Server.Core.Runs
                 _Ended.Clear();
             }
             PayloadBatch payloads = _Execution.NewPayloads();
-            TelemetryRows rows = new TelemetryRows(_Execution.Run, payloads, _Trials, _Cases, _IsContinued);
+            TelemetryRows rows = new TelemetryRows(_Execution.Run, payloads, _Trials, _Cases, _IsContinued) { ReplacesPlan = !_HasCases };
             foreach (TelemetryRecord record in records) await rows.AddAsync(record, token).ConfigureAwait(false);
+            Follow(records);
             WriteBatch batch = new WriteBatch();
             rows.AddTo(batch);
             if (batch.Count > 0 && !IsReplay)
@@ -84,6 +87,7 @@ namespace Waffle.Server.Core.Runs
             }
             // Rows that are stored already were stored after the phases before them had been closed.
             if (batch.Count > 0) _Closed = true;
+            _HasCases |= rows.HasCases;
             // Only now, because a batch that failed comes again and needs what is remembered.
             foreach (TelemetryTrial trial in rows.Cleared) trial.Cleared = true;
             _Ended.AddRange(rows.Ended);
@@ -95,6 +99,20 @@ namespace Waffle.Server.Core.Runs
             // Earlier attempts of the run count too.
             _Execution.Run.TelemetryComplete = _CompleteBefore && _Runs.Values.All(r => r.TelemetryComplete ?? true);
             _Execution.Run.DroppedRecords = _DroppedBefore + _Runs.Values.Sum(r => Math.Max(0, r.DroppedRecords ?? 0));
+        }
+
+        /// <summary>
+        /// Tell which trials are at work. A trial is recorded while it still waits for its turn, and its conversation when it begins.
+        /// </summary>
+        private void Follow(IReadOnlyList<TelemetryRecord> records)
+        {
+            foreach (TelemetryRecord record in records)
+            {
+                if (String.IsNullOrWhiteSpace(record.CaseId) || record.Trial == null) continue;
+                string id = ResultIds.Trial(_Execution.Run.Id, record.CaseId, (int)Math.Clamp(record.Trial.Value, 0L, Int32.MaxValue));
+                if (record is SessionTelemetry && record.Status == TelemetryStatusEnum.Running) _Execution.Standings.Began(id);
+                else if (record is TrialTelemetry && record.Status != TelemetryStatusEnum.Running) _Execution.Standings.Over(id);
+            }
         }
 
         /// <summary>

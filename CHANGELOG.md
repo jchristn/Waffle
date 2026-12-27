@@ -134,6 +134,8 @@ alpha and may contain breaking changes.
 - Fixed: the timeline of a run drew every trial from the moment it was queued.
 - Fixed: a share just below 100% was shown as 100%, and the 95th percentile differed between two pages.
 - The headings of the leaderboard and of the tables behind charts sort their rows.
+- The progress of a run is stored and shown: its planned cases, sub-dimensions and dimensions from the start, what runs and the scores so far while it goes on, and the final results at the end. `plannedCases`, `completedCases` and `completedTrials` are new fields, and a case can have the status `running`. Scores so far never count in trends or on the leaderboard. The server upgrades its database to version 4 when it starts.
+- Fixed: a run without a seed could run other cases than its plan listed.
 - Releases have installers for the tool and for a runner, and a removal script, for macOS, Linux, WSL and Windows. They need no .NET and no clone. The Runners page shows one command that installs, enrolls and starts a runner.
 
 ## 0.1.0 (alpha, 2026-12-25)

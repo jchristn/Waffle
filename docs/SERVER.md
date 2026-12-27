@@ -198,6 +198,11 @@ to the model again. A run that was being paused is paused, and one that was bein
 
 Runs on a [runner](RUNNER.md) go on while the server is away. The runner connects again and delivers what it has.
 
+The planned cases are stored when a run is created. While it goes on, the server counts the finished trials and stores the scores so far,
+at most every two seconds, and less often when a run is so large that counting takes long. `plannedCases` and `completedCases` of a
+dimension, and `trialCount` and `completedTrials` of a case, say how far it is. The overall score of a run stays empty until its report
+is there.
+
 ## Back up and restore
 
 Save three things: the database, the content folder and the settings file. Keep the master key too, in another place

@@ -184,6 +184,7 @@ namespace Test.Shared.Server
                 next = await SendAsync(link, offer, 1, records, ct).ConfigureAwait(false);
                 await UntilRowsAsync(host, run.Id, All(), ct).ConfigureAwait(false);
             }
+            await TraceApiTests.CasesEndedAsync(host, run.Id, ct).ConfigureAwait(false);
             string before = await RowsAsync(host, run.Id, ct).ConfigureAwait(false);
             long references = await ReferencesAsync(host, run.Id, ct).ConfigureAwait(false);
             await host.RestartAsync(ct).ConfigureAwait(false);

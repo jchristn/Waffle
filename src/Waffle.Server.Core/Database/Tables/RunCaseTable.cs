@@ -30,6 +30,7 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<RunCase>("duration_ms", x => x.DurationMs, (x, r, i) => x.DurationMs = r.Long(i)),
             new Column<RunCase>("input_tokens", x => x.InputTokens, (x, r, i) => x.InputTokens = r.Long(i)),
             new Column<RunCase>("output_tokens", x => x.OutputTokens, (x, r, i) => x.OutputTokens = r.Long(i)),
+            new Column<RunCase>("completed_trials", x => x.CompletedTrials, (x, r, i) => x.CompletedTrials = r.Int(i)),
             new Column<RunCase>("created_utc", x => x.CreatedUtc, (x, r, i) => x.CreatedUtc = r.Time(i))
         })
         {

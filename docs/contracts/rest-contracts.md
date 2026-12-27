@@ -1009,7 +1009,7 @@ Something worth noting during a run.
 
 ### RunDimension
 
-Result of one dimension.
+Result of one dimension. Stored when the run is created, with what is planned. While the run goes on, it is updated with the trials that ended, so its score is the score so far. The report replaces it at the end.
 
 | Field | Type | Null | Description |
 |---|---|---|---|
@@ -1023,6 +1023,8 @@ Result of one dimension.
 | `low` | number | yes | Lower bound of the interval. |
 | `high` | number | yes | Upper bound of the interval. |
 | `cases` | integer | no | Graded cases. |
+| `plannedCases` | integer | no | Cases the run is to run, without those that do not apply. |
+| `completedCases` | integer | no | Planned cases whose trials have all ended. |
 | `trials` | integer | no | Graded trials. |
 | `checksTotal` | integer | no | Checks that count for the score. |
 | `checksPassed` | integer | no | Those that passed. |
@@ -1041,7 +1043,7 @@ Result of one dimension.
 
 ### RunSubDimension
 
-Result of one sub-dimension.
+Result of one sub-dimension. Stored when the run is created, with what is planned. While the run goes on, it is updated with the trials that ended, so its score is the score so far. The report replaces it at the end.
 
 | Field | Type | Null | Description |
 |---|---|---|---|
@@ -1055,6 +1057,8 @@ Result of one sub-dimension.
 | `low` | number | yes | Lower bound of the interval. |
 | `high` | number | yes | Upper bound of the interval. |
 | `cases` | integer | no | Graded cases. |
+| `plannedCases` | integer | no | Cases the run is to run, without those that do not apply. |
+| `completedCases` | integer | no | Planned cases whose trials have all ended. |
 | `trials` | integer | no | Graded trials. |
 | `indicative` | boolean | no | Whether there are too few cases for a firm score. |
 | `trapScore` | number | yes | Score on trap cases. |
@@ -1071,7 +1075,7 @@ Result of one sub-dimension.
 
 ### RunCase
 
-One generated case and its result.
+One generated case and its result. Stored when the run is created, with what is planned. While the run goes on, it is updated with the trials that ended, so its score is the score so far. The report replaces it at the end.
 
 | Field | Type | Null | Description |
 |---|---|---|---|
@@ -1087,12 +1091,13 @@ One generated case and its result.
 | `variant` | integer | no | Variant number. |
 | `paraphraseIndex` | integer | no | Paraphrase used. |
 | `parameters` | map of string | no | Generated parameters. |
-| `status` | string | no | `graded`, `error` when every trial ended in an error, `notApplicable` or `notRun`. |
+| `status` | string | no | `graded`, `error` when every trial ended in an error, `notApplicable`, `notRun`, or `running` when a trial has started and not all have ended. |
 | `reason` | string | yes | Why it was not graded. |
 | `score` | number | yes | Score, 0 to 1. |
 | `passAll` | boolean | no | Whether every trial passed. |
 | `passAny` | boolean | no | Whether any trial passed. |
 | `trialCount` | integer | no | Trials. |
+| `completedTrials` | integer | no | Trials that have ended. |
 | `errorCount` | integer | no | Trials that ended in an error. |
 | `durationMs` | integer | no | Total time of its trials. |
 | `inputTokens` | integer | no | Input tokens. |

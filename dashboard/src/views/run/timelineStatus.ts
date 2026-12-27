@@ -16,6 +16,3 @@ export function namedStatus(name: string, status: string | null): { name: string
 export function trialStart(trial: { startOffsetMs: number | null; queueMs: number | null }): number | null {
   return trial.startOffsetMs === null ? null : trial.startOffsetMs + (trial.queueMs ?? 0);
 }
-
-/** A status of a case on the page, or null while its run has not scored it. Cases are scored when the run ends. */
-export const isUnscored = (active: boolean, row: { status: string }): boolean => active && row.status === 'notRun';

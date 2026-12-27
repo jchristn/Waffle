@@ -32,6 +32,7 @@ namespace Test.Shared.Server
                     ret.Add(ResourceApiTests.Suite(kind));
                     ret.Add(RunApiTests.Suite(kind));
                     ret.Add(ExecutorApiTests.Suite(kind));
+                    ret.Add(LiveScoreApiTests.Suite(kind));
                     ret.Add(PerformanceApiTests.Suite(kind));
                     ret.Add(ResultApiTests.Suite(kind));
                     ret.Add(EventApiTests.Suite(kind));
