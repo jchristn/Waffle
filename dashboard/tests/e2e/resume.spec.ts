@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { accessibility, go, signIn, watch } from './support.ts';
+import { accessibility, go, showRunColumns, signIn, watch } from './support.ts';
 
 const REVOKED = '/runs/run_1015';
 const LOST = '/runs/run_1016';
@@ -45,6 +45,7 @@ test.describe('continuing a run', () => {
 test.describe('the usage of a run', () => {
   test('names the judge beside the total, in the list and on every page', async ({ page }) => {
     await signIn(page);
+    await showRunColumns(page);
     await go(page, '/runs');
     await expect(page.getByText(/ from the judge/).first()).toBeVisible();
     for (const route of ['/home', '/analytics/usage', '/runs/run_1008/overview', '/runs/run_1008/live']) {
@@ -59,6 +60,7 @@ test.describe('the usage of a run', () => {
   test('has every total with the judge and without it, on every page', async ({ page }) => {
     const problems = watch(page);
     await signIn(page);
+    await showRunColumns(page);
     await go(page, '/runs');
     await expect(page.getByText(/ without the judge/).first()).toBeVisible();
     for (const route of ['/home', '/analytics/usage', '/runs/run_1008/overview', '/runs/run_1008/live']) {
@@ -78,6 +80,7 @@ test.describe('the usage of a run', () => {
 
   test('keeps the cost of the model when the judge has no prices', async ({ page }) => {
     await signIn(page);
+    await showRunColumns(page);
     const free = async (route: import('@playwright/test').Route) => {
       const r = await route.fetch();
       const body = (await r.json()) as { objects?: object[] };

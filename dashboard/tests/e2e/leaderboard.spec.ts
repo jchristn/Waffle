@@ -39,6 +39,35 @@ test('ranks by one dimension, and one model keeps its rank', async ({ page }) =>
   await expect(page).toHaveURL(/dimension=safety/);
 });
 
+test('sorts by a click on a heading, with models without a score last', async ({ page }) => {
+  await signIn(page);
+  await go(page, PLACE);
+  const table = page.getByRole('region', { name: 'Scores by dimension' }).first();
+  const column = async (name: string) => {
+    const at = (await table.locator('thead th').allTextContents()).findIndex((x) => x.startsWith(name));
+    return (await table.locator(`tbody td:nth-child(${at + 1})`).allTextContents()).map((x) => Number.parseFloat(x));
+  };
+  const known = (values: number[]) => values.filter((v) => !Number.isNaN(v));
+  for (const name of ['Score', 'Ambiguity', 'Tokens per second', 'Runs']) {
+    const head = table.locator('thead').getByRole('button', { name, exact: true });
+    const cell = table.locator('thead th', { has: page.getByRole('button', { name, exact: true }) });
+    for (const direction of ['ascending', 'descending']) {
+      if (await cell.getAttribute('aria-sort') !== direction) await head.click();
+      if (await cell.getAttribute('aria-sort') !== direction) await head.click();
+      const values = await column(name);
+      const wanted = known(values).sort((a, b) => (direction === 'ascending' ? a - b : b - a));
+      expect(known(values), `${name} ${direction}`).toEqual(wanted);
+      expect(values.slice(wanted.length).every(Number.isNaN), `${name} ${direction}, unknown last`).toBe(true);
+    }
+  }
+  // The ranking has headings too when it is shown as a table.
+  await page.locator('.chart').first().getByRole('button', { name: 'Show table' }).click();
+  const ranking = page.locator('.chart').first();
+  await ranking.getByRole('button', { name: 'Score', exact: true }).click();
+  await ranking.getByRole('button', { name: 'Score', exact: true }).click();
+  await expect(ranking.locator('tbody tr').last()).toContainText('1. ');
+});
+
 test('says when there is nothing to rank, or only one model', async ({ page }) => {
   await signIn(page);
   let objects: unknown[] = [];

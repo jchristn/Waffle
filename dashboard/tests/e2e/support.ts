@@ -34,6 +34,11 @@ export async function signIn(page: Page, { as = 'admin', theme = 'light', locale
   }, [token, me.user.id, theme, locale, wizard ? 'yes' : ''] as const);
 }
 
+/** Shows the columns of the runs that are hidden until somebody chooses them. Call it before the page is opened. */
+export async function showRunColumns(page: Page): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('waffle.table.runs.columns', JSON.stringify(['state', 'overallScore', 'model', 'selection', 'completedTrials', 'tokensPerSecond', 'totalTokens', 'totalCostUsd', 'startedUtc'])));
+}
+
 const found = new Map<string, string>();
 
 async function changedCase(page: Page): Promise<string> {

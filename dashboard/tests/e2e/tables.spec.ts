@@ -252,6 +252,16 @@ test.describe('the columns of every table', () => {
     });
   }
 
+  for (const [width, as] of [[1280, 'admin'], [1440, 'admin'], [1280, 'viewer']] as const) {
+    test(`of the runs fit without scrolling at ${width} for ${as}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await signIn(page, { as });
+      await go(page, '/runs');
+      expect(await page.locator('#main .table-scroll').first().evaluate((x) => x.scrollWidth - x.clientWidth)).toBeLessThanOrEqual(1);
+      await expect(page.locator('#main table.data thead')).toContainText(/Name.*State.*Score.*Model.*Duration.*Started/);
+    });
+  }
+
   test('also those of a comparison and a chart, where the last column stays', async ({ page }) => {
     await signIn(page);
     await go(page, COMPARISON);

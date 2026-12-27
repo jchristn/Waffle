@@ -19,7 +19,7 @@ export default function ScorePlot({ title, note, rows, series, slots }: { title:
   const names = series ?? [t('chart.score')];
   const color = (i: number) => seriesColor(slots?.[i] ?? i);
   return (
-    <ChartFrame title={title} note={note} legend={names.map((n, i) => ({ name: n, color: color(i) }))} table={{ head: [t('chart.name'), ...names], rows: rows.map((r) => [r.name, ...r.entries.map(text)]) }}>
+    <ChartFrame title={title} note={note} legend={names.map((n, i) => ({ name: n, color: color(i) }))} table={{ head: [t('chart.name'), ...names], rows: rows.map((r) => [r.name, ...r.entries.map(text)]), values: rows.map((r) => [r.name, ...r.entries.map((e) => e?.score ?? null)]) }}>
       <div className="scores">
         <div className="score-axis" aria-hidden="true"><span /><span className="score-scale" dir="ltr">{[0, 0.25, 0.5, 0.75, 1].map((v) => <span key={v} style={{ left: pct(v) }}>{formatPercent(v, 0)}</span>)}</span><span /></div>
         {rows.map((r) => {

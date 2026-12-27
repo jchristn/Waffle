@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { accessibility, COMPARED_CASE, COMPARISON, go, settled, signIn, watch } from './support.ts';
+import { COMPARED_CASE, COMPARISON, accessibility, go, settled, showRunColumns, signIn, watch } from './support.ts';
 
 test('runs that have not ended stand on the first page, and an old link keeps its order', async ({ page }) => {
   await signIn(page);
@@ -144,6 +144,7 @@ test('a link to a run without a score leaves the field empty and says why', asyn
 
 test('the list shows what ran, and the filter agrees', async ({ page }) => {
   await signIn(page);
+  await showRunColumns(page);
   await go(page, '/runs?size=50&step=packs');
   const row = page.locator('table.data tbody tr', { hasText: 'Coding agent, tasks only' });
   await expect(row).toContainText('Task packs');

@@ -34,12 +34,13 @@ export default function Runs() {
   const admin = can('tenantAdministrator');
   const notes = usePartNotes();
   const start = admin && <Link className="btn btn-primary" to="/runs/new"><Icon name="plus" />{t('nav.newRun')}</Link>;
-  let columns = columnsFor<Run>('!name=name', 'state=active', 'overallScore=score', 'model', '-provider', '-subjectName', 'selection', 'completedTrials', 'errorCount', 'durationMs=duration', 'tokensPerSecond', 'totalTokens=tokens', '-inputTokens', '-outputTokens', 'totalCostUsd=cost', '-source', '-executorName', '-configurationHash', '-labels', '-pinned', 'startedUtc=started', '-createdUtc=created');
+  // The table fits a window of 1280 pixels, also with the tenants. Everything else is on the page of the run and in the menu for columns.
+  let columns = columnsFor<Run>('!name=name', 'state=active', 'overallScore=score', 'model', '-provider', '-subjectName', '-selection', '-completedTrials', '-errorCount', 'durationMs=duration', '-tokensPerSecond', '-totalTokens=tokens', '-inputTokens', '-outputTokens', '-totalCostUsd=cost', '-source', '-executorName', '-configurationHash', '-labels', '-pinned', 'startedUtc=started', '-createdUtc=created');
   // The totals are what the list sorts by. Their parts are named, because the pages of the run show them apart.
   const withPart = (total: ReactNode, part: string) => (part === '' ? total : <span className="with-part">{total}<br /><span className="muted small">{part}</span></span>);
   columns = withCell(columns, 'totalTokens', (r) => { const total = runTotals(r); return withPart(formatCompact(total.tokens), total.parts.length > 1 ? notes.tokens(total) : ''); }, { label: t('newRun.tokens'), numeric: true });
   columns = withCell(columns, 'totalCostUsd', (r) => { const total = runTotals(r); return withPart(formatCurrency(total.costUsd), total.parts.length > 1 ? notes.cost(total) : ''); }, { numeric: true });
-  columns = withCell(columns, 'overallScore', (r) => <ScoreCell run={r} />);
+  columns = withCell(columns, 'overallScore', (r) => <ScoreCell run={r} stacked />);
   columns = withCell(columns, 'selection', (r) => <RanCell run={r} />, { label: t('run.whatRan') });
   columns = withCell(columns, 'completedTrials', (r) => <DoneCell run={r} />, { label: t('run.trials'), numeric: true });
   columns = withTenant(columns, useTenantNames());
@@ -63,9 +64,9 @@ export default function Runs() {
 }
 
 /** Overall score with its interval. A dash means no graded trial, which is not a score of zero. */
-export function ScoreCell({ run }: { run: Run }) {
+export function ScoreCell({ run, stacked = false }: { run: Run; /** The interval below the score, where width is short. */ stacked?: boolean }) {
   const { t } = useText();
   if (run.overallScore === null) return <span className="muted" title={t(noScoreKey(run))}>-</span>;
   const range = run.overallLow !== null && run.overallHigh !== null ? `${formatPercent(run.overallLow)} - ${formatPercent(run.overallHigh)}` : '';
-  return <span className="nowrap"><b>{formatPercent(run.overallScore)}</b> <span className="muted small ltr">{range}</span></span>;
+  return <span className="nowrap"><b>{formatPercent(run.overallScore)}</b>{stacked ? <br /> : ' '}<span className="muted small ltr">{range}</span></span>;
 }

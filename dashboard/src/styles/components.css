@@ -146,7 +146,7 @@ table.data .tag { white-space: nowrap; }
 table.data .btn-link { min-width: 130px; justify-content: flex-start; }
 .table-windowed { max-height: 70vh; overflow-y: auto; }
 .data { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
-.data th, .data td { padding: 7px 12px; text-align: start; vertical-align: middle; }
+.data th, .data td { padding: 7px 10px; text-align: start; vertical-align: middle; }
 .data th { font-size: var(--fs-xs); font-weight: 600; color: var(--text-muted); background: var(--surface-alt); white-space: nowrap; border-block: 1px solid var(--border); }
 .table-windowed th { position: sticky; top: 0; z-index: 1; }
 .data tbody tr + tr td { border-top: 1px solid var(--border); }

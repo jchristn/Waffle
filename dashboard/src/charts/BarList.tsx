@@ -9,7 +9,7 @@ export default function BarList({ title, note, rows, format, formatFull = format
   const top = max ?? Math.max(...rows.map((r) => r.value), 0);
   const { on, tip } = useTip();
   return (
-    <ChartFrame title={title} note={note} tools={tools} table={{ head: [nameHead, valueHead], rows: rows.map((r) => [r.name, format(r.value)]) }}>
+    <ChartFrame title={title} note={note} tools={tools} table={{ head: [nameHead, valueHead], rows: rows.map((r) => [r.name, format(r.value)]), values: rows.map((r) => [r.name, r.value]) }}>
       <ul className="bars">
         {rows.map((r) => {
           const body = (

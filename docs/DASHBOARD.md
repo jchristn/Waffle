@@ -126,7 +126,8 @@ Things that hold on every page:
   tables, a number or time that would be seen only in part, at an edge or beside the fixed menu column, is hidden until the table is scrolled.
   A new table uses `DataTable` when the server pages it, and `LocalTable` when the page already has its rows. Both have the
   same bar (`TableBar`) with pages, page size and a **Columns** button, which opens a menu to show or hide columns. The
-  choice is kept in the browser for each table. A column that names the row cannot be hidden.
+  choice is kept in the browser for each table. A column that names the row cannot be hidden. A heading sorts when its column
+  has `sort` (`DataTable`) or `sortBy` (`LocalTable`). The tables of charts sort by the numbers behind their texts.
 - Every point, line, bar and shaded cell of a chart has a readout with its values: on hover, on keyboard focus and on touch.
   Escape closes it. A new chart takes it from `src/charts/Tip.tsx`, never from the `title` attribute.
 - A page whose code is still loading shows that at once. The code of the other pages is read in the background after sign-in.

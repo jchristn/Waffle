@@ -81,7 +81,7 @@ export default function LineChart({ title, note, series, xName, formatX, formatY
       title={title}
       note={note}
       legend={series.map((s, i) => ({ name: s.name, color: color(s, i), shape: 'line' }))}
-      table={{ head: [xName, ...series.map((s) => s.name)], rows: (measured ? xs : []).map((v) => [formatX(v), ...lookup.map((m) => { const p = m.get(v)?.y; return typeof p === 'number' ? formatY(p) : NO_VALUE; })]) }}
+      table={{ head: [xName, ...series.map((s) => s.name)], rows: (measured ? xs : []).map((v) => [formatX(v), ...lookup.map((m) => { const p = m.get(v)?.y; return typeof p === 'number' ? formatY(p) : NO_VALUE; })]), values: xs.map((v) => [v, ...lookup.map((m) => m.get(v)?.y ?? null)]) }}
     >
       <div className="plot" ref={ref} dir="ltr">
         <svg width={width} height={height} role="img" aria-label={title} tabIndex={0} onPointerMove={move} onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)} onKeyDown={key} onClick={() => { if (current !== undefined) onPick?.(current); }} style={{ cursor: onPick ? 'pointer' : undefined }}>

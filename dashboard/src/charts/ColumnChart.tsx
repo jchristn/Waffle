@@ -56,7 +56,7 @@ export default function ColumnChart({ title, note, parts, data, xName, format, f
   const legend: LegendItem[] = parts.map((p) => ({ ...p, shape: 'box' }));
   const current = at === null ? undefined : data[at];
   return (
-    <ChartFrame title={title} note={note} legend={legend} tools={tools} table={{ head: [xName, ...parts.map((p) => p.name)], rows: totals.some((n) => n > 0) ? data.map((d) => [d.label, ...d.values.map(show)]) : [] }}>
+    <ChartFrame title={title} note={note} legend={legend} tools={tools} table={{ head: [xName, ...parts.map((p) => p.name)], rows: totals.some((n) => n > 0) ? data.map((d) => [d.label, ...d.values.map(show)]) : [], values: data.map((d, i) => [i, ...d.values]) }}>
       <div className="plot" ref={ref} dir="ltr">
         <svg width={width} height={height} role="group" aria-label={title}>
           {ticks.map((v) => <g key={v}><line className={v === 0 ? 'base' : 'grid'} x1={PAD.left} x2={width - PAD.right} y1={y(v)} y2={y(v)} /><text className="axis" x={PAD.left - 8} y={y(v) + 4} textAnchor="end">{format(v)}</text></g>)}

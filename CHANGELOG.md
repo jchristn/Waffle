@@ -120,6 +120,8 @@ alpha and may contain breaking changes.
 - Added a leaderboard of the evaluated models, with their rank, score and 95% interval and each score by dimension: a page under Analytics, `GET /api/v1/analytics/leaderboard`, and `waffle_get_leaderboard` in MCP. Only scores that cover the same behaviors are ranked, and a model that lacks a dimension is shown without a rank.
 - Every point, line, bar and shaded cell of the charts shows its details on hover, keyboard focus and touch.
 - "Tokens by day" and "Needs attention" on the home page have the same height. Errors by kind follow below them.
+- The list of runs shows name, state, score, model, duration and start, and fits the window. The other columns are in the "Columns" menu.
+- The headings of the leaderboard and of the tables behind charts sort their rows.
 
 ## 0.1.0 (alpha, 2026-12-25)
 

@@ -1,11 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import Icon from '../components/Icon.tsx';
 import LocalTable from '../components/LocalTable.tsx';
+import type { SortValue } from '../utils/sortRows.ts';
 import { useText } from '../i18n/useText.ts';
 import { TipBody, type TipContent } from './Tip.tsx';
 
 export interface LegendItem { name: string; color: string; shape?: 'line' | 'box' }
-export interface ChartTable { head: readonly string[]; rows: readonly (readonly string[])[] }
+export interface ChartTable { head: readonly string[]; rows: readonly (readonly string[])[]; /** The numbers behind the texts of `rows`, so that the headings sort by them. */ values: readonly (readonly SortValue[])[] }
+
+interface Line { cells: readonly string[]; values: readonly SortValue[] }
 
 /** Title, legend and a table with the same numbers around every chart. */
 export default function ChartFrame({ title, note, legend = [], table, children, tools }: { title: string; note?: string; legend?: readonly LegendItem[]; table: ChartTable; children: ReactNode; tools?: ReactNode }) {
@@ -23,8 +26,8 @@ export default function ChartFrame({ title, note, legend = [], table, children, 
       )}
       {none ? <p className="chart-none muted">{t('chart.noData')}</p> : asTable ? (
         <LocalTable
-          className="chart-table" label={title} rows={table.rows} rowId={(_, i) => String(i)} pageSize={100} asCards={false}
-          columns={table.head.map((h, i) => ({ key: `${i} ${h}`, label: h, pinned: i === 0, render: (r: readonly string[]) => <span className="num">{r[i]}</span> }))}
+          className="chart-table" label={title} rows={table.rows.map((cells, i) => ({ cells, values: table.values[i] ?? [] }))} rowId={(_, i) => String(i)} pageSize={100} asCards={false}
+          columns={table.head.map((h, i) => ({ key: `${i} ${h}`, label: h, pinned: i === 0, numeric: i > 0, sortBy: (r: Line) => r.values[i] ?? null, render: (r: Line) => <span className="num">{r.cells[i]}</span> }))}
         />
       ) : children}
     </figure>

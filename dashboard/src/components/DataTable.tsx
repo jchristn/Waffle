@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import ActionMenu, { type Action } from './ActionMenu.tsx';
 import Icon, { type IconName } from './Icon.tsx';
+import { directionOf, SortButton, SortSelect } from './Sort.tsx';
 import TableBar from './TableBar.tsx';
 import { Empty, ErrorState, Loading, Notice } from './States.tsx';
 import { pageQuery, type Query } from '../api/query.ts';
@@ -219,12 +220,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
         <div className="card-bar">
           {bulk && <label className="check"><input type="checkbox" checked={allSelected} onChange={() => setSelected(new Set(allSelected ? [] : allIds))} /><span>{t('table.selectAll')}</span></label>}
           {sortable.length > 0 && (
-            <label className="row-tight"><span className="muted">{t('table.sort')}</span>
-              <select value={sort} onChange={(e) => state.setSort(e.target.value)}>
-                {!sortable.some((c) => c.key === sort.replace(/^-/, '')) && <option value={sort}>{t('form.choose')}</option>}
-                {sortable.flatMap((c) => [<option key={c.key} value={c.key}>{t('table.ascending', { name: c.label })}</option>, <option key={`-${c.key}`} value={`-${c.key}`}>{t('table.descending', { name: c.label })}</option>])}
-              </select>
-            </label>
+            <SortSelect columns={sortable} sort={sort} onSort={state.setSort} />
           )}
         </div>
       )}
@@ -253,10 +249,10 @@ export default function DataTable<T>(props: DataTableProps<T>) {
               <tr>
                 {bulk && <th scope="col" className="cell-check"><input type="checkbox" aria-label={t('table.selectAll')} checked={allSelected} onChange={() => setSelected(new Set(allSelected ? [] : allIds))} /></th>}
                 {visible.map((c) => {
-                  const dir = sort === c.key ? 'ascending' : sort === `-${c.key}` ? 'descending' : 'none';
+                  const dir = directionOf(sort, c.key);
                   return (
                     <th key={c.key} scope="col" className={c.numeric ? 'end' : undefined} title={c.help} aria-sort={c.sort ? dir : undefined}>
-                      {c.sort ? <button type="button" className="sort" onClick={() => state.setSort(dir === 'descending' ? c.key : dir === 'ascending' ? `-${c.key}` : c.numeric ? `-${c.key}` : c.key)}>{c.label}<span aria-hidden="true" className={dir === 'none' ? 'sort-mark sort-idle' : 'sort-mark'}>{dir === 'ascending' ? '▲' : '▼'}</span></button> : c.label}
+                      {c.sort ? <SortButton column={c} sort={sort} onSort={state.setSort} /> : c.label}
                     </th>
                   );
                 })}

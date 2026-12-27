@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { accessibility, go, signIn, TRIAL, watch } from './support.ts';
+import { TRIAL, accessibility, go, showRunColumns, signIn, watch } from './support.ts';
 
 const MEASURED = '/runs/run_1013';
 const REPLAY = '/runs/run_1014';
@@ -96,6 +96,7 @@ test.describe('the numbers of a run', () => {
   test('a run says how fast the model was, with at most four numbers in a row', async ({ page }) => {
     const problems = watch(page);
     await signIn(page);
+    await showRunColumns(page);
     for (const [route, width, most] of [['/runs/run_1002', 1440, 4], ['/runs/run_1002/live', 1440, 4], ['/runs/run_1002/usage', 1440, 4], ['/runs/run_1007', 1440, 4], ['/runs/run_packs', 1440, 4], ['/runs/run_1002', 1920, 4], ['/runs/run_1002', 800, 2], ['/runs/run_1002', 390, 2]] as const) {
       await page.setViewportSize({ width, height: 900 });
       await go(page, route);
@@ -200,6 +201,7 @@ test.describe('the numbers of a run', () => {
 
   test('runs are sorted by the tokens and the cost that the list shows', async ({ page }) => {
     await signIn(page);
+    await showRunColumns(page);
     await go(page, '/runs');
     const scale: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9 };
     for (const [heading, order] of [['Tokens', 'tokens'], ['Total cost', 'cost']] as const) {

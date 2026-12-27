@@ -74,12 +74,12 @@ export default function Leaderboard() {
     return <Link className={`heat-cell${d.ranked ? '' : ' heat-apart'}`} to={`/runs/${d.runId}/cases?dimension=${encodeURIComponent(id)}`} aria-description={tipText(content)} {...on(content)}>{formatPercent(d.score, 0)}</Link>;
   };
   const columns: LocalColumn<LeaderboardEntry>[] = [
-    { key: 'model', label: label('field', 'model'), pinned: true, render: (e) => <strong>{placed(e)}</strong> },
-    { key: 'score', label: label('field', 'score'), numeric: true, render: (e) => <strong>{formatPercent(e.score)}</strong> },
-    ...shownDimensions(all).map((id) => ({ key: `dimension ${id}`, label: label('dimension', id), numeric: true, style: (e: LeaderboardEntry) => { const d = scoreOf(e, id); return d ? { background: heat(d.score) } : undefined; }, render: (e: LeaderboardEntry) => cell(e, id) })),
-    { key: 'tokensPerSecond', label: label('field', 'tokensPerSecond'), numeric: true, render: (e) => (e.tokensPerSecond === null ? '-' : formatRate(e.tokensPerSecond)) },
-    { key: 'runs', label: label('field', 'runs'), numeric: true, render: (e) => formatNumber(e.runs) },
-    { key: 'lastUtc', label: label('field', 'lastUtc'), render: (e) => formatDateTime(e.lastUtc) },
+    { key: 'model', label: label('field', 'model'), pinned: true, sortBy: entryName, render: (e) => <strong>{placed(e)}</strong> },
+    { key: 'score', label: label('field', 'score'), numeric: true, sortBy: (e) => e.score, render: (e) => <strong>{formatPercent(e.score)}</strong> },
+    ...shownDimensions(all).map((id) => ({ key: `dimension ${id}`, label: label('dimension', id), numeric: true, sortBy: (e: LeaderboardEntry) => scoreOf(e, id)?.score ?? null, style: (e: LeaderboardEntry) => { const d = scoreOf(e, id); return d ? { background: heat(d.score) } : undefined; }, render: (e: LeaderboardEntry) => cell(e, id) })),
+    { key: 'tokensPerSecond', label: label('field', 'tokensPerSecond'), numeric: true, sortBy: (e) => e.tokensPerSecond, render: (e) => (e.tokensPerSecond === null ? '-' : formatRate(e.tokensPerSecond)) },
+    { key: 'runs', label: label('field', 'runs'), numeric: true, sortBy: (e) => e.runs, render: (e) => formatNumber(e.runs) },
+    { key: 'lastUtc', label: label('field', 'lastUtc'), sortBy: (e) => Date.parse(e.lastUtc), render: (e) => formatDateTime(e.lastUtc) },
   ];
   return (
     <>
@@ -102,7 +102,7 @@ export default function Leaderboard() {
           <section className="table-card" aria-label={t('leaderboard.table')}>
             <div className="table-title"><h2>{t('leaderboard.table')}</h2></div>
             <p className="muted small">{t('leaderboard.tableNote')}{all.some((e) => e.dimensions.some((d) => !d.ranked)) && ` ${t('leaderboard.starred')}`}</p>
-            <LocalTable label={t('leaderboard.table')} rows={entries} rowId={entryKey} columns={columns} tableClass="heat" />
+            <LocalTable label={t('leaderboard.table')} rows={entries} rowId={entryKey} columns={columns} tableClass="heat" defaultSort="-score" />
           </section>
           {others.length > 0 && <section className="panel stack-sm"><h2>{t('leaderboard.unranked')}</h2><ul className="plain small">{others.map((e) => <li key={entryKey(e)}><strong>{entryName(e)}</strong>: {t('leaderboard.missing', { names: names(e.missingDimensions) })}</li>)}</ul></section>}
           {tip}
