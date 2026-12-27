@@ -74,7 +74,9 @@ export function Overview({ run, onExplain }: Props & { onExplain: () => void }) 
         {!measured && <RateTile run={run} />}
         <TotalTiles run={run} to={`${base}/usage`} />
       </div>
-      {measured ? null : dims.error && !dims.data ? <ErrorState error={dims.error} onRetry={dims.reload} /> : !dims.data ? <Loading /> : (
+      {measured ? null : dims.error && !dims.data ? <ErrorState error={dims.error} onRetry={dims.reload} /> : !dims.data ? <Loading /> : isActive(run) && dims.data.objects.length === 0 ? (
+        <section className="panel"><h2 data-hint={t('run.scorePending')}>{t('run.dimensions')}</h2><Empty title={t('run.notScoredYet')} icon="clock">{t('run.scorePending')}</Empty></section>
+      ) : (
         <ScorePlot
           title={t('run.dimensions')} note={t('run.dimensionsNote')}
           rows={dims.data.objects.map((d) => ({ key: d.id, name: label('dimension', d.dimension), entries: [{ score: d.score, low: d.low, high: d.high }], confidence: d.confidence, details: [{ name: label('field', 'cases'), value: formatNumber(d.cases) }, { name: label('field', 'trials'), value: formatNumber(d.trials) }, { name: t('run.checksPassed'), value: formatOf(d.checksPassed, d.checksTotal) }], onPick: () => void navigate(`${base}/cases?dimension=${encodeURIComponent(d.dimension)}`) }))}
@@ -88,7 +90,7 @@ export function Overview({ run, onExplain }: Props & { onExplain: () => void }) 
       {!measured && <RunTable
         runId={run.id} kind="subdimensions" record="RunSubDimension" title={t('run.subDimensions')} about={t('hint.subDimensions')} name={(d) => d.subDimension} onOpen={setSub} filters={[textFilter('dimension')]}
         tools={can('tenantAdministrator') && run.source !== 'import' && <Link className="btn btn-small" to={`/runs/new?from=${run.id}&subCases=${FIRM_CASES}`} data-hint={t('hint.moreCases')}><Icon name="plus" />{t('run.moreCases', { value: formatNumber(FIRM_CASES) })}</Link>}
-        columns={subColumns}
+        columns={subColumns} empty={isActive(run) ? { title: t('run.notScoredYet'), body: t('run.scorePending'), icon: 'clock' } : undefined}
       />}
       {!measured && <p className="muted small">{t('run.subConfidence', { label: label('field', 'indicative'), value: formatNumber(FEW_CASES) })}</p>}
       {sub && <SubDimension run={run} sub={sub} onClose={() => setSub(null)} />}
@@ -103,7 +105,7 @@ type SentenceList = readonly [string, readonly string[], 'check' | 'alert' | 'in
 
 function Sentences({ run, list: [key, items, icon] }: Props & { list: SentenceList }) {
   const { t } = useText();
-  return <section className="panel"><h2 {...hint(t(`sentenceHelp.${key}`), t(`run.${key}`))}>{t(`run.${key}`)}</h2>{items.length === 0 ? <p className="muted">{t('run.noItems')}</p> : <ul className="icon-list">{items.map((x, i) => <li key={i}><Icon name={icon} size={14} /><span className="wrap-anywhere" dir="auto">{sentenceText(x, run.messages)}</span></li>)}</ul>}</section>;
+  return <section className="panel"><h2 {...hint(t(`sentenceHelp.${key}`), t(`run.${key}`))}>{t(`run.${key}`)}</h2>{items.length === 0 ? <p className="muted">{t(isActive(run) ? 'run.notScoredYet' : 'run.noItems')}</p> : <ul className="icon-list">{items.map((x, i) => <li key={i}><Icon name={icon} size={14} /><span className="wrap-anywhere" dir="auto">{sentenceText(x, run.messages)}</span></li>)}</ul>}</section>;
 }
 
 /** The overview of a run without cases: it has no score and no dimensions, so the results of its packs come first. */

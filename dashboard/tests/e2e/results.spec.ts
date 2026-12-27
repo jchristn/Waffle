@@ -226,6 +226,23 @@ test('a case of a run that goes on is not scored yet', async ({ page }) => {
   await expect(dialog.locator('[data-field="passAll"] dd')).toHaveText('Not scored yet');
 });
 
+test('the overview of a run that goes on says that its scores follow at the end', async ({ page }) => {
+  await signIn(page);
+  let state = 'running';
+  await page.route('**/api/v1/runs/run_1008', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...(await r.json() as object), state, overallScore: null, strengths: [], weaknesses: [], warnings: [] } }); });
+  await page.route(/\/api\/v1\/runs\/run_1008\/(sub)?dimensions(\?|$)/, async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...(await r.json() as object), objects: [], totalRecords: 0, recordsRemaining: 0, endOfResults: true } }); });
+  await go(page, RUN);
+  const main = page.locator('#main');
+  await expect(main.locator('.state', { hasText: 'The score follows at the end' })).toHaveCount(2);
+  await expect(main.locator('.panel p', { hasText: 'Not scored yet' })).toHaveCount(3);
+  await expect(main).not.toContainText('nothing recorded');
+  state = 'canceled';
+  await go(page, RUN);
+  await page.reload();
+  await expect(main).toContainText('Sub-dimensions: nothing recorded');
+  await expect(main.locator('.state', { hasText: 'The score follows at the end' })).toHaveCount(0);
+});
+
 test('the number of requests says how many are retries', async ({ page }) => {
   await signIn(page);
   let kept = 0;
