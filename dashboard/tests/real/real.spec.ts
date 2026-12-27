@@ -2,7 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { settled, signIn, watch } from '../e2e/support.ts';
+import { settled, showRunColumns, signIn, watch } from '../e2e/support.ts';
 
 // One story on one new server: each test goes on where the last one ended.
 test.describe.configure({ mode: 'serial' });
@@ -334,6 +334,7 @@ test('runs are deleted with their results', async ({ page }) => {
 
 test('the list says what ran, and a refusal of the server says why', async ({ page }) => {
   await signIn(page);
+  await showRunColumns(page);
   await page.goto('/runs?size=50');
   await settled(page);
   const row = (name: string) => page.locator('table.data tbody tr', { hasText: name });
