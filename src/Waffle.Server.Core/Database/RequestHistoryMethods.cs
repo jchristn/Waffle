@@ -22,10 +22,11 @@ namespace Waffle.Server.Core.Database
             Require.NotNull(query, nameof(query));
             DateTime to = query.ToUtc ?? Require.Now();
             DateTime from = query.FromUtc ?? to.AddDays(-1);
+            if (to <= from) throw ServerException.Invalid("toUtc", "invalid", "The end must be after the start.");
             long seconds = (query.BucketMinutes ?? 15) * 60L;
             long first = Epoch(from) / seconds;
-            long last = (Epoch(to) + seconds - 1) / seconds;
-            if (to <= from) throw ServerException.Invalid("toUtc", "invalid", "The end must be after the start.");
+            // The last bucket holds the moment just before the end, also when the end is a part of a second into it.
+            long last = Epoch(to.AddTicks(-1)) / seconds + 1;
             if (last - first > 1000) throw ServerException.Invalid("bucketMinutes", "outOfRange", "The range has more than 1,000 buckets. Use longer buckets or a shorter range.");
 
             SqlConditions conditions = new SqlConditions();
@@ -60,7 +61,10 @@ namespace Waffle.Server.Core.Database
 
         private static long Epoch(DateTime utc)
         {
-            return (long)Math.Floor((utc - DateTime.UnixEpoch).TotalSeconds);
+            // Whole numbers, because a double cannot hold the last tick before a second.
+            long ticks = (utc - DateTime.UnixEpoch).Ticks;
+            long seconds = ticks / TimeSpan.TicksPerSecond;
+            return ticks % TimeSpan.TicksPerSecond < 0 ? seconds - 1 : seconds;
         }
     }
 }

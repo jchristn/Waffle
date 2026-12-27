@@ -713,6 +713,10 @@ namespace Test.Shared.Server
             CoreAssert.Equal(4L, summary.TotalCount, "total, without the request at the end of the range");
             CoreAssert.Equal(25.0, summary.AverageDurationMs, "mean duration");
             CoreAssert.Equal(start.AddMinutes(15), summary.Buckets[1].BucketStartUtc, "bucket start");
+            // The range ends less than a second into a bucket that has a request already.
+            RequestHistorySummary part = await db.RequestHistory.SummarizeAsync(scope, new RequestHistorySummaryQuery { FromUtc = start, ToUtc = start.AddHours(1).AddMilliseconds(400) }, ct).ConfigureAwait(false);
+            CoreAssert.Equal("2/0 0/1 0/1 0/0 1/0", String.Join(" ", part.Buckets.Select(b => b.SuccessCount + "/" + b.FailureCount)), "buckets with a part of a second at the end");
+            await ServerAssert.CodeAsync(ErrorCodes.ValidationFailed, () => db.RequestHistory.SummarizeAsync(scope, new RequestHistorySummaryQuery { FromUtc = start, ToUtc = DateTime.MinValue }, ct), "an end before all times").ConfigureAwait(false);
             await ServerAssert.CodeAsync(ErrorCodes.ValidationFailed, () => db.RequestHistory.SummarizeAsync(scope, new RequestHistorySummaryQuery { FromUtc = start, ToUtc = start.AddDays(1), BucketMinutes = 1 }, ct), "too many buckets").ConfigureAwait(false);
             await ServerAssert.CodeAsync(ErrorCodes.ValidationFailed, () => db.RequestHistory.SummarizeAsync(scope, new RequestHistorySummaryQuery { FromUtc = start, ToUtc = start }, ct), "empty range").ConfigureAwait(false);
         }
