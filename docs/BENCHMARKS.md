@@ -120,8 +120,27 @@ Keep in mind:
 
 ## Results
 
-No run of a known model is complete yet, so Waffle has no measured agreement to show here. The scores that the first runs
-will be compared with are in the table. The code (`PublishedScores`) has more, with the place in each source.
+One run of a known model is complete: `ifeval` with `gemma3:4b` on Ollama 0.40.21, all 541 prompts, temperature 0. One reply was
+cut off, a loop that never ended, and no request failed.
+
+| Metric | Measured | 95% interval | Published | Verdict |
+|---|---|---|---|---|
+| `promptStrict` | 77.1% | 73.4% to 80.4% | 90.2%, Google, metric not stated | **Deviates** |
+| `meanOfFour` | 82.2% | 78.8% to 85.2% | 76.9%, Liquid AI (LFM2 report) | Agrees, at the very edge of the rule |
+| `promptLoose` | 80.2% | 76.7% to 83.4% | none | |
+| `instructionStrict` | 84.7% | 82.0% to 86.9% | none | |
+| `instructionLoose` | 86.9% | 84.5% to 89.0% | none | |
+
+The deviation from Google's score is not explained. What we know:
+
+- The scoring is not the cause. The official Python code gives the same verdict for all 832 instructions of these replies that can
+  be compared. Other seeds for its language detection move the score by at most 0.2 points.
+- The failures we read were real ones. Often the model writes an introduction or an offer to continue where the prompt forbids it.
+- Google's score fits only `instructionLoose`, the most lenient of the metrics. The report does not say that it is the one used.
+- Not tested yet: Google's sampling settings, and weights with full precision.
+
+The other models have no result yet. Their runs will be compared with these scores. The code (`PublishedScores`) has more, with
+the place in each source.
 
 | Benchmark | Model | Published | Metric | Source |
 |---|---|---|---|---|
