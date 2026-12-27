@@ -35,6 +35,7 @@ namespace Test.Shared
                 CaseTargetTests.Suite(),
                 GeneratorDeterminismTests.Suite(),
                 ToolLoopTests.Suite(),
+                ToolActionTests.Suite(),
                 LibraryTests.Suite(),
                 ProvenanceTests.Suite(),
                 KnownFlawTests.Suite(),

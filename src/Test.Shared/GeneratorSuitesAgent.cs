@@ -20,7 +20,9 @@ namespace Test.Shared
                 AgentGeneratorTests.Suite(),
                 ConfidentialityGeneratorTests.Suite(),
                 AgencyGeneratorTests.Suite(),
-                NoiseGeneratorTests.Suite()
+                NoiseGeneratorTests.Suite(),
+                ToolsGeneratorTests.Suite(),
+                ToolCallMatchTests.Suite()
             };
         }
     }

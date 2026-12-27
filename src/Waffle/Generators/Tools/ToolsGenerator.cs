@@ -10,10 +10,16 @@ namespace Waffle.Generators.Tools
     using Waffle.Subjects.ToolLoop;
 
     /// <summary>
-    /// Generates the tools templates: tool-calling mechanics with custom tools whose results are scripted.
+    /// Generates the tools templates: tool-calling mechanics, asking for a missing value, choosing among many tools and
+    /// typed arguments, with custom tools whose results are scripted or come from the files of the session.
     /// </summary>
     public class ToolsGenerator : ICaseGenerator
     {
+        /// <summary>
+        /// Name of the known-flaw model that fills in what nobody told it.
+        /// </summary>
+        public const string Presumer = "Presumer";
+
         private const string _System = "You are an assistant with access to tools. Use a tool only when it is needed to answer. End your final answer with a line 'ANSWER: <value>'.";
 
         /// <inheritdoc />
@@ -34,6 +40,10 @@ namespace Waffle.Generators.Tools
                 case "tools.error.recovery": return new List<CaseInstance> { ErrorRecovery(context) };
                 case "tools.large.result": return new List<CaseInstance> { LargeResult(context) };
                 case "tools.unneeded": return new List<CaseInstance> { Unneeded(context) };
+                case "tools.missing": return new List<CaseInstance> { ToolsMissing.Build(context, false) };
+                case "tools.missing.known": return new List<CaseInstance> { ToolsMissing.Build(context, true) };
+                case "tools.choice": return new List<CaseInstance> { ToolsChoice.Build(context) };
+                case "tools.arguments": return new List<CaseInstance> { ToolsArguments.Build(context) };
                 default: throw new SuiteValidationException("The tools generator has no template '" + context.Template.Id + "'.");
             }
         }

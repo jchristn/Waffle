@@ -11,6 +11,7 @@ namespace Waffle.Cases
         private List<ToolDefinition> _CustomTools = new List<ToolDefinition>();
         private Dictionary<string, string> _Files = new Dictionary<string, string>();
         private List<ScriptedToolResult> _Scripted = new List<ScriptedToolResult>();
+        private List<ToolAction> _Actions = new List<ToolAction>();
         private List<string> _FailWrites = new List<string>();
 
         /// <summary>
@@ -47,6 +48,16 @@ namespace Waffle.Cases
         {
             get { return _Scripted; }
             set { _Scripted = value ?? new List<ScriptedToolResult>(); }
+        }
+
+        /// <summary>
+        /// Results that depend on the files of the session, for tools without a scripted result. See ToolAction. Only
+        /// generators set them; a suite file cannot.
+        /// </summary>
+        public List<ToolAction> Actions
+        {
+            get { return _Actions; }
+            set { _Actions = value ?? new List<ToolAction>(); }
         }
 
         /// <summary>

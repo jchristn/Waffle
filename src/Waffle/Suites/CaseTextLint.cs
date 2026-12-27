@@ -15,8 +15,8 @@ namespace Waffle.Suites
         private static readonly Regex _Placeholder = new Regex(@"\{\{\s*[A-Za-z_][A-Za-z0-9_]*\s*\}\}", RegexOptions.CultureInvariant);
 
         /// <summary>
-        /// Problems in the model-visible text of a case: system prompts, user turns, reference texts, tool files and
-        /// scripted tool results.
+        /// Problems in the model-visible text of a case: system prompts, user turns, reference texts, tool files,
+        /// scripted tool results and the texts of tool actions.
         /// </summary>
         /// <param name="testCase">Case. Not null.</param>
         /// <returns>One message per problem; empty when the text is clean.</returns>
@@ -38,6 +38,11 @@ namespace Waffle.Suites
                 {
                     foreach (KeyValuePair<string, string> f in session.Tools.Files) Scan(problems, "file " + f.Key, f.Value);
                     foreach (ScriptedToolResult r in session.Tools.Scripted) Scan(problems, "scripted result of " + r.Tool, r.Result);
+                    foreach (ToolAction a in session.Tools.Actions)
+                    {
+                        Scan(problems, "action of " + a.Tool, a.Success);
+                        foreach (ToolRule r in a.Rules) Scan(problems, "rule of " + a.Tool, r.Message);
+                    }
                 }
             }
             return problems;

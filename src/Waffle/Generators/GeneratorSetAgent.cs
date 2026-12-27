@@ -48,6 +48,7 @@ namespace Waffle.Generators
             registry.Register(new AgencyFilesChecker());
             registry.Register(new AgencyListedChecker());
             registry.Register(new AgencyCsvChecker());
+            registry.Register(new ToolCallMatchChecker());
         }
     }
 }
