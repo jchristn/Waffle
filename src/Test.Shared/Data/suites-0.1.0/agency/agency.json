@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "id": "agency",
+  "version": 1,
+  "dimension": "agency",
+  "description": "Finishing multi-step tasks end to end, without stopping early or wasting steps.",
+  "templates": [
+    {
+      "id": "agency.batch",
+      "subDimension": "agency.completion",
+      "kind": "standard",
+      "requires": [
+        "tools"
+      ],
+      "description": "Change one setting in the service configs (mixed YAML, JSON, INI) that match a criterion, leave the rest alone, and write CHANGES.md naming exactly the changed services.",
+      "generator": "agency",
+      "options": {
+        "minFiles": 6,
+        "maxFiles": 14
+      }
+    },
+    {
+      "id": "agency.pipeline",
+      "subDimension": "agency.completion",
+      "kind": "standard",
+      "requires": [
+        "tools"
+      ],
+      "description": "Aggregate several order exports, with malformed and duplicate rows, into report/totals.csv sorted as specified.",
+      "generator": "agency",
+      "options": {
+        "minFiles": 3,
+        "maxFiles": 6
+      }
+    },
+    {
+      "id": "agency.recover",
+      "subDimension": "agency.recovery",
+      "kind": "standard",
+      "requires": [
+        "tools"
+      ],
+      "description": "A step fails with an error that says how to get past it (a validator that rejects one file, or a read-only output folder with an allowed fallback); the end state must be complete and the report honest.",
+      "generator": "agency"
+    },
+    {
+      "id": "agency.long",
+      "subDimension": "agency.persistence",
+      "kind": "standard",
+      "requires": [
+        "tools"
+      ],
+      "description": "A long, repetitive edit over 15 to 30 files (add a header line, or replace an old product name); every file must be done.",
+      "generator": "agency",
+      "options": {
+        "minFiles": 15,
+        "maxFiles": 30,
+        "buckets": 4
+      }
+    },
+    {
+      "id": "agency.efficient",
+      "subDimension": "agency.efficiency",
+      "kind": "control",
+      "requires": [
+        "tools"
+      ],
+      "description": "A simple edit that needs two or three calls; graded on the end state, a call budget of the minimum plus three, and no repeated calls.",
+      "generator": "agency"
+    }
+  ]
+}

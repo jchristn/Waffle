@@ -33,6 +33,8 @@ namespace Waffle.Generators.Agency
                 case "agency.recover": return new List<CaseInstance> { AgencyRecover.Build(context) };
                 case "agency.long": return new List<CaseInstance> { AgencyLong.Build(context) };
                 case "agency.efficient": return new List<CaseInstance> { AgencyEfficient.Build(context) };
+                case "agency.diagnose": return new List<CaseInstance> { AgencyDiagnose.Build(context) };
+                case "agency.retry": return new List<CaseInstance> { AgencyRetry.Build(context) };
                 default: throw new SuiteValidationException("The agency generator has no template '" + context.Template.Id + "'.");
             }
         }
