@@ -75,6 +75,8 @@ namespace Waffle.Server.Core.Models
         private List<string> _Weaknesses = new List<string>();
         private List<RunMessage> _Messages = new List<RunMessage>();
         private Dictionary<string, string> _SuiteHashes = new Dictionary<string, string>();
+        private Dictionary<string, string> _SuiteVersions = new Dictionary<string, string>();
+        private int? _ContextTokens = null;
         private Dictionary<string, string> _Labels = new Dictionary<string, string>();
         private int _Epoch = 0;
         private long _LastSequence = 0;
@@ -982,6 +984,34 @@ namespace Waffle.Server.Core.Models
         {
             get { return _SuiteHashes; }
             set { _SuiteHashes = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Suite id to its version. Empty for a run that was stored before the server kept them.
+        /// </summary>
+        public Dictionary<string, string> SuiteVersions
+        {
+            get { return _SuiteVersions; }
+            set { _SuiteVersions = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// How the weights of the model were made smaller, such as <c>Q4_K_M</c>. Null when the endpoint does not tell.
+        /// </summary>
+        public string? Quantization { get; set; }
+
+        /// <summary>
+        /// Number of parameters of the model as the endpoint writes it, such as <c>30.5B</c>. Null when it does not tell.
+        /// </summary>
+        public string? ParameterSize { get; set; }
+
+        /// <summary>
+        /// Context window that the endpoint gives the model, in tokens. Null when it does not tell.
+        /// </summary>
+        public int? ContextTokens
+        {
+            get { return _ContextTokens; }
+            set { _ContextTokens = Require.AtLeastZero(value); }
         }
 
         /// <summary>

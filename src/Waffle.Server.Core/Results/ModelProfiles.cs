@@ -24,7 +24,7 @@ namespace Waffle.Server.Core.Results
         {
             Require.NotNull(entry, nameof(entry));
             List<LeaderboardScore> ret = entry.Dimensions.Where(d => d.Ranked).ToList();
-            if (ret.Count < 1) ret = entry.Dimensions.Where(d => d.Comparable).ToList();
+            if (ret.Count < 1) ret = entry.Dimensions.Where(d => d.Capability).ToList();
             return ret.Count < 1 ? entry.Dimensions.ToList() : ret;
         }
 
@@ -50,7 +50,7 @@ namespace Waffle.Server.Core.Results
             List<List<ProfileTrial>> repeated = graded.GroupBy(t => t.RunId + "\n" + t.CaseId, StringComparer.Ordinal).Select(g => g.ToList()).Where(g => g.Count > 1).ToList();
             return new ModelProfile
             {
-                Rank = entry.Rank, Model = entry.Model, Harness = entry.Harness, Score = entry.Score, TokensPerSecond = entry.TokensPerSecond,
+                RankFrom = entry.RankFrom, RankTo = entry.RankTo, Pool = entry.Pool, Model = entry.Model, Harness = entry.Harness, Score = entry.Score, TokensPerSecond = entry.TokensPerSecond,
                 RunIds = runs, EndpointHosts = runs.Where(hosts.ContainsKey).Select(r => hosts[r]).Distinct(StringComparer.Ordinal).ToList(),
                 Graded = graded.Count, Solved = graded.Count(t => t.Solved), Failed = graded.Count(t => t.Score <= 0), Partial = graded.Count(t => !t.Solved && t.Score > 0), Errors = all.Count - graded.Count,
                 ChecksTotal = graded.Sum(t => t.ChecksTotal), ChecksPassed = graded.Sum(t => t.ChecksPassed),

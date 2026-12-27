@@ -13,6 +13,7 @@ namespace Waffle.Reporting
         private string _Tools = "off";
         private SamplingSettings _Sampling = new SamplingSettings();
         private List<string> _Notes = new List<string>();
+        private int? _ContextTokens = null;
 
         /// <summary>
         /// api, harness, command or custom.
@@ -46,6 +47,25 @@ namespace Waffle.Reporting
         /// Model reported by the endpoint.
         /// </summary>
         public string? ServedModel { get; set; }
+
+        /// <summary>
+        /// How the weights of the model were made smaller, for example <c>Q4_K_M</c>, or null when the endpoint does not tell.
+        /// </summary>
+        public string? Quantization { get; set; }
+
+        /// <summary>
+        /// Number of parameters as the endpoint writes it, for example <c>30.5B</c>, or null when it does not tell.
+        /// </summary>
+        public string? ParameterSize { get; set; }
+
+        /// <summary>
+        /// Context window that the endpoint gives the model, in tokens, or null when it does not tell. Minimum 0.
+        /// </summary>
+        public int? ContextTokens
+        {
+            get { return _ContextTokens; }
+            set { _ContextTokens = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Authentication mode and source, never the secret.

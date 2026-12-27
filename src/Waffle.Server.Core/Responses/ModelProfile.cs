@@ -8,7 +8,9 @@ namespace Waffle.Server.Core.Responses
     /// </summary>
     public class ModelProfile
     {
-        private int? _Rank = null;
+        private int? _RankFrom = null;
+        private int? _RankTo = null;
+        private int _Pool = 0;
         private string _Model = "";
         private double? _Score = null;
         private List<string> _RunIds = new List<string>();
@@ -34,12 +36,30 @@ namespace Waffle.Server.Core.Responses
         private List<ModelProfilePart> _Tests = new List<ModelProfilePart>();
 
         /// <summary>
-        /// Place on the leaderboard, or null for a model that lacks a dimension that counts. Its numbers then cover fewer tests. Below 1 counts as 1. Default null.
+        /// Best place on the leaderboard that the results allow, or null for a model without a rank. Its numbers can then cover other tests. Below 1 counts as 1. Default null.
         /// </summary>
-        public int? Rank
+        public int? RankFrom
         {
-            get { return _Rank; }
-            set { _Rank = value == null ? null : Math.Max(1, value.Value); }
+            get { return _RankFrom; }
+            set { _RankFrom = value == null ? null : Math.Max(1, value.Value); }
+        }
+
+        /// <summary>
+        /// Worst place on the leaderboard that the results allow, or null for a model without a rank. Below 1 counts as 1. Default null.
+        /// </summary>
+        public int? RankTo
+        {
+            get { return _RankTo; }
+            set { _RankTo = value == null ? null : Math.Max(1, value.Value); }
+        }
+
+        /// <summary>
+        /// Number of its pool on the leaderboard. Only models of one pool were measured in the same tests. 0 without a rank.
+        /// </summary>
+        public int Pool
+        {
+            get { return _Pool; }
+            set { _Pool = Require.AtLeastZero(value); }
         }
 
         /// <summary>

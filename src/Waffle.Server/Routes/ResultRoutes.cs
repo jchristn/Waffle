@@ -92,6 +92,7 @@ namespace Waffle.Server.Routes
             map.BindEmpty("DELETE /api/v1/comparisons/{id}", c => analysis.DeleteComparisonAsync(c.Caller, c.Id, c.Token));
             map.BindList<AnalyticsFilter, LeaderboardEntry>("/api/v1/analytics/leaderboard", (c, f) => analysis.LeaderboardAsync(c.Caller, f, c.Token));
             map.BindList<AnalyticsFilter, ModelProfile>("/api/v1/analytics/models", (c, f) => analysis.ModelProfilesAsync(c.Caller, f, c.Token));
+            map.BindList<TestQualityFilter, TestQualityEntry>("/api/v1/analytics/test-quality", (c, f) => analysis.TestQualityAsync(c.Caller, f, c.Token));
             map.BindList<AnalyticsFilter, ScorePoint>("/api/v1/analytics/scores", (c, f) => analysis.ScoresAsync(c.Caller, f, c.Token));
             map.BindList<AnalyticsFilter, LatencyGroup>("/api/v1/analytics/latency", (c, f) => analysis.LatencyAsync(c.Caller, f, c.Token));
             map.BindList<AnalyticsFilter, UsageGroup>("/api/v1/analytics/usage", (c, f) => analysis.UsageAsync(c.Caller, f, c.Token));

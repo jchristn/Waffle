@@ -1,14 +1,25 @@
 namespace Waffle.Subjects.Api
 {
     using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Net.Http;
+    using System.Text.Json;
+    using System.Text.Json.Nodes;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using Waffle.Exceptions;
+    using Waffle.Performance;
 
     /// <summary>
     /// Subject served by Ollama, reached through its OpenAI-compatible interface. It needs no key. An endpoint without a path,
     /// such as http://localhost:11434, gets /v1.
     /// Thread safe.
     /// </summary>
-    public class OllamaSubject : OpenAiCompatibleSubject
+    public class OllamaSubject : OpenAiCompatibleSubject, IModelDescriber
     {
+        private static readonly TimeSpan _DescribeTimeout = TimeSpan.FromSeconds(5);
+
         /// <summary>
         /// Endpoint used when the options leave it null.
         /// </summary>
@@ -23,6 +34,48 @@ namespace Waffle.Subjects.Api
         public OllamaSubject(ApiSubjectOptions options)
             : base(options, ApiProviderNames.Ollama, DefaultEndpoint, WithPath)
         {
+        }
+
+        /// <inheritdoc />
+        public async Task<ModelDescription?> DescribeModelAsync(CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            ModelDescription ret = new ModelDescription();
+            JsonObject show = new JsonObject();
+            show["model"] = Options.Model;
+            List<ContextWindowFinding> context = new List<ContextWindowFinding>();
+            await LookAsync("/api/show", show.ToJsonString(), root =>
+            {
+                JsonElement details = ApiJson.Get(root, "details");
+                ret.Quantization = ApiJson.GetString(details, "quantization_level");
+                ret.ParameterSize = ApiJson.GetString(details, "parameter_size");
+                // The most the model supports is not what it was given, so only a setting counts here.
+                context.AddRange(ContextWindowParser.OllamaShow(root).Where(f => f.Kind == ContextWindowKindEnum.Setting));
+            }, token).ConfigureAwait(false);
+            await LookAsync("/api/ps", null, root => context.InsertRange(0, ContextWindowParser.OllamaLoaded(root, Options.Model)), token).ConfigureAwait(false);
+            ret.ContextTokens = context.FirstOrDefault()?.Tokens;
+            return ret.Quantization == null && ret.ParameterSize == null && ret.ContextTokens == null ? null : ret;
+        }
+
+        private async Task LookAsync(string path, string? body, Action<JsonElement> read, CancellationToken token)
+        {
+            using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                timeout.CancelAfter(_DescribeTimeout);
+                try
+                {
+                    string url = new Uri(BaseUrl).GetLeftPart(UriPartial.Authority) + path;
+                    using (JsonDocument doc = body == null ? await GetJsonAsync(url, null, timeout.Token).ConfigureAwait(false) : await PostJsonAsync(url, body, null, timeout.Token).ConfigureAwait(false)) read(doc.RootElement);
+                }
+                catch (Exception ex) when (ex is SubjectException || ex is HttpRequestException || ex is JsonException || ex is InvalidOperationException)
+                {
+                    // A description is welcome and never needed. A proxy in front of the server often has only the chat route.
+                }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                {
+                    // The server did not answer in time.
+                }
+            }
         }
 
         private static Uri WithPath(Uri endpoint)

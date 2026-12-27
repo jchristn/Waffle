@@ -49,6 +49,15 @@ namespace Waffle.Server.Core.Database
         Task<List<LeaderboardEntry>> LeaderboardAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default);
 
         /// <summary>
+        /// How the tests did over the models. Only tests that at least five models had with the same content are listed.
+        /// </summary>
+        /// <param name="scope">Tenant scope.</param>
+        /// <param name="filter">Filter. Its paging is not used.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Templates, or the cases of one template when the filter names it.</returns>
+        Task<List<TestQualityEntry>> TestQualityAsync(TenantScope scope, TestQualityFilter filter, CancellationToken token = default);
+
+        /// <summary>
         /// Speed, use and behavior of models in the tests that their places on the leaderboard come from.
         /// </summary>
         /// <param name="scope">Tenants to look in.</param>

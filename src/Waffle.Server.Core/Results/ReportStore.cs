@@ -271,6 +271,10 @@ namespace Waffle.Server.Core.Results
             run.Weaknesses = report.Weaknesses;
             run.Messages = RunMessage.From(report.Messages, run.Warnings.Concat(run.Strengths).Concat(run.Weaknesses).Append(run.IncompleteReason));
             run.SuiteHashes = report.Suites.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First().Sha256);
+            run.SuiteVersions = report.Suites.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First().Version.ToString(CultureInfo.InvariantCulture));
+            run.Quantization = Blank(report.Subject.Quantization);
+            run.ParameterSize = Blank(report.Subject.ParameterSize);
+            run.ContextTokens = report.Subject.ContextTokens;
             run.Machine = Blank(report.Provenance.Machine);
             run.OperatingSystem = Blank(report.Provenance.Os);
             run.Processor = Blank(report.Provenance.Cpu);
@@ -363,7 +367,7 @@ namespace Waffle.Server.Core.Results
                 {
                     Id = ResultIds.Case(run.Id, c.CaseId), TenantId = run.TenantId, RunId = run.Id, Position = cases.Count, CaseKey = c.CaseId, Template = c.Template, Dimension = c.Dimension, SubDimension = c.SubDimension,
                     Kind = Lower(c.Kind), Variant = c.Variant, ParaphraseIndex = c.ParaphraseIndex, Parameters = c.Parameters, Status = StatusOf(c), Reason = c.Reason, Score = c.Score, PassAll = c.PassAll, PassAny = c.PassAny,
-                    TrialCount = c.Trials.Count, CompletedTrials = c.Trials.Count(t => t.Status == TrialStatusEnum.Graded || t.Status == TrialStatusEnum.Error), ErrorCount = c.Trials.Count(t => t.Status == TrialStatusEnum.Error), DurationMs = c.Trials.Sum(t => t.DurationMs), InputTokens = c.Trials.Sum(t => (long)(t.Usage?.InputTokens ?? 0)), OutputTokens = c.Trials.Sum(t => (long)(t.Usage?.OutputTokens ?? 0))
+                    TrialCount = c.Trials.Count, CompletedTrials = c.Trials.Count(t => t.Status == TrialStatusEnum.Graded || t.Status == TrialStatusEnum.Error), ErrorCount = c.Trials.Count(t => t.Status == TrialStatusEnum.Error), TruncatedTrials = c.Trials.Count(t => t.Truncated), DurationMs = c.Trials.Sum(t => t.DurationMs), InputTokens = c.Trials.Sum(t => (long)(t.Usage?.InputTokens ?? 0)), OutputTokens = c.Trials.Sum(t => (long)(t.Usage?.OutputTokens ?? 0))
                 };
                 cases.Add(row);
                 HashSet<int> numbers = new HashSet<int>();

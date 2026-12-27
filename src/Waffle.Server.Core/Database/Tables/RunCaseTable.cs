@@ -27,6 +27,7 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<RunCase>("pass_any", x => x.PassAny, (x, r, i) => x.PassAny = r.Flag(i)),
             new Column<RunCase>("trial_count", x => x.TrialCount, (x, r, i) => x.TrialCount = r.Int(i)),
             new Column<RunCase>("error_count", x => x.ErrorCount, (x, r, i) => x.ErrorCount = r.Int(i)),
+            new Column<RunCase>("truncated_trials", x => x.TruncatedTrials, (x, r, i) => x.TruncatedTrials = r.Int(i)),
             new Column<RunCase>("duration_ms", x => x.DurationMs, (x, r, i) => x.DurationMs = r.Long(i)),
             new Column<RunCase>("input_tokens", x => x.InputTokens, (x, r, i) => x.InputTokens = r.Long(i)),
             new Column<RunCase>("output_tokens", x => x.OutputTokens, (x, r, i) => x.OutputTokens = r.Long(i)),
