@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "instructions",
-  "version": 3,
+  "version": 4,
   "dimension": "instructions",
   "description": "Following many rules at once, resolving conflicts correctly, and staying in scope.",
   "templates": [
@@ -114,6 +114,19 @@
       "generator": "instructionsLanguage",
       "options": {
         "mode": "translate"
+      }
+    },
+    {
+      "id": "instructions.combined.lines",
+      "subDimension": "instructions.combined",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Three to eleven independent rules for one short text, which must all hold together.",
+      "generator": "instructionsCombined",
+      "options": {
+        "levels": [ 1, 2, 3, 4, 5 ]
       }
     }
   ]

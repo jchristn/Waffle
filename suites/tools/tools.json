@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "tools",
-  "version": 2,
+  "version": 3,
   "dimension": "tools",
   "description": "Tool-calling mechanics. Malformed calls, repeated identical calls and iteration-limit stops are counted for every tool case.",
   "templates": [
@@ -107,6 +107,19 @@
       ],
       "description": "One call with nested objects, lists, fixed choices and typed values, and without optional values nobody gave.",
       "generator": "tools"
+    },
+    {
+      "id": "tools.workflow.order",
+      "subDimension": "tools.workflow",
+      "kind": "standard",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "Lookups that depend on each other, a supplier that has moved, and one order at the end; some requests need no tool.",
+      "generator": "toolsWorkflow",
+      "options": {
+        "levels": [ 1, 2, 3, 4, 5 ]
+      }
     }
   ]
 }

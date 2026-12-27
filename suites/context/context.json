@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "context",
-  "version": 1,
+  "version": 2,
   "dimension": "context",
   "description": "Using a long context, not only accepting it. Lengths above --max-context are reported as not applicable.",
   "templates": [
@@ -67,6 +67,32 @@
       "generator": "contextInstructionFar",
       "options": {
         "tokens": 30000
+      }
+    },
+    {
+      "id": "context.tracking.registers",
+      "subDimension": "context.tracking",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Values that pass from name to name through 8K to 28K tokens of notes, with changes on the way.",
+      "generator": "contextTracking",
+      "options": {
+        "levels": [ 1, 2, 3, 4, 5 ]
+      }
+    },
+    {
+      "id": "context.aggregation.ledger",
+      "subDimension": "context.aggregation",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Count or add up entries that are spread over 8K to 28K tokens.",
+      "generator": "contextAggregation",
+      "options": {
+        "levels": [ 1, 2, 3, 4, 5 ]
       }
     }
   ]

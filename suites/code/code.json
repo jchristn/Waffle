@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "code",
-  "version": 2,
+  "version": 3,
   "dimension": "code",
   "description": "Reading, debugging and writing code, with answers Waffle can check without running a language runtime. Programs are generated in Python or JavaScript together with a C# model that computes their results; model-written code is never executed, and regular expressions are only matched with .NET Regex under a timeout, and programs in the small step language of code.program run in a bounded interpreter without files or processes.",
   "templates": [
@@ -104,6 +104,47 @@
       "requires": [ "text" ],
       "description": "A stated problem with an unusual rule from one of six families; the answer is what the rules give, never what the usual shortcut gives.",
       "generator": "codeAlgorithm"
+    },
+    {
+      "id": "code.execution.output",
+      "subDimension": "code.execution",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "What a program of one to four functions returns for a list.",
+      "generator": "codeExecution",
+      "options": {
+        "ask": "output",
+        "levels": [ 1, 2, 3, 4, 5 ]
+      }
+    },
+    {
+      "id": "code.execution.input",
+      "subDimension": "code.execution",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "A list for which a program returns the given result; every list that does so is right.",
+      "generator": "codeExecution",
+      "options": {
+        "ask": "input",
+        "levels": [ 1, 2, 3, 4, 5 ]
+      }
+    },
+    {
+      "id": "code.function.tests",
+      "subDimension": "code.function",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Write a Python function with unusual rules; hidden tests run it in a bounded interpreter.",
+      "generator": "codeFunction",
+      "options": {
+        "levels": [ 1, 2, 3, 4 ]
+      }
     }
   ]
 }
