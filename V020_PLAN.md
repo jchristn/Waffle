@@ -1033,6 +1033,14 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 - [x] Progress of a run: planned rows at creation, scores so far while it runs (server and runner), replaced by the report. Database version 4. Suite `ServerLiveScoreApi`, and browser tests of the overview, the cases and the table of runs.
 - [x] Explanations for every element of the dashboard, units on counts, and an accuracy pass over all numbers. The pass compared the live stack with its raw records: stored scores and tokens were right, and the places that showed something wrong or misleading are corrected. Schema version 3 corrects stored counts of checks.
 - [x] New tests for abilities that public benchmarks cover and Waffle did not: 15 templates in `tools`, `code`, `agency` and the new dimension `policy`, and the task pack `workbench` with three tasks. All are original and generated from the seed, except the pack tasks. `quick` and `integrity` stay as they are.
+- [x] Ranking that can be defended: the run profile `ranking` with three trials, comparisons over shared cases with a correction for several models, ties shown as ties, no rank for quick runs or for suite versions with known faults, and `docs/VALIDITY.md` with the method, its checks and its limits.
+- [x] All built-in tests reviewed against real replies, with harder templates and levels added (22 suites, 157 templates).
+- [x] Replies are read fairly: cases that do not fit the context window of a model are left out and counted, a right result in `\boxed{}` counts where the form is not tested, and an approval that lists what was checked is no list of findings.
+- [x] Viewer and editor for tests in the dashboard (`/tests`), without JSON, with own copies of built-in tests, a trial of a reply, and the same operations in the REST and MCP APIs.
+- [ ] Viewer and editor of the same kind for task packs.
+- [ ] Editor support for tools that change records, which 24 built-in tests need before they can be copied.
+- [ ] Comparison of Waffle's dimensions with public benchmarks over several models, by the plan in `docs/BENCHMARK_PLAN.md`. The sets and `waffle benchmark correlate` are done, the measurements are not.
+- [ ] All models evaluated again with the reviewed tests.
 - [ ] Publish the images again for the release, from the released commit.
 - [ ] With Joel's approval: NuGet packages, tag and release.
 

@@ -66,6 +66,7 @@ export default function Leaderboard() {
     { name: t('leaderboard.rank'), value: rankText(e, t) ?? '-' },
     { name: label('field', 'cases'), value: formatNumber(e.cases) },
     { name: label('field', 'runs'), value: formatNumber(e.runs) },
+    ...(e.casesTooLong > 0 ? [{ name: label('field', 'casesTooLong'), value: formatNumber(e.casesTooLong) }] : []),
     ...(e.tokensPerSecond === null ? [] : [{ name: label('field', 'tokensPerSecond'), value: formatRate(e.tokensPerSecond) }]),
     { name: label('field', 'lastUtc'), value: formatDateTime(e.lastUtc) },
   ];
@@ -113,6 +114,7 @@ export default function Leaderboard() {
     setupColumn('quantization', (e) => e.setup.quantization ?? t('leaderboard.untold'), (e) => e.setup.quantization),
     setupColumn('parameterSize', (e) => e.setup.parameterSize ?? t('leaderboard.untold'), (e) => e.setup.parameterSize),
     setupColumn('contextTokens', (e) => tokens(e.setup.contextTokens), (e) => e.setup.contextTokens, { numeric: true }),
+    setupColumn('casesTooLong', (e) => formatNumber(e.casesTooLong), (e) => e.casesTooLong, { numeric: true }),
     setupColumn('maxContextTokens', (e) => tokens(e.setup.maxContextTokens), (e) => e.setup.maxContextTokens, { numeric: true, hidden: true }),
     setupColumn('temperature', (e) => usual(e.setup.temperature), (e) => e.setup.temperature, { numeric: true }),
     setupColumn('topP', (e) => usual(e.setup.topP), (e) => e.setup.topP, { numeric: true, hidden: true }),

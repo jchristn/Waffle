@@ -101,6 +101,11 @@ test('compares every two models and says what was measured', async ({ page }) =>
   await views.getByRole('button', { name: 'What was measured', exact: true }).click();
   const setup = page.locator('section.table-card', { has: page.getByRole('heading', { name: 'What was measured' }) });
   for (const text of ['Q4_K_M', '8.0B', '32,768 tokens', 'Not known']) await expect(setup.locator('tbody')).toContainText(text);
+  // Cases that did not fit the window of a model are told, one number for each model.
+  const heads = await setup.locator('thead th').allInnerTexts(), at = heads.findIndex((h) => h.includes('Cases that did not fit'));
+  expect(at).toBeGreaterThan(0);
+  const unfit = await setup.locator(`tbody tr > :nth-child(${at + 1})`).allInnerTexts();
+  expect([...new Set(unfit.map((x) => x.trim()))].sort()).toEqual(['0', '4']);
   await setup.getByRole('button', { name: /^Columns/ }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Largest case' }).click();
   await expect(setup.locator('thead')).toContainText('Largest case');
