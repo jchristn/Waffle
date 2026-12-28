@@ -19,6 +19,7 @@ namespace Test.Shared
             {
                 BenchmarkScoringTests.Suite(),
                 BenchmarkSetTests.Suite(),
+                BenchmarkAgreementTests.Suite(),
                 BenchmarkRunTests.Suite()
             };
         }

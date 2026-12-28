@@ -12,6 +12,7 @@ namespace Waffle.Cli.Commands
     using Waffle.Cli.Console;
     using Waffle.Cli.Profiles;
     using Waffle.Exceptions;
+    using Waffle.Ranking;
     using Waffle.Subjects;
 
     /// <summary>
@@ -34,7 +35,7 @@ namespace Waffle.Cli.Commands
         /// <inheritdoc />
         public string UsageLine
         {
-            get { return "benchmark list | download <benchmark>... | run <benchmark> [subject options] | score <result.json> | compare <result.json>..."; }
+            get { return "benchmark list | download <benchmark>... | run <benchmark> [subject options] | score <result.json> | compare <result.json>... | correlate <report.json|result.json>..."; }
         }
 
         /// <inheritdoc />
@@ -54,7 +55,7 @@ namespace Waffle.Cli.Commands
         {
             ArgumentNullException.ThrowIfNull(env);
             ArgumentNullException.ThrowIfNull(args);
-            string action = args.Positionals.Count > 0 ? args.Positionals[0] : throw new CliUsageException("benchmark needs one of: list, download, run, score, compare.");
+            string action = args.Positionals.Count > 0 ? args.Positionals[0] : throw new CliUsageException("benchmark needs one of: list, download, run, score, compare, correlate.");
             List<string> names = args.Positionals.Skip(1).ToList();
             string folder = args.Has("--data-dir") ? env.ResolvePath(args.GetString("--data-dir")) : ConfigPaths.DefaultCacheDirectory(env.GetEnvironmentVariable, "benchmarks");
             switch (action)
@@ -69,10 +70,12 @@ namespace Waffle.Cli.Commands
                     return await RunAsync(env, args, Find(One(names, "run", "benchmark")), folder, token).ConfigureAwait(false);
                 case "score":
                     return await ScoreAsync(env, args, One(names, "score", "result file"), folder, token).ConfigureAwait(false);
+                case "correlate":
+                    return await CorrelateAsync(env, args, names, token).ConfigureAwait(false);
                 case "compare":
                     return await CompareAsync(env, args, names, token).ConfigureAwait(false);
                 default:
-                    throw new CliUsageException("Unknown action '" + action + "'. benchmark needs one of: list, download, run, score, compare.");
+                    throw new CliUsageException("Unknown action '" + action + "'. benchmark needs one of: list, download, run, score, compare, correlate.");
             }
         }
 
@@ -157,6 +160,28 @@ namespace Waffle.Cli.Commands
                 sb.Append(BenchmarkText.Comparison(result, found));
             }
             await OutputFiles.WriteAsync(env, null, args.GetString("--format") == "json" ? BenchmarkJson.Serialize(all) : sb.ToString(), token).ConfigureAwait(false);
+            return ExitCodes.Success;
+        }
+
+        // Reports of Waffle and results of benchmarks are told apart by their content.
+        private static async Task<int> CorrelateAsync(CliEnvironment env, ParsedArguments args, List<string> files, CancellationToken token)
+        {
+            List<RankingRun> runs = new List<RankingRun>();
+            List<BenchmarkResult> results = new List<BenchmarkResult>();
+            foreach (string file in files)
+            {
+                string path = env.ResolvePath(file);
+                if (!File.Exists(path)) throw new CliUsageException("There is no file " + path + ".");
+                string text = await File.ReadAllTextAsync(path, token).ConfigureAwait(false);
+                if (BenchmarkJson.IsResult(text)) results.Add(BenchmarkJson.Deserialize(text));
+                else runs.Add(RankingRun.From(await ReportLoader.ReadAsync(env, file, token).ConfigureAwait(false)));
+            }
+            if (runs.Count < 2 || results.Count < 2) throw new CliUsageException("benchmark correlate needs the reports of at least two models and their benchmark results.");
+            AgreementOptions options = new AgreementOptions { Development = args.GetStrings("--development") };
+            AgreementResult result = BenchmarkAgreement.Compare(runs, results, options);
+            string shown = args.GetString("--format") == "json" ? AgreementWriter.ToJson(result) : AgreementWriter.ToMarkdown(result);
+            string written = await OutputFiles.WriteAsync(env, args.GetString("--output"), shown, token).ConfigureAwait(false);
+            if (written != "stdout") await env.Stderr.WriteLineAsync("Wrote " + written).ConfigureAwait(false);
             return ExitCodes.Success;
         }
 

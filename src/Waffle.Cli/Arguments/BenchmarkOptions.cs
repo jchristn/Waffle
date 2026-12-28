@@ -45,9 +45,10 @@ namespace Waffle.Cli.Arguments
             list.Add(OptionDefinition.Num("--rpm", OptionKindEnum.Int, "<n>", "run: requests per minute cap.", 1, 1000000, "unlimited"));
             list.Add(OptionDefinition.Num("--max-tokens-total", OptionKindEnum.Long, "<n>", "run: token budget; the run stops cleanly and is marked incomplete.", 1, Int64.MaxValue, "none"));
             list.Add(OptionDefinition.Str("--journal", "<file>", "run: file that keeps each reply. The same command continues an interrupted run from it.", "the output file with .journal"));
-            list.Add(OptionDefinition.Str("--output", "<file>", "run, score: write the JSON result to a file."));
+            list.Add(OptionDefinition.Str("--output", "<file>", "run, score, correlate: write the result to a file."));
             list.Add(OptionDefinition.Str("--format", "<fmt>", "Format printed to stdout.", "text", new List<string> { "text", "json" }));
             list.Add(OptionDefinition.Str("--published-as", "<model>", "compare: name of the model whose published scores are used.", "the model of the result"));
+            list.Add(OptionDefinition.Str("--development", "<model>", "correlate: model whose replies were used to improve tests, or <model>=<dimension>. Repeatable.", repeatable: true));
             list.Add(OptionDefinition.Flag("--redact-endpoint", "run: leave the address of the provider out of the result."));
             list.Add(OptionDefinition.Flag("--quiet", "run, download: no progress on stderr."));
             return list;

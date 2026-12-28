@@ -24,6 +24,7 @@ waffle benchmark compare ifeval-phi4.json
 | `run` | Sends every item to a model and scores the replies. |
 | `score` | Scores the replies of a result file again, without a model. Useful after a scoring rule was corrected. |
 | `compare` | Shows result files beside the published scores of their model, with sources and differences. |
+| `correlate` | Takes reports of `waffle run` and result files of several models, and compares the order of the models. See [below](#waffles-dimensions-beside-public-sets). |
 
 Exit codes are those of the [command line](CLI.md#exit-codes). A run in which a request failed exits 3.
 
@@ -98,6 +99,7 @@ A run sends one user message for each item, without a system prompt, with temper
 | `--data-dir <dir>` | cache folder | Folder with the downloaded files. |
 | `--dataset-file <file>` | none | The file of `gpqa-diamond`. |
 | `--journal <file>` | output file with `.journal` | Keeps each reply. The same command continues an interrupted run from it. |
+| `--development <model>` | none | For `correlate`: a model whose replies were used to improve tests. `<model>=<dimension>` limits that to one dimension. Repeatable. |
 | `--published-as <model>` | model of the result | For `compare`, when the server uses another name for the model. |
 
 The options for the model, for `--concurrency`, `--max-retries`, `--rpm`, `--max-tokens-total`, `--temperature`, `--top-p`,
@@ -141,6 +143,19 @@ Keep in mind:
 - An interval covers the choice of items, not differences in prompts, quantization or chat templates.
 - Many reports do not say which IFEval metric they use. `compare` then assumes `promptStrict`, as most do, and says so.
 - Published scores belong to the original weights. Local servers often use 4-bit weights and their own chat template.
+
+## Waffle's dimensions beside public sets
+
+```sh
+waffle benchmark correlate reports/*.json results/*.json --development flint --development gemma3:4b=instructions
+```
+
+The command pairs dimensions and sets as the [plan](BENCHMARK_PLAN.md) fixes them. It matches models by name, and shows for each pair the rank correlations of Spearman and
+Kendall with two intervals, an exact p-value, how many pairs of models agree or contradict, and the models with the largest distance between their ranks.
+Confirmation and development models are kept apart. It leaves out, with the reason, runs that `waffle rank` would not rank, incomplete results, and
+results with other settings or another quantization. Use it on runs with the profile `ranking`.
+
+With 200 made-up boards of six models whose two orders had nothing to do with each other, "agrees" came up in at most 5% of them.
 
 ## Results
 

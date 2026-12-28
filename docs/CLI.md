@@ -76,7 +76,7 @@ new terminal afterwards. The WSL scripts ignore the Windows PATH, so the Linux `
 | `waffle list harnesses` | Built-in harness adapters and whether each executable is found on PATH. |
 | `waffle check` | Connects to the subject (and judge) with one tiny request and reports model, served model, tool support and latency. |
 | `waffle perf` | Measures latency, throughput, scaling and context window, and suggests timeouts. See [Performance measurements](PERFORMANCE.md). |
-| `waffle benchmark list\|download\|run\|score\|compare` | Public benchmarks and published scores. See [Public benchmarks](BENCHMARKS.md). |
+| `waffle benchmark list\|download\|run\|score\|compare\|correlate` | Public benchmarks and published scores. See [Public benchmarks](BENCHMARKS.md). |
 | `waffle trace <file>` | Summarizes a telemetry trace. `trace list` shows records, `trace export` writes them as JSON lines or CSV, and `trace check` verifies that every record fits into the tree. See [Telemetry](TELEMETRY.md). |
 | `waffle pack list\|show\|validate\|convert\|run` | Task packs for agents that edit files. See [Task packs](PACKS.md). |
 | `waffle runner <action>` | Connects this computer to a Waffle server and runs evaluations for it. See [Runner](RUNNER.md). |
