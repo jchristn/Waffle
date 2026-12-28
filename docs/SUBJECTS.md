@@ -368,6 +368,14 @@ Transient errors are retried up to `--max-retries` times (default 4, range 0 to 
 - A request that times out (`--timeout`, default 300 seconds) or a connection that fails.
 - A harness episode or a command that runs past its timeout and is killed.
 
+Two answers of Ollama with HTTP 500 are not errors of the server, so they are neither retried nor counted as errors. They become an empty answer,
+which is graded like any other, in `waffle run` and in `waffle benchmark`:
+
+| Text in the reply of Ollama | Finish reason | What happened |
+|---|---|---|
+| `token repeat limit reached` | `repetition` | The model repeated the same token without end, and Ollama stopped it |
+| `error parsing tool call` | `malformed_tool_call` | The model wrote a tool call that is not valid |
+
 The wait before a retry follows the server's `Retry-After` header when there is one (at most two minutes). Otherwise it
 is exponential: one second, doubled on each attempt, multiplied by a random factor from 0.5 to 1.5, at most 60 seconds.
 

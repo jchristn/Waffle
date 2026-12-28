@@ -161,10 +161,33 @@ namespace Waffle.Subjects.Api
         public override async Task<SubjectResponse> SendAsync(SubjectRequest request, CancellationToken token)
         {
             ValidateRequest(request);
-            using (ApiExchange exchange = await ModelCallAsync(request, stream => new ApiCall { Url = BaseUrl + "/chat/completions", Body = BuildBody(request, stream) }, () => new OpenAiStreamAssembler(), token).ConfigureAwait(false))
+            try
             {
-                return Read(exchange, Parse);
+                using (ApiExchange exchange = await ModelCallAsync(request, stream => new ApiCall { Url = BaseUrl + "/chat/completions", Body = BuildBody(request, stream) }, () => new OpenAiStreamAssembler(), token).ConfigureAwait(false))
+                {
+                    return Read(exchange, Parse);
+                }
             }
+            catch (Waffle.Exceptions.SubjectException ex)
+            {
+                SubjectResponse? answer = AnswerFrom(ex);
+                if (answer == null) throw;
+                answer.Exchange = ex.Exchange;
+                return answer;
+            }
+        }
+
+        /// <summary>
+        /// The answer to use when a server reports as an error what the model itself did wrong. Such a request is not sent again, and the
+        /// answer is graded like any other. The base class knows no such errors.
+        /// </summary>
+        /// <param name="failure">Failure of the request. Not null.</param>
+        /// <returns>Answer, or null when the failure is one of the server or the connection.</returns>
+        /// <exception cref="ArgumentNullException">Failure is null.</exception>
+        protected virtual SubjectResponse? AnswerFrom(Waffle.Exceptions.SubjectException failure)
+        {
+            ArgumentNullException.ThrowIfNull(failure);
+            return null;
         }
 
         /// <summary>

@@ -68,6 +68,13 @@ namespace Test.Shared.Subjects
             };
             if (provider == ApiProviderEnum.OpenAi)
                 cases.Add(SuiteHelper.Case(suite, "MalformedToolArguments", "Tool arguments that are not a JSON object are counted", ct => MalformedToolArguments(ct)));
+            if (provider == ApiProviderEnum.OpenAi)
+            {
+                cases.Add(SuiteHelper.Case(suite, "OllamaRepetition", "A model that Ollama stops for repeating itself gave an empty answer", ct => OllamaFault("prediction aborted, token repeat limit reached", "repetition", 0, ct)));
+                cases.Add(SuiteHelper.Case(suite, "OllamaMalformedCall", "A tool call that Ollama cannot read is a malformed call", ct => OllamaFault("error parsing tool call: raw='{\\\"path\\\": a.txt', err=invalid character 'a'", "malformed_tool_call", 1, ct)));
+                cases.Add(SuiteHelper.Case(suite, "OllamaServerErrors", "Every other error stays an error, also with other providers", ct => OllamaServerErrors(ct)));
+                cases.Add(SuiteHelper.Case(suite, "OllamaFaultKinds", "Errors within a stream, failed connections and a missing failure", ct => OllamaFaultKinds()));
+            }
             if (provider == ApiProviderEnum.Gemini)
                 cases.Add(SuiteHelper.Case(suite, "QueryAuth", "Query auth sends key=", ct => GeminiQueryAuth(ct)));
             if (provider == ApiProviderEnum.Anthropic)
@@ -337,6 +344,55 @@ namespace Test.Shared.Subjects
                 TestAssert.Equal(1, resp.MalformedToolCalls, "malformed count");
                 TestAssert.Equal("path=a.txt", resp.ToolCalls[0].ArgumentsJson, "raw arguments kept");
             }
+        }
+
+        // Read as one reply and as a stream that ends with an error, and sent once in both cases.
+        private static async Task OllamaFault(string message, string finish, int malformed, CancellationToken ct)
+        {
+            string body = "{\"error\":{\"message\":\"" + message + "\",\"type\":\"api_error\",\"param\":null,\"code\":null}}";
+            foreach (StreamingModeEnum mode in new StreamingModeEnum[] { StreamingModeEnum.Off, StreamingModeEnum.On })
+                using (StubModelServer server = new StubModelServer(r => new StubReply { StatusCode = 500, RawBody = body }))
+                using (OllamaSubject subject = new OllamaSubject(new ApiSubjectOptions { Provider = ApiProviderEnum.Ollama, Model = "stub-model", Endpoint = server.OpenAiEndpoint, TimeoutSeconds = 10 }))
+                {
+                    SubjectRequest request = Simple("hi");
+                    request.Streaming = mode;
+                    SubjectResponse resp = await subject.SendAsync(request, ct).ConfigureAwait(false);
+                    TestAssert.Equal(finish, resp.FinishReason, "finish reason, " + mode);
+                    TestAssert.Equal("", resp.Content, "content, " + mode);
+                    TestAssert.Equal(malformed, resp.MalformedToolCalls, "malformed calls, " + mode);
+                    TestAssert.Equal(500, resp.Exchange?.StatusCode, "the exchange is kept, " + mode);
+                    TestAssert.Equal(1, server.Requests.Count, "requests, " + mode);
+                }
+        }
+
+        private static async Task OllamaServerErrors(CancellationToken ct)
+        {
+            const string repeat = "{\"error\":{\"message\":\"prediction aborted, token repeat limit reached\"}}";
+            using (StubModelServer server = new StubModelServer(r => new StubReply { StatusCode = 500, RawBody = "{\"error\":{\"message\":\"model runner has unexpectedly stopped\"}}" }))
+            using (OllamaSubject subject = new OllamaSubject(new ApiSubjectOptions { Provider = ApiProviderEnum.Ollama, Model = "stub-model", Endpoint = server.OpenAiEndpoint, TimeoutSeconds = 10 }))
+            {
+                SubjectException ex = await TestAssert.ThrowsAsync<SubjectException>(() => subject.SendAsync(Simple("hi"), ct), "a stopped runner").ConfigureAwait(false);
+                TestAssert.True(ex.IsTransient, "a stopped runner is tried again");
+            }
+            using (StubModelServer server = new StubModelServer(r => new StubReply { StatusCode = 400, RawBody = repeat }))
+            using (OllamaSubject subject = new OllamaSubject(new ApiSubjectOptions { Provider = ApiProviderEnum.Ollama, Model = "stub-model", Endpoint = server.OpenAiEndpoint, TimeoutSeconds = 10 }))
+                await TestAssert.ThrowsAsync<SubjectException>(() => subject.SendAsync(Simple("hi"), ct), "another status").ConfigureAwait(false);
+            using (StubModelServer server = new StubModelServer(r => new StubReply { StatusCode = 500, RawBody = repeat }))
+            using (ISubject subject = Make(ApiProviderEnum.OpenAi, server, null))
+                await TestAssert.ThrowsAsync<SubjectException>(() => subject.SendAsync(Simple("hi"), ct), "another provider").ConfigureAwait(false);
+        }
+
+        private static Task OllamaFaultKinds()
+        {
+            using (FaultSubject subject = new FaultSubject())
+            {
+                TestAssert.Throws<ArgumentNullException>(() => subject.Ask(null!), "null failure");
+                // A stream has sent its status before the model starts to repeat itself.
+                SubjectException late = new SubjectException("ollama reported an error in the stream: prediction aborted, token repeat limit reached", 500, true) { Failure = SubjectFailureEnum.StreamError };
+                TestAssert.Equal("repetition", subject.Ask(late)?.FinishReason, "an error within a stream");
+                TestAssert.True(subject.Ask(new SubjectException("prediction aborted, token repeat limit reached", null, true) { Failure = SubjectFailureEnum.Connection }) == null, "a failed connection");
+            }
+            return Task.CompletedTask;
         }
 
         private static async Task GeminiQueryAuth(CancellationToken ct)

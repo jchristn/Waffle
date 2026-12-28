@@ -267,7 +267,9 @@
     "PROHIBITED_CONTENT",
     "SPII",
     "MALFORMED_FUNCTION_CALL",
-    "OTHER"
+    "OTHER",
+    "repetition",
+    "malformed_tool_call"
    ]
   },
   "settingOrigin": {

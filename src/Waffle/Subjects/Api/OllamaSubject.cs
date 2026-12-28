@@ -23,6 +23,16 @@ namespace Waffle.Subjects.Api
         private static readonly TimeSpan _DescribeTimeout = TimeSpan.FromSeconds(5);
 
         /// <summary>
+        /// Finish reason of an answer that Ollama ended because the model repeated the same token without end.
+        /// </summary>
+        public const string RepetitionFinish = "repetition";
+
+        /// <summary>
+        /// Finish reason of an answer with a tool call that Ollama could not read.
+        /// </summary>
+        public const string MalformedToolCallFinish = "malformed_tool_call";
+
+        /// <summary>
         /// Endpoint used when the options leave it null.
         /// </summary>
         public static Uri DefaultEndpoint { get; } = new Uri("http://127.0.0.1:11434/v1");
@@ -60,6 +70,23 @@ namespace Waffle.Subjects.Api
             await LookAsync("/api/ps", null, root => context.InsertRange(0, ContextWindowParser.OllamaLoaded(root, Options.Model)), token).ConfigureAwait(false);
             ret.ContextTokens = context.FirstOrDefault()?.Tokens;
             return ret.Quantization == null && ret.ParameterSize == null && ret.ContextTokens == null && ret.WeightsDigest == null ? null : ret;
+        }
+
+        /// <summary>
+        /// Ollama answers with HTTP 500 when it stops a model that repeats itself, and when the model writes a tool call that is not
+        /// valid. Both are the model's doing: it gets an empty answer with a finish reason that says what happened.
+        /// </summary>
+        /// <param name="failure">Failure of the request. Not null.</param>
+        /// <returns>Answer, or null for every other failure.</returns>
+        /// <exception cref="ArgumentNullException">Failure is null.</exception>
+        protected override SubjectResponse? AnswerFrom(SubjectException failure)
+        {
+            ArgumentNullException.ThrowIfNull(failure);
+            bool status = failure.Failure == SubjectFailureEnum.HttpStatus && failure.StatusCode == 500;
+            if (!status && failure.Failure != SubjectFailureEnum.StreamError) return null;
+            if (failure.Message.Contains("token repeat limit reached", StringComparison.OrdinalIgnoreCase)) return new SubjectResponse { FinishReason = RepetitionFinish };
+            if (failure.Message.Contains("error parsing tool call", StringComparison.OrdinalIgnoreCase)) return new SubjectResponse { FinishReason = MalformedToolCallFinish, MalformedToolCalls = 1 };
+            return null;
         }
 
         private async Task LookAsync(string path, string? body, Action<JsonElement> read, CancellationToken token)
