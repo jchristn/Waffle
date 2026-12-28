@@ -17,6 +17,7 @@ namespace Waffle.Generators.Reasoning
     /// a meeting time converted between fixed UTC offsets; a due date with a weekend roll. Start dates lean toward
     /// month ends and leap-year Februaries. Answers come from TemporalMath (System.DateOnly) and are graded with
     /// exactAnswer on ISO dates (YYYY-MM-DD), English weekday names, numbers or 24-hour times.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class TemporalGenerator : ICaseGenerator
     {

@@ -13,6 +13,7 @@ namespace Waffle.Generators.Reasoning
     /// reasoning.evidence.follows: facts plus five conclusions, exactly one of which follows; the others are
     /// plausible but unsupported (converse, unrelated, undetermined). Two schemas alternate by variant: categories
     /// ("every gardener is also a pilot") and conditionals ("if the pump runs, the tank fills").
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class EvidenceGenerator : ICaseGenerator
     {

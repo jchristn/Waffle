@@ -12,6 +12,7 @@ namespace Waffle.Generators.Reasoning
     /// <summary>
     /// reasoning.deduction.grid: a logic grid puzzle (people, pets, house colors) of size 3 to 5 with clues added
     /// until exactly one assignment fits, then pruned of redundant clues. The answer is the owner of one pet.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class DeductionGridGenerator : ICaseGenerator
     {

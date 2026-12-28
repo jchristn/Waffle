@@ -10,7 +10,7 @@ namespace Waffle.Generators.Code.Locate
     using Waffle.Generators.Text;
 
     /// <summary>
-    /// code.locate: the rules of a program, its 5 to 7 modules and a report of a wrong result. One line of one module
+    /// code.locate: the rules of a program, its 5 to 13 modules and a report of a wrong result. One line of one module
     /// breaks its rule; the answers are the file and the line. A case is used only when the planted slip explains the
     /// reported result and no slip of any other line does. Known-flaw hint: the module that shows the result.
     /// </summary>

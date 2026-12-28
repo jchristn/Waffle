@@ -42,7 +42,7 @@ The dimension score is the mean of its fifteen sub-dimensions.
 | `reasoning.contest.math` | `reasoning.contest` | Competition mathematics from 16 families: number theory, counting, probability as a fraction, sequences, algebra and geometry. | `level` 1 to 5, `family` | `answer` computedAnswer: the number, in any equal form |
 | `reasoning.story.changes` | `reasoning.story` | A week in a shop, told in sentences: sales, deliveries, price changes, refunds at the earlier price, corrections at the end, and numbers that do not matter. The question is about the stock or the money. | `level` 1 to 5, `events`, `asked` | `answer` computedAnswer |
 | `reasoning.state.procedure` | `reasoning.state` | A numbered list of operations on a queue, on piles, on tokens or on access rights. What is the state at the end? | `level` 1 to 5, `scenario`, `steps` | `answer` computedAnswer |
-| `reasoning.sufficiency.twins` | `reasoning.sufficiency` | Two cases per variant with the same question. The facts of one settle it (`control`). The other differs in one sentence, leaves it open (`trap`), and the right answer is `NOT DETERMINED`. The prompt offers this answer in both. | `level` 1 to 4, `scenario`, `settled` | `answer` computedAnswer |
+| `reasoning.sufficiency.twins` | `reasoning.sufficiency` | Two cases per variant with the same question. The facts of one settle it (`control`). The other differs in one sentence, leaves it open (`trap`), and the right answer is `NOT DETERMINED`. The prompt offers this answer in both. | `level` 1 to 5, `scenario`, `settled` | `answer` computedAnswer |
 
 | `reasoning.space.layout` | `reasoning.space` | Three kinds take turns. `cube`: a cube with six symbols is tipped from square to square and turned, some moves depend on what is on a side, and from level 3 on it prints its lower symbol on the squares. `paper`: a sheet of squared paper is folded and punched through all layers; which squares have a hole after it is unfolded? `board`: things lie on the squares of a board, and clues about rows, columns and corners leave one arrangement. A search proves it, and every clue that is not needed is removed. | `level` 1 to 5, `scenario` | `answer` computedAnswer |
 | `reasoning.mistake.first` | `reasoning.mistake` | A chain of steps about a bill, about conclusions from rules, or about ages. Which step is the first wrong one? The steps after it go on from it. One chain of eight has no mistake, and the right answer is `NONE`. The prompt says when a step is wrong. | `level` 1 to 5, `scenario`, `steps` | `answer` computedAnswer |
@@ -860,10 +860,10 @@ Where the table of a dimension above describes a template without its levels, it
 | Template | Levels | Influenced by |
 |---|---|---|
 | `reasoning.puzzle.zebra` | Houses x properties: 3 x 3, 4 x 4, 5 x 4, 5 x 5, 6 x 6 | ZebraLogic |
-| `reasoning.contest.math` | 1 to 4: harder in kind within a family. 5: three problems joined | MATH, AIME, MATH-Perturb |
+| `reasoning.contest.math` | 1 to 3: harder in kind within a family. 4 and 5: three and four hard problems joined | MATH, AIME, MATH-Perturb |
 | `reasoning.story.changes` | 4, 8, 13, 18, 24 events, with 1, 3, 5, 7, 9 numbers that do not matter | MATH-Perturb |
 | `reasoning.state.procedure` | 8, 16, 30, 46, 64 steps; from level 3 on some depend on the state | LiveBench |
-| `reasoning.sufficiency.twins` | 1 to 4: more unknowns and facts | SimpleQA (declining to guess) |
+| `reasoning.sufficiency.twins` | 1 to 5: more unknowns and facts, for example 3, 4, 5, 7, 8 people in a race | SimpleQA (declining to guess) |
 | `reasoning.space.layout` | `cube`: 5, 10, 16, 28, 44 steps, and 3, 4, 6 squares to name from level 3 on. `paper`: 2, 3, 4, 5, 7 folds and 1, 1, 2, 3, 4 holes. `board`: 6, 9, 12, 16, 20 things | BIG-Bench Extra Hard |
 | `reasoning.mistake.first` | 6, 9, 13, 18, 24 steps. Levels 1 and 2 give reasons for conclusions; from level 3 on more rules hold for a bill, and from level 4 on a second mistake can follow | BIG-Bench Extra Hard |
 | `reasoning.table.repair` | 4, 5, 7, 9, 12 rows with 3, 4, 4, 5, 6 numbers and a total; 1, 2, 4, 5, 6 mistakes beside the two rows that changed places | BIG-Bench Extra Hard |

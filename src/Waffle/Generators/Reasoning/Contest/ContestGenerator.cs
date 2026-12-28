@@ -9,8 +9,8 @@ namespace Waffle.Generators.Reasoning.Contest
 
     /// <summary>
     /// reasoning.contest.math: competition-style problems from 16 families in number theory, counting, probability,
-    /// sequences, algebra and geometry. The answer is a whole number or a fraction. Levels 1 to 4 make the problem of a
-    /// family harder in kind, not only in size; level 5 joins the answers of three problems of levels 3 and 4.
+    /// sequences, algebra and geometry. The answer is a whole number or a fraction. Levels 1 to 3 make the problem of a
+    /// family harder in kind, not only in size; level 4 joins the answers of three hard problems, and level 5 those of four.
     /// </summary>
     public class ContestGenerator : ICaseGenerator
     {

@@ -10,6 +10,7 @@ namespace Waffle.Generators.Context
     /// <summary>
     /// context.instruction.far: an output rule stated at the very start, then about 30K tokens of notes, then a
     /// question whose fact sits near the end. Graded by constraints startsWith (the far rule) and exactAnswer.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class InstructionFarGenerator : ICaseGenerator
     {

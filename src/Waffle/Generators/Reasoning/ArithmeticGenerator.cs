@@ -11,6 +11,7 @@ namespace Waffle.Generators.Reasoning
     /// <summary>
     /// reasoning.arithmetic.multistep: a word problem with 3 to 6 dependent steps about boxes in a warehouse, with
     /// one distracting number. Graded numerically with the unit "boxes".
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class ArithmeticGenerator : ICaseGenerator
     {

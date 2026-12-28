@@ -12,7 +12,7 @@ namespace Waffle.Generators.Reasoning.Story
     /// <summary>
     /// reasoning.story.changes: a week in a shop told in sentences, with numbers that do not matter, prices that change,
     /// refunds at an earlier price and, at the end, corrections of what was told. The answer is the stock or the money.
-    /// The generator plays the events; levels 1 to 5 have 3 to 16 of them.
+    /// The generator plays the events; levels 1 to 5 have 4 to 24 of them.
     /// </summary>
     public class StoryGenerator : ICaseGenerator
     {

@@ -11,6 +11,7 @@ namespace Waffle.Generators.Instructions
     /// instructions.buried: a formatting rule for the final answer is stated once at the start of a long prompt
     /// (about 2,000 tokens of notes) and applies only at the end. Graded by exactAnswer with tag FINAL and a
     /// constraints regex that the FINAL line is in capital letters.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class BuriedGenerator : ICaseGenerator
     {

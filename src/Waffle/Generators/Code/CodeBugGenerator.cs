@@ -13,6 +13,7 @@ namespace Waffle.Generators.Code
     /// buggy function really returns; the answer is the line number and the bug category. With planted false the
     /// function is correct and the test expects a wrong value; the answer is NONE and the value the function really
     /// returns. Known-flaw hint: blame another plausible line.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class CodeBugGenerator : ICaseGenerator
     {

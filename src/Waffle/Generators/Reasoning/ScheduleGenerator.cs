@@ -13,6 +13,7 @@ namespace Waffle.Generators.Reasoning
     /// reasoning.constraints.schedule: assign N tasks to time slots with two rooms, ordering constraints and pairs
     /// that cannot share a slot. Built from a hidden valid schedule, so a solution exists; any valid schedule passes
     /// (checker scheduleValid).
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class ScheduleGenerator : ICaseGenerator
     {

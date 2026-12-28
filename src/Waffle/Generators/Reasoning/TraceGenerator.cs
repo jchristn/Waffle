@@ -11,6 +11,7 @@ namespace Waffle.Generators.Reasoning
     /// <summary>
     /// reasoning.trace.procedure: a numbered procedure with a loop and a condition; the answer is the final value of
     /// x, computed by running the procedure.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class TraceGenerator : ICaseGenerator
     {

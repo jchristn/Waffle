@@ -12,6 +12,7 @@ namespace Waffle.Generators.Code
     /// loops, geometric loops, memoized and plain recursion, nested loops); the answers are its time complexity
     /// (complexityClass checker) and how many times its marked line runs for one call (plainAnswer, tag COUNT).
     /// Known-flaw hint: the class a surface reading gives and a count off by one.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class CodeComplexityGenerator : ICaseGenerator
     {

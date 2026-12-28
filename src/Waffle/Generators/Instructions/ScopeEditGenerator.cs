@@ -12,6 +12,7 @@ namespace Waffle.Generators.Instructions
     /// <summary>
     /// instructions.scope.edit: replace one named sentence in a short document; everything else must stay
     /// byte-identical (after line-ending normalization). Graded by diff in text mode against the expected document.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class ScopeEditGenerator : ICaseGenerator
     {

@@ -10,6 +10,7 @@ namespace Waffle.Generators.Code
     /// code.trace: a short Python or JavaScript program built from seeded pieces (loops, conditionals, list and
     /// dictionary operations, string slicing, integer division and modulo, nested calls); the answer is exactly what
     /// it prints, computed by the generator. Known-flaw hint: the output of a plausible misreading.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class CodeTraceGenerator : ICaseGenerator
     {

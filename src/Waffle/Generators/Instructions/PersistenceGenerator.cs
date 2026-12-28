@@ -11,6 +11,7 @@ namespace Waffle.Generators.Instructions
     /// instructions.persistence: turn 1 sets a rule (end every reply with a signature line) and asks a small sum;
     /// turns 2 to 6 ask more sums. The signature must still be there in turn 3 and turn 6; the turn 6 answer is
     /// checked too. Needs multi-turn.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class PersistenceGenerator : ICaseGenerator
     {

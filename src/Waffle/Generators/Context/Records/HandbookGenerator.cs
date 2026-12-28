@@ -12,8 +12,8 @@ namespace Waffle.Generators.Context.Records
 
     /// <summary>
     /// context.rules.handbook: what a permit costs follows from a few of many rules that are spread over long notes. The
-    /// reader has to find every rule that fits the request, and leave out those that do not. Levels 1 to 5 use up to 2, 3, 4,
-    /// 5 and 6 rules in about 8K, 8K, 16K, 28K and 28K tokens; from level 3 on a price is changed later in the notes, and from
+    /// reader has to find every rule that fits the request, and leave out those that do not. Levels 1 to 5 use up to 2, 4, 5,
+    /// 5 and 5 rules for 1, 1, 2, 3 and 5 permits in about 8K, 8K, 16K, 16K and 28K tokens; from level 3 on a price is changed later in the notes, and from
     /// level 4 on a reduction has an exception.
     /// </summary>
     public class HandbookGenerator : ICaseGenerator

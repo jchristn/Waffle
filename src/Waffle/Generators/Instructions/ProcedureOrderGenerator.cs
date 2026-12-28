@@ -13,6 +13,7 @@ namespace Waffle.Generators.Instructions
     /// instructions.procedure.order: a numbered procedure of 4 to 6 arithmetic steps that must be done and reported
     /// in order ("Step n: value"). Order-dependent operations make skipping or reordering visible. Graded by the
     /// procedureSteps checker (checks id.order and id.values).
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class ProcedureOrderGenerator : ICaseGenerator
     {

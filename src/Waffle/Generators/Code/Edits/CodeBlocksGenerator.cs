@@ -11,7 +11,7 @@ namespace Waffle.Generators.Code.Edits
     using Waffle.Serialization;
 
     /// <summary>
-    /// code.blocks: two files whose functions are nearly the same, and two or three exactly described changes. The answer
+    /// code.blocks: two or three files whose functions are nearly the same, and two to six exactly described changes. The answer
     /// is the changes in a required format: find and replace blocks with seeded markers, or a unified diff. Every line to
     /// change is in its file more than once. Known-flaw hint: that line alone as the text to find.
     /// </summary>

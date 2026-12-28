@@ -13,6 +13,7 @@ namespace Waffle.Generators.Code
     /// code.regex: write a regular expression for a seeded specification, given a few strings that must and must
     /// not match. The regexSpec checker tests the answer against a larger hidden set of seeded positives and near
     /// misses (one or more of every kind). Known-flaw hint: a plausible pattern that is too loose.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class CodeRegexGenerator : ICaseGenerator
     {

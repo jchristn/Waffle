@@ -12,6 +12,7 @@ namespace Waffle.Generators.Context
     /// <summary>
     /// context.distractor: the current access code for a vault plus two near-duplicate entries with wrong values that
     /// are marked as superseded, in about 8K tokens of filler. The current code is the only right answer.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class DistractorGenerator : ICaseGenerator
     {

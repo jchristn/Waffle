@@ -17,6 +17,7 @@ namespace Waffle.Generators.Review
     /// prose on odd ones); tasks is the number of tasks in a change, 1 to 3, or 0 (default) for one or two; fixed (default
     /// false) uses the eight fixed changes instead of generated ones. Known-flaw hints: RubberStamp approves every change
     /// with a defect, NitPicker adds a false finding to every review.
+    /// Option levels has the levels that the variants go through, 1 to 5, in place of tasks: more tasks and defects, and tasks that depend on a file that is only shown.
     /// </summary>
     public class ReviewGenerator : ICaseGenerator
     {

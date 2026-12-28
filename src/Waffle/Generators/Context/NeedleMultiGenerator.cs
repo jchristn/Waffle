@@ -12,6 +12,7 @@ namespace Waffle.Generators.Context
     /// <summary>
     /// context.needle.multi: four facts (crates held by four warehouses) scattered through about 12K tokens of filler;
     /// the answer is their total, so all four must be found and combined.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class NeedleMultiGenerator : ICaseGenerator
     {

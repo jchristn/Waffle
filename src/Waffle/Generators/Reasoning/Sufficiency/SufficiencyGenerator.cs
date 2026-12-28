@@ -10,7 +10,7 @@ namespace Waffle.Generators.Reasoning.Sufficiency
     /// <summary>
     /// reasoning.sufficiency.twins: two cases per variant with the same question. The facts of one settle it (control);
     /// the other differs in one sentence and leaves it open (trap), and the right answer is NOT DETERMINED. Amounts, an
-    /// order and a survey take turns. Levels 1 to 4 have more unknowns and more facts.
+    /// order and a survey take turns. Levels 1 to 5 have more unknowns and more facts.
     /// </summary>
     public class SufficiencyGenerator : ICaseGenerator
     {
