@@ -67,6 +67,7 @@ namespace Waffle.Generators.Review
         {
             return new ReviewScenario("move",
                 "Add `$sig$` to `$path$`. It moves `quantity` units of a $noun$ from one bin to another. A quantity below 1, or one larger than what the source holds, $bad$, and then neither bin changes. The two bins are never the same one, and the units of all bins together stay below 1,000,000.",
+                "moves units of a $noun$ from one bin to another, and refuses a quantity below 1 or above what the source holds.",
                 "move $noun$", "move $nouns$", "shift $nouns$")
                 .In(new ReviewSnippet(ReviewLanguageEnum.Go, "internal/$nouns$/bins.go", "$fn$(source, target, quantity)", _Go,
                     new ReviewDefect("refuses-all", "A move of all the units a bin holds is refused, although it has enough: the comparison also refuses an equal quantity.",

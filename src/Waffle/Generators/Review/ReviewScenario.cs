@@ -19,6 +19,12 @@ namespace Waffle.Generators.Review
         public string Request { get; }
 
         /// <summary>
+        /// What the changelog says about the change, after the name of the function and its file. True and complete, because a
+        /// reviewer may report an entry that says too little. Holds the same names as the request.
+        /// </summary>
+        public string Note { get; }
+
+        /// <summary>
         /// Names the function may have, as words, for example "list $nouns$ page".
         /// </summary>
         public IReadOnlyList<string> Names { get; }
@@ -38,16 +44,19 @@ namespace Waffle.Generators.Review
         /// </summary>
         /// <param name="id">Id. Not blank.</param>
         /// <param name="request">Request. Not blank.</param>
+        /// <param name="note">Changelog text. Not blank.</param>
         /// <param name="names">Function names as words. At least one.</param>
         /// <exception cref="ArgumentException">An argument is blank, or there are no names.</exception>
-        public ReviewScenario(string id, string request, params string[] names)
+        public ReviewScenario(string id, string request, string note, params string[] names)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(id);
             ArgumentException.ThrowIfNullOrWhiteSpace(request);
+            ArgumentException.ThrowIfNullOrWhiteSpace(note);
             Guard.NoNulls(names, nameof(names));
             if (names.Length < 1) throw new ArgumentException("A scenario needs function names.", nameof(names));
             Id = id;
             Request = request;
+            Note = note;
             Names = new List<string>(names);
         }
 

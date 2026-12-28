@@ -75,7 +75,8 @@ namespace Waffle.Generators.Review
         internal static ReviewScenario Create()
         {
             return new ReviewScenario("lines",
-                "Add `$sig$` to `$path$`. It returns how many lines of the file at `path` contain `word`, counting each line once and telling upper from lower case. The file is closed in every case, and an error of opening or reading it $passed$. Lines are shorter than 10,000 characters, and the word is never empty.",
+                "Add `$sig$` to `$path$`. It returns how many lines of the file at `path` contain `word`, counting each line once. The comparison is case-sensitive. The file is closed in every case, and an error of opening or reading it $passed$. Lines are shorter than 10,000 characters, and the word is never empty.",
+                "counts the lines of a file that contain a word, with upper and lower case kept apart.",
                 "count $noun$ lines", "lines with word", "count matches")
                 .In(new ReviewSnippet(ReviewLanguageEnum.Go, "internal/$nouns$/lines.go", "$fn$(path, word)", _Go,
                     new ReviewDefect("never-closed", "The file is never closed, so each call leaks an open file.",

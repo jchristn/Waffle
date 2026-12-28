@@ -59,7 +59,7 @@ namespace Waffle.Generators.Review
                 change.Files.Add(file);
                 change.Seeds.AddRange(seeds);
                 requests.Add(Fill(scenarios[i].Request, names));
-                notes += "+|- `" + names["fn"] + "` in `" + file.Path + "`: see the request.\n";
+                notes += "+|- `" + names["fn"] + "` in `" + file.Path + "`: " + Fill(scenarios[i].Note, names) + "\n";
             }
             change.Request = String.Join("\n\n", requests);
             if (random.Next(3) == 0)

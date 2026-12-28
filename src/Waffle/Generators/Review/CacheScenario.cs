@@ -70,6 +70,7 @@ namespace Waffle.Generators.Review
         {
             return new ReviewScenario("cache",
                 "Add `$sig$` to `$Noun$Cache` in `$path$`. It returns the stored $noun$ of `key` when it was stored less than $ttl$ seconds ago. Otherwise it calls `load` with the key, stores the result with the time at which the call to `$fn$` began, and returns it. An error from `load` is passed on, and then nothing is stored. The clock counts seconds.",
+                "returns the stored $noun$ of a key when it is less than $ttl$ seconds old, and otherwise loads and stores it.",
                 "get or load", "fetch", "read through")
                 .Number("ttl", 30, 45, 60, 90, 120, 180, 240, 300, 600, 900)
                 .In(new ReviewSnippet(ReviewLanguageEnum.Python, "shop/$noun$_cache.py", "$fn$(key, load)", _Python,

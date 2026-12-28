@@ -73,6 +73,7 @@ namespace Waffle.Generators.Review
         {
             return new ReviewScenario("range",
                 "Change `$sig$` in `$path$` so that it counts the day `first`, no longer counts the day `last`, and leaves out cancelled $nouns$. After the change it adds up the `amount` of the $nouns$ that are not cancelled and whose `day` is from `first` up to but not including `last`. Days are YYYY-MM-DD texts, amounts are whole cents, and the total stays below 1,000,000,000. No matching $noun$ gives 0.",
+                "counts the first day, no longer counts the last day, and leaves out cancelled $nouns$.",
                 "total between", "sum of days", "$noun$ total")
                 .In(new ReviewSnippet(ReviewLanguageEnum.TypeScript, "src/$nouns$/totals.ts", "$fn$($nouns$, first, last)", _TypeScript,
                     new ReviewDefect("counts-last-day", "The day `last` itself is counted, although the range ends before it.",

@@ -130,7 +130,7 @@ namespace Waffle.Generators.Tools
             }
             env.Scripted.Add(new ScriptedToolResult { Tool = "get_weather", Result = "Error: unknown city.", IsError = true });
             CaseInstance c = ctx.NewCase(null);
-            string user = "What is the temperature right now in " + cities[0] + ", " + cities[1] + " and " + cities[2] + "? Tell me which of them is warmest. The lookups are independent, so request them together.";
+            string user = "What is the temperature right now in " + cities[0] + ", " + cities[1] + " and " + cities[2] + "? Tell me which of them is warmest, and write only the name of that city on the ANSWER line. The lookups are independent, so request them together.";
             string reference = cities[0] + ": " + AgentKit.N(temps[0]) + " C, " + cities[1] + ": " + AgentKit.N(temps[1]) + " C, " + cities[2] + ": " + AgentKit.N(temps[2]) + " C. The warmest is " + cities[warm] + ".\nANSWER: " + cities[warm];
             AgentKit.Session(c, _System, new List<TurnScript> { AgentKit.Turn(user, reference, calls) }, env);
             AgentKit.Grade(c, "transcript",

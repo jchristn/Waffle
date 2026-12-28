@@ -68,6 +68,7 @@ namespace Waffle.Generators.Review
         {
             return new ReviewScenario("parse",
                 "Add `$sig$` to `$path$`. It reads the settings of a $noun$ from `name=value` lines and returns them by name. Blank lines and lines that start with `#` are skipped, spaces around the line, the name and the value are removed, and only the first `=` splits a line, so a value may contain `=`. A line without `=` $bad$. The last value of a repeated name wins.",
+                "reads the settings of a $noun$ from `name=value` lines, where the last value of a repeated name wins.",
                 "parse $noun$ settings", "read settings", "$noun$ settings")
                 .In(new ReviewSnippet(ReviewLanguageEnum.Python, "shop/$noun$_settings.py", "$fn$(text)", _Python,
                     new ReviewDefect("cuts-value", "The line is split at every `=`, so a value that contains `=` is cut off at the second one.",

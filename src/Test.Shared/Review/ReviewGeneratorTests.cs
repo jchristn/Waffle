@@ -186,6 +186,27 @@ namespace Test.Shared.Review
                     CoreAssert.True(ReviewUnrelated.For(sql).Count >= 8, "enough kinds remain");
                     CoreAssert.Throws<ArgumentNullException>(() => ReviewUnrelated.For(null!), "null");
                 }),
+                ReviewKit.Sync(_Suite, "ChangelogSaysWhatChanged", "An entry of the changelog describes its change, so reporting a poor entry is a false finding", () =>
+                {
+                    int entries = 0;
+                    for (int seed = 0; seed < 600; seed++)
+                    {
+                        ReviewChange change = ReviewBuilder.Build(SeededRandom.From(seed, "review-notes"), 1 + seed % 3, seed % 4);
+                        ReviewFile? log = change.Files.FirstOrDefault(f => f.Path == "CHANGELOG.md");
+                        if (log == null) continue;
+                        List<string> added = log.After().Except(log.Before()).ToList();
+                        CoreAssert.Equal(change.Files.Count - 1, added.Count, "one entry for each task, seed " + seed);
+                        foreach (string entry in added)
+                        {
+                            entries++;
+                            string text = entry.Substring(entry.IndexOf("`: ", StringComparison.Ordinal) + 3);
+                            CoreAssert.True(text.Length >= 40 && text.EndsWith('.'), "a sentence: " + entry);
+                            CoreAssert.True(!entry.Contains("see the request", StringComparison.OrdinalIgnoreCase) && !entry.Contains('$'), "a placeholder: " + entry);
+                        }
+                    }
+                    CoreAssert.True(entries > 200, "entries looked at: " + entries);
+                    CoreAssert.Throws<ArgumentException>(() => new ReviewScenario("id", "request", " ", "name"), "blank note");
+                }),
                 ReviewKit.Sync(_Suite, "BuilderArguments", "The builder refuses counts outside its range", () =>
                 {
                     SeededRandom r = SeededRandom.From(1, "x");

@@ -61,6 +61,7 @@ namespace Waffle.Generators.Review
         {
             return new ReviewScenario("query",
                 "Add `$sig$` to `$Noun$Store` in `$path$`. It returns the id, status and total of the $nouns$ of one account that have the status, by ascending id, at most $limit$ of them. Follow the other method of the class.",
+                "returns the $nouns$ of one account that have a status, by ascending id, at most $limit$ of them.",
                 "find by status", "list by status", "with status")
                 .Number("limit", 20, 25, 50, 60, 75, 100, 150, 200, 250, 500)
                 .In(new ReviewSnippet(ReviewLanguageEnum.Python, "shop/$noun$_store.py", "$fn$(account_id, status)", _Python,

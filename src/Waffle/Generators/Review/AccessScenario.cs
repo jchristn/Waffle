@@ -60,6 +60,7 @@ namespace Waffle.Generators.Review
         {
             return new ReviewScenario("access",
                 "Add the role `auditor` to `$path$`. An auditor may read and export $nouns$, and nothing else. Add `$sig$`, which says whether any of the roles grants the right. An unknown role grants nothing, and with no roles the answer is no.",
+                "new role `auditor`, which may read and export $nouns$, and a function that says whether any of several roles grants a right.",
                 "any role allows", "roles allow", "may use $nouns$")
                 .In(new ReviewSnippet(ReviewLanguageEnum.TypeScript, "src/$nouns$/access.ts", "$fn$(roles, right)", _TypeScript,
                     new ReviewDefect("every-role", "It asks that every role grants the right instead of any role, and it says yes for an empty list of roles.",

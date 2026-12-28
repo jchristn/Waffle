@@ -76,6 +76,7 @@ namespace Waffle.Generators.Review
         {
             return new ReviewScenario("quota",
                 "Add `$sig$` to `$Noun$Quota` in `$path$`. It counts one use of a key and says yes. When the key already has $limit$ uses it changes nothing and says no. Several threads call it at the same time.",
+                "counts one use of a key, up to $limit$ uses, and says whether the use was allowed.",
                 "take", "try use", "claim")
                 .Number("limit", 5, 8, 10, 12, 15, 20, 25, 30, 40, 50)
                 .In(new ReviewSnippet(ReviewLanguageEnum.Go, "internal/$nouns$/quota.go", "$fn$(key)", _Go,

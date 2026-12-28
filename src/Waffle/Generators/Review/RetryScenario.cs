@@ -70,6 +70,7 @@ namespace Waffle.Generators.Review
         {
             return new ReviewScenario("retry",
                 "Add `$sig$` to `$path$`. It sends one $noun$ and tries again after a `TransientError`, up to `attempts` times in all, which is $attempts$ unless given. It pauses $pause$ $unit$ after the first failed attempt and doubles the pause after each further one. When the last attempt fails it raises that error. Any other error is raised at once. An `attempts` below 1 $bad$.",
+                "sends one $noun$ and tries again after a `TransientError`, $attempts$ times in all unless given, with a pause that doubles each time.",
                 "send $noun$ with retry", "send $noun$ again", "deliver $noun$")
                 .Number("attempts", 3, 4, 5, 6, 7, 8)
                 .Number("pause", 2, 3, 4, 5, 6, 8, 10)

@@ -75,7 +75,8 @@ namespace Waffle.Generators.Review
         internal static ReviewScenario Create()
         {
             return new ReviewScenario("page",
-                "Add `$sig$` to `$path$`. It returns page `number` of the $nouns$, counted from 1, with `size` $nouns$ on a page. A `size` above $limit$ is lowered to $limit$. A `number` or `size` below 1 $bad$. A page past the end is empty. Both are whole numbers below 1,000,000.",
+                "Add `$sig$` to `$path$`. It returns page `number` of the $nouns$, counted from 1, with `size` $nouns$ on a page. A `size` above $limit$ is lowered to $limit$. A `number` or `size` below 1 $bad$. A page past the end is empty. Callers always pass whole numbers below 1,000,000 for both, so neither has to be checked for that.",
+                "returns one page of the $nouns$, counted from 1, with at most $limit$ on a page.",
                 "page of $nouns$", "$nouns$ page", "list $nouns$")
                 .Number("limit", 25, 40, 50, 75, 80, 100, 120, 150, 200, 250)
                 .In(new ReviewSnippet(ReviewLanguageEnum.Python, "shop/$noun$_pages.py", "$fn$(items, number, size)", _Python,
