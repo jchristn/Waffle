@@ -253,7 +253,7 @@ server and of runners can measure them too, after the cases or alone, and the da
 
 ## Public benchmarks
 
-`waffle benchmark` runs IFEval, MMLU-Pro, GSM8K and GPQA Diamond through the same requests as every other run, and compares
+`waffle benchmark` runs IFEval, MMLU-Pro, GSM8K, GPQA Diamond and six more sets through the same requests as every other run, and compares
 the result with published scores of the model. The data is downloaded on request and is not part of Waffle.
 [docs/BENCHMARKS.md](https://github.com/jchristn/Waffle/blob/main/docs/BENCHMARKS.md) has the sources, the licenses and our own measurements.
 

@@ -3,7 +3,7 @@ namespace Test.Shared.Benchmarks
     using System;
 
     /// <summary>
-    /// Small Parquet files with own questions in the shape of MMLU-Pro, written with pyarrow: Snappy, dictionaries, several row groups.
+    /// Small Parquet files with own questions in the shape of MMLU-Pro and GraphWalks, written with pyarrow: Snappy, dictionaries, several row groups.
     /// </summary>
     internal static class ParquetFixtures
     {
@@ -18,6 +18,28 @@ namespace Test.Shared.Benchmarks
         {
             get { return Convert.FromBase64String(_Validation); }
         }
+
+        // Five graphs in the shape of GraphWalks, of which those with 14,500, 28,300 and 55,500 stated characters are in the used sizes.
+        internal static byte[] Graphs
+        {
+            get { return Convert.FromBase64String(_Graphs); }
+        }
+
+        private const string _Graphs =
+            "UEFSMRUEFYIFFbIBTBUKFQASAADBApA/AAAAWW91IHdpbGwgYmUgZ2l2ZW4gYSBncmFwaC4KeCAtPiB5EQdYCk9wZXJhdGlvbjoKRmluZCBzbWFsbDvyQwAAYfY/AABi9j8ABGM98r0ACGJp" +
+            "ZxUAFRYVGiwVChUQFQYVBhw2ACg/WW91IHdpbGwgYmUgZ2l2ZW4gYSBncmFwaC4KeCAtPiB5CnggLT4geQoKT3BlcmF0aW9uOgpGaW5kIHNtYWxsGDtZb3Ugd2lsbCBiZSBnaXZlbiBhIGdy" +
+            "YXBoLgp4IC0+IHkKeCAtPiB5CgpPcGVyYXRpb246CkZpbmQgYRERAAAACygCAAAACgEDA4hGABUEFTwVOEwVChUAEgAAHhQCAAAAbjEFBgAyBQYwMwIAAABuNAIAAABuNxUAFSQVKCwVEBUQ" +
+            "FQYVBhw2AigCbjcYAm4xEREAAAASRAIAAAADHAMAAAAD//cDA0A0AhUEFVAVRkwVChUAEgAAKAi4CwAFAQSkOAUHCACMbgkIPMzYAAAAAAAAsK0BAAAAAAAVABUWFRosFQoVEBUGFQYcGAiw" +
+            "rQEAAAAAABgIuAsAAAAAAAAWACgIsK0BAAAAAAAYCLgLAAAAAAAAEREAAAALKAIAAAAKAQMDiEYAFQQVJBUoTBUEFQASAAASRAMAAABiZnMHAAAAcGFyZW50cxUAFRIVFiwVChUQFQYVBhw2" +
+            "ACgHcGFyZW50cxgDYmZzEREAAAAJIAIAAAAKAQEDDBUEFRwVIEwVAhUAEgAADjQKAAAAMDEtMDEtMjAyNhUAFRIVFiwVChUQFQYVBhw2ACgKMDEtMDEtMjAyNhgKMDEtMDEtMjAyNhERAAAA" +
+            "CSACAAAACgEBCgAVBBmMNQAYBnNjaGVtYRUKABUMJQIYBnByb21wdCUATBwAAAA1AhgMYW5zd2VyX25vZGVzFQIVBkw8AAAANQQYBGxpc3QVAgAVDCUCGAdlbGVtZW50JQBMHAAAABUEJQIY" +
+            "DHByb21wdF9jaGFycwAVDCUCGAxwcm9ibGVtX3R5cGUlAEwcAAAAFQwlAhgKZGF0ZV9hZGRlZCUATBwAAAAWChkcGVwmABwVDBk1AAYQGRgGcHJvbXB0FQIWChbiBxaWBCbaASYIHDYAKD9Z" +
+            "b3Ugd2lsbCBiZSBnaXZlbiBhIGdyYXBoLgp4IC0+IHkKeCAtPiB5CgpPcGVyYXRpb246CkZpbmQgc21hbGwYO1lvdSB3aWxsIGJlIGdpdmVuIGEgZ3JhcGguCnggLT4geQp4IC0+IHkKCk9w" +
+            "ZXJhdGlvbjoKRmluZCBhEREAGSwVBBUAFQIAFQAVEBUCADwW2gQZBhkmAAoAAAAmABwVDBk1AAYQGTgMYW5zd2VyX25vZGVzBGxpc3QHZWxlbWVudBUCFhAWugEWugEm8gQmngQcNgIoAm43" +
+            "GAJuMRERABksFQQVABUCABUAFRAVAgA8FhwZJgoGGUYAAgAOAAAAJgAcFQQZNQAGEBkYDHByb21wdF9jaGFycxUCFgoWgAIW+gEmugYm2AUcGAiwrQEAAAAAABgIuAsAAAAAAAAWACgIsK0B" +
+            "AAAAAAAYCLgLAAAAAAAAEREAGSwVBBUAFQIAFQAVEBUCADwpBhkmAAoAAAAmABwVDBk1AAYQGRgMcHJvYmxlbV90eXBlFQIWChacARakASaWCCbSBxw2ACgHcGFyZW50cxgDYmZzEREAGSwV" +
+            "BBUAFQIAFQAVEBUCADwWLhkGGSYACgAAACYAHBUMGTUABhAZGApkYXRlX2FkZGVkFQIWChaoARawASayCSb2CBw2ACgKMDEtMDEtMjAyNhgKMDEtMDEtMjAyNhERABksFQQVABUCABUAFRAV" +
+            "AgA8FmQZBhkmAAoAAAAW4A0WCiYIFp4KACggcGFycXVldC1jcHAtYXJyb3cgdmVyc2lvbiAyNy4wLjAZXBwAABwAABwAABwAABwAAAA2AwAAUEFSMQ==";
 
         private const string _Test =
             "UEFSMRUEFcABFXxMFRgVABIAAGAEZAAJAQBlCQcEAGYNCABnDQgAaA0IBGkACQEAagkHBABrDQgAbA0IAG0NCDxuAAAAAAAAAG8AAAAAAAAAFQAVIBUkLBUYFRAVBhUGHAAAABA8AgAA" +

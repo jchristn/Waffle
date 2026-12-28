@@ -13,6 +13,8 @@ namespace Waffle.Benchmarks
         private List<BenchmarkFile> _Files = new List<BenchmarkFile>();
         private string _Model = "";
         private BenchmarkSettings _Settings = new BenchmarkSettings();
+        private string? _WeightsDigest = null;
+        private int? _ContextTokens = null;
         private int _Planned = 0;
         private int _Answered = 0;
         private int _Errors = 0;
@@ -102,6 +104,29 @@ namespace Waffle.Benchmarks
         /// Why the run ended early, or null.
         /// </summary>
         public string? StopReason { get; set; } = null;
+
+        /// <summary>
+        /// SHA-256 of the file with the weights, when the server says it. Two results belong to the same model when it is the same.
+        /// </summary>
+        public string? WeightsDigest
+        {
+            get { return _WeightsDigest; }
+            set { _WeightsDigest = value == null ? null : Guard.NotBlank(value); }
+        }
+
+        /// <summary>
+        /// Quantization of the weights, or null when unknown.
+        /// </summary>
+        public string? Quantization { get; set; } = null;
+
+        /// <summary>
+        /// Context window that the server gave the model, in tokens, or null when unknown.
+        /// </summary>
+        public int? ContextTokens
+        {
+            get { return _ContextTokens; }
+            set { _ContextTokens = Guard.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Items of the run.

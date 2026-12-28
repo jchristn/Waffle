@@ -15,7 +15,7 @@ skill. [Public benchmarks](BENCHMARKS.md) answers another one: whether Waffle ru
 | `reasoning` | MATH, the 500 test problems of PRM800K | levels 4 and 5 whose answer is an integer | `accuracy` |
 | `reasoning` | BIG-Bench Extra Hard, official small selection | the 14 tasks below | `macroAccuracy`, mean over the tasks |
 | `tools` | Berkeley Function Calling Leaderboard, single turn | simple (Python), multiple, parallel, parallel multiple, irrelevance | `macroAccuracy`, mean over the five categories |
-| `context` | GraphWalks | prompts of 10,000, 20,000 and 50,000 characters | `f1`, mean over the items |
+| `context` | GraphWalks | prompts of about 14,000, 28,000 and 55,000 characters | `f1`, mean over the items |
 | `grounding` | SQuAD 2.0, development set | all | `f1` of the official script, unanswerable questions included |
 | `code` | CRUXEval, prediction of the output | all 800 | `accuracy` |
 | none | MMLU-Pro | all | `accuracy`, reported only |
@@ -34,7 +34,7 @@ sorting and zebra puzzles. The other nine ask for knowledge, humor, taste or lan
 | BIG-Bench Extra Hard | [google-deepmind/bbeh](https://github.com/google-deepmind/bbeh), commit `80d12ca9`; data [BBEH/bbeh](https://huggingface.co/datasets/BBEH/bbeh), commit `08e07a80` | code Apache 2.0, data CC BY 4.0 |
 | Berkeley Function Calling Leaderboard | [ShishirPatil/gorilla](https://github.com/ShishirPatil/gorilla), commit `6ea57973`, files `BFCL_v4_*` | Apache 2.0 |
 | GraphWalks | [openai/graphwalks](https://huggingface.co/datasets/openai/graphwalks), commit `be6cc6ec`, with the corrections of February 2026 | MIT |
-| SQuAD 2.0 | [rajpurkar/squad_v2](https://huggingface.co/datasets/rajpurkar/squad_v2), commit `3ffb306f` | CC BY-SA 4.0 |
+| SQuAD 2.0 | [rajpurkar/SQuAD-explorer](https://github.com/rajpurkar/SQuAD-explorer), commit `240e165a`, `dataset/dev-v2.0.json` | CC BY-SA 4.0 |
 | CRUXEval | [cruxeval-org/cruxeval](https://huggingface.co/datasets/cruxeval-org/cruxeval), commit `b96af045` | MIT |
 
 The data is downloaded by whoever runs a benchmark. It is not shipped, and no public question enters a test of Waffle.
@@ -121,4 +121,7 @@ several pairs, and is reported as such. With five pairs, one can agree by chance
 
 ## Changes
 
-None yet.
+All before the first model was asked:
+
+- The sizes of GraphWalks were stated as 10,000, 20,000 and 50,000 characters. The prompts in these groups really have about 14,000, 28,000 and 55,000. The items are the same.
+- SQuAD 2.0 comes from the repository of its authors instead of the copy on Hugging Face. All 11,873 questions, passages and answers are equal.

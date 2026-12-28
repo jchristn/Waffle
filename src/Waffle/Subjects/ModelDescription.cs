@@ -9,6 +9,7 @@ namespace Waffle.Subjects
         private string? _Quantization = null;
         private string? _ParameterSize = null;
         private int? _ContextTokens = null;
+        private string? _WeightsDigest = null;
 
         /// <summary>
         /// How the weights were made smaller, for example <c>Q4_K_M</c>, or null when it is not known. Cut to 64 characters.
@@ -35,6 +36,15 @@ namespace Waffle.Subjects
         {
             get { return _ContextTokens; }
             set { _ContextTokens = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// SHA-256 of the file with the weights in hexadecimal digits, or null when the server does not say it.
+        /// </summary>
+        public string? WeightsDigest
+        {
+            get { return _WeightsDigest; }
+            set { _WeightsDigest = Short(value); }
         }
 
         private static string? Short(string? value)

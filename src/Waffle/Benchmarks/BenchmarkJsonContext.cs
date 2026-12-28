@@ -18,6 +18,7 @@ namespace Waffle.Benchmarks
     [JsonSerializable(typeof(BenchmarkSettings))]
     [JsonSerializable(typeof(BenchmarkItemResult))]
     [JsonSerializable(typeof(System.Collections.Generic.List<BenchmarkComparison>))]
+    [JsonSerializable(typeof(System.Collections.Generic.List<string>))]
     public partial class BenchmarkJsonContext : JsonSerializerContext
     {
     }

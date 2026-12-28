@@ -28,7 +28,7 @@ namespace Waffle.Cli.Commands
         /// <inheritdoc />
         public string Summary
         {
-            get { return "Run public benchmarks (IFEval, MMLU-Pro, GSM8K, GPQA) and compare with published scores."; }
+            get { return "Run public benchmarks, such as IFEval and GSM8K, and compare with published scores."; }
         }
 
         /// <inheritdoc />
@@ -103,7 +103,7 @@ namespace Waffle.Cli.Commands
         {
             SubjectSpec spec = SubjectResolver.ResolveSpec(env, args);
             if (String.Equals(spec.Access, "harness", StringComparison.Ordinal)) throw new CliUsageException("A harness adds its own prompt and tools, so benchmark cannot use it. Use --access api or command.");
-            spec.EnableTools = false;
+            spec.EnableTools = benchmark.UsesTools;
             BenchmarkRequest request = BenchmarkOptions.ToRequest(args, benchmark);
             OutputTargets.Check(env, args, "--output", "--journal");
             string? output = args.GetString("--output");

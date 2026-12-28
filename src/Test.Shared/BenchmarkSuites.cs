@@ -18,6 +18,7 @@ namespace Test.Shared
             return new List<TestSuiteDescriptor>
             {
                 BenchmarkScoringTests.Suite(),
+                BenchmarkSetTests.Suite(),
                 BenchmarkRunTests.Suite()
             };
         }

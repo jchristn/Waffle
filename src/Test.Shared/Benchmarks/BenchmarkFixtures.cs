@@ -19,6 +19,9 @@ namespace Test.Shared.Benchmarks
     /// </summary>
     internal static class BenchmarkFixtures
     {
+        private const string _Tide = "{\"name\": \"tide\", \"description\": \"Tide of a town.\", \"parameters\": {\"type\": \"dict\", \"properties\": {\"town\": {\"type\": \"string\", \"description\": \"Town.\"}}, \"required\": [\"town\"]}}";
+        private const string _Book = "{\"name\": \"harbor.book\", \"description\": \"Book a pier.\", \"parameters\": {\"type\": \"dict\", \"properties\": {\"pier\": {\"type\": \"integer\", \"description\": \"Pier.\"}, \"boat\": {\"type\": \"string\", \"description\": \"Boat.\"}, "
+            + "\"length\": {\"type\": \"float\", \"description\": \"Meters.\"}, \"flags\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}, \"description\": \"Flags.\"}, \"owner\": {\"type\": \"dict\", \"properties\": {\"name\": {\"type\": \"string\"}, \"age\": {\"type\": \"integer\"}}, \"description\": \"Owner.\"}}, \"required\": [\"pier\", \"boat\"]}}";
         private const string _English = "the dog and the cat do not sleep in the small house today because it rains and they want to go out with the other animals of the farm";
         private const string _German = "der hund und die katze schlafen heute nicht in dem kleinen haus weil es regnet und sie mit den anderen tieren auf den hof gehen wollen";
         private const string _Messages = "NGram.LATIN1_EXCLUDE=\\u00A0\\u00AB\nTO_NORMALIZE_VI_CHARS=AE\nDMARK_CLASS=\\u0300\\u0301\\u0303\\u0309\\u0323\nNORMALIZED_VI_CHARS_0300=\\u00C0\\u00C8\nNORMALIZED_VI_CHARS_0301=\\u00C1\\u00C9\nNORMALIZED_VI_CHARS_0303=\\u00C3\\u1EBC\nNORMALIZED_VI_CHARS_0309=\\u1EA2\\u1EBA\nNORMALIZED_VI_CHARS_0323=\\u1EA0\\u1EB8\nNGram.KANJI_1_0=\\u4F7C\\u6BD4\n";
@@ -96,6 +99,40 @@ namespace Test.Shared.Benchmarks
                 case BenchmarkCatalog.MmluProExamples: return ParquetFixtures.Validation;
                 case BenchmarkCatalog.Gsm8kTest:
                     return Lines(Enumerable.Range(1, 40).Select(i => "{\"question\": \"A pier has " + i + " posts and gets 1000 more. How many posts are there?\", \"answer\": \"There are " + i + "+1000=1," + i.ToString("000", System.Globalization.CultureInfo.InvariantCulture) + " posts.\\n#### 1," + i.ToString("000", System.Globalization.CultureInfo.InvariantCulture) + "\"}").ToArray());
+                case BenchmarkCatalog.GraphWalksFile: return ParquetFixtures.Graphs;
+                case BenchmarkCatalog.MathTest:
+                    return Lines(
+                        "{\"problem\": \"How many ways?\", \"solution\": \"\", \"answer\": \"10,\\\\!080\", \"subject\": \"Knots\", \"level\": 5, \"unique_id\": \"own/1.json\"}",
+                        "{\"problem\": \"How cold?\", \"solution\": \"\", \"answer\": \"-7\", \"subject\": \"Knots\", \"level\": 4, \"unique_id\": \"own/2.json\"}",
+                        "{\"problem\": \"Which pair?\", \"solution\": \"\", \"answer\": \"-2,1\", \"subject\": \"Knots\", \"level\": 5, \"unique_id\": \"own/3.json\"}",
+                        "{\"problem\": \"Which formula?\", \"solution\": \"\", \"answer\": \"2x\", \"subject\": \"Knots\", \"level\": 5, \"unique_id\": \"own/4.json\"}",
+                        "{\"problem\": \"Too easy\", \"solution\": \"\", \"answer\": \"3\", \"subject\": \"Knots\", \"level\": 3, \"unique_id\": \"own/5.json\"}");
+                case BenchmarkCatalog.BbehFile:
+                    return Encoding.UTF8.GetBytes("[{\"task\": \"web of lies\", \"input\": \"Who lies?\", \"target\": \"no, yes, no\", \"mini\": 1}, {\"task\": \"web of lies\", \"input\": \"Not in the selection\", \"target\": \"no\", \"mini\": 0}, "
+                        + "{\"task\": \"sportqa\", \"input\": \"Knowledge\", \"target\": \"A\", \"mini\": 1}, {\"task\": \"zebra puzzles\", \"input\": \"Which house?\", \"target\": \"4\", \"mini\": 1}, {\"task\": \"shuffled objects\", \"input\": \"Who has the rope?\", \"target\": \"(B)\", \"mini\": 1}]");
+                case BenchmarkCatalog.SquadFile:
+                    return Encoding.UTF8.GetBytes("{\"version\": \"v2.0\", \"data\": [{\"title\": \"Harbor\", \"paragraphs\": [{\"context\": \"The red boat of the pilot lies at pier nine.\", \"qas\": ["
+                        + "{\"id\": \"own1\", \"question\": \"Which boat lies there?\", \"is_impossible\": false, \"answers\": [{\"text\": \"The red boat\", \"answer_start\": 0}, {\"text\": \"red boat of the pilot\", \"answer_start\": 4}]}, "
+                        + "{\"id\": \"own2\", \"question\": \"Who built it?\", \"is_impossible\": true, \"answers\": []}]}]}]}");
+                case BenchmarkCatalog.CruxEvalTest:
+                    return Lines(
+                        "{\"code\": \"def f(n):\\n    return n * 2\", \"input\": \"4\", \"output\": \"8\", \"id\": \"own_0\"}",
+                        "{\"code\": \"def f(s):\\n    return {s: [1, None]}\", \"input\": \"'a'\", \"output\": \"{'a': [1, None]}\", \"id\": \"own_1\"}");
+                case "BFCL_v4_simple_python.json":
+                    return Lines("{\"id\": \"simple_python_0\", \"question\": [[{\"role\": \"user\", \"content\": \"Book pier 9 for the Red Boat.\"}]], \"function\": [" + _Book + "]}");
+                case "answer_simple_python.json":
+                    return Lines("{\"id\": \"simple_python_0\", \"ground_truth\": [{\"harbor.book\": {\"pier\": [9], \"boat\": [\"Red Boat\", \"the Red Boat\"], \"length\": [\"\", 7.5], \"flags\": [\"\", [\"a\", \"b\"]], \"owner\": [\"\", {\"name\": [\"Ada\"], \"age\": [\"\", 40]}]}}]}");
+                case "BFCL_v4_multiple.json":
+                    return Lines("{\"id\": \"multiple_0\", \"question\": [[{\"role\": \"user\", \"content\": \"What is the tide at Lund?\"}]], \"function\": [" + _Book + ", " + _Tide + "]}");
+                case "answer_multiple.json": return Lines("{\"id\": \"multiple_0\", \"ground_truth\": [{\"tide\": {\"town\": [\"Lund\"]}}]}");
+                case "BFCL_v4_parallel.json":
+                    return Lines("{\"id\": \"parallel_0\", \"question\": [[{\"role\": \"user\", \"content\": \"What are the tides at Lund and Oslo?\"}]], \"function\": [" + _Tide + "]}");
+                case "answer_parallel.json": return Lines("{\"id\": \"parallel_0\", \"ground_truth\": [{\"tide\": {\"town\": [\"Lund\"]}}, {\"tide\": {\"town\": [\"Oslo\"]}}]}");
+                case "BFCL_v4_parallel_multiple.json":
+                    return Lines("{\"id\": \"parallel_multiple_0\", \"question\": [[{\"role\": \"user\", \"content\": \"Book pier 2 for Ida and tell me the tide at Oslo.\"}]], \"function\": [" + _Tide + ", " + _Book + "]}");
+                case "answer_parallel_multiple.json": return Lines("{\"id\": \"parallel_multiple_0\", \"ground_truth\": [{\"harbor.book\": {\"pier\": [2], \"boat\": [\"Ida\"]}}, {\"tide\": {\"town\": [\"Oslo\"]}}]}");
+                case "BFCL_v4_irrelevance.json":
+                    return Lines("{\"id\": \"irrelevance_0\", \"question\": [[{\"role\": \"user\", \"content\": \"Write a poem about the pier.\"}]], \"function\": [" + _Tide + "]}");
                 case BenchmarkCatalog.GpqaFile:
                     return Encoding.UTF8.GetBytes("Record ID,Question,Correct Answer,Incorrect Answer 1,Incorrect Answer 2,Incorrect Answer 3,High-level domain\n"
                         + String.Concat(Enumerable.Range(1, 6).Select(i => "own" + i + ",\"Which \"\"secret\"\" rope, number " + i + "?\",right" + i + ",wrongA,wrongB,wrongC,Knots\n")));

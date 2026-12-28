@@ -115,6 +115,7 @@ namespace Waffle.Benchmarks
             }
             result.ServedModel = gateway.ServedModel ?? subject.Info.ServedModel;
             result.EndedUtc = DateTime.UtcNow;
+            await DescribeAsync(result, subject, token).ConfigureAwait(false);
             Summarize(result, task);
             return result;
         }
@@ -153,11 +154,12 @@ namespace Waffle.Benchmarks
             long start = Stopwatch.GetTimestamp();
             try
             {
-                SubjectRequest request = new SubjectRequest { Messages = new List<ChatMessage> { new ChatMessage { Role = MessageRoleEnum.User, Content = item.Prompt } }, Sampling = sampling };
+                SubjectRequest request = new SubjectRequest { Messages = new List<ChatMessage> { new ChatMessage { Role = MessageRoleEnum.User, Content = item.Prompt } }, Tools = item.Tools.ToList(), Sampling = sampling };
                 SubjectResponse response = await gateway.SendAsync(request, new TrialCounters(), token).ConfigureAwait(false);
                 ret.FinishReason = response.FinishReason;
                 ret.Truncated = response.FinishReason == "length" || response.FinishReason == "max_tokens" || response.FinishReason == "MAX_TOKENS";
-                ret.Empty = String.IsNullOrWhiteSpace(response.Content);
+                ret.Empty = String.IsNullOrWhiteSpace(response.Content) && response.ToolCalls.Count < 1;
+                ret.ToolCalls = benchmark.UsesTools ? response.ToolCalls : null;
                 ret.InputTokens = response.Usage?.InputTokens;
                 ret.OutputTokens = response.Usage?.OutputTokens;
                 task.Score(item, response.Content, ret);
@@ -169,6 +171,22 @@ namespace Waffle.Benchmarks
             }
             ret.DurationMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             return ret;
+        }
+
+        private static async Task DescribeAsync(BenchmarkResult result, ISubject subject, CancellationToken token)
+        {
+            if (!(subject is IModelDescriber describer) || token.IsCancellationRequested) return;
+            try
+            {
+                ModelDescription? told = await describer.DescribeModelAsync(token).ConfigureAwait(false);
+                result.WeightsDigest = told?.WeightsDigest;
+                result.Quantization = told?.Quantization;
+                result.ContextTokens = told?.ContextTokens;
+            }
+            catch (OperationCanceledException)
+            {
+                // The replies are there. A description is only welcome.
+            }
         }
 
         private static void Summarize(BenchmarkResult result, IBenchmarkTask task)
@@ -190,6 +208,12 @@ namespace Waffle.Benchmarks
                 case BenchmarkCatalog.IfEval: return new IfEvalTask();
                 case BenchmarkCatalog.MmluPro: return new MmluProTask();
                 case BenchmarkCatalog.Gsm8k: return new Gsm8kTask();
+                case BenchmarkCatalog.Math: return new MathTask();
+                case BenchmarkCatalog.Bbeh: return new BbehTask();
+                case BenchmarkCatalog.Bfcl: return new BfclTask();
+                case BenchmarkCatalog.GraphWalks: return new GraphWalksTask();
+                case BenchmarkCatalog.Squad: return new SquadTask();
+                case BenchmarkCatalog.CruxEval: return new CruxEvalTask();
                 case BenchmarkCatalog.GpqaDiamond: return new GpqaTask();
                 default: throw new WaffleConfigurationException("Unknown benchmark '" + benchmark.Id + "'. Benchmarks: " + String.Join(", ", BenchmarkCatalog.All().Select(b => b.Id)) + ".");
             }

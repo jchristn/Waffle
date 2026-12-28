@@ -318,7 +318,7 @@ namespace Test.Shared.Benchmarks
         {
             foreach (BenchmarkDefinition b in BenchmarkCatalog.All())
             {
-                CoreAssert.True(b.License.Length > 0 && b.LicenseUrl.StartsWith("https://", StringComparison.Ordinal) && b.Citation.Contains("arXiv:", StringComparison.Ordinal) && b.Homepage.StartsWith("https://", StringComparison.Ordinal), "Origin of " + b.Id);
+                CoreAssert.True(b.License.Length > 0 && b.LicenseUrl.StartsWith("https://", StringComparison.Ordinal) && Regex.IsMatch(b.Citation, @"\([0-9]{4}\)") && b.Homepage.StartsWith("https://", StringComparison.Ordinal), "Origin of " + b.Id);
                 foreach (BenchmarkFile f in b.Files)
                     CoreAssert.True(b.Confidential ? f.Url == null : f.Url!.StartsWith("https://", StringComparison.Ordinal) && Regex.IsMatch(f.Sha256, "^[0-9a-f]{64}$") && f.Url.Contains(f.Revision, StringComparison.Ordinal), "Pinned file " + f.Name);
             }

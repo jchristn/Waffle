@@ -10,9 +10,14 @@ reduced to what scoring needs. Waffle contains no data of a benchmark.
 | `Text/LanguageDetector.cs` | [langdetect](https://github.com/Mimino666/langdetect) 1.0.9 | Copyright (c) 2010-2014 Cybozu Labs, Inc., and Michal Mimino Danilak, Apache License 2.0 |
 | `Text/PunktSplitter.cs`, `Text/PunktToken.cs` | [NLTK](https://github.com/nltk/nltk) | Copyright (C) NLTK Project, Apache License 2.0 |
 | `Tasks/MmluProTask.cs` (prompt and answer rules) | [MMLU-Pro](https://github.com/TIGER-AI-Lab/MMLU-Pro) | TIGER Lab, Apache License 2.0 |
-| `Tasks/Gsm8kTask.cs`, `Tasks/GpqaTask.cs` (prompts and answer rules) | [simple-evals](https://github.com/openai/simple-evals) | Copyright (c) 2024 OpenAI, MIT License |
+| `Tasks/BfclChecker.cs`, `Tasks/BfclTask.cs` | [Berkeley Function Calling Leaderboard](https://github.com/ShishirPatil/gorilla) | The Gorilla authors, Apache License 2.0 |
+| `Tasks/BbehTask.cs` (prompt and comparison) | [BIG-Bench Extra Hard](https://github.com/google-deepmind/bbeh) | Copyright 2025 Google LLC, Apache License 2.0 |
+| `Tasks/CruxEvalTask.cs` (prompt and reading of the answer) | [CRUXEval](https://github.com/facebookresearch/cruxeval) | Copyright (c) Meta Platforms, Inc. and affiliates, MIT License |
+| `Tasks/GraphWalksTask.cs` (grading) | [GraphWalks](https://huggingface.co/datasets/openai/graphwalks) | OpenAI, MIT License |
+| `Tasks/SquadTask.cs` (scores) | [SQuAD 2.0 evaluation script](https://rajpurkar.github.io/SQuAD-explorer/), as in [evaluate](https://github.com/huggingface/evaluate) | Rajpurkar, Jia and Liang; The HuggingFace Evaluate Authors, Apache License 2.0 |
+| `Tasks/Gsm8kTask.cs`, `Tasks/GpqaTask.cs`, `Tasks/MathTask.cs` (prompts and answer rules) | [simple-evals](https://github.com/openai/simple-evals) | Copyright (c) 2024 OpenAI, MIT License |
 
-The MIT License in [LICENSE.md](LICENSE.md) has the text that also applies to simple-evals. The text of the Apache
+The MIT License in [LICENSE.md](LICENSE.md) has the text that also applies to simple-evals, CRUXEval and GraphWalks. The text of the Apache
 License 2.0 follows.
 
 ```text

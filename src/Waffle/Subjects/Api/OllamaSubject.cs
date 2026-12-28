@@ -6,6 +6,7 @@ namespace Waffle.Subjects.Api
     using System.Net.Http;
     using System.Text.Json;
     using System.Text.Json.Nodes;
+    using System.Text.RegularExpressions;
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Exceptions;
@@ -18,6 +19,7 @@ namespace Waffle.Subjects.Api
     /// </summary>
     public class OllamaSubject : OpenAiCompatibleSubject, IModelDescriber
     {
+        private static readonly Regex _Weights = new Regex(@"^FROM [^\r\n]*sha256[-:]([0-9a-f]{64})", RegexOptions.Multiline | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
         private static readonly TimeSpan _DescribeTimeout = TimeSpan.FromSeconds(5);
 
         /// <summary>
@@ -49,12 +51,15 @@ namespace Waffle.Subjects.Api
                 JsonElement details = ApiJson.Get(root, "details");
                 ret.Quantization = ApiJson.GetString(details, "quantization_level");
                 ret.ParameterSize = ApiJson.GetString(details, "parameter_size");
+                // The first file is the one with the weights. Adapters and projectors follow. The path in front of the digest is not kept.
+                Match weights = _Weights.Match(ApiJson.GetString(root, "modelfile") ?? "");
+                if (weights.Success) ret.WeightsDigest = weights.Groups[1].Value;
                 // The most the model supports is not what it was given, so only a setting counts here.
                 context.AddRange(ContextWindowParser.OllamaShow(root).Where(f => f.Kind == ContextWindowKindEnum.Setting));
             }, token).ConfigureAwait(false);
             await LookAsync("/api/ps", null, root => context.InsertRange(0, ContextWindowParser.OllamaLoaded(root, Options.Model)), token).ConfigureAwait(false);
             ret.ContextTokens = context.FirstOrDefault()?.Tokens;
-            return ret.Quantization == null && ret.ParameterSize == null && ret.ContextTokens == null ? null : ret;
+            return ret.Quantization == null && ret.ParameterSize == null && ret.ContextTokens == null && ret.WeightsDigest == null ? null : ret;
         }
 
         private async Task LookAsync(string path, string? body, Action<JsonElement> read, CancellationToken token)
