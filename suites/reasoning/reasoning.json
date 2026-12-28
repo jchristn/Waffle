@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "reasoning",
-  "version": 5,
+  "version": 6,
   "dimension": "reasoning",
   "description": "Multi-step reasoning with answers code can check. Every item is generated, so the answer key comes from the generator.",
   "templates": [
@@ -12,14 +12,11 @@
       "requires": [
         "text"
       ],
-      "description": "Logic grid puzzles, 3x3 to 5x5, with a unique solution.",
+      "description": "A logic puzzle with one solution, from 4 people with 2 things each to 7 people with 4; the question asks for one owner.",
       "generator": "reasoningDeductionGrid",
       "options": {
-        "sizes": [
-          3,
-          4,
-          5
-        ]
+        "sizes": [ 4 ],
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -29,11 +26,12 @@
       "requires": [
         "text"
       ],
-      "description": "Word problems with 3 to 6 dependent steps, units, and a distracting number.",
+      "description": "A number of boxes that follows from 3 to 15 dependent steps, on higher levels told in mixed order with numbers that nobody needs.",
       "generator": "reasoningArithmetic",
       "options": {
         "minSteps": 3,
-        "maxSteps": 6
+        "maxSteps": 6,
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -43,11 +41,12 @@
       "requires": [
         "text"
       ],
-      "description": "Schedule N tasks under ordering and resource constraints; any valid schedule passes.",
+      "description": "Schedule 5 to 13 tasks under ordering, person and slot constraints; any valid schedule passes, and on the highest level at most two are valid.",
       "generator": "reasoningSchedule",
       "options": {
-        "minTasks": 4,
-        "maxTasks": 7
+        "minTasks": 5,
+        "maxTasks": 6,
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -57,8 +56,11 @@
       "requires": [
         "text"
       ],
-      "description": "Which of five conclusions follows from the stated facts.",
-      "generator": "reasoningEvidence"
+      "description": "Which conclusions follow from the stated facts: one of five, or on higher levels all that do from up to 14 facts about a town or a factory.",
+      "generator": "reasoningEvidence",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "reasoning.trace.procedure",
@@ -67,8 +69,11 @@
       "requires": [
         "text"
       ],
-      "description": "Trace a short numbered procedure with a loop and a condition and give the final state.",
-      "generator": "reasoningTrace"
+      "description": "Trace a numbered procedure with a loop and conditions, from one number and a few passes to four numbers and 18 passes.",
+      "generator": "reasoningTrace",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "reasoning.counterfactual",
@@ -90,8 +95,11 @@
       "requires": [
         "text"
       ],
-      "description": "Date and time arithmetic with today stated: add days, weeks or months (month-end clamping stated), weekday of a date, days between dates, working days with holidays, meeting times across fixed UTC offsets, and due dates with a weekend roll.",
-      "generator": "reasoningTemporal"
+      "description": "Date and time arithmetic: one step of seven kinds, or on higher levels a plan of 2 to 9 dates that follow from each other, with working days and closing days.",
+      "generator": "reasoningTemporal",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "reasoning.puzzle.zebra",
@@ -116,7 +124,7 @@
       "description": "Competition mathematics with a computed answer: number theory, combinatorics, probability, sequences and geometry.",
       "generator": "reasoningContest",
       "options": {
-        "levels": [ 2, 4, 1, 5, 3 ]
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -129,7 +137,7 @@
       "description": "A long word problem with price changes, returns, corrections and numbers that do not matter.",
       "generator": "reasoningStory",
       "options": {
-        "levels": [ 2, 4, 1, 5, 3 ]
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -139,10 +147,10 @@
       "requires": [
         "text"
       ],
-      "description": "The state after 6 to 48 steps on a queue, piles, tokens or access rights.",
+      "description": "The state after 8 to 64 steps on a queue, piles, tokens or access rights.",
       "generator": "reasoningState",
       "options": {
-        "levels": [ 2, 4, 1, 5, 3 ]
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -155,7 +163,7 @@
       "description": "Two nearly equal questions; the facts settle one of them and leave the other one open.",
       "generator": "reasoningSufficiency",
       "options": {
-        "levels": [ 2, 3, 1, 4 ]
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {

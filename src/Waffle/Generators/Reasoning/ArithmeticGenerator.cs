@@ -4,6 +4,8 @@ namespace Waffle.Generators.Reasoning
     using System.Collections.Generic;
     using System.Text;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Reasoning.Levels;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -24,6 +26,8 @@ namespace Waffle.Generators.Reasoning
             ArgumentNullException.ThrowIfNull(context);
             int minSteps = context.GetInt("minSteps", 3);
             int maxSteps = context.GetInt("maxSteps", 6);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { StockRiddles.Case(context, level) };
             int steps = minSteps + ((context.Variant + context.Random.Next(maxSteps - minSteps + 1)) % (maxSteps - minSteps + 1));
             string place = context.Random.Pick(WordBank.Places);
             long value = context.Random.Range(40, 160);
@@ -83,6 +87,7 @@ namespace Waffle.Generators.Reasoning
             string prompt = story.ToString().Trim() + "\n\nHow many boxes are in the " + place + " warehouse at the end of the day? Show your working, then give the result on a final line in the form ANSWER: <number> boxes.";
             CaseInstance c = CaseKit.Single(context, null, null, prompt, work.ToString() + "ANSWER: " + value + " boxes");
             c.Parameters["steps"] = CaseKit.I(steps);
+            if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             CaseKit.Grader(c, "numeric", new CheckSpec { Id = "total", ExpectedNumber = value, Unit = "boxes" });
             return new List<CaseInstance> { c };
         }

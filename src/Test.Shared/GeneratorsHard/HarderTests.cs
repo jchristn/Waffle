@@ -23,7 +23,10 @@ namespace Test.Shared.GeneratorsHard
         private static readonly string[][] _Growth = new string[][]
         {
             new string[] { "code.trace", "prompt" }, new string[] { "code.bug", "lines" }, new string[] { "code.bug.none", "lines" }, new string[] { "code.locate", "modules" }, new string[] { "code.blocks", "changes" },
-            new string[] { "code.program", "steps" }, new string[] { "code.algorithm", "prompt" }, new string[] { "code.execution.output", "functions*numbers" }, new string[] { "code.execution.input", "functions*numbers" }
+            new string[] { "code.program", "steps" }, new string[] { "code.algorithm", "prompt" }, new string[] { "code.execution.output", "functions*numbers" }, new string[] { "code.execution.input", "functions*numbers" },
+            new string[] { "reasoning.deduction.grid", "clues" }, new string[] { "reasoning.constraints.schedule", "tasks" }, new string[] { "reasoning.evidence.follows", "prompt" }, new string[] { "reasoning.trace.procedure", "prompt" }, new string[] { "reasoning.temporal", "prompt" },
+            new string[] { "reasoning.arithmetic.multistep", "prompt" }, new string[] { "reasoning.contest.math", "prompt" }, new string[] { "reasoning.story.changes", "events" }, new string[] { "reasoning.state.procedure", "steps" }, new string[] { "reasoning.sufficiency.twins", "prompt" },
+            new string[] { "context.needle.multi", "facts" }, new string[] { "context.distractor", "entries" }, new string[] { "context.instruction.far", "doors" }, new string[] { "context.rules.handbook", "rules*requests" }
         };
 
         /// <summary>
@@ -39,9 +42,9 @@ namespace Test.Shared.GeneratorsHard
                     foreach (string id in _Growth.Select(g => g[0]).Append("code.complexity").Append("code.regex"))
                     {
                         List<int> levels = (await HardCases.Make(id, 20, 6, ct).ConfigureAwait(false)).Select(Level).ToList();
-                        foreach (IGrouping<int, int> g in levels.GroupBy(l => l)) CoreAssert.Equal(4, g.Count(), id + " level " + g.Key);
+                        foreach (IGrouping<int, int> g in levels.GroupBy(l => l)) CoreAssert.Equal(levels.Count / 5, g.Count(), id + " level " + g.Key);
                         CoreAssert.Equal(5, levels.Distinct().Count(), id + " levels");
-                        CoreAssert.True(levels.Take(4).Min() <= 2 && levels.Take(4).Max() == 5, id + " starts with levels " + String.Join(" ", levels.Take(4)));
+                        CoreAssert.True(levels.Take(levels.Count / 5).Min() <= 2 && levels.Take(levels.Count / 5).Max() == 5, id + " starts with levels " + String.Join(" ", levels.Take(4)));
                     }
                 }),
                 new TestCaseDescriptor(_Suite, "Growth", "Later levels have more of what makes the task hard", async ct =>

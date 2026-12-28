@@ -37,7 +37,7 @@ namespace Test.Shared.GeneratorsHard
                             {
                                 CoreAssert.Equal(1.0, await HardCases.Score(c, HardCases.Reference(c), ct).ConfigureAwait(false), c.CaseId + " with seed " + seed * 101);
                                 Dictionary<string, string> hints = c.Sessions[0].Turns[0].Hints;
-                                CoreAssert.True(hints.Count == 1 || c.Kind == CaseKindEnum.Control, c.CaseId + " has a hint");
+                                CoreAssert.True(hints.Count == 1 || HardCases.Unhinted.Contains(id) || c.Kind == CaseKindEnum.Control, c.CaseId + " has a hint");
                                 foreach (KeyValuePair<string, string> h in hints) CoreAssert.Equal(0.0, await HardCases.Score(c, h.Value, ct).ConfigureAwait(false), h.Key + " of " + c.CaseId + " with seed " + seed * 101);
                             }
                         }

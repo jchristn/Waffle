@@ -37,7 +37,7 @@ namespace Test.Shared.GeneratorsText
                     CoreAssert.Equal((double)KeySolver.Boxes(Prompt(c)), Check(c, 0).ExpectedNumber ?? Double.NaN, c.CaseId)),
                 Case("Trace", "reasoning.trace.procedure: the final x", "reasoning.trace.procedure", 12, c =>
                     CoreAssert.Equal(KeySolver.Trace(Prompt(c)).ToString(CultureInfo.InvariantCulture), Check(c, 0).Expected![0], c.CaseId)),
-                Case("Deduction", "reasoning.deduction.grid: exactly one consistent assignment, and it names the owner", "reasoning.deduction.grid", 3, c =>
+                Case("Deduction", "reasoning.deduction.grid: exactly one consistent assignment, and it names the owner", "reasoning.deduction.grid", 10, c =>
                     CoreAssert.Equal(Check(c, 0).Expected![0], String.Join(" or ", KeySolver.Owners(Prompt(c))), c.CaseId)),
                 Case("Counterfactual", "reasoning.counterfactual: both winners, without ties", "reasoning.counterfactual", 12, c =>
                 {
@@ -53,7 +53,7 @@ namespace Test.Shared.GeneratorsText
                     Dictionary<string, string> want = KeySolver.Temporal(Prompt(c), c.Parameters["kind"]);
                     foreach (CheckSpec s in c.Graders[0].Checks) CoreAssert.Equal(want[s.AnswerTag ?? "ANSWER"], s.Expected![0], c.CaseId + " " + s.Id);
                 }),
-                Case("Distractor", "context.distractor: the valid entry of the vault has a code that no superseded entry has", "context.distractor", 3, c =>
+                Case("Distractor", "context.distractor: the valid entry of the vault has a code that no superseded entry has", "context.distractor", 5, c =>
                 {
                     List<Match> codes = Regex.Matches(Prompt(c), @"([^.]*)the access code for the [\w ]+ vault (?:is|was) (\w+)\.", RegexOptions.IgnoreCase).ToList();
                     List<string> valid = codes.Where(m => !m.Value.Contains("superseded", StringComparison.Ordinal)).Select(m => m.Groups[2].Value).ToList();
@@ -68,7 +68,7 @@ namespace Test.Shared.GeneratorsText
         {
             int accepted = 0;
             int refused = 0;
-            foreach (CaseInstance c in (await CasesAsync("reasoning.constraints.schedule", 4, 8, token).ConfigureAwait(false)))
+            foreach (CaseInstance c in (await CasesAsync("reasoning.constraints.schedule", 25, 6, token).ConfigureAwait(false)).Where(c => c.Parameters["level"] == "1"))
             {
                 string prompt = Prompt(c);
                 int tasks = KeySolver.Tasks(prompt);
@@ -99,7 +99,10 @@ namespace Test.Shared.GeneratorsText
             {
                 List<CaseInstance> cases = await CasesAsync(template, variants, _Seeds, ct).ConfigureAwait(false);
                 CoreAssert.True(cases.Count == variants * _Seeds, cases.Count + " cases");
-                foreach (CaseInstance c in cases) compare(c);
+                // Higher levels have a reader of their own, in Generators-ReasoningLevels and the other tests of levels.
+                List<CaseInstance> plain = cases.Where(c => c.Parameters.GetValueOrDefault("level", "1") == "1").ToList();
+                CoreAssert.True(plain.Count >= _Seeds / 2, plain.Count + " cases of level 1");
+                foreach (CaseInstance c in plain) compare(c);
             });
         }
 

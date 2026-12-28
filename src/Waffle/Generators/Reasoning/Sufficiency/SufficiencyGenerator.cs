@@ -24,7 +24,7 @@ namespace Waffle.Generators.Reasoning.Sufficiency
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
-            int level = LevelKit.Pick(context, 4);
+            int level = LevelKit.Pick(context, 5);
             int kind = LevelKit.Turn(context, TwinPuzzles.Kinds);
             for (int attempt = 0; attempt < 2000; attempt++)
             {

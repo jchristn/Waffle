@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "context",
-  "version": 3,
+  "version": 4,
   "dimension": "context",
   "description": "Using a long context, not only accepting it. Lengths above --max-context are reported as not applicable.",
   "templates": [
@@ -36,11 +36,12 @@
       "requires": [
         "text"
       ],
-      "description": "Four facts scattered through the context that must be combined.",
+      "description": "The crates of 4 to 15 warehouses, scattered through about 12K tokens, are added up; on higher levels some are told by another warehouse, counted again or closed.",
       "generator": "contextNeedleMulti",
       "options": {
         "tokens": 12000,
-        "facts": 4
+        "facts": 4,
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -50,10 +51,11 @@
       "requires": [
         "text"
       ],
-      "description": "The needle plus two near-duplicates with wrong values marked as superseded.",
+      "description": "The code of a vault among entries that look like the right one: two superseded codes, or on higher levels a history of up to 24 changes of four vaults, some never made and some taken over from another vault.",
       "generator": "contextDistractor",
       "options": {
-        "tokens": 8000
+        "tokens": 8000,
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -63,10 +65,11 @@
       "requires": [
         "text"
       ],
-      "description": "An output rule at the start, a question at the end of about 30K tokens.",
+      "description": "Output rules at the start and a question at the end of about 30K tokens, from one rule and one fact to six rules and seven doors.",
       "generator": "contextInstructionFar",
       "options": {
-        "tokens": 30000
+        "tokens": 30000,
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -115,10 +118,10 @@
       "requires": [
         "text"
       ],
-      "description": "Rules with exceptions and later changes, spread over long notes, decide one price.",
+      "description": "Rules with exceptions and later changes, spread over long notes, decide the price of one to five permits.",
       "generator": "contextHandbook",
       "options": {
-        "levels": [ 2, 4, 1, 5, 3 ]
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {

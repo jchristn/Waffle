@@ -2,6 +2,7 @@ namespace Waffle.Generators.Context.Records
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using Waffle.Cases;
     using Waffle.Generators.AgentShared;
@@ -17,7 +18,9 @@ namespace Waffle.Generators.Context.Records
     /// </summary>
     public class HandbookGenerator : ICaseGenerator
     {
-        private static readonly int[] _Tokens = new int[] { 8000, 8000, 16000, 28000, 28000 };
+        private static readonly int[] _Tokens = new int[] { 8000, 8000, 16000, 16000, 28000 };
+        private static readonly int[] _Rules = new int[] { 2, 4, 5, 5, 5 };
+        private static readonly int[] _Requests = new int[] { 1, 1, 2, 3, 5 };
         private static readonly string[] _Kinds = new string[] { "street concert", "market stall", "film shoot", "boat landing", "puppet show", "bicycle race" };
         private static readonly string[] _Applicants = new string[] { "club", "school", "company", "charity" };
         private static readonly string[] _Days = new string[] { "Friday", "Saturday", "Sunday" };
@@ -35,11 +38,14 @@ namespace Waffle.Generators.Context.Records
             ArgumentNullException.ThrowIfNull(context);
             int level = LevelKit.Pick(context, _Tokens.Length);
             SeededRandom random = context.Random;
-            string kind = random.Pick(_Kinds);
-            string applicant = random.Pick(_Applicants);
-            string day = random.Pick(_Days);
-            string area = random.Pick(_Areas);
-            int length = random.Range(2, 5);
+            // The rules that there are, and how many permits are asked for at once.
+            int rules = _Rules[level - 1];
+            List<string[]> requests = new List<string[]>();
+            while (requests.Count < _Requests[level - 1])
+            {
+                string[] r = new string[] { random.Pick(_Kinds), random.Pick(_Applicants), random.Pick(_Days), random.Pick(_Areas), CaseKit.I(random.Range(2, 5)) };
+                if (!requests.Any(q => q[0] == r[0] && q[1] == r[1])) requests.Add(r);
+            }
 
             List<string> sentences = new List<string>();
             List<bool> matters = new List<bool>();
@@ -47,61 +53,69 @@ namespace Waffle.Generators.Context.Records
             Dictionary<string, int> perDay = _Days.ToDictionary(d => d, d => 5 * random.Range(3, 15), StringComparer.Ordinal);
             Dictionary<string, int> less = _Applicants.ToDictionary(a => a, a => 5 * random.Range(3, 15), StringComparer.Ordinal);
             Dictionary<string, int> extra = _Areas.ToDictionary(a => a, a => 5 * random.Range(3, 15), StringComparer.Ordinal);
-            foreach (string k in _Kinds) Add(sentences, matters, "A permit for a " + k + " costs " + price[k] + " euros.", k == kind);
-            foreach (string d in _Days) Add(sentences, matters, "When the event starts on a " + d + ", " + perDay[d] + " euros are added to the price of the permit.", d == day);
-            int first = price[kind];
-            int total = perDay[day];
-            if (level > 1)
+            HashSet<string> without = new HashSet<string>(StringComparer.Ordinal);
+            int more = 5 * random.Range(3, 12);
+            foreach (string k in _Kinds) Add(sentences, matters, "A permit for a " + k + " costs " + price[k] + " euros.", requests.Any(q => q[0] == k));
+            foreach (string d in _Days) Add(sentences, matters, "When the event starts on a " + d + ", " + perDay[d] + " euros are added to the price of the permit.", requests.Any(q => q[2] == d));
+            if (rules > 1)
             {
-                foreach (string a in _Applicants) Add(sentences, matters, "When a " + a + " applies, the permit costs " + less[a] + " euros less.", a == applicant);
+                foreach (string a in _Applicants) Add(sentences, matters, "When a " + a + " applies, the permit costs " + less[a] + " euros less.", requests.Any(q => q[1] == a));
             }
-            if (level > 2)
+            if (rules > 2)
             {
-                foreach (string a in _Areas) Add(sentences, matters, "For an event in the " + a + ", " + extra[a] + " euros are added to the price of the permit.", a == area);
-                total += extra[area];
+                foreach (string a in _Areas) Add(sentences, matters, "For an event in the " + a + ", " + extra[a] + " euros are added to the price of the permit.", requests.Any(q => q[3] == a));
             }
-            bool excepted = level > 3 && random.Next(2) == 0;
-            if (level > 3)
+            if (rules > 3)
             {
-                // The exception takes the reduction away from this applicant for this kind, or for another kind.
-                string without = excepted ? kind : random.Pick(_Kinds.Where(k => k != kind).ToArray());
-                Add(sentences, matters, "The reduction for a " + applicant + " is not given when the permit is for a " + without + ".", true);
-                string other = random.Pick(_Applicants.Where(a => a != applicant).ToArray());
-                Add(sentences, matters, "The reduction for a " + other + " is not given when the permit is for a " + kind + ".", false);
+                // For each request one exception about its applicant and one about its kind; every second time they are the same one.
+                foreach (string[] q in requests)
+                {
+                    bool excepted = random.Next(2) == 0;
+                    without.Add(q[1] + "|" + (excepted ? q[0] : random.Pick(_Kinds.Where(k => k != q[0]).ToArray())));
+                    if (!excepted) without.Add(random.Pick(_Applicants.Where(a => a != q[1]).ToArray()) + "|" + q[0]);
+                }
+                foreach (string w in without) Add(sentences, matters, "The reduction for a " + w.Split('|')[0] + " is not given when the permit is for a " + w.Split('|')[1] + ".", requests.Any(q => w == q[1] + "|" + q[0]));
             }
-            if (level > 1 && !excepted) total -= less[applicant];
-            if (level > 4)
-            {
-                int more = 5 * random.Range(3, 12);
-                Add(sentences, matters, "Every day after the first one adds " + more + " euros to the price of the permit.", true);
-                total += more * (length - 1);
-            }
+            if (rules > 4) Add(sentences, matters, "Every day after the first one adds " + more + " euros to the price of the permit.", true);
             List<int> order = random.Shuffle(Enumerable.Range(0, sentences.Count));
             sentences = order.Select(i => sentences[i]).ToList();
             matters = order.Select(i => matters[i]).ToList();
-            if (level > 2)
+            if (rules > 2)
             {
-                // A change comes after the first price. One is about this kind, the others are not.
-                foreach (string k in new List<string> { kind }.Concat(random.Sample(_Kinds.Where(x => x != kind).ToList(), 2)))
+                // A change comes after the first price. One is about a kind that is asked for.
+                List<string> changed = new List<string> { requests[0][0] };
+                changed.AddRange(random.Sample(_Kinds.Where(x => x != requests[0][0]).ToList(), 2));
+                foreach (string k in changed)
                 {
                     int now = price[k] + (random.Next(2) == 0 ? -1 : 1) * 10 * random.Range(2, 12);
                     int after = sentences.IndexOf("A permit for a " + k + " costs " + price[k] + " euros.");
                     int at = random.Range(after + 1, sentences.Count);
                     sentences.Insert(at, "The price of a permit for a " + k + " was changed and is now " + now + " euros.");
-                    matters.Insert(at, k == kind);
-                    if (k == kind) first = now;
+                    matters.Insert(at, requests.Any(q => q[0] == k));
+                    price[k] = now;
                 }
             }
-            string answer = CaseKit.I(first + total);
+            int total = 0;
+            foreach (string[] q in requests)
+            {
+                total += price[q[0]] + perDay[q[2]];
+                if (rules > 1 && !without.Contains(q[1] + "|" + q[0])) total -= less[q[1]];
+                if (rules > 2) total += extra[q[3]];
+                if (rules > 4) total += more * (Int32.Parse(q[4], CultureInfo.InvariantCulture) - 1);
+            }
+            string answer = CaseKit.I(total);
             List<int> offsets;
             string notes = RecordNotes.Write(random, _Tokens[level - 1], sentences, out offsets);
-            string request = "A " + applicant + " wants to hold a " + kind + " in the " + area + ". It starts on a " + day + " and lasts " + length + " days.";
-            string prompt = ContextKit.Preamble + notes + "\n\nThe notes mention rules for the price of a permit. All of the rules that fit a request count together" + (level > 2 ? ", and a changed price replaces the old one" : "") + ". Nothing else changes the price.\n\nRequest: " + request + "\n\nQuestion: how many euros does the permit cost? Work it out, then give the number on a final line in the form ANSWER: <number>.";
+            List<string> told = requests.Select(q => "A " + q[1] + " wants to hold a " + q[0] + " in the " + q[3] + ". It starts on a " + q[2] + " and lasts " + q[4] + " days.").ToList();
+            bool one = told.Count < 2;
+            string prompt = ContextKit.Preamble + notes + "\n\nThe notes mention rules for the price of a permit. All of the rules that fit a request count together" + (rules > 2 ? ", and a changed price replaces the old one" : "") + ". Nothing else changes the price.\n\n"
+                + String.Join("\n", told.Select((t, i) => "Request" + (one ? "" : " " + (i + 1)) + ": " + t)) + "\n\nQuestion: how many euros " + (one ? "does the permit cost" : "do the " + told.Count + " permits cost together") + "? Work it out, then give the number on a final line in the form ANSWER: <number>.";
             CaseInstance c = LevelKit.Answered(context, level, prompt, "ANSWER: " + answer, "number", answer, null);
             c.Parameters["rules"] = CaseKit.I(sentences.Count);
+            c.Parameters["requests"] = CaseKit.I(requests.Count);
             c.Parameters["tokens"] = CaseKit.I(_Tokens[level - 1]);
             c.Hints["needleOffset"] = CaseKit.I(ContextKit.Preamble.Length + offsets.Where((o, i) => matters[i]).Max());
-            CaseKit.Flaw(CaseKit.Turn(c), ContextKit.ShortsightedModel, "ANSWER: " + (first + total + 5));
+            CaseKit.Flaw(CaseKit.Turn(c), ContextKit.ShortsightedModel, "ANSWER: " + (total + 5));
             return new List<CaseInstance> { c };
         }
 

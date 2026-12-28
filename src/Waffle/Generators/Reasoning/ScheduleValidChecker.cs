@@ -11,7 +11,8 @@ namespace Waffle.Generators.Reasoning
     /// <summary>
     /// Checker scheduleValid: the response assigns every task in Args["tasks"] (comma separated) exactly one slot in
     /// 1..Args["slots"] with lines "X: n", at most Args["capacity"] tasks per slot, every "A&gt;B" in Args["before"]
-    /// (semicolon separated) has A earlier than B, and every "A|B" in Args["apart"] is in different slots.
+    /// (semicolon separated) has A earlier than B, and every "A|B" in Args["apart"] is in different slots. With "A&gt;B&gt;n" in
+    /// Args["later"], B is exactly n slots later than A, and with "A|n" in Args["never"], A is not in slot n.
     /// </summary>
     public class ScheduleValidChecker : ICaseChecker
     {
@@ -77,6 +78,16 @@ namespace Waffle.Generators.Reasoning
             {
                 string[] p = a.Split('|');
                 if (slotOf[p[0]] == slotOf[p[1]]) return Fail(context, "tasks " + p[0] + " and " + p[1] + " share slot " + slotOf[p[0]]);
+            }
+            foreach (string l in (args.GetValueOrDefault("later") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] p = l.Split('>');
+                if (slotOf[p[1]] != slotOf[p[0]] + Int32.Parse(p[2], CultureInfo.InvariantCulture)) return Fail(context, "task " + p[1] + " must be exactly " + p[2] + " slots later than " + p[0]);
+            }
+            foreach (string f in (args.GetValueOrDefault("never") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] p = f.Split('|');
+                if (slotOf[p[0]] == Int32.Parse(p[1], CultureInfo.InvariantCulture)) return Fail(context, "task " + p[0] + " cannot be in slot " + p[1]);
             }
             return new List<CheckResult> { CheckResults.Make(context.Check, true, "checker", "all " + tasks.Count + " tasks scheduled within the constraints") };
         }

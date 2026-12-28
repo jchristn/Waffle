@@ -27,12 +27,18 @@ namespace Test.Shared.GeneratorsHard
         /// </summary>
         internal static readonly IReadOnlyDictionary<string, int> Single = new SortedDictionary<string, int>(StringComparer.Ordinal)
         {
-            { "reasoning.puzzle.zebra", 5 }, { "reasoning.contest.math", 5 }, { "reasoning.story.changes", 5 }, { "reasoning.state.procedure", 5 }, { "reasoning.sufficiency.twins", 4 },
+            { "reasoning.puzzle.zebra", 5 }, { "reasoning.contest.math", 5 }, { "reasoning.story.changes", 5 }, { "reasoning.state.procedure", 5 }, { "reasoning.sufficiency.twins", 5 },
+            { "reasoning.trace.procedure", 5 }, { "reasoning.arithmetic.multistep", 5 }, { "reasoning.evidence.follows", 5 }, { "reasoning.deduction.grid", 5 },
             { "reasoning.space.layout", 5 }, { "reasoning.mistake.first", 5 }, { "reasoning.table.repair", 5 },
             { "instructions.combined.lines", 5 }, { "context.tracking.registers", 5 }, { "context.aggregation.ledger", 5 },
             { "context.comparison.lists", 5 }, { "context.rules.handbook", 5 }, { "context.meaning.person", 5 }, { "context.links.follow", 5 },
             { "code.execution.output", 5 }, { "code.execution.input", 5 }, { "code.function.tests", 4 }
         };
+
+        /// <summary>
+        /// Those that had no hint for a flawed model before they had levels.
+        /// </summary>
+        internal static readonly IReadOnlyList<string> Unhinted = new List<string> { "reasoning.trace.procedure", "reasoning.arithmetic.multistep", "reasoning.evidence.follows", "reasoning.deduction.grid" };
 
         internal static async Task<List<CaseInstance>> Make(string id, int variants, int seed, CancellationToken token)
         {

@@ -16,7 +16,7 @@ namespace Waffle.Generators.Reasoning.State
     /// </summary>
     public class StateGenerator : ICaseGenerator
     {
-        private static readonly int[] _Steps = new int[] { 6, 12, 20, 32, 48 };
+        private static readonly int[] _Steps = new int[] { 8, 16, 30, 46, 64 };
         private static readonly string[] _Things = new string[] { "coin", "lamp", "brush", "stone", "ribbon", "clock", "spoon", "mask", "globe", "drum", "kite", "vase", "whistle", "ladle", "compass", "magnet", "dice", "bell", "marble", "locket" };
         private static readonly string[] _Teams = new string[] { "Alpha", "Bravo", "Delta", "Sigma", "Omega" };
         private static readonly string[] _Doors = new string[] { "archive", "cellar", "garage", "studio" };

@@ -4,6 +4,8 @@ namespace Waffle.Generators.Reasoning
     using System.Collections.Generic;
     using System.Text;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Reasoning.Levels;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -22,6 +24,8 @@ namespace Waffle.Generators.Reasoning
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { LoopProcedures.Case(context, level) };
             for (int attempt = 0; attempt < 200; attempt++)
             {
                 int start = context.Random.Range(5, 60);
@@ -52,6 +56,7 @@ namespace Waffle.Generators.Reasoning
                 sb.Append("5. Stop.\n\nWhat is the value of x when the procedure stops? Give it on a final line in the form ANSWER: <number>.");
                 CaseInstance c = CaseKit.Single(context, null, null, sb.ToString(), trace.ToString() + "ANSWER: " + x);
                 c.Parameters["passes"] = CaseKit.I(loops);
+                if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
                 CaseKit.Grader(c, "exactAnswer", CaseKit.Exact("final", null, CaseKit.I(x)));
                 return new List<CaseInstance> { c };
             }

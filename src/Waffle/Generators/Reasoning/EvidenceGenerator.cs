@@ -5,6 +5,8 @@ namespace Waffle.Generators.Reasoning
     using System.Linq;
     using System.Text;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Reasoning.Levels;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -14,7 +16,7 @@ namespace Waffle.Generators.Reasoning
     /// </summary>
     public class EvidenceGenerator : ICaseGenerator
     {
-        private static readonly IReadOnlyList<string> _Roles = new List<string> { "gardener", "pilot", "violinist", "beekeeper", "runner", "baker", "sailor", "chess player", "painter", "surveyor" };
+        internal static readonly IReadOnlyList<string> Roles = new List<string> { "gardener", "pilot", "violinist", "beekeeper", "runner", "baker", "sailor", "chess player", "painter", "surveyor" };
 
         private static readonly IReadOnlyList<string[]> _Events = new List<string[]>
         {
@@ -38,12 +40,15 @@ namespace Waffle.Generators.Reasoning
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { EvidencePuzzles.Case(context, level) };
+            bool categories = (level > 0 ? LevelKit.Turn(context, 2) : context.Variant % 2) == 0;
             string facts;
             string truth;
             List<string> wrong;
-            if (context.Variant % 2 == 0)
+            if (categories)
             {
-                List<string> r = context.Random.Sample(_Roles, 3);
+                List<string> r = context.Random.Sample(Roles, 3);
                 string name = context.Random.Pick(WordBank.Names);
                 facts = "Every " + r[0] + " in the town is also " + A(r[1]) + ". Some " + r[1] + "s in the town are " + r[2] + "s. " + name + " is " + A(r[0]) + " in the town.";
                 truth = name + " is " + A(r[1]) + ".";
@@ -76,7 +81,8 @@ namespace Waffle.Generators.Reasoning
             for (int i = 0; i < options.Count; i++) sb.Append((char)('A' + i)).Append(". ").Append(options[i]).Append('\n');
             sb.Append("\nExplain briefly, then give the letter on a final line in the form ANSWER: <letter>.");
             CaseInstance c = CaseKit.Single(context, null, null, sb.ToString(), "Only " + letter + " is forced by the facts; the others are not.\nANSWER: " + letter);
-            c.Parameters["schema"] = context.Variant % 2 == 0 ? "categories" : "conditionals";
+            c.Parameters["schema"] = categories ? "categories" : "conditionals";
+            if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             CaseKit.Grader(c, "exactAnswer", CaseKit.Exact("follows", null, letter, letter + ". " + truth, letter + ") " + truth, letter + ": " + truth, "option " + letter, "conclusion " + letter));
             return new List<CaseInstance> { c };
         }
