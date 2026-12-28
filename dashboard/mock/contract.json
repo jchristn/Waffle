@@ -9819,7 +9819,7 @@
      "name": "comparable",
      "type": "boolean",
      "nullable": false,
-     "text": "Whether it covers the same sub-dimensions as the scores of most models. Only then can it count."
+     "text": "Whether it covers the same sub-dimensions as the scores of most models, with the same own suites. Only then can it count."
     },
     {
      "name": "ranked",

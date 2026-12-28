@@ -249,7 +249,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | GET | `/api/v1/dimensions` | viewer | query `EnumerationQuery` | 200 `EnumerationResult<DimensionInfo>` |  | List dimensions. |
 | GET | `/api/v1/templates` | viewer | query `TemplateFilter` | 200 `EnumerationResult<TemplateInfo>` | `notFound` | List case templates of the built-in suites, of the own suites, of both, or of one stored suite. |
 | POST | `/api/v1/templates/{id}/preview` | viewer | `TemplatePreviewRequest` | 200 `TemplatePreviewResponse` | `notFound`, `validationFailed` | Generate sample cases. |
-| POST | `/api/v1/templates/{id}/copy` | viewer | `TestCopyRequest` | 200 `TestCopyResponse` | `notFound`, `validationFailed` | Turn one case of a template into a written test. Stores nothing. |
+| POST | `/api/v1/templates/{id}/copy` | viewer | `TestCopyRequest` | 200 `TestCopyResponse` | `notFound`, `validationFailed` | Turn one case of a template into a written test. A test of your own that is written already is copied whole, with its parameters. Stores nothing. |
 | POST | `/api/v1/tests/check` | viewer | `TestCheckRequest` | 200 `TestCheckResponse` | `notFound`, `validationFailed` | Try a test: its problems, whether the correct answer passes, examples, and the result of a reply. Stores nothing and calls no model. |
 | GET | `/api/v1/graders` | viewer | query `EnumerationQuery` | 200 `EnumerationResult<GraderInfo>` |  | List graders. |
 | GET | `/api/v1/telemetry/catalog` | viewer | query `TelemetryFieldFilter` | 200 `EnumerationResult<TelemetryField>` |  | List recorded fields. |
@@ -2833,7 +2833,7 @@ Score of a model in one dimension of the leaderboard, from one run.
 | `confidence` | string | no | How sure the score is: `high`, `medium`, `low` or `insufficient`. |
 | `subDimensions` | integer | no | Sub-dimensions behind the score. |
 | `capability` | boolean | no | Whether the dimension measures what a model is able to do. The others show how it behaves and are never a part of the score. |
-| `comparable` | boolean | no | Whether it covers the same sub-dimensions as the scores of most models. Only then can it count. |
+| `comparable` | boolean | no | Whether it covers the same sub-dimensions as the scores of most models, with the same own suites. Only then can it count. |
 | `ranked` | boolean | no | Whether the dimension counts for the rank that was asked for. An entry without a rank has it too, for the dimensions that would count. |
 | `judgeModel` | string | yes | Model of the judge of the run. Null when it had none. |
 | `runId` | string | no | Run the score comes from. |
