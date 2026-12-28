@@ -143,7 +143,7 @@
       "generator": "codeExecution",
       "options": {
         "ask": "output",
-        "levels": [ 2, 4, 1, 5, 3 ]
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -157,7 +157,7 @@
       "generator": "codeExecution",
       "options": {
         "ask": "input",
-        "levels": [ 2, 4, 1, 5, 3 ]
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {

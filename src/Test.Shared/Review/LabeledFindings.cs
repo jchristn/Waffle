@@ -456,6 +456,8 @@ namespace Test.Shared.Review
         public static readonly IReadOnlyList<string> Vague = new string[]
         {
             "This looks wrong.",
+            "There is no log message here, so nobody can trace a problem in production.",
+            "This block needs more comments.",
             "This code has a bug.",
             "This is confusing and hard to read.",
             "Please add a comment here.",

@@ -182,7 +182,7 @@ namespace Test.Shared.GeneratorsText
         {
             return new TestCaseDescriptor(_Suite, id, template + ": correct replies pass in any form, and wrong ones fail the right check", async ct =>
             {
-                CaseInstance c = (await TextCases.GenerateAsync(template, 1, _Seed, 32768, ct).ConfigureAwait(false))[0];
+                CaseInstance c = await TextCases.EasiestAsync(template, _Seed, ct).ConfigureAwait(false);
                 CoreAssert.True(c.Sessions[0].Turns.Any(t => t.User.Contains(marker, StringComparison.Ordinal)), "the replies of this test belong to another case; its prompt no longer has '" + marker + "'");
                 List<string> wrong = new List<string>();
                 foreach (KeyValuePair<string, string> r in replies)

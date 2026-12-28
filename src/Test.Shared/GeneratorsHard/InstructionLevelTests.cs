@@ -60,6 +60,10 @@ namespace Test.Shared.GeneratorsHard
                     string text = HardCases.Reference(c);
                     string changed = new Regex(@"\d|(?<=FINAL: )[A-Z]", RegexOptions.None, HardCases.Timeout).Replace(text, m => m.Value == "7" ? "8" : m.Value == "X" ? "Y" : "7", 1);
                     if (changed != text) CoreAssert.True(await HardCases.Score(c, changed, token).ConfigureAwait(false) < 1, c.CaseId + " passes with " + changed);
+                    if (id == "instructions.conflict.precedence" || id == "instructions.buried")
+                        CoreAssert.Equal(1.0, await HardCases.Score(c, Regex.Replace(text, "(?m)^([A-Z]+): (.*)$", "**$1:** $2", RegexOptions.None, HardCases.Timeout), token).ConfigureAwait(false), c.CaseId + " with bold labels");
+                    if (id == "instructions.conflict.precedence")
+                        CoreAssert.Equal(1.0, await HardCases.Score(c, Regex.Replace(text, "(?m)^", "- ", RegexOptions.None, HardCases.Timeout), token).ConfigureAwait(false), c.CaseId + " as a list");
                     CoreAssert.Equal(1.0, await HardCases.Score(c, id == "instructions.scope.edit" ? "```\n" + text + "\n```" : "Here is the reply.\n\n" + text.Replace("\n", "\r\n", StringComparison.Ordinal), token).ConfigureAwait(false), c.CaseId + " with other line ends");
                 }
             }

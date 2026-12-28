@@ -33,6 +33,22 @@ namespace Test.Shared.GeneratorsText
         }
 
         /// <summary>
+        /// The first case of a template whose variants all have the easiest level.
+        /// </summary>
+        /// <param name="templateId">Template id.</param>
+        /// <param name="seed">Seed.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Case.</returns>
+        public static async Task<CaseInstance> EasiestAsync(string templateId, int seed, CancellationToken token)
+        {
+            WaffleEvaluator ev = new WaffleEvaluator();
+            LoadedSuites loaded = await ev.LoadSuitesAsync(new EvaluationRequest(), token).ConfigureAwait(false);
+            foreach (CaseTemplate t in loaded.Suites.SelectMany(s => s.Suite.Templates).Where(t => t.Id == templateId && t.Options != null && t.Options.ContainsKey("levels")))
+                t.Options!["levels"] = System.Text.Json.JsonDocument.Parse("[1]").RootElement.Clone();
+            return ev.GenerateCases(loaded, WaffleEvaluator.Select(loaded, new List<string> { templateId }), 1, seed, 32768)[0];
+        }
+
+        /// <summary>
         /// Grade a single-turn response against a case and return the trial score (share of required checks passed).
         /// </summary>
         /// <param name="c">Case.</param>

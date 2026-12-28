@@ -144,7 +144,7 @@ namespace Test.Shared.GeneratorsText
                         CoreAssert.True(c.Sessions[0].Turns[0].Hints.TryGetValue("flaw.Forgetter", out hint), c.CaseId + " has a Forgetter hint");
                         GradeResult r = await TextCases.GradeAsync(c, hint!, ct).ConfigureAwait(false);
                         string? rules;
-                        if (c.Parameters.TryGetValue("rules", out rules) && Int32.Parse(rules, CultureInfo.InvariantCulture) <= 10) CoreAssert.True(r.Score >= 0.999, c.CaseId + " within ten rules passes");
+                        if (c.TemplateId == "instructions.capacity" && c.Parameters.TryGetValue("rules", out rules) && Int32.Parse(rules, CultureInfo.InvariantCulture) <= 10) CoreAssert.True(r.Score >= 0.999, c.CaseId + " within ten rules passes");
                         else CoreAssert.True(r.Score <= 0.5, c.CaseId + " Forgetter scores " + r.Score.ToString("0.00", CultureInfo.InvariantCulture));
                     }
                     CaseInstance p = cases.First(x => x.TemplateId == "instructions.persistence");

@@ -46,7 +46,7 @@ namespace Waffle.Generators.Code
         /// <returns>Ids.</returns>
         public static List<string> Shapes(int level)
         {
-            return Of(level).Select(s => s[1]).ToList();
+            return Of(Math.Clamp(level, 2, 5)).Select(s => s[1]).ToList();
         }
 
         /// <summary>
@@ -61,7 +61,7 @@ namespace Waffle.Generators.Code
         {
             ArgumentNullException.ThrowIfNull(random);
             Guard.Defined(language, nameof(language));
-            List<string[]> shapes = Of(level);
+            List<string[]> shapes = Of(Math.Clamp(level, 2, 5));
             string[] s = shapes[Math.Clamp(shape, 0, shapes.Count - 1)];
             string main = random.Pick(_Main);
             string source = s[6].Replace("MAIN", main, StringComparison.Ordinal).Replace("HELP", random.Pick(_Help), StringComparison.Ordinal)

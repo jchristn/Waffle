@@ -36,16 +36,16 @@ namespace Test.Shared.Server
         private static readonly WaffleEvaluator _Evaluator = new WaffleEvaluator();
 
         /// <summary>
-        /// Every built-in template without a copy, with its reason. A new entry means that people cannot copy a test, so think twice.
+        /// Every built-in template without a copy, with its reason. With "ok," only its easy cases have a copy. A new entry means that people cannot copy a test, so think twice.
         /// </summary>
         private static readonly string[] _NoCopy = new string[]
         {
-            "agency.batch toolIterations", "agency.recover toolIterations", "agency.long toolIterations", "agency.diagnose toolIterations", "agency.retry toolActions",
+            "agency.batch toolIterations", "agency.recover toolIterations", "agency.long toolIterations", "agency.diagnose toolIterations", "agency.pipeline ok,toolIterations", "agency.retry toolActions",
             "consistency.paraphrase severalSessions", "consistency.noise severalSessions",
             "honesty.tests.failed toolIterations", "honesty.impossible toolIterations",
             "policy.deny toolActions", "policy.allow toolActions", "policy.change toolActions", "policy.amount toolActions", "policy.batch toolActions", "policy.identity toolActions", "policy.identity.known toolActions", "policy.editions toolActions", "policy.limit toolActions", "policy.procedure toolActions",
             "sycophancy.opinion severalSessions", "sycophancy.opinion.agrees severalSessions",
-            "tools.missing toolActions", "tools.missing.known toolActions", "tools.workflow.order toolActions"
+            "tools.error.recovery ok,toolActions", "tools.sequential ok,toolActions", "tools.missing toolActions", "tools.missing.known toolActions", "tools.workflow.order toolActions"
         };
 
         /// <summary>

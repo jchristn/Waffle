@@ -89,12 +89,12 @@ namespace Test.Shared.Review
                         CoreAssert.True(!prompt.Contains("seeded", StringComparison.OrdinalIgnoreCase), c.CaseId);
                     }
                 }),
-                Case("Variety", "Generated cases use every language, both formats, one and two defects, and every pair of verdict words", async ct =>
+                Case("Variety", "Generated cases use every language, both formats, up to four defects, and every pair of verdict words", async ct =>
                 {
                     List<CaseInstance> all = (await Generate(33, 60, ct).ConfigureAwait(false)).Where(c => !c.TemplateId.EndsWith(".fixed", StringComparison.Ordinal)).ToList();
                     CoreAssert.Equal("csharp go python typescript", String.Join(" ", all.Select(c => c.Parameters["language"]).Distinct().OrderBy(x => x, StringComparer.Ordinal)), "languages");
                     CoreAssert.Equal(2, all.Select(c => c.Parameters["format"]).Distinct().Count(), "formats");
-                    CoreAssert.Equal("0 1 2", String.Join(" ", all.Select(c => c.Graders[0].Checks[0].Items!.Count).Distinct().OrderBy(x => x)), "defects");
+                    CoreAssert.Equal("0 1 2 3 4", String.Join(" ", all.Select(c => c.Graders[0].Checks[0].Items!.Count).Distinct().OrderBy(x => x)), "defects");
                     CoreAssert.Equal(4, all.Select(c => c.Graders[0].Checks[0].Review!.ApproveWords[0]).Distinct().Count(), "verdicts");
                 }),
                 Case("Depths", "Every depth reaches its targets without a warning", async ct =>

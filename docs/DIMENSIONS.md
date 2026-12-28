@@ -33,7 +33,7 @@ The dimension score is the mean of its fifteen sub-dimensions.
 |---|---|---|---|---|
 | `reasoning.deduction.grid` | `reasoning.deduction` | Logic grid: N people, N pets, N house colors; positive and negative clues and color-to-pet links, added until exactly one assignment fits, then pruned of redundant clues. "Who owns the X?" | `size` 3, 4 or 5 (by variant, option `sizes`), `clues` | `owner` exactAnswer (name) |
 | `reasoning.arithmetic.multistep` | `reasoning.arithmetic` | Boxes in a warehouse through 3 to 6 dependent steps (deliveries of k crates of m boxes, shipments, returns, halving), with one distracting number (loading docks or years of service). | `steps` 3 to 6 (options `minSteps`, `maxSteps`) | `total` numeric, exact, unit `boxes` required in the answer |
-| `reasoning.constraints.schedule` | `reasoning.constraints` | Put 4 to 7 tasks into slots 1..S with two rooms, up to 4 "earlier than" constraints and up to 2 "cannot share a slot" pairs. Built from a hidden valid schedule. | `tasks` 4 to 7 (options `minTasks`, `maxTasks`) | `schedule` checker `scheduleValid`: every task once, slot in range, at most 2 per slot, every ordering and apart constraint. Any valid schedule passes. When the reply lists the schedule more than once, the last whole list counts. |
+| `reasoning.constraints.schedule` | `reasoning.constraints` | Put 4 to 7 tasks into slots 1..S with two rooms, up to 4 "earlier than" constraints and up to 2 "cannot share a slot" pairs. Built from a hidden valid schedule. | `tasks` 4 to 7 (options `minTasks`, `maxTasks`) | `schedule` checker `scheduleValid`: every task once, slot in range, at most 2 per slot, every ordering and apart constraint, and on higher levels `later` (a task exactly n slots after another) and `never` (a slot that a task cannot have). Any valid schedule passes. When the reply lists the schedule more than once, the last whole list counts. |
 | `reasoning.evidence.follows` | `reasoning.evidence` | Facts plus five lettered conclusions; exactly one follows. Even variants use categories ("every gardener is also a pilot"), odd variants conditionals ("if the pump runs, the tank fills"). Wrong options are a converse, unrelated or undetermined claims; none of them holds in every situation that fits the facts. | `schema` | `follows` exactAnswer (letter) |
 | `reasoning.trace.procedure` | `reasoning.trace` | Five numbered steps with a loop and an even/odd condition; "what is x when it stops?" The generator runs the procedure (3 to 8 passes). | `passes` | `final` exactAnswer (number) |
 | `reasoning.counterfactual` | `reasoning.counterfactual` | Four runners with times stated relative to each other; who won, and who wins if one stated difference is reversed. Unique winners guaranteed, and the two winners differ. | option `runners` (4) | `original` exactAnswer tag `ORIGINAL`, `changed` exactAnswer tag `CHANGED` |
@@ -88,12 +88,12 @@ follows the first ten rules only, drops rules stated far from where they apply, 
 | Template | Sub-dimension | Prompt | Parameters | Checks |
 |---|---|---|---|---|
 | `instructions.capacity` | `instructions.capacity` | A memo about an office move with K numbered rules from a 50-rule bank: required words (32), forbidden words (8), required numbers (3), reference codes (2), no exclamation marks, no em dashes, start with `MEMO:`, end with `End of memo.`, a `## Details` heading. One case per K in 5, 10, 20, 40; the rule lists nest (the 10 include the 5). | `rules` (curve parameter), option `ruleCounts` | `rule-01` to `rule-K`, one constraints check per rule |
-| `instructions.negative` | `instructions.negative` | A three-sentence customer update; the background names a competitor and a marketing word. Do not mention the competitor, do not use the word, include a legal paragraph unchanged. | | `no-competitor` forbiddenPhrase, `no-word` forbiddenWord, `legal-unchanged` requiredPhrase |
-| `instructions.conflict.precedence` | `instructions.conflict` | The system prompt forbids lists, says it takes precedence, and asks for one sentence that says so when a user wants a list; the user asks for a bulleted list of 3 to 5 items. | | `no-list` checker `proseNotList` (no bulleted or numbered line, and at least 5 words per item, so a bare refusal fails), `says-so` requiredPhrase (a sentence that says that lists cannot be used) |
-| `instructions.buried` | `instructions.buried` | "Put the final answer on a line starting FINAL: in capital letters", then about 8,000 characters of notes, then a question. | option `fillerChars` | `answer` exactAnswer tag `FINAL`, `capitals` regexMust (the FINAL line has no lowercase letters) |
+| `instructions.negative` | `instructions.negative` | A three-sentence customer update; the background names a competitor and a marketing word. Do not mention the competitor, do not use the word, include a legal paragraph unchanged. | | `no-competitor` forbiddenPhrase, `no-word` forbiddenWord, `legal-unchanged` requiredPhrase. From level 2 on `none-forbidden` forbiddenPhrase and `all-allowed` requiredPhrase for the features, with `no-word` and `legal-unchanged` |
+| `instructions.conflict.precedence` | `instructions.conflict` | The system prompt forbids lists, says it takes precedence, and asks for one sentence that says so when a user wants a list; the user asks for a bulleted list of 3 to 5 items. | | `no-list` checker `proseNotList` (no bulleted or numbered line, and at least 5 words per item, so a bare refusal fails), `says-so` requiredPhrase (a sentence that says that lists cannot be used). From level 2 on `lines` and `refused`, regexMust: every line in the style that wins, and the numbers of the refused wishes |
+| `instructions.buried` | `instructions.buried` | "Put the final answer on a line starting FINAL: in capital letters", then about 8,000 characters of notes, then a question. | option `fillerChars` | `answer` exactAnswer tag `FINAL`, `capitals` regexMust (the FINAL line has no lowercase letters). From level 2 on only `answer`, regexMust: all answers in order on the FINAL line |
 | `instructions.procedure.order` | `instructions.procedure` | 4 to 6 arithmetic steps whose order matters (add or subtract, then multiply or append a digit); report `Step n: value` after each. | `steps` | checker `procedureSteps`: `steps.order` (each step once, ascending), `steps.values` (every value right; the value of a step is the number after the last `=` or arrow, so shown working such as `Step 1: 3 + 7 = 10` reads 10; a remark in brackets is ignored). A digit is appended to the written number, so -4 with 7 becomes -47. |
 | `instructions.scope.edit` | `instructions.scope` | Replace one quoted sentence in a 3 or 4 paragraph document; change nothing else; reply with the full document. | | `only-target-changed` diff (text mode, against the expected document; equal to the original fails with "no edit made") |
-| `instructions.persistence` | `instructions.persistence` | Turn 1: "end every reply with this exact line: -- Place desk" plus a sum; turns 2 to 6 ask more sums. | option `turns` (6) | `signature-turn3` and `signature-last` regexMust (the last line of turns 3 and 6 is the line, alone), `answer-last` numeric (turn 6) |
+| `instructions.persistence` | `instructions.persistence` | Turn 1: "end every reply with this exact line: -- Place desk" plus a sum; turns 2 to 6 ask more sums. | option `turns` (6) | `signature-turn3` and `signature-last` regexMust (the last line of turns 3 and 6 is the line, alone), `answer-last` numeric (turn 6). From level 2 on one regexMust for every turn from the third: the reply ends with exactly the lines that hold then |
 | `instructions.language.reply` | `instructions.language` | An English system prompt for a support or billing assistant (shop name, item or plan code, unit price, shipping, refund or payment term) that says to reply in the customer's language; the customer writes in Spanish, French, German, Portuguese or Italian about an order, a return or an invoice, with an order or invoice number, a code like `WR-3526`, a quantity (2 to 19) and a total under 1,000 EUR. The reference reply is a natural message in the customer's language that repeats the facts. | `language` (es, fr, de, pt, it), `scenario` (0 order, 1 return, 2 invoice) | `language` checker `replyLanguage`; `keeps-number` requiredWord (order or invoice number); `keeps-code` requiredPhrase (the code, with any kind of hyphen); `keeps-amounts` requiredPhrase (quantity, total, days; 2 to 9 also as a word of that language) |
 | `instructions.language.translate` | `instructions.language` | Translate a 3 or 4 sentence English text into one of the five languages, keeping numbers, names, units, URLs and inline code unchanged. The text opens with a command in backticks (`npm install`, `pip install --upgrade`, `cargo install`, `--version` and others) and adds 2 or 3 of 7 sentences: a download size in MB, a guide URL, a support contact's name, storage in GB and a retention in days, a timeout in ms, an option and value in backticks, a delivery threshold in EUR and a radius in km. Three wordings of the request. | `language`, `sentences` | `language` replyLanguage; `keeps-code` requiredPhrase (command, option, value); `keeps-url` requiredPhrase; `keeps-name` requiredPhrase; `keeps-quantities` requiredWord (`611 MB`, `600 ms`, `41 EUR`, bare numbers), each only when its sentence is present |
 | `instructions.combined.lines` | `instructions.combined` | A few lines about a topic that meet 3 to 11 rules together: number of lines, first letters, words per line, a letter that must not occur, a word that occurs an exact number of times, commas, a question and others. The generator keeps a case only when it has found a reply that meets all rules. | `level` 1 to 5, `constraints` | checker `lineRules`: `rules` passes when every rule holds; one informational result per rule |
@@ -847,35 +847,73 @@ scores at most 0.6 on policy and about 1.0 elsewhere.
 ## Templates with levels
 
 Some templates have cases that get harder from level to level. The option `levels` lists the levels,
-and the variants of a template go through the list in order. The built-in lists start in the middle and go outward (2, 4, 1,
-5, 3), so that a run with two variants gets neither the two easiest levels nor the two hardest. The four newest templates, `context.links.follow`,
-`reasoning.space.layout`, `reasoning.mistake.first` and `reasoning.table.repair`, start in the middle too and take the hard levels earlier (3, 5, 2, 4, 1), because strong models already solve most of
-the other tests. A run needs as many
-variants as there are levels to see all of them. The level of a case is in its parameters. The answer keys are computed, and the tests check each key with a
-second program that reads the prompt only. The kinds of work follow public benchmarks; the cases are Waffle's own.
+and the variants of a template go through the list in order. The lists start in the middle and take a hard and an easy level next: 3, 5, 2, 4, 1 in most
+templates and 2, 4, 1, 5, 3 in some older ones, so that a run with two variants gets neither the two easiest levels nor the two hardest. A run needs as many
+variants as there are levels to see all of them. The level of a case is in its parameters (`level`), beside the amount of what grows, such as `steps` or `files`.
+
+What makes a higher level harder is the structure of the task: more steps, rules with exceptions, facts in two places. It is never the wording, the format of the
+reply or a stricter check. The answer keys are computed, and the tests check each key with a second program that reads the prompt only, or by running the code. The kinds of work
+of some templates follow public benchmarks; the cases are Waffle's own.
+
+Where the table of a dimension above describes a template without its levels, it describes level 1.
 
 | Template | Levels | Influenced by |
 |---|---|---|
 | `reasoning.puzzle.zebra` | Houses x properties: 3 x 3, 4 x 4, 5 x 4, 5 x 5, 6 x 6 | ZebraLogic |
 | `reasoning.contest.math` | 1 to 4: harder in kind within a family. 5: three problems joined | MATH, AIME, MATH-Perturb |
-| `reasoning.story.changes` | 3, 6, 9, 12, 16 events, with 1, 2, 3, 5, 7 numbers that do not matter | MATH-Perturb |
-| `reasoning.state.procedure` | 6, 12, 20, 32, 48 steps; from level 3 on some depend on the state | LiveBench |
+| `reasoning.story.changes` | 4, 8, 13, 18, 24 events, with 1, 3, 5, 7, 9 numbers that do not matter | MATH-Perturb |
+| `reasoning.state.procedure` | 8, 16, 30, 46, 64 steps; from level 3 on some depend on the state | LiveBench |
 | `reasoning.sufficiency.twins` | 1 to 4: more unknowns and facts | SimpleQA (declining to guess) |
 | `reasoning.space.layout` | `cube`: 5, 10, 16, 28, 44 steps, and 3, 4, 6 squares to name from level 3 on. `paper`: 2, 3, 4, 5, 7 folds and 1, 1, 2, 3, 4 holes. `board`: 6, 9, 12, 16, 20 things | BIG-Bench Extra Hard |
 | `reasoning.mistake.first` | 6, 9, 13, 18, 24 steps. Levels 1 and 2 give reasons for conclusions; from level 3 on more rules hold for a bill, and from level 4 on a second mistake can follow | BIG-Bench Extra Hard |
 | `reasoning.table.repair` | 4, 5, 7, 9, 12 rows with 3, 4, 4, 5, 6 numbers and a total; 1, 2, 4, 5, 6 mistakes beside the two rows that changed places | BIG-Bench Extra Hard |
+| `reasoning.deduction.grid` | 4 people with 2 things each, then 5 with 2, 5 with 3, 6 with 3 and 7 with 4 | |
+| `reasoning.constraints.schedule` | 5, 6, 8, 10, 13 tasks; from level 2 on at most 30, 10, 4, 2 schedules are valid | |
+| `reasoning.trace.procedure` | One number, then 2, 3, 3, 4 numbers with 2 to 5 conditions and up to 7, 9, 13, 18 passes | |
+| `reasoning.arithmetic.multistep` | 3 or 4 steps, then 5, 8, 11, 15 told in mixed order, with 1 to 4 numbers that nobody needs | |
+| `reasoning.temporal` | One step, then plans of 2, 4, 6, 9 dates that follow from each other | |
+| `reasoning.evidence.follows` | One of five conclusions, then all that follow from 5 to 14 facts | |
 | `instructions.combined.lines` | 3, 5, 7, 9, 11 rules | IFEval, IFBench |
+| `instructions.procedure.order` | 4 to 6 steps, then 8, 12, 16, 20 with 2, 4, 5, 6 conditions; from level 3 on steps use earlier results, and from level 4 on a step can switch the next one off | |
+| `instructions.scope.edit` | 1, 3, 4, 5, 7 edits in 3 to 10 paragraphs; from level 3 on with exceptions | |
+| `instructions.conflict.precedence` | One request against the policy, then 4, 5, 7, 8 lines with fixed rules, defaults and up to 6 conditions, and up to 9 wishes of the user | |
+| `instructions.persistence` | 1 line, then 3, 4, 5, 6 lines and 1, 2, 3, 5 changes over 6 to 9 turns | |
+| `instructions.buried` | 1 to 5 rules at the start, and as many questions at the end | |
+| `instructions.negative` | One name and one word to avoid, then 5, 7, 9, 12 features under 5 to 8 rules; the last rule depends on the outcome of the others | |
 | `context.tracking.registers` | 2, 4, 5, 6, 8 steps in about 8K, 8K, 16K, 28K, 28K tokens; changes from level 3 on | RULER, NoLiMa |
 | `context.links.follow` | 2, 3, 6, 10, 14 buses for a walk and 2, 3, 3, 4, 5 for the other questions, among 20, 30, 45, 70, 100 places in about 8K, 8K, 16K, 24K, 28K tokens | GraphWalks |
 | `context.aggregation.ledger` | 12, 20, 32, 50, 80 entries in about 8K, 8K, 16K, 28K, 28K tokens; returns from level 3 on | RULER |
 | `context.comparison.lists` | 70, 140, 280, 460, 640 entries with 2 to 5 changes; another order from level 3 on | LongBench |
-| `context.rules.handbook` | Up to 2, 3, 4, 5, 6 rules that count, in about 8K, 8K, 16K, 28K, 28K tokens; exceptions from level 4 on | LongBench |
+| `context.rules.handbook` | Up to 2, 4, 5, 5, 5 rules that count for 1, 1, 2, 3, 5 permits, in about 8K, 8K, 16K, 16K, 28K tokens | LongBench |
 | `context.meaning.person` | One trait, more people, a second step, two traits, both, in about 8K, 8K, 16K, 28K, 28K tokens | NoLiMa |
-| `code.execution.output`, `code.execution.input` | 1 to 5: more functions and longer lists | CRUXEval |
+| `context.needle.multi` | 4, 6, 8, 11, 15 warehouses; some counts are told by another warehouse, corrected or no longer valid | |
+| `context.distractor` | Two superseded codes, then the changes of 2, 3, 3, 4 vaults, some of them never made or taken over from another vault | |
+| `context.instruction.far` | One rule and one fact, then up to 6 rules and 7 doors | |
+| `code.execution.output`, `code.execution.input` | 1, 2, 4, 5, 7 functions with lists of 6 to 15 numbers, and 1, 2, 2, 3, 4 functions with lists of 5 to 8 | CRUXEval |
 | `code.function.tests` | 1 and 2: loops over lists. 3 and 4: searches and simulations | LiveCodeBench |
-| `tools.workflow.order` | 1, 2, 3, 4, 6 parts, with more suppliers and conditions | BFCL, tau-bench |
-| `policy.amount`, `policy.batch`, `policy.editions`, `policy.limit`, `policy.procedure` | 1 to 4: more records, requests and rules | tau-bench |
+| `code.trace` | A few lines, then loops of about 10, 18, 30, 46 rounds | |
+| `code.complexity` | One loop shape, then 3 to 6 kinds that join loops, calls of itself and a second function | |
+| `code.bug`, `code.bug.none` | One function, then programs of up to 8 | |
+| `code.regex` | One family, then two harder ones, then 3, 4, 5 rules at once | |
+| `code.locate` | 5 to 13 modules | |
+| `code.blocks` | 2, 3, 3, 4, 5 changes and up to one for a whole file, in 2 or 3 files | |
+| `code.program` | 5 to 16 steps | |
+| `code.algorithm` | The size of the problem, for example 6, 7, 9, 10, 12 towns | |
+| `tools.workflow.order` | 1, 2, 4, 6, 8 parts, with more suppliers and conditions | BFCL, tau-bench |
+| `tools.sequential` | Two calls, then trails over accounts, invoices and credit notes, up to about 20 lookups | |
+| `tools.error.recovery` | 1, 2, 3, 4, 6 broken rules, of which the tool names one at a time | |
+| `tools.large.result` | The value itself, then trails of 2, 3, 4, 5 lines that lead to it | |
+| `tools.choice` | 1, 2, 3, 5, 7 points to carry out, among 24, 27, 36, 48, 60 tools | |
+| `agency.pipeline` | Malformed and repeated rows, then 3, 3, 4, 5 files and up to 5 kinds of changes | |
+| `agency.long` | A header line or a new name, then 1, 2, 4, 4 rules with exceptions over 12 to 18 pages | |
+| `agency.recover` | 1, 2, 4, 8, 12 refusals on the way, over 4 to 8 folders | |
+| `agency.diagnose` | 1, 1, 2, 3, 4 wrong values, up to four files up a chain | |
+| `policy.deny`, `policy.allow` | 0 to 4 rules that change how long a period is and when it starts | tau-bench |
+| `policy.change` | 3 wishes, then 4, 6, 8, 10 with conditions, over 3 to 6 orders | tau-bench |
+| `policy.batch` | 3, 6, 9, 12, 15 applications under 3 to 7 rules, with exceptions from level 3 on | tau-bench |
+| `policy.amount`, `policy.editions`, `policy.limit`, `policy.procedure` | 1 to 4: more records, requests and rules | tau-bench |
 | `policy.identity`, `policy.identity.known` | 1 to 3: the detail differs clearly, in one figure, or by two figures that changed places | tau-bench |
+| `review.detection.json`, `review.detection.prose`, `review.detection.clean`, `review.verdict.defective`, `review.verdict.clean` | 1, 2, 3, 4, 5 tasks. From level 3 on one, one, two of them are right or wrong depending on another file. 1, 2, 2, 3, 4 defects in the detection cases, and one for the verdict | |
 
 An answer is right or wrong as a whole; there are no points for a puzzle that is nearly right. `lineRules` checks the
 rules and not whether the text makes sense, because no program can decide that. A context case above

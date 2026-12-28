@@ -81,14 +81,14 @@ namespace Waffle.Generators.Review
                 .Number("limit", 5, 8, 10, 12, 15, 20, 25, 30, 40, 50)
                 .In(new ReviewSnippet(ReviewLanguageEnum.Go, "internal/$nouns$/quota.go", "$fn$(key)", _Go,
                     new ReviewDefect("no-lock", "The counts are read and changed without the lock, so calls at the same time race and can go past the limit.",
-                        "lock", "mutex", "race", "concurren", "thread", "goroutine", "atomic", "synchroni").Edit("lock", "").Near("limit").Near("count"),
+                        @"re:(?<![bcf])lock", "mutex", @"re:\brac(?:e|y|ing)\b", "concurren", "thread", "goroutine", "atomic", "synchroni").Edit("lock", "").Near("limit").Near("count"),
                     new ReviewDefect("lock-never-released", "The lock is not released when the key has no uses left, because that path returns before the unlock: the next call waits forever.",
                         "unlock", "released", "release", "deadlock", "waits forever", "blocks forever", "early return", "hangs").Edit("lock", "\tq.lock.Lock()").Edit("end", "\tq.lock.Unlock()\n\treturn true").Near("limit"),
                     new ReviewDefect("one-too-many", "One use too many is allowed: a key that already has $limit$ uses gets another one, because the comparison must be `>=`.",
                         "one more", "one extra", "one too many", "one use too many", "extra use", "limit + 1", ">=", "== $limit$", "exactly $limit$", "already has $limit$", "off by one", "off-by-one").Edit("limit", "\tif q.uses[key] > $limit$ {")))
                 .In(new ReviewSnippet(ReviewLanguageEnum.Python, "shop/$noun$_quota.py", "$fn$(key)", _Python,
                     new ReviewDefect("no-lock", "The counts are read and changed without the lock, so calls at the same time race and can go past the limit.",
-                        "lock", "mutex", "race", "concurren", "thread", "goroutine", "atomic", "synchroni").Edit("body", "        uses = self._uses.get(key, 0)").Edit("limit", "        if uses >= $limit$:").Edit("refuse", "            return False").Edit("count", "        self._uses[key] = uses + 1\n        return True"),
+                        @"re:(?<![bcf])lock", "mutex", @"re:\brac(?:e|y|ing)\b", "concurren", "thread", "goroutine", "atomic", "synchroni").Edit("body", "        uses = self._uses.get(key, 0)").Edit("limit", "        if uses >= $limit$:").Edit("refuse", "            return False").Edit("count", "        self._uses[key] = uses + 1\n        return True"),
                     new ReviewDefect("one-too-many", "One use too many is allowed: a key that already has $limit$ uses gets another one, because the comparison must be `>=`.",
                         "one more", "one extra", "one too many", "one use too many", "extra use", "limit + 1", ">=", "== $limit$", "exactly $limit$", "already has $limit$", "off by one", "off-by-one").Edit("limit", "            if uses > $limit$:"),
                     new ReviewDefect("never-counted", "The use is never written back to the counts: only the local variable goes up, so the limit is never reached.",

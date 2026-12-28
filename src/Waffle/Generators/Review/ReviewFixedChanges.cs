@@ -529,10 +529,10 @@ namespace Waffle.Generators.Review
                 Defect("missing-tenant", "The query does not filter by tenant, so it returns accounts of other tenants.", new[] { "query" },
                     "tenant"),
                 Defect("missing-lock", "The shared connection is used without the lock.", new[] { "call", "query", "fetch" },
-                    "lock", "thread"));
+                    @"re:(?<![bcf])lock", "thread"));
             Add(ret, defective, "close", "ledger/store.py", "Add `close(tenant_id, account_id)` to `AccountStore` in `ledger/store.py`. It deletes an account whose balance is 0 and returns whether it did. The check and the delete must not let a deposit slip in between. Follow the other methods of the class and commit.", _CloseClean, _CloseDefective,
                 Defect("check-then-delete", "The balance is read in one step and the row is deleted in another, so a deposit in between is lost.", new[] { "check", "delete" },
-                    "race", "in between", "between the", "toctou", "check-then", "check then", "atomic", "concurrent", "balance = 0"));
+                    @"re:\brac(?:e|y|ing)\b", "in between", "between the", "toctou", "check-then", "check then", "atomic", "concurrent", "balance = 0"));
             Add(ret, defective, "retry", "ledger/transport.py", "Add `send_with_retry(client, payment, attempts=3)` to `ledger/transport.py`. It tries again after a `TransientError`, with a pause that grows, and raises the last one when every attempt failed. Any other error is raised at once.", _RetryClean, _RetryDefective,
                 Defect("retries-rejected", "Every exception is caught, so a RejectedError is tried again.", new[] { "catch" },
                     "rejectederror", "rejected", "except exception", "every exception", "all exceptions", "any exception", "broad except", "catches everything", "too broad"),

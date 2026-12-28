@@ -110,7 +110,7 @@ namespace Test.Shared.GeneratorsHard
             if (rule.Contains("followed directly by", StringComparison.Ordinal)) return !Enumerable.Range(1, text.Length - 1).Any(i => text[i - 1] == words[1][0] && text[i] == words[^1][0]);
             if (rule.StartsWith("The first and the last", StringComparison.Ordinal)) return text[0] == text[text.Length - 1];
             if (rule.Contains("from the end", StringComparison.Ordinal)) return new string(text.Reverse().ToArray())[words[1] == "second" ? 1 : words[1] == "third" ? 2 : 3] == words[^1][0];
-            if (rule.StartsWith("After every", StringComparison.Ordinal)) return Enumerable.Range(0, text.Length).All(i => text[i] != words[2].TrimEnd(',')[0] || text.Substring(i + 1).Contains(words[4][0], StringComparison.Ordinal));
+            if (rule.StartsWith("After every", StringComparison.Ordinal)) return Enumerable.Range(0, text.Length).All(i => text[i] != words[2].TrimEnd(',')[0] || text.Substring(i + 1).Contains(words[5][0], StringComparison.Ordinal));
             if (rule.StartsWith("No letter", StringComparison.Ordinal)) return Enumerable.Range(1, text.Length - 1).All(i => text[i - 1] != text[i]);
             char a = words[5][0];
             char b = words[10].TrimEnd(',')[0];

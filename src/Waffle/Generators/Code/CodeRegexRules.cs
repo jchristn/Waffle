@@ -96,7 +96,7 @@ namespace Waffle.Generators.Code
                 case 5:
                     tests.Add(s => s.LastIndexOf(a[0]) <= s.LastIndexOf(b[0]));
                     parts.Add("(?!.*" + a + "[^" + b + "]*$)");
-                    return "After every " + a + ", a " + b + " comes somewhere later, not always directly.";
+                    return "After every " + a + ", the letter " + b + " comes somewhere later, not always directly.";
                 case 6:
                     tests.Add(s => !letters.Any(c => s.Contains(new string(c, 2), StringComparison.Ordinal)));
                     parts.Add("(?!.*(?:" + String.Join("|", letters.Select(c => c.ToString() + c)) + "))");
