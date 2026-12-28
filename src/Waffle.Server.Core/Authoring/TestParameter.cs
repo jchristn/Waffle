@@ -19,12 +19,12 @@ namespace Waffle.Server.Core.Authoring
         }
 
         /// <summary>
-        /// Smallest number.
+        /// Smallest number. Any value is valid.
         /// </summary>
         public int? Min { get; set; }
 
         /// <summary>
-        /// Largest number. Not below <c>min</c>.
+        /// Largest number. Not below <c>min</c>. Any value is valid.
         /// </summary>
         public int? Max { get; set; }
     }

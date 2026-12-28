@@ -30,7 +30,7 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// Seed used.
+        /// Seed used. Any value is valid.
         /// </summary>
         public int Seed { get; set; } = 0;
 

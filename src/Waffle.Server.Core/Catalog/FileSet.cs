@@ -46,9 +46,7 @@ namespace Waffle.Server.Core.Catalog
         {
             get
             {
-                StringBuilder text = new StringBuilder();
-                foreach (KeyValuePair<string, byte[]> file in _Files) text.Append(file.Key).Append('\n').Append(HashOf(file.Value)).Append('\n');
-                return Tokens.Hash(text.ToString());
+                return HashOf(_Files.Select(f => new KeyValuePair<string, string>(f.Key, HashOf(f.Value))));
             }
         }
 
@@ -147,6 +145,27 @@ namespace Waffle.Server.Core.Catalog
         public static string HashOf(byte[] content)
         {
             return Convert.ToHexStringLower(SHA256.HashData(Require.NotNull(content, nameof(content))));
+        }
+
+        /// <summary>
+        /// No files.
+        /// </summary>
+        /// <returns>Files.</returns>
+        internal static FileSet Empty()
+        {
+            return new FileSet(1);
+        }
+
+        /// <summary>
+        /// Hash of a set of files whose hashes are known.
+        /// </summary>
+        /// <param name="files">Hash of each file by path, in ordinal order of the paths.</param>
+        /// <returns>The value of <see cref="Hash"/> for the same files.</returns>
+        internal static string HashOf(IEnumerable<KeyValuePair<string, string>> files)
+        {
+            StringBuilder text = new StringBuilder();
+            foreach (KeyValuePair<string, string> file in Require.NotNull(files, nameof(files))) text.Append(file.Key).Append('\n').Append(file.Value).Append('\n');
+            return Tokens.Hash(text.ToString());
         }
 
         private static ServerException Invalid(string message, string? path, string code = "invalid")
