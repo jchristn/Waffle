@@ -20,6 +20,7 @@ namespace Test.Shared
                 AgentGeneratorTests.Suite(),
                 ConfidentialityGeneratorTests.Suite(),
                 AgencyGeneratorTests.Suite(),
+                AgencyLevelTests.Suite(),
                 AgencyDiagnosisTests.Suite(),
                 NoiseGeneratorTests.Suite(),
                 ToolsGeneratorTests.Suite(),
