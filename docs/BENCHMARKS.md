@@ -4,6 +4,8 @@
 their authors do, and compares the result with published scores of the same model. It answers one question: does Waffle
 measure what others measure? If the numbers for a known model are right, the path from the request to the score works.
 
+The [plan](BENCHMARK_PLAN.md) says how Waffle's own dimensions will be compared with public sets. It was written before any comparison.
+
 A benchmark result is a file of its own. It never changes a score, a report or an exit code of `waffle run`.
 
 ## Quick start
@@ -22,6 +24,7 @@ waffle benchmark compare ifeval-phi4.json
 | `run` | Sends every item to a model and scores the replies. |
 | `score` | Scores the replies of a result file again, without a model. Useful after a scoring rule was corrected. |
 | `compare` | Shows result files beside the published scores of their model, with sources and differences. |
+| `correlate` | Takes reports of `waffle run` and result files of several models, and compares the order of the models. See [below](#waffles-dimensions-beside-public-sets). |
 
 Exit codes are those of the [command line](CLI.md#exit-codes). A run in which a request failed exits 3.
 
@@ -32,7 +35,17 @@ Exit codes are those of the [command line](CLI.md#exit-codes). A run in which a 
 | `ifeval` | 541 | The prompts as they are. | 25 kinds of instructions, each checked by a program. Strict and loose, by prompt and by instruction. |
 | `mmlu-pro` | 12,032; a run draws 700 | `evaluate_from_local.py` of the authors: chain of thought with five worked examples of the same field. | The authors' three rules to find the letter. |
 | `gsm8k` | 1,319 | The English MGSM instruction of simple-evals, without examples. | The last number after `Answer`, compared as a number. |
+| `math` | 156 | The prompt for MATH of simple-evals, without examples. | The one whole number in the last line with `Answer:`, or in the last `\boxed`. |
+| `bbeh` | 280 | The question and the suffix of the authors. | The authors' comparison, by task. |
+| `bfcl` | 1,240 | The question alone, with the functions as tools. | The authors' check of names, types and values of the calls. |
+| `graphwalks` | 300 | The prompts as they are, with 14,000 to 55,000 characters. | F1 of the nodes in the last line, as the authors do. |
+| `squad2` | 11,873 | Waffle's own: the shortest span of the passage, or `unanswerable`. | Exact match and F1 of the official script. |
+| `cruxeval` | 800 | The authors' prompt with step by step reasoning. | The value in `[ANSWER]`, compared as a Python literal. |
 | `gpqa-diamond` | 198 | The multiple choice prompt of simple-evals, without examples. | The letter after `Answer:`. |
+
+`math`, `bbeh`, `bfcl` and `graphwalks` are parts of larger sets. `math` has the problems of levels 4 and 5 whose answer is a whole number, from the 500 of
+PRM800K. `bbeh` has 14 tasks of logic and bookkeeping in the small selection of the authors. `bfcl` has the single turn tasks for Python functions, and
+needs a model and a server that support tools. Their scores are not those of the whole sets, so no published score is compared.
 
 No benchmark that runs code written by a model is included.
 
@@ -43,6 +56,12 @@ No benchmark that runs code written by a model is included.
 | `ifeval` | [google-research](https://github.com/google-research/google-research/tree/master/instruction_following_eval), commit `e6890f85` | Data CC BY 4.0, code Apache 2.0, as the [README of the repository](https://github.com/google-research/google-research/blob/master/README.md) says | Zhou et al. (2023), [arXiv:2311.07911](https://arxiv.org/abs/2311.07911) |
 | `mmlu-pro` | [TIGER-Lab/MMLU-Pro](https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro), commit `b189ec76` | Data MIT, code Apache 2.0 | Wang et al. (2024), [arXiv:2406.01574](https://arxiv.org/abs/2406.01574) |
 | `gsm8k` | [openai/grade-school-math](https://github.com/openai/grade-school-math), commit `3101c7d5` | MIT | Cobbe et al. (2021), [arXiv:2110.14168](https://arxiv.org/abs/2110.14168) |
+| `math` | [openai/prm800k](https://github.com/openai/prm800k), commit `7ecc7947` | MIT | Hendrycks et al. (2021), [arXiv:2103.03874](https://arxiv.org/abs/2103.03874); Lightman et al. (2023), [arXiv:2305.20050](https://arxiv.org/abs/2305.20050) |
+| `bbeh` | [BBEH/bbeh](https://huggingface.co/datasets/BBEH/bbeh), commit `08e07a80` | Data CC BY 4.0, code Apache 2.0, as the [README of the authors](https://github.com/google-deepmind/bbeh) says | Kazemi et al. (2025), [arXiv:2502.19187](https://arxiv.org/abs/2502.19187) |
+| `bfcl` | [ShishirPatil/gorilla](https://github.com/ShishirPatil/gorilla), commit `6ea57973` | Apache 2.0 | Patil et al. (2025), ICML 2025 |
+| `graphwalks` | [openai/graphwalks](https://huggingface.co/datasets/openai/graphwalks), commit `be6cc6ec` | MIT | OpenAI (2025) |
+| `squad2` | [rajpurkar/SQuAD-explorer](https://github.com/rajpurkar/SQuAD-explorer), commit `240e165a` | CC BY-SA 4.0 | Rajpurkar et al. (2018), [arXiv:1806.03822](https://arxiv.org/abs/1806.03822) |
+| `cruxeval` | [cruxeval-org/cruxeval](https://huggingface.co/datasets/cruxeval-org/cruxeval), commit `b96af045` | MIT | Gu et al. (2024), [arXiv:2401.03065](https://arxiv.org/abs/2401.03065) |
 | `gpqa-diamond` | [Idavidrein/gpqa](https://huggingface.co/datasets/Idavidrein/gpqa), a file that you supply | CC BY 4.0, after agreeing not to reveal examples online | Rein et al. (2023), [arXiv:2311.12022](https://arxiv.org/abs/2311.12022) |
 
 IFEval also needs two files for its checkers: the language profiles of [langdetect](https://pypi.org/project/langdetect/) 1.0.9
@@ -80,6 +99,7 @@ A run sends one user message for each item, without a system prompt, with temper
 | `--data-dir <dir>` | cache folder | Folder with the downloaded files. |
 | `--dataset-file <file>` | none | The file of `gpqa-diamond`. |
 | `--journal <file>` | output file with `.journal` | Keeps each reply. The same command continues an interrupted run from it. |
+| `--development <model>` | none | For `correlate`: a model whose replies were used to improve tests. `<model>=<dimension>` limits that to one dimension. Repeatable. |
 | `--published-as <model>` | model of the result | For `compare`, when the server uses another name for the model. |
 
 The options for the model, for `--concurrency`, `--max-retries`, `--rpm`, `--max-tokens-total`, `--temperature`, `--top-p`,
@@ -91,7 +111,7 @@ A run without `--journal` and without `--output` cannot be continued. The journa
 ## Result
 
 The JSON file has the pinned files with their hashes, the model that was asked for and the one that answered, the settings,
-the metrics with 95% Wilson intervals, and for each item the reply, what was read from it, tokens, duration and finish reason.
+the metrics with 95% Wilson intervals, the SHA-256 of the weights when the server says it (Ollama does), and for each item the reply, the calls of tools, what was read from it, tokens, duration and finish reason.
 
 | Metric | Benchmark | Meaning |
 |---|---|---|
@@ -99,8 +119,13 @@ the metrics with 95% Wilson intervals, and for each item the reply, what was rea
 | `promptLoose` | `ifeval` | The same, also accepting the reply without its first line, last line or asterisks. |
 | `instructionStrict`, `instructionLoose` | `ifeval` | Single instructions that were followed. |
 | `meanOfFour` | `ifeval` | Mean of the four, the definition of Meta. |
-| `accuracy` | all others | Share of correct answers. |
-| `macroAccuracy` | `mmlu-pro` | Mean of the accuracy of each category. |
+| `accuracy` | most others | Share of correct answers. |
+| `macroAccuracy` | `mmlu-pro`, `bbeh`, `bfcl` | Mean of the accuracy of each category. |
+| `f1` | `graphwalks`, `squad2` | Mean F1 of the items, which can earn a part of a point. |
+| `exact` | `graphwalks`, `squad2` | Items with the whole point. |
+| `answerableF1`, `answerableDeclined`, `unanswerableDeclined` | `squad2` | F1 where there is an answer, and how often the model declined with and without one. |
+| `official` | `cruxeval` | Without accepting a block of code around the answer. |
+| `category: <name>` | all with categories except `mmlu-pro` and `squad2` | Share of correct answers in one category. |
 | `answerLine` | `gsm8k` | Only answers in the line that the prompt asks for. |
 
 A cut-off reply is scored as it is. A reply in which no answer is found is wrong. A failed request is not scored and makes the
@@ -118,6 +143,19 @@ Keep in mind:
 - An interval covers the choice of items, not differences in prompts, quantization or chat templates.
 - Many reports do not say which IFEval metric they use. `compare` then assumes `promptStrict`, as most do, and says so.
 - Published scores belong to the original weights. Local servers often use 4-bit weights and their own chat template.
+
+## Waffle's dimensions beside public sets
+
+```sh
+waffle benchmark correlate reports/*.json results/*.json --development flint --development gemma3:4b=instructions
+```
+
+The command pairs dimensions and sets as the [plan](BENCHMARK_PLAN.md) fixes them. It matches models by name, and shows for each pair the rank correlations of Spearman and
+Kendall with two intervals, an exact p-value, how many pairs of models agree or contradict, and the models with the largest distance between their ranks.
+Confirmation and development models are kept apart. It leaves out, with the reason, runs that `waffle rank` would not rank, incomplete results, and
+results with other settings or another quantization. Use it on runs with the profile `ranking`.
+
+With 200 made-up boards of six models whose two orders had nothing to do with each other, "agrees" came up in at most 5% of them.
 
 ## Results
 
@@ -149,7 +187,6 @@ other by up to 6.7 points. One possible cause is the chat template: that of Olla
 
 ### IFEval with gemma3:4b
 
-
 | Metric | Measured | 95% interval | Published | Verdict |
 |---|---|---|---|---|
 | `promptStrict` | 77.1% | 73.4% to 80.4% | 90.2%, Google, metric not stated | **Deviates** |
@@ -163,7 +200,9 @@ The deviation from Google's score is not explained. What we know:
 - The scoring is not the cause. The official code gives the same verdicts. Other seeds for its language detection move the score by at most 0.2 points.
 - The failures we read were real ones. Often the model writes an introduction or an offer to continue where the prompt forbids it.
 - Google's score fits only `instructionLoose`, the most lenient of the metrics. The report does not say that it is the one used.
-- Not tested yet: Google's sampling settings, and weights with full precision.
+- Sampling is not the cause. With the default sampling of the server (temperature 1, top-k 64, top-p 0.95) the model followed all instructions of
+  401 of 541 prompts, 74.1% (70.3% to 77.6%), with a `meanOfFour` of 79.7%.
+- Not tested yet: weights with full precision.
 
 The other models have no result yet. Their runs will be compared with these scores. The code (`PublishedScores`) has more, with
 the place in each source.
@@ -193,6 +232,10 @@ real and altered replies, 5,382 texts each for sentences, words and languages, a
 word count in Hindi, where the newest NLTK counts differently from the version of the time. The MMLU-Pro prompts of all
 12,032 questions are identical, and so is the letter found in 80,213 replies.
 
+The sets that were added later were checked with made-up replies, right ones and altered ones, before any model was asked: 12,720 sets of calls for `bfcl`, 3,000
+replies for `graphwalks`, 16,800 for `bbeh`, 35,619 for `squad2` and 9,600 for `cruxeval`. All verdicts and points are equal, except for the differences below.
+CRUXEval's own code runs the answer. We compared with Python's reader of literals instead, because no code of a model is run on a bare machine.
+
 What differs on purpose:
 
 - langdetect draws random numbers without a seed, so official IFEval scores can change slightly from run to run. Waffle uses seed 0.
@@ -201,6 +244,9 @@ What differs on purpose:
 - The official MMLU-Pro code guesses a letter when it finds none. Waffle counts such a reply as wrong.
 - GSM8K numbers are compared as numbers, so `18.00` equals `18`, and a reply without the answer line is read by its `\boxed` or last number.
   `answerLine` shows the score without the second rule.
+- An empty reply is wrong in `squad2`. The official script takes an empty text for "no answer", but a model that says nothing has not declined.
+- `cruxeval` accepts a block of code around the assertion. It does not accept an expression such as `4 * 2`, which the prompt forbids and the official code would run.
+- `math` compares whole numbers. simple-evals asks a second model whether two answers are equal.
 
 ## In your own program
 

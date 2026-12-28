@@ -32,6 +32,7 @@ namespace Test.Shared.Cli
                 new TestCaseDescriptor(_Suite, "Run", "A run writes its result, removes its journal and never shows a question", RunAsync),
                 new TestCaseDescriptor(_Suite, "Incomplete", "Failed items exit 3 and keep the journal, and the same command continues", IncompleteAsync),
                 new TestCaseDescriptor(_Suite, "Compare", "Compare shows the published scores with their sources and notes", CompareAsync),
+                new TestCaseDescriptor(_Suite, "Correlate", "Correlate reads reports and results and keeps the parts apart", CorrelateAsync),
                 new TestCaseDescriptor(_Suite, "Missing", "Data that is not downloaded is named with the command that gets it", MissingAsync),
                 new TestCaseDescriptor(_Suite, "UsageErrors", "Invalid arguments exit 2 and send nothing", UsageErrorsAsync)
             });
@@ -103,6 +104,29 @@ namespace Test.Shared.Cli
                 CliHarness.Assert(server.Requests.Count == before + 1, "Only the failed item is asked again: " + (server.Requests.Count - before));
                 CliHarness.Assert(JsonNode.Parse(r.Stdout)!["answered"]!.GetValue<int>() == 12, r.Stdout);
             }
+        }
+
+        private static async Task CorrelateAsync(CancellationToken token)
+        {
+            string dir = CliHarness.TempDir();
+            List<string> files = new List<string>();
+            foreach (string model in new string[] { "ada", "ben" })
+            {
+                BenchmarkResult result = new BenchmarkResult { Benchmark = "cruxeval", Model = model, Complete = true, Items = Enumerable.Range(0, 50).Select(i => new BenchmarkItemResult { Id = i.ToString(System.Globalization.CultureInfo.InvariantCulture), Correct = model == "ada" || i < 10 }).ToList() };
+                files.Add(Path.Combine(dir, model + "-public.json"));
+                await File.WriteAllTextAsync(files[^1], BenchmarkJson.Serialize(result), token).ConfigureAwait(false);
+            }
+            using (StubModelServer server = new StubModelServer(q => StubReply.Text("no")))
+                foreach (string model in new string[] { "ada", "ben" })
+                {
+                    files.Add(Path.Combine(dir, model + ".json"));
+                    await CliHarness.RunAsync(new string[] { "run", "--dimensions", "code", "--seed", "5", "--tools", "off", "--depth", "standard", "--model", model, "--provider", "openai", "--endpoint", server.OpenAiEndpoint.ToString(), "--output", files[^1], "--quiet", "--max-tokens", "32768" }, null, token).ConfigureAwait(false);
+                }
+            CliRunResult r = await CliHarness.RunAsync(new string[] { "benchmark", "correlate" }.Concat(files).Concat(new string[] { "--development", "ada", "--development", "ben=code" }).ToArray(), null, token).ConfigureAwait(false);
+            CliHarness.ExpectExit(r, 0);
+            CliHarness.Assert(r.Stdout.Contains("2 development", StringComparison.Ordinal) && r.Stdout.Contains("| ada | 0.0 | 100.0 |", StringComparison.Ordinal) && !r.Stdout.Contains("confirmation |", StringComparison.Ordinal), r.Stdout);
+            r = await CliHarness.RunAsync(new string[] { "benchmark", "correlate", files[0], files[2], "--format", "json" }, null, token).ConfigureAwait(false);
+            CliHarness.ExpectExit(r, 2);
         }
 
         private static async Task CompareAsync(CancellationToken token)

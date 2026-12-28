@@ -33,6 +33,25 @@ namespace Waffle.Benchmarks
         }
 
         /// <summary>
+        /// Whether a text is a benchmark result, and not a report or something else.
+        /// </summary>
+        /// <param name="json">Text. Not null.</param>
+        /// <returns>True for an object that names a benchmark and has items.</returns>
+        public static bool IsResult(string json)
+        {
+            ArgumentNullException.ThrowIfNull(json);
+            try
+            {
+                using (JsonDocument doc = JsonText.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }))
+                    return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("benchmark", out _) && doc.RootElement.TryGetProperty("items", out _);
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
         /// Read a result.
         /// </summary>
         /// <param name="json">JSON. Not null.</param>

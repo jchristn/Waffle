@@ -126,6 +126,11 @@ namespace Waffle.Benchmarks
         public bool Confidential { get; set; } = false;
 
         /// <summary>
+        /// Whether the model gets tools and is scored by its calls.
+        /// </summary>
+        public bool UsesTools { get; set; } = false;
+
+        /// <summary>
         /// Files the benchmark needs.
         /// </summary>
         public List<BenchmarkFile> Files

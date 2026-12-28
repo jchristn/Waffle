@@ -253,7 +253,7 @@ server and of runners can measure them too, after the cases or alone, and the da
 
 ## Public benchmarks
 
-`waffle benchmark` runs IFEval, MMLU-Pro, GSM8K and GPQA Diamond through the same requests as every other run, and compares
+`waffle benchmark` runs IFEval, MMLU-Pro, GSM8K, GPQA Diamond and six more sets through the same requests as every other run, and compares
 the result with published scores of the model. The data is downloaded on request and is not part of Waffle.
 [docs/BENCHMARKS.md](https://github.com/jchristn/Waffle/blob/main/docs/BENCHMARKS.md) has the sources, the licenses and our own measurements.
 
@@ -270,6 +270,7 @@ the result with published scores of the model. The data is downloaded on request
 | [docs/CASE_FORMAT.md](https://github.com/jchristn/Waffle/blob/main/docs/CASE_FORMAT.md) | Writing your own cases |
 | [docs/PACKS.md](https://github.com/jchristn/Waffle/blob/main/docs/PACKS.md), [docs/PERFORMANCE.md](https://github.com/jchristn/Waffle/blob/main/docs/PERFORMANCE.md) | Programming tasks for agents, and speed measurements |
 | [docs/BENCHMARKS.md](https://github.com/jchristn/Waffle/blob/main/docs/BENCHMARKS.md) | Public benchmarks, and how close Waffle comes to published scores |
+| [docs/BENCHMARK_PLAN.md](https://github.com/jchristn/Waffle/blob/main/docs/BENCHMARK_PLAN.md) | How Waffle's dimensions will be compared with public benchmarks, fixed before the comparison |
 | [docs/REPORT_FORMAT.md](https://github.com/jchristn/Waffle/blob/main/docs/REPORT_FORMAT.md), [docs/TELEMETRY.md](https://github.com/jchristn/Waffle/blob/main/docs/TELEMETRY.md) | The files that a run writes, with JSON schemas in `schemas/` |
 | [docs/EMBEDDING.md](https://github.com/jchristn/Waffle/blob/main/docs/EMBEDDING.md), [docs/LIBRARY.md](https://github.com/jchristn/Waffle/blob/main/docs/LIBRARY.md) | Using the library in your application, and its reference |
 | [docs/DOCKER.md](https://github.com/jchristn/Waffle/blob/main/docs/DOCKER.md), [docs/SERVER.md](https://github.com/jchristn/Waffle/blob/main/docs/SERVER.md) | Running the server |

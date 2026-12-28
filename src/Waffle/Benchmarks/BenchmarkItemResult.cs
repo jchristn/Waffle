@@ -2,6 +2,7 @@ namespace Waffle.Benchmarks
 {
     using System;
     using System.Collections.Generic;
+    using Waffle.Cases;
 
     /// <summary>
     /// What happened with one item. Not thread safe.
@@ -11,6 +12,8 @@ namespace Waffle.Benchmarks
         private string _Id = "";
         private string _Category = "";
         private List<BenchmarkCheck>? _Checks = null;
+        private List<ToolCall>? _ToolCalls = null;
+        private double? _Points = null;
         private long? _InputTokens = null;
         private long? _OutputTokens = null;
         private double _DurationMs = 0;
@@ -39,9 +42,27 @@ namespace Waffle.Benchmarks
         public string? Response { get; set; } = null;
 
         /// <summary>
-        /// Whether the item counts as solved in the primary metric.
+        /// Calls of the model, or null when the benchmark has no tools.
+        /// </summary>
+        public List<ToolCall>? ToolCalls
+        {
+            get { return _ToolCalls; }
+            set { _ToolCalls = value == null ? null : Guard.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Whether the item is solved in full.
         /// </summary>
         public bool Correct { get; set; } = false;
+
+        /// <summary>
+        /// Points from 0 to 1, or null when an item is only right or wrong.
+        /// </summary>
+        public double? Points
+        {
+            get { return _Points; }
+            set { _Points = Guard.Fraction(value); }
+        }
 
         /// <summary>
         /// Correct answer, or null when the item has instructions instead.

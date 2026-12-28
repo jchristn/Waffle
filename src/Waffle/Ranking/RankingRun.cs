@@ -128,6 +128,11 @@ namespace Waffle.Ranking
         }
 
         /// <summary>
+        /// Quantization of the weights, or null when unknown.
+        /// </summary>
+        public string? Quantization { get; set; } = null;
+
+        /// <summary>
         /// Take what a ranking needs from a report.
         /// </summary>
         /// <param name="report">Report. Not null.</param>
@@ -148,6 +153,7 @@ namespace Waffle.Ranking
                 MaxOutputTokens = report.Subject.Sampling.MaxTokens,
                 Temperature = report.Subject.Sampling.Temperature,
                 TopP = report.Subject.Sampling.TopP,
+                Quantization = report.Subject.Quantization,
                 Suites = report.Suites.ToList(),
                 Cases = report.Cases.Select(FromCase).ToList()
             };

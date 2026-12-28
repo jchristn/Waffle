@@ -264,13 +264,14 @@ namespace Test.Shared.Ranking
             foreach (bool works in new bool[] { true, false })
                 using (StubModelServer server = new StubModelServer(stub => StubReply.Text("hello"))
                 {
-                    OtherRoutes = path => path == "/api/show" ? (works ? new StubReply { RawBody = "{\"details\":{\"quantization_level\":\"Q4_K_M\",\"parameter_size\":\"30.5B\"},\"parameters\":\"num_ctx 8192\",\"model_info\":{\"x.context_length\":262144}}" } : new StubReply { StatusCode = 500 })
+                    OtherRoutes = path => path == "/api/show" ? (works ? new StubReply { RawBody = "{\"modelfile\":\"# FROM m\\nFROM /secret/blobs/sha256-" + new string('a', 64) + "\\nFROM /secret/blobs/sha256-" + new string('b', 64) + "\\n\",\"details\":{\"quantization_level\":\"Q4_K_M\",\"parameter_size\":\"30.5B\"},\"parameters\":\"num_ctx 8192\",\"model_info\":{\"x.context_length\":262144}}" } : new StubReply { StatusCode = 500 })
                         : path == "/api/ps" ? new StubReply { RawBody = works ? "{\"models\":[{\"name\":\"m\",\"model\":\"m\",\"context_length\":16384}]}" : "not JSON" } : null
                 })
                 using (OllamaSubject subject = new OllamaSubject(new ApiSubjectOptions { Endpoint = new Uri(server.BaseUrl), Model = "m" }))
                 {
                     ModelDescription? told = await ((IModelDescriber)subject).DescribeModelAsync(ct).ConfigureAwait(false);
                     CoreAssert.Equal(works ? "Q4_K_M 30.5B 16384" : "", told == null ? "" : told.Quantization + " " + told.ParameterSize + " " + told.ContextTokens?.ToString(CultureInfo.InvariantCulture), "description");
+                    CoreAssert.Equal(works ? new string('a', 64) : null, told?.WeightsDigest, "The digest of the first file, without its path");
                     EvaluationRequest request = FlawRunner.Request(new List<string> { "output" }, 1, 1);
                     request.Subject = subject;
                     EvaluationReport report = await new WaffleEvaluator().RunAsync(request, null, ct).ConfigureAwait(false);
