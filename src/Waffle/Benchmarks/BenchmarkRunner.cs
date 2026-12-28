@@ -15,6 +15,7 @@ namespace Waffle.Benchmarks
     using Waffle.Cases;
     using Waffle.Exceptions;
     using Waffle.Execution;
+    using Waffle.Performance;
     using Waffle.Subjects;
 
     /// <summary>
@@ -88,12 +89,13 @@ namespace Waffle.Benchmarks
                     Interlocked.CompareExchange(ref reason, "The token limit was reached.", null);
                     stop.Cancel();
                 };
+                ContextWindowFinding? window = items.TrueForAll(i => done.ContainsKey(i.Id)) ? null : await WindowAsync(subject, stop.Token).ConfigureAwait(false);
                 Report(done.IsEmpty ? null : "continued from the journal");
                 try
                 {
                     await Parallel.ForEachAsync(items.Where(i => !done.ContainsKey(i.Id)).ToList(), new ParallelOptions { MaxDegreeOfParallelism = request.Concurrency, CancellationToken = stop.Token }, async (item, t) =>
                     {
-                        BenchmarkItemResult one = await AskAsync(gateway, task, benchmark, item, request.Sampling, t).ConfigureAwait(false);
+                        BenchmarkItemResult one = await AskAsync(gateway, task, benchmark, item, request.Sampling, window, t).ConfigureAwait(false);
                         done[item.Id] = one;
                         if (journal != null) await journal.AddAsync(one).ConfigureAwait(false);
                         int inRow = 0;
@@ -148,20 +150,28 @@ namespace Waffle.Benchmarks
             Summarize(result, task);
         }
 
-        private static async Task<BenchmarkItemResult> AskAsync(RequestGateway gateway, IBenchmarkTask task, BenchmarkDefinition benchmark, BenchmarkItem item, SamplingSettings sampling, CancellationToken token)
+        private static async Task<BenchmarkItemResult> AskAsync(RequestGateway gateway, IBenchmarkTask task, BenchmarkDefinition benchmark, BenchmarkItem item, SamplingSettings sampling, ContextWindowFinding? window, CancellationToken token)
         {
             BenchmarkItemResult ret = new BenchmarkItemResult { Id = item.Id, Category = item.Category };
+            long prompt = PromptTokens.Estimate(item.Prompt) + item.Tools.Sum(d => PromptTokens.Estimate(d.Name) + PromptTokens.Estimate(d.Description) + PromptTokens.Estimate(d.ParametersSchemaJson));
+            if (window != null && (ret.LeftOut = WindowFit.Reason(prompt, window, sampling.MaxTokens)) != null) return ret;
             long start = Stopwatch.GetTimestamp();
             try
             {
                 SubjectRequest request = new SubjectRequest { Messages = new List<ChatMessage> { new ChatMessage { Role = MessageRoleEnum.User, Content = item.Prompt } }, Tools = item.Tools.ToList(), Sampling = sampling };
                 SubjectResponse response = await gateway.SendAsync(request, new TrialCounters(), token).ConfigureAwait(false);
+                ret.InputTokens = response.Usage?.InputTokens;
+                ret.OutputTokens = response.Usage?.OutputTokens;
+                ret.LeftOut = Cut(request, response.Usage, window, sampling.MaxTokens);
+                if (ret.LeftOut != null)
+                {
+                    ret.DurationMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                    return ret;
+                }
                 ret.FinishReason = response.FinishReason;
                 ret.Truncated = response.FinishReason == "length" || response.FinishReason == "max_tokens" || response.FinishReason == "MAX_TOKENS";
                 ret.Empty = String.IsNullOrWhiteSpace(response.Content) && response.ToolCalls.Count < 1;
                 ret.ToolCalls = benchmark.UsesTools ? response.ToolCalls : null;
-                ret.InputTokens = response.Usage?.InputTokens;
-                ret.OutputTokens = response.Usage?.OutputTokens;
                 task.Score(item, response.Content, ret);
                 if (!benchmark.Confidential) ret.Response = response.Content;
             }
@@ -171,6 +181,35 @@ namespace Waffle.Benchmarks
             }
             ret.DurationMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             return ret;
+        }
+
+        // The estimate before the request can be too low, so the count of the endpoint decides once more. It is the window at most when a prompt was cut.
+        private static string? Cut(SubjectRequest request, TokenUsage? usage, ContextWindowFinding? window, int? maxTokens)
+        {
+            try
+            {
+                new PromptWatch().Check(null, request.Messages, 0, usage);
+            }
+            catch (PromptCutException ex)
+            {
+                return ex.Message;
+            }
+            return window == null || usage == null ? null : WindowFit.Reason(usage.InputTokens + (usage.CachedInputTokens ?? 0) + (usage.CacheWriteTokens ?? 0), window, maxTokens);
+        }
+
+        // The window that decides which items fit, or null when the subject cannot tell.
+        private static async Task<ContextWindowFinding?> WindowAsync(ISubject subject, CancellationToken token)
+        {
+            if (!(subject is IContextWindowSource source) || token.IsCancellationRequested) return null;
+            try
+            {
+                return (await source.LoadContextWindowAsync(token).ConfigureAwait(false))?.Limit();
+            }
+            catch (Exception)
+            {
+                // Without a window every item is sent, and the count of the endpoint still shows most cut prompts.
+                return null;
+            }
         }
 
         private static async Task DescribeAsync(BenchmarkResult result, ISubject subject, CancellationToken token)
@@ -191,13 +230,14 @@ namespace Waffle.Benchmarks
 
         private static void Summarize(BenchmarkResult result, IBenchmarkTask task)
         {
-            List<BenchmarkItemResult> answered = result.Items.Where(i => i.Error == null).ToList();
+            List<BenchmarkItemResult> answered = result.Items.Where(i => i.Error == null && i.LeftOut == null).ToList();
             result.Answered = answered.Count;
-            result.Errors = result.Items.Count - answered.Count;
+            result.Errors = result.Items.Count(i => i.Error != null);
+            result.LeftOut = result.Items.Count(i => i.LeftOut != null);
             result.Truncated = answered.Count(i => i.Truncated);
             result.Empty = answered.Count(i => i.Empty);
             result.NotExtracted = answered.Count(i => i.Checks == null && i.Extracted == null);
-            result.Complete = answered.Count == result.Planned;
+            result.Complete = answered.Count + result.LeftOut == result.Planned;
             result.Metrics = task.Metrics(answered);
         }
 

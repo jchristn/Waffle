@@ -131,6 +131,12 @@ namespace Waffle.Benchmarks
         }
 
         /// <summary>
+        /// Why the item was left out, or null. The prompt did not fit the context window of the endpoint, so a reply would say nothing about the model.
+        /// Such an item is neither scored nor kept with a reply.
+        /// </summary>
+        public string? LeftOut { get; set; } = null;
+
+        /// <summary>
         /// Why the request failed, or null. An item with an error is not scored.
         /// </summary>
         public string? Error { get; set; } = null;

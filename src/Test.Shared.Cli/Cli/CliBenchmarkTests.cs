@@ -82,7 +82,7 @@ namespace Test.Shared.Cli
                 CliHarness.Assert(!File.Exists(output + ".journal"), "The journal of a complete run is removed.");
                 BenchmarkResult result = BenchmarkJson.Deserialize(json);
                 CliHarness.Assert(result.Settings.Sampling.MaxTokens == 55 && result.Settings.Sampling.Temperature == 0 && result.Settings.Sampling.ReasoningEffort == "low", "Settings");
-                CliHarness.Assert(server.Requests.All(q => q.RawBody.Contains("\"temperature\":0", StringComparison.Ordinal) && q.System == null && q.Messages.Count == 1), "One message without a system prompt.");
+                CliHarness.Assert(server.Requests.Where(q => q.Messages.Count > 0).All(q => q.RawBody.Contains("\"temperature\":0", StringComparison.Ordinal) && q.System == null && q.Messages.Count == 1), "One message without a system prompt.");
             }
         }
 
@@ -98,10 +98,10 @@ namespace Test.Shared.Cli
                 CliHarness.ExpectExit(r, 3);
                 CliHarness.Assert(r.Stdout.Contains("INCOMPLETE", StringComparison.Ordinal) && r.Stderr.Trim().Length == 0 && File.Exists(output + ".journal"), r.Stdout + r.Stderr);
                 broken = false;
-                int before = server.Requests.Count;
+                int before = server.Requests.Count(q => q.Messages.Count > 0);
                 r = await CliHarness.RunAsync(Args(server, data, "--output", output, "--format", "json"), null, token).ConfigureAwait(false);
                 CliHarness.ExpectExit(r, 0);
-                CliHarness.Assert(server.Requests.Count == before + 1, "Only the failed item is asked again: " + (server.Requests.Count - before));
+                CliHarness.Assert(server.Requests.Count(q => q.Messages.Count > 0) == before + 1, "Only the failed item is asked again: " + (server.Requests.Count(q => q.Messages.Count > 0) - before));
                 CliHarness.Assert(JsonNode.Parse(r.Stdout)!["answered"]!.GetValue<int>() == 12, r.Stdout);
             }
         }

@@ -18,6 +18,7 @@ namespace Waffle.Benchmarks
         private int _Planned = 0;
         private int _Answered = 0;
         private int _Errors = 0;
+        private int _LeftOut = 0;
         private int _Repeated = 0;
         private int _Truncated = 0;
         private int _Empty = 0;
@@ -96,7 +97,7 @@ namespace Waffle.Benchmarks
         public DateTime EndedUtc { get; set; } = DateTime.UtcNow;
 
         /// <summary>
-        /// Whether every item has a reply.
+        /// Whether every item that fits the context window has a reply.
         /// </summary>
         public bool Complete { get; set; } = false;
 
@@ -153,6 +154,15 @@ namespace Waffle.Benchmarks
         {
             get { return _Errors; }
             set { _Errors = Guard.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Items that were left out because their prompt did not fit the context window. A result with such items is not compared with others.
+        /// </summary>
+        public int LeftOut
+        {
+            get { return _LeftOut; }
+            set { _LeftOut = Guard.AtLeastZero(value); }
         }
 
         /// <summary>

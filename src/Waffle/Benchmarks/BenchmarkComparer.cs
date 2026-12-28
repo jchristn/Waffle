@@ -54,6 +54,11 @@ namespace Waffle.Benchmarks
                 comparable = false;
                 ret.Notes.Add("The run is not complete.");
             }
+            if (result.LeftOut > 0)
+            {
+                comparable = false;
+                ret.Notes.Add(result.LeftOut + " items did not fit the context window and were left out.");
+            }
             if (!String.Equals(published.ReasoningEffort, result.Settings.Sampling.ReasoningEffort, StringComparison.OrdinalIgnoreCase))
             {
                 comparable = false;
