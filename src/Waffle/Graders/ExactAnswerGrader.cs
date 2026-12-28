@@ -40,6 +40,14 @@ namespace Waffle.Graders
                     continue;
                 }
                 string? answer = ResponseText.ExtractAnswer(text, tag);
+                string? unlabeled = answer == null ? UnlabeledAnswer.Find(text, context.Case, spec, tag, spec.Expected) : null;
+                if (unlabeled != null)
+                {
+                    bool right = spec.Expected.Any(e => ResponseText.AnswersEqual(unlabeled, e));
+                    ret.Add(CheckResults.Make(spec, right, Type, "answered \"" + unlabeled + "\" without a " + tag + " line" + (right ? "" : ", expected \"" + spec.Expected[0] + "\"")));
+                    ret.Add(Block(spec, false, "no " + tag + " line"));
+                    continue;
+                }
                 if (answer == null)
                 {
                     ret.Add(CheckResults.Make(spec, false, Type, "no " + tag + " line"));

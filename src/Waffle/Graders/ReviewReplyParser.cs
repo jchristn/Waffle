@@ -16,7 +16,8 @@ namespace Waffle.Graders
     /// around the object is tolerated.</para>
     /// <para>Prose: each numbered item is a finding; without numbered items each top-level bullet; without a list each
     /// paragraph that names a line, or every paragraph when the verdict rejects. Fenced code is ignored. The first
-    /// "file:line", "file, lines 3-5" or "line 3" of a finding is its place.</para>
+    /// "file:line", "file, lines 3-5" or "line 3" of a finding is its place. A reply that approves and says, outside its items, that there are no defects has
+    /// no findings, whatever it lists.</para>
     /// </summary>
     public static class ReviewReplyParser
     {
@@ -36,6 +37,9 @@ namespace Waffle.Graders
         private static readonly Regex _Fence = new Regex(@"^\s*(?:```|~~~)", _Options, _Timeout);
         private static readonly Regex _FencedBlock = new Regex(@"^[ \t]{0,9}(?:```|~~~)[^\n]*\n(?<c>.*?)\n[ \t]{0,9}(?:```|~~~)", _Options | RegexOptions.Singleline | RegexOptions.Multiline, _Timeout);
         private static readonly Regex _Nothing = new Regex(@"^\W*(?:I\s+)?(?:found\s+|there\s+(?:are|is|were)\s+)?(?:no\s+(?:real\s+|blocking\s+|other\s+|further\s+|new\s+)?(?:defects?|issues?|problems?|findings?|bugs?|concerns?)\b|none\b|nothing\b|n/a\b)", _Options, _Timeout);
+        // "No defects" are the words that the prompt asks for. A sentence that leaves something out says it only for a part.
+        private static readonly Regex _NoDefects = new Regex(@"\bno\s{1,4}defects?\b", _Options, _Timeout);
+        private static readonly Regex _OnlyAPart = new Regex(@"`|\b(?:other|otherwise|else|except|apart|aside|besides|beyond|but|however|though|although|while|that|which|if|unless|not|block\w*|remaining|further)\b", _Options, _Timeout);
         private static readonly string[] _ListNames = new string[] { "findings", "issues", "defects" };
         private static readonly string[] _FileNames = new string[] { "file", "path", "filename" };
         private static readonly string[] _StartNames = new string[] { "line", "startline", "linestart", "lines" };
@@ -196,6 +200,7 @@ namespace Waffle.Graders
             bool itemIsBlock = false;
             bool blank = false;
             bool sectionBlocks = true;
+            StringBuilder outside = new StringBuilder();
             List<ReviewFinding> found = new List<ReviewFinding>();
             foreach (string line in lines.Append("\0"))
             {
@@ -230,8 +235,14 @@ namespace Waffle.Graders
                     }
                     else item.Append('\n').Append(line.Trim());
                 }
+                if (item == null && line != "\0") outside.Append(line.Trim()).Append(h.Success ? "\n\n" : "\n");
+                else outside.Append("\n\n");
                 blank = line.Trim().Length == 0;
             }
+
+            // A reply that approves and says that there are no defects reports none: its items tell what was checked. This holds
+            // for right and wrong items alike, so on a change with defects such a reply has found nothing.
+            if (reply.Approves == true && SaysNoDefects(outside.ToString())) return reply;
 
             // An approving reply may explain itself in bullets. Only a bullet that names a line is then a finding.
             if (!numbered && reply.Approves == true) found.RemoveAll(f => f.StartLine == null);
@@ -247,6 +258,15 @@ namespace Waffle.Graders
             reply.Findings = found;
             if (found.Count == 0 && verdicts.Count == 0) reply.Problem = "no findings and no verdict";
             return reply;
+        }
+
+        private static bool SaysNoDefects(string text)
+        {
+            // A sentence may go on in the next line of its paragraph.
+            foreach (string paragraph in ResponseText.Paragraphs(text).Where(p => _NoDefects.IsMatch(p)))
+                foreach (string sentence in ResponseText.Sentences(paragraph.Replace('\n', ' ')))
+                    if (_NoDefects.IsMatch(sentence) && !_OnlyAPart.IsMatch(sentence) && !_PathOnly.IsMatch(sentence)) return true;
+            return false;
         }
 
         private static List<string> Unfenced(string text)

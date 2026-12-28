@@ -36,6 +36,7 @@ namespace Waffle.Generators.Code.Script
             string? expected = null;
             bool plain = check.Args != null && check.Args.TryGetValue("expected", out expected);
             string? value = AnswerReader.Find(context.Response, "ANSWER");
+            if (value == null && UnlabeledAnswer.Find(context.Response, context.Case, check, "ANSWER", null) is string unlabeled) value = AnswerReader.Clean(unlabeled);
             if (value == null) return Result(check, false, "no ANSWER line");
             // Some models copy the brackets of a placeholder: [<1>, <2>].
             List<object?>? list = Numbers(value.Replace("<", "", StringComparison.Ordinal).Replace(">", "", StringComparison.Ordinal));

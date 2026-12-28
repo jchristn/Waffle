@@ -51,7 +51,7 @@ namespace Waffle.Generators.Computed
             tag = String.IsNullOrWhiteSpace(tag) ? "ANSWER" : tag.Trim();
             List<string> options = kind == "number" ? new List<string>() : Split(Arg(check, "options"));
             Func<string, bool> right = Comparison(check, kind, expected, options);
-            string? value = AnswerReader.Find(context.Response, tag);
+            string? value = AnswerReader.Find(context.Response, tag) ?? Unlabeled(context, tag, options);
             if (value == null) return Result(check, false, "no " + tag + " line");
             bool ok = right(value);
             return Result(check, ok, "answered \"" + ResponseText.Evidence(value) + "\"" + (ok ? "" : ", expected \"" + ResponseText.Evidence(expected) + "\""));
@@ -82,6 +82,12 @@ namespace Waffle.Generators.Computed
                 default:
                     throw new GraderException("computedAnswer check '" + check.Id + "' has the unknown kind '" + kind + "'.");
             }
+        }
+
+        private static string? Unlabeled(CheckerContext context, string tag, List<string> options)
+        {
+            string? value = UnlabeledAnswer.Find(context.Response, context.Case, context.Check, tag, options.Append(Undetermined).ToList());
+            return value == null ? null : AnswerReader.Clean(value);
         }
 
         private static List<string> Split(string value)

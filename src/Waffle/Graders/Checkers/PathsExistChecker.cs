@@ -58,7 +58,7 @@ namespace Waffle.Graders.Checkers
             {
                 if (context.Check.Args.TryGetValue("answerTag", out tag) && !String.IsNullOrEmpty(tag))
                 {
-                    string? answer = ResponseText.ExtractAnswer(context.Response, tag);
+                    string? answer = ResponseText.ExtractAnswer(context.Response, tag) ?? UnlabeledAnswer.Find(context.Response, context.Case, context.Check, tag, known);
                     if (answer == null) problems.Add("no " + tag + " line");
                     else if (!ResponseText.AnswersEqual(Bare(answer), Bare(expected))) problems.Add("answered " + ResponseText.Quote(answer) + ", expected " + expected);
                 }

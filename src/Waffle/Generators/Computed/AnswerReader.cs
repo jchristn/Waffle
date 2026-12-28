@@ -7,6 +7,7 @@ namespace Waffle.Generators.Computed
     using System.Numerics;
     using System.Text;
     using System.Text.RegularExpressions;
+    using Waffle.Graders;
 
     /// <summary>
     /// Finds the answer line of a reply and reads its value in the forms that models write: bold, LaTeX, a unit after
@@ -25,14 +26,14 @@ namespace Waffle.Generators.Computed
         /// </summary>
         internal static string? Find(string text, string tag)
         {
-            Regex line = new Regex(@"(?<![\p{L}\p{N}])" + Regex.Escape(tag) + @"\s*[*_`}]*\s*[:=]\s*(?<v>.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout);
+            Regex line = new Regex(@"(?<![\p{L}\p{N}])(?<t>" + Regex.Escape(tag) + @")\s*[*_`}]*\s*[:=]\s*(?<v>.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout);
             string[] lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
             string? found = null;
             for (int i = 0; i < lines.Length; i++)
             {
                 Match m = line.Match(lines[i]);
                 if (!m.Success) continue;
-                string value = Clean(m.Groups["v"].Value);
+                string value = Clean(ResponseText.EndEmphasis(lines[i], m.Groups["t"].Index, tag.Length, m.Groups["v"].Index));
                 for (int j = i + 1; value.Length < 1 && j < lines.Length; j++) value = Clean(lines[j]);
                 if (value.Length > 0) found = value;
             }

@@ -113,7 +113,7 @@ namespace Waffle.Generators.Code
                 throw new GraderException("complexityClass check '" + context.Check.Id + "' needs Args[\"expected\"], one of " + String.Join(", ", Classes) + ".");
             string? tag;
             if (!context.Check.Args.TryGetValue("tag", out tag) || String.IsNullOrEmpty(tag)) tag = "ANSWER";
-            string? answer = ResponseText.ExtractAnswer(context.Response, tag);
+            string? answer = ResponseText.ExtractAnswer(context.Response, tag) ?? UnlabeledAnswer.Find(context.Response, context.Case, context.Check, tag, new List<string> { Display(expected!) });
             if (answer == null) return new List<CheckResult> { CheckResults.Make(context.Check, false, "checker", "no " + tag + " line") };
             string? got = Canonical(answer);
             bool pass = String.Equals(got, expected, StringComparison.Ordinal);
