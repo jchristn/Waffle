@@ -4,12 +4,15 @@ namespace Waffle.Generators.Instructions
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Instructions.Levels;
     using Waffle.Generators.Output;
     using Waffle.Generators.Text;
 
     /// <summary>
     /// instructions.scope.edit: replace one named sentence in a short document; everything else must stay
     /// byte-identical (after line-ending normalization). Graded by diff in text mode against the expected document.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class ScopeEditGenerator : ICaseGenerator
     {
@@ -25,6 +28,8 @@ namespace Waffle.Generators.Instructions
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { ScopeEdits.Case(context, level) };
             int paragraphs = context.Random.Range(3, 4);
             List<string> pool = context.Random.Sample(SentenceBank.Sentences, paragraphs * 2);
             List<List<string>> doc = new List<List<string>>();
@@ -46,6 +51,11 @@ namespace Waffle.Generators.Instructions
             CaseInstance c = CaseKit.Single(context, null, null, prompt, expected);
             CaseKit.Grader(c, "diff", new CheckSpec { Id = "only-target-changed", ExpectedText = expected, Original = original });
             CaseKit.Flaw(CaseKit.Turn(c), CapacityGenerator.ForgetterModel, Render(flawDoc));
+            if (level > 0)
+            {
+                c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
+                c.Parameters["edits"] = "1";
+            }
             return new List<CaseInstance> { c };
         }
 

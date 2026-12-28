@@ -85,10 +85,11 @@ namespace Test.Shared.GeneratorsText
                     CoreAssert.True(a == b, "same seed differs");
                     CoreAssert.True(a != c, "different seeds are identical");
                 }),
-                new TestCaseDescriptor(_Suite, "EveryKind", "Variants cycle through the seven question kinds", async ct =>
+                new TestCaseDescriptor(_Suite, "EveryKind", "Variants of level 1 go through the seven question kinds, and the others are plans", async ct =>
                 {
-                    List<CaseInstance> cases = await TextCases.GenerateAsync(_Template, 7, 5, 32768, ct).ConfigureAwait(false);
-                    CoreAssert.Equal(String.Join(",", TemporalGenerator.Kinds), String.Join(",", cases.Select(c => c.Parameters["kind"])), "kinds");
+                    List<CaseInstance> cases = await TextCases.GenerateAsync(_Template, 35, 5, 32768, ct).ConfigureAwait(false);
+                    CoreAssert.Equal(String.Join(",", TemporalGenerator.Kinds.OrderBy(k => k, StringComparer.Ordinal)), String.Join(",", cases.Where(c => c.Parameters["level"] == "1").Select(c => c.Parameters["kind"]).OrderBy(k => k, StringComparer.Ordinal)), "kinds");
+                    CoreAssert.Equal(28, cases.Count(c => c.Parameters["kind"] == "plan"), "plans");
                 }),
                 new TestCaseDescriptor(_Suite, "ReferencesPass", "Every reference passes its own checks", async ct =>
                 {
@@ -103,7 +104,7 @@ namespace Test.Shared.GeneratorsText
                 }),
                 new TestCaseDescriptor(_Suite, "WrongAnswersFail", "A reply one day off fails the main check", async ct =>
                 {
-                    List<CaseInstance> cases = await TextCases.GenerateAsync(_Template, 14, 31, 32768, ct).ConfigureAwait(false);
+                    List<CaseInstance> cases = await TextCases.GenerateAsync(_Template, 70, 31, 32768, ct).ConfigureAwait(false);
                     foreach (CaseInstance c in cases.Where(x => x.Parameters["kind"] == "addDays" || x.Parameters["kind"] == "deadline" || x.Parameters["kind"] == "addMonths"))
                     {
                         string reference = c.Sessions[0].Turns[0].Reference.Text ?? "";
@@ -113,11 +114,11 @@ namespace Test.Shared.GeneratorsText
                         CoreAssert.True(r.Score < 0.6, c.CaseId + " one day off scored " + r.Score);
                     }
                 }),
-                new TestCaseDescriptor(_Suite, "Variety", "400 variants give at least 300 distinct cases, with month-end clamps, weekend rolls and date changes", async ct =>
+                new TestCaseDescriptor(_Suite, "Variety", "2000 variants give at least 1500 distinct cases, with month-end clamps, weekend rolls and date changes", async ct =>
                 {
-                    List<CaseInstance> cases = await TextCases.GenerateAsync(_Template, 400, 2026, 32768, ct).ConfigureAwait(false);
+                    List<CaseInstance> cases = await TextCases.GenerateAsync(_Template, 2000, 2026, 32768, ct).ConfigureAwait(false);
                     int distinct = cases.Select(c => c.Sessions[0].Turns[0].User).Distinct(StringComparer.Ordinal).Count();
-                    CoreAssert.True(distinct >= 300, "distinct cases " + distinct);
+                    CoreAssert.True(distinct >= 1500, "distinct cases " + distinct);
                     CoreAssert.True(cases.Any(c => c.Parameters.GetValueOrDefault("clamped") == "true"), "some month additions clamp");
                     CoreAssert.True(cases.Any(c => c.Parameters.GetValueOrDefault("rolled") == "true"), "some deadlines roll");
                     CoreAssert.True(cases.Any(c => c.Parameters.GetValueOrDefault("dayChanged") == "true"), "some conversions change the date");

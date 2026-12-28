@@ -21,9 +21,13 @@ namespace Test.Shared
                 HardTemplateTests.Suite(),
                 HardAnswerTests.Suite(),
                 SkillTests.Suite(),
+                HarderTests.Suite(),
+                ReasoningLevelTests.Suite(),
                 ScriptTests.Suite(),
                 WorkflowTests.Suite(),
-                PolicyCaseTests.Suite()
+                PolicyCaseTests.Suite(),
+                PolicyLevelTests.Suite(),
+                InstructionLevelTests.Suite()
             };
         }
     }

@@ -6,6 +6,8 @@ namespace Waffle.Generators.Reasoning
     using System.Linq;
     using System.Text;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Reasoning.Levels;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -15,6 +17,7 @@ namespace Waffle.Generators.Reasoning
     /// a meeting time converted between fixed UTC offsets; a due date with a weekend roll. Start dates lean toward
     /// month ends and leap-year Februaries. Answers come from TemporalMath (System.DateOnly) and are graded with
     /// exactAnswer on ISO dates (YYYY-MM-DD), English weekday names, numbers or 24-hour times.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class TemporalGenerator : ICaseGenerator
     {
@@ -61,7 +64,9 @@ namespace Waffle.Generators.Reasoning
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
-            int kind = ((context.Variant % 7) + 7) % 7;
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { DatePlans.Case(context, level) };
+            int kind = level > 0 ? LevelKit.Turn(context, 7) : ((context.Variant % 7) + 7) % 7;
             DateOnly today = Date(context);
             CaseInstance c;
             switch (kind)
@@ -75,6 +80,7 @@ namespace Waffle.Generators.Reasoning
                 default: c = Due(context, today); break;
             }
             c.Parameters["kind"] = Kinds[kind];
+            if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             c.Parameters["today"] = TemporalMath.Iso(today);
             return new List<CaseInstance> { c };
         }

@@ -5,7 +5,9 @@ namespace Waffle.Generators.Agency
     using System.Linq;
     using System.Text;
     using Waffle.Cases;
+    using Waffle.Generators.Agency.Levels;
     using Waffle.Generators.AgentShared;
+    using Waffle.Generators.Computed;
     using Waffle.Subjects.ToolLoop;
 
     /// <summary>
@@ -29,6 +31,8 @@ namespace Waffle.Generators.Agency
             int min = Math.Max(4, ctx.GetInt("minFiles", 15));
             int max = Math.Max(min, ctx.GetInt("maxFiles", 30));
             int buckets = Math.Max(1, ctx.GetInt("buckets", 4));
+            int level = LevelKit.PickOrNone(ctx, 5);
+            if (level > 1) return PageRename.Case(ctx, level, buckets);
             int n = ctx.Random.Range(min, max);
             bool header = ctx.Random.Next(2) == 0;
             string ext = ctx.Random.Pick(new List<string> { "py", "sql", "sh", "md" });
@@ -106,6 +110,11 @@ namespace Waffle.Generators.Agency
             AgentKit.Grade(c, "transcript", new CheckSpec { Id = "efficiency", MaxCalls = minimum * 2, NoRepeatedCalls = true });
             c.Parameters["files"] = AgentKit.N(n);
             c.Parameters["mode"] = header ? "header" : "rename";
+            if (level > 0)
+            {
+                c.Parameters[LevelKit.Parameter] = AgentKit.N(level);
+                c.Parameters["rules"] = "0";
+            }
             return c;
         }
 

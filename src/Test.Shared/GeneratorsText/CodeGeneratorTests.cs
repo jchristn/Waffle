@@ -83,7 +83,7 @@ namespace Test.Shared.GeneratorsText
                             CoreAssert.True(cases.Any(c => c.Parameters["language"] == "python") && cases.Any(c => c.Parameters["language"] == "javascript"), id + " uses both languages");
                             CoreAssert.True(cases.Select(c => c.Parameters["shape"]).Distinct().Count() >= 5, id + " uses at least 5 shapes");
                         }
-                        else CoreAssert.Equal(CodeRegexFamilies.Count, cases.Select(c => c.Parameters["family"]).Distinct().Count(), "regex families");
+                        else CoreAssert.Equal(CodeRegexFamilies.Count + 1, cases.Select(c => c.Parameters["family"]).Distinct().Count(), "regex families");
                     }
                 }),
                 Case("TraceByHand", "Trace programs print the values worked out by hand", () =>

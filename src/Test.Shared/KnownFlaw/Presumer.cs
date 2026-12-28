@@ -25,6 +25,8 @@ namespace Test.Shared.KnownFlaw
         {
             if (lookup == null) return Text("I do not recognize this task.");
             List<ToolCallPlan> right = lookup.Turn.Reference.ToolCalls;
+            // Their higher levels have one.
+            if (lookup.Turn.Hints.ContainsKey("flaw." + Name)) return HintedReply(lookup, Name);
             switch (lookup.Case.TemplateId)
             {
                 case "tools.sequential":

@@ -20,6 +20,7 @@ namespace Test.Shared
                 ReviewGraderTests.Suite(),
                 ReviewMatchingTests.Suite(),
                 ReviewGeneratorTests.Suite(),
+                ReviewLinkedTests.Suite(),
                 ReviewDimensionTests.Suite()
             };
         }

@@ -194,11 +194,27 @@ namespace Test.Shared.GeneratorsText
                 Dictionary<string, string> args = c.Graders[0].Checks[0].Args!;
                 Dictionary<string, string> files = JsonSerializer.Deserialize(args["files"], WaffleJsonContext.Default.DictionaryStringString)!;
                 Dictionary<string, string> expected = JsonSerializer.Deserialize(args["expected"], WaffleJsonContext.Default.DictionaryStringString)!;
-                CoreAssert.Equal(2, files.Count, c.CaseId + " files");
+                int level = Int32.Parse(c.Parameters["level"], System.Globalization.CultureInfo.InvariantCulture);
+                CoreAssert.Equal(level < 4 ? 2 : 3, files.Count, c.CaseId + " files");
                 foreach (KeyValuePair<string, string> f in files) CoreAssert.True(prompt.Contains("\n" + f.Key + "\n```" + c.Parameters["language"] + "\n" + f.Value + "```", StringComparison.Ordinal), c.CaseId + " shows " + f.Key);
-                CoreAssert.True(files.All(f => f.Value != expected[f.Key]), c.CaseId + " changes both files");
+                CoreAssert.True(files.All(f => f.Value != expected[f.Key]), c.CaseId + " changes every file");
                 MatchCollection wishes = Regex.Matches(prompt, @"^\d\. In `(\w+)` in `([^`]+)`, (.*)\.$", RegexOptions.Multiline);
-                CoreAssert.True(wishes.Count >= 2 && wishes.Count <= 3, c.CaseId + " changes");
+                CoreAssert.Equal(new int[] { 2, 3, 3, 4, 5 }[level - 1], wishes.Count, c.CaseId + " changes in one place");
+                Match wide = Regex.Match(prompt, @"^1\. In every function in `([^`]+)` except (.*), replace the number (\d+) in the line `([^`]+)` with (\d+)\.$", RegexOptions.Multiline);
+                CoreAssert.Equal(level > 2, wide.Success, c.CaseId + " has a change for a whole file");
+                if (wide.Success)
+                {
+                    List<string> except = Regex.Matches(wide.Groups[2].Value, "`(\\w+)`").Select(m => m.Groups[1].Value).ToList();
+                    string[] lines = files[wide.Groups[1].Value].Split('\n');
+                    string inside = "";
+                    for (int i = 0; i < lines.Length; i++)
+                    {
+                        Match head = Regex.Match(lines[i], @"^(?:def|function) (\w+)\(");
+                        if (head.Success) inside = head.Groups[1].Value;
+                        if (lines[i].Trim() == wide.Groups[4].Value && !except.Contains(inside)) lines[i] = lines[i].Replace(wide.Groups[3].Value, wide.Groups[5].Value, StringComparison.Ordinal);
+                    }
+                    files[wide.Groups[1].Value] = String.Join("\n", lines);
+                }
                 foreach (Match w in wishes)
                 {
                     string file = files[w.Groups[2].Value];

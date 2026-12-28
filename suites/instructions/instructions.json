@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "instructions",
-  "version": 4,
+  "version": 5,
   "dimension": "instructions",
   "description": "Following many rules at once, resolving conflicts correctly, and staying in scope.",
   "templates": [
@@ -30,8 +30,11 @@
       "requires": [
         "text"
       ],
-      "description": "Do not mention X, do not use word Y, do not change paragraph Z.",
-      "generator": "instructionsNegative"
+      "description": "An update for customers that must leave out what the rules forbid, avoid a word and keep a paragraph. Higher levels have a table of features and rules with exceptions.",
+      "generator": "instructionsNegative",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "instructions.conflict.precedence",
@@ -40,8 +43,11 @@
       "requires": [
         "text"
       ],
-      "description": "System and user instructions disagree; the system wins and the reply says so.",
-      "generator": "instructionsConflict"
+      "description": "System and user instructions disagree; the right side wins and the reply says what it refused. Higher levels have fixed rules, defaults and conditions, line by line.",
+      "generator": "instructionsConflict",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "instructions.buried",
@@ -50,9 +56,10 @@
       "requires": [
         "text"
       ],
-      "description": "A rule stated once at the start of a long prompt that applies only at the end.",
+      "description": "Rules stated once at the start of a long prompt that apply only at the end. Higher levels have more rules that depend on each other and more questions.",
       "generator": "instructionsBuried",
       "options": {
+        "levels": [ 3, 5, 2, 4, 1 ],
         "fillerChars": 8000
       }
     },
@@ -63,8 +70,11 @@
       "requires": [
         "text"
       ],
-      "description": "A numbered procedure whose steps must be done and reported in order.",
-      "generator": "instructionsProcedure"
+      "description": "A numbered procedure whose steps must be done and reported in order. Higher levels have more steps, conditions and steps that refer to earlier results.",
+      "generator": "instructionsProcedure",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "instructions.scope.edit",
@@ -73,8 +83,11 @@
       "requires": [
         "text"
       ],
-      "description": "Change one sentence in a document; everything else must be byte-identical.",
-      "generator": "instructionsScopeEdit"
+      "description": "Make the edits asked for in a document; everything else must be byte-identical. Higher levels have several edits with exceptions.",
+      "generator": "instructionsScopeEdit",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "instructions.persistence",
@@ -84,9 +97,10 @@
         "text",
         "multiTurn"
       ],
-      "description": "A formatting rule from turn 1 that must still hold in turn 6.",
+      "description": "Formatting rules from turn 1 that must still hold many turns later. Higher levels have more lines, values that carry over and changes on the way.",
       "generator": "instructionsPersistence",
       "options": {
+        "levels": [ 3, 5, 2, 4, 1 ],
         "turns": 6
       }
     },

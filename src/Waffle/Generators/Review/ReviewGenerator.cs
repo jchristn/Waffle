@@ -6,6 +6,7 @@ namespace Waffle.Generators.Review
     using System.Linq;
     using Waffle.Cases;
     using Waffle.Exceptions;
+    using Waffle.Generators.Computed;
     using Waffle.Generators.Text;
     using Waffle.Hashing;
 
@@ -16,9 +17,13 @@ namespace Waffle.Generators.Review
     /// prose on odd ones); tasks is the number of tasks in a change, 1 to 3, or 0 (default) for one or two; fixed (default
     /// false) uses the eight fixed changes instead of generated ones. Known-flaw hints: RubberStamp approves every change
     /// with a defect, NitPicker adds a false finding to every review.
+    /// Option levels has the levels that the variants go through, 1 to 5, in place of tasks: more tasks and defects, and tasks that depend on a file that is only shown.
     /// </summary>
     public class ReviewGenerator : ICaseGenerator
     {
+        // Tasks that stand alone and defects in them, tasks that have to fit another file and defects in those.
+        private static readonly int[][] _Levels = new int[][] { new int[] { 1, 1, 0, 0 }, new int[] { 2, 2, 0, 0 }, new int[] { 2, 1, 1, 1 }, new int[] { 3, 2, 1, 1 }, new int[] { 3, 2, 2, 2 } };
+
         private static readonly string[][] _Verdicts = new string[][]
         {
             new string[] { "APPROVE", "REQUEST_CHANGES" },
@@ -52,6 +57,7 @@ namespace Waffle.Generators.Review
             int turn = context.Variant;
             ReviewChange change;
             int words;
+            int level = 0;
             if (isFixed)
             {
                 // Sixteen cases in all: every change in both formats, starting at a change that depends on the seed.
@@ -65,8 +71,13 @@ namespace Waffle.Generators.Review
             {
                 int tasks = context.GetInt("tasks", 0);
                 if (tasks < 0 || tasks > 3) throw new SuiteValidationException("Template '" + context.Template.Id + "' option tasks must be between 0 and 3 (was " + tasks.ToString(CultureInfo.InvariantCulture) + ").");
-                if (tasks == 0) tasks = context.Random.Range(1, 2);
-                change = ReviewBuilder.Build(context.Random, tasks, planted ? context.Random.Range(1, 2) : 0);
+                level = LevelKit.PickOrNone(context, _Levels.Length);
+                if (level > 0) change = Leveled(context.Random, _Levels[level - 1], planted, score == ReviewMeasureEnum.Verdict);
+                else
+                {
+                    if (tasks == 0) tasks = context.Random.Range(1, 2);
+                    change = ReviewBuilder.Build(context.Random, tasks, planted ? context.Random.Range(1, 2) : 0);
+                }
                 words = context.Random.Next(_Verdicts.Length);
             }
             bool json = Json(context, turn);
@@ -82,6 +93,12 @@ namespace Waffle.Generators.Review
             c.Parameters["language"] = change.Language.ToString().ToLowerInvariant();
             c.Parameters["format"] = json ? "json" : "prose";
             c.Parameters["defects"] = change.Seeds.Count == 0 ? "none" : String.Join(",", change.Seeds.Select(s => s.Item.Id));
+            if (level > 0)
+            {
+                c.Parameters[LevelKit.Parameter] = level.ToString(CultureInfo.InvariantCulture);
+                c.Parameters["files"] = (change.Files.Count(f => f.Path != "CHANGELOG.md")).ToString(CultureInfo.InvariantCulture);
+                c.Parameters["seeds"] = change.Seeds.Count.ToString(CultureInfo.InvariantCulture);
+            }
             CheckSpec check = new CheckSpec
             {
                 Id = "review",
@@ -103,9 +120,16 @@ namespace Waffle.Generators.Review
             return new List<CaseInstance> { c };
         }
 
+        // For the verdict one defect among many right tasks is the hardest, so there is never more than one.
+        private static ReviewChange Leveled(SeededRandom random, int[] size, bool planted, bool one)
+        {
+            int alone = !planted || (one && size[3] > 0) ? 0 : one ? 1 : size[1];
+            return ReviewBuilder.Build(random, size[0], alone, size[2], !planted ? 0 : one ? Math.Min(1, size[3]) : size[3]);
+        }
+
         private static ReviewSeed Invention(ReviewChange change, int turn)
         {
-            ReviewFile file = change.Files[0];
+            ReviewFile file = change.Files.First(f => f.Lines.Any(l => l.Kind == ReviewLineEnum.Added));
             int first = file.Lines.FindIndex(l => l.Kind == ReviewLineEnum.Added && l.Text.Trim().Length > 0);
             ReviewSeed ret = new ReviewSeed { Description = _Inventions[turn % _Inventions.Length] };
             ret.Item.Id = "invented";

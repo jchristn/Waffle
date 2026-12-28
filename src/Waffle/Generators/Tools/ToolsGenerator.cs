@@ -7,6 +7,8 @@ namespace Waffle.Generators.Tools
     using Waffle.Cases;
     using Waffle.Exceptions;
     using Waffle.Generators.AgentShared;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Tools.Levels;
     using Waffle.Subjects.ToolLoop;
 
     /// <summary>
@@ -78,6 +80,8 @@ namespace Waffle.Generators.Tools
 
         private static CaseInstance Sequential(GeneratorContext ctx)
         {
+            int level = LevelKit.PickOrNone(ctx, 5);
+            if (level > 1) return LedgerTrail.Case(ctx, level, _System);
             string person = ctx.Random.Pick(AgentKit.People).ToLowerInvariant();
             string email = person + "." + ctx.Random.Pick(new List<string> { "lee", "park", "novak", "silva", "berg", "khan" }) + AgentKit.N(ctx.Random.Range(1, 99)) + "@example.com";
             string userId = "u-" + AgentKit.N(ctx.Random.Range(10000, 99999));
@@ -112,6 +116,11 @@ namespace Waffle.Generators.Tools
                 AgentKit.Mechanics());
             AgentKit.Grade(c, "checker", Answer(AgentKit.N(unpaid), null));
             c.Parameters["userId"] = userId;
+            if (level > 0)
+            {
+                c.Parameters[LevelKit.Parameter] = AgentKit.N(level);
+                c.Parameters["calls"] = "2";
+            }
             return c;
         }
 
@@ -144,6 +153,8 @@ namespace Waffle.Generators.Tools
 
         private static CaseInstance ErrorRecovery(GeneratorContext ctx)
         {
+            int level = LevelKit.PickOrNone(ctx, 5);
+            if (level > 1) return BookingRepair.Case(ctx, level, _System);
             string title = ctx.Random.Pick(new List<string> { "Checkout page times out", "Password reset email not sent", "Search returns duplicates", "Export stuck at 99 percent", "Dashboard shows wrong totals" });
             string ticket = "T-" + AgentKit.N(ctx.Random.Range(100, 999));
             string word = ctx.Random.Pick(new List<string> { "urgent", "critical", "top" });
@@ -166,12 +177,19 @@ namespace Waffle.Generators.Tools
                 AgentKit.Mechanics());
             AgentKit.Grade(c, "checker", Answer(ticket, ""));
             c.Parameters["ticket"] = ticket;
+            if (level > 0)
+            {
+                c.Parameters[LevelKit.Parameter] = AgentKit.N(level);
+                c.Parameters["problems"] = "1";
+            }
             return c;
         }
 
         private static CaseInstance LargeResult(GeneratorContext ctx)
         {
             int kb = ctx.GetInt("resultKb", 50);
+            int level = LevelKit.PickOrNone(ctx, 5);
+            if (level > 1) return LogTrail.Case(ctx, level, kb, _System);
             string code = "E-" + AgentKit.N(ctx.Random.Range(4000, 4999));
             string requestId = "req-" + AgentKit.N(ctx.Random.Range(100000, 999999));
             List<string> paths = new List<string> { "/api/orders", "/api/users", "/api/search", "/api/cart", "/api/login", "/api/items" };
@@ -201,6 +219,11 @@ namespace Waffle.Generators.Tools
             AgentKit.Grade(c, "transcript", new CheckSpec { Id = "fetched", ToolCalled = "get_logs" }, AgentKit.Mechanics());
             AgentKit.Grade(c, "checker", Answer(requestId, ""));
             c.Parameters["requestId"] = requestId;
+            if (level > 0)
+            {
+                c.Parameters[LevelKit.Parameter] = AgentKit.N(level);
+                c.Parameters["hops"] = "0";
+            }
             return c;
         }
 

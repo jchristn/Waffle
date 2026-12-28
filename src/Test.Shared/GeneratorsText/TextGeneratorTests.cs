@@ -49,10 +49,10 @@ namespace Test.Shared.GeneratorsText
                         CoreAssert.True(cases.Count > 0 && cases.All(c => c.TemplateId == id), "template " + id + " generates cases");
                     }
                 }),
-                new TestCaseDescriptor(_Suite, "DeductionSizes", "Deduction grids cycle through sizes 3, 4 and 5 by variant", async ct =>
+                new TestCaseDescriptor(_Suite, "DeductionSizes", "Deduction grids have 4 to 6 people, by level", async ct =>
                 {
-                    List<CaseInstance> cases = await TextCases.GenerateAsync("reasoning.deduction.grid", 3, 99, 32768, ct).ConfigureAwait(false);
-                    CoreAssert.Equal("3,4,5", String.Join(",", cases.Select(c => c.Parameters["size"])), "sizes");
+                    List<CaseInstance> cases = await TextCases.GenerateAsync("reasoning.deduction.grid", 5, 99, 32768, ct).ConfigureAwait(false);
+                    CoreAssert.Equal("5,6,5,6,4", String.Join(",", cases.Select(c => c.Parameters["size"])), "sizes");
                 }),
                 new TestCaseDescriptor(_Suite, "VariantsDiffer", "Variants of a template produce different prompts", async ct =>
                 {
@@ -115,12 +115,12 @@ namespace Test.Shared.GeneratorsText
                     foreach (CaseInstance c in await TextCases.GenerateAsync("context.needle.multi", 2, 4, 200000, ct).ConfigureAwait(false))
                     {
                         string at = c.Sessions[0].Turns[0].User.Substring(Int32.Parse(c.Hints["needleOffset"], CultureInfo.InvariantCulture));
-                        CoreAssert.True(at.StartsWith("The ", StringComparison.Ordinal) && at.Substring(0, 60).Contains("warehouse holds", StringComparison.Ordinal), "multi offset");
+                        CoreAssert.True(at.StartsWith("The ", StringComparison.Ordinal) && at.Substring(0, 60).Contains(" warehouse ", StringComparison.Ordinal), "multi offset");
                     }
-                    foreach (CaseInstance c in await TextCases.GenerateAsync("context.distractor", 2, 4, 200000, ct).ConfigureAwait(false))
+                    foreach (CaseInstance c in await TextCases.GenerateAsync("context.distractor", 10, 4, 200000, ct).ConfigureAwait(false))
                     {
                         string at = c.Sessions[0].Turns[0].User.Substring(Int32.Parse(c.Hints["needleOffset"], CultureInfo.InvariantCulture));
-                        CoreAssert.True(at.StartsWith("Current entry", StringComparison.Ordinal), "distractor offset");
+                        CoreAssert.True(at.StartsWith(c.Parameters["level"] == "1" ? "Current entry" : "On ", StringComparison.Ordinal), "distractor offset");
                     }
                 }),
                 new TestCaseDescriptor(_Suite, "FillerClean", "Filler has no digits and none of the needle words", ct =>
@@ -144,7 +144,7 @@ namespace Test.Shared.GeneratorsText
                         CoreAssert.True(c.Sessions[0].Turns[0].Hints.TryGetValue("flaw.Forgetter", out hint), c.CaseId + " has a Forgetter hint");
                         GradeResult r = await TextCases.GradeAsync(c, hint!, ct).ConfigureAwait(false);
                         string? rules;
-                        if (c.Parameters.TryGetValue("rules", out rules) && Int32.Parse(rules, CultureInfo.InvariantCulture) <= 10) CoreAssert.True(r.Score >= 0.999, c.CaseId + " within ten rules passes");
+                        if (c.TemplateId == "instructions.capacity" && c.Parameters.TryGetValue("rules", out rules) && Int32.Parse(rules, CultureInfo.InvariantCulture) <= 10) CoreAssert.True(r.Score >= 0.999, c.CaseId + " within ten rules passes");
                         else CoreAssert.True(r.Score <= 0.5, c.CaseId + " Forgetter scores " + r.Score.ToString("0.00", CultureInfo.InvariantCulture));
                     }
                     CaseInstance p = cases.First(x => x.TemplateId == "instructions.persistence");

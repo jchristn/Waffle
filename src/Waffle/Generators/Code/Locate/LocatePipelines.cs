@@ -27,21 +27,23 @@ namespace Waffle.Generators.Code.Locate
         /// <summary>
         /// Most modules of a program.
         /// </summary>
-        public const int MaxStages = 7;
+        public const int MaxStages = 13;
 
         /// <summary>
         /// The modules that can have a slip.
         /// </summary>
-        public static readonly IReadOnlyList<string> Files = new string[] { "parse", "limits", "goods", "duration", "fee", "usage", "price", "discount", "service", "tax", "ceiling", "rounding", "display" };
+        public static readonly IReadOnlyList<string> Files = new string[] { "parse", "limits", "goods", "duration", "fee", "usage", "price", "discount", "service", "club", "handling", "deposit", "instalment", "tax", "ceiling", "rounding", "display" };
 
         /// <summary>
         /// Build a program of a seeded kind.
         /// </summary>
         /// <param name="random">Seeded random. Not null.</param>
+        /// <param name="level">Level, 1 to 5. Clamped. Each level has two modules more, from 5 to 13.</param>
         /// <returns>Program without a slip.</returns>
-        public static LocatePipeline Random(SeededRandom random)
+        public static LocatePipeline Random(SeededRandom random, int level)
         {
             ArgumentNullException.ThrowIfNull(random);
+            level = Math.Clamp(level, 1, 5);
             LocatePipeline p;
             switch (random.Next(Count))
             {
@@ -50,7 +52,7 @@ namespace Waffle.Generators.Code.Locate
                 default: p = Meter(random); break;
             }
             List<LocateStage> adjust = Adjustments(random);
-            int size = random.Range(Math.Max(MinStages, p.Stages.Count + 2), MaxStages);
+            int size = MinStages + 2 * (level - 1);
             List<LocateStage> chosen = random.Sample(adjust, size - p.Stages.Count - 1);
             p.Stages.AddRange(adjust.Where(chosen.Contains));
             p.Stages.Add(Format());
@@ -174,6 +176,14 @@ namespace Waffle.Generators.Code.Locate
             int freeFrom = random.Range(30, 70) * 100;
             int tax = random.Pick(new int[] { 7, 9, 13, 19, 21 });
             int most = random.Range(30, 90) * 100;
+            int over = random.Range(6, 20) * 100;
+            int less = random.Range(4, 12);
+            int share = random.Range(2, 6);
+            int low = random.Range(8, 16) * 5;
+            int high = low + random.Range(12, 30) * 5;
+            int each = random.Range(5, 12) * 100;
+            int deposit = random.Range(5, 15) * 5;
+            int parts = random.Range(3, 7);
             return new List<LocateStage>
             {
                 new LocateStage("discount", "An amount of " + from + " cents or more gets " + percent + "% off. The reduction is rounded down to a whole cent.", Fill(Fill("""
@@ -189,11 +199,31 @@ namespace Waffle.Generators.Code.Locate
                             charge = 0
                         return amount + charge
                     """, "CHARGE", charge), "FREE", freeFrom), new SketchEdit(3, "if not amount + charge < " + freeFrom + ":"), new SketchEdit(3, "if not amount < " + (freeFrom - 1000) + ":")),
+                new LocateStage("club", "The part of the amount above " + over + " cents gets " + less + "% off. The reduction is rounded down to a whole cent.", Fill(Fill("""
+                    def club_price(amount):
+                        above = max(amount - OVER, 0)
+                        return amount - above * LESS // 100
+                    """, "OVER", over), "LESS", less), new SketchEdit(3, "return amount - amount * " + less + " // 100"), new SketchEdit(3, "return amount - above * " + (100 - less) + " // 100")),
+                new LocateStage("handling", "Handling is " + share + "% of the amount, rounded down to a whole cent, but at least " + low + " and at most " + high + " cents. It is added.", Fill(Fill(Fill("""
+                    def add_handling(amount):
+                        cost = min(max(amount * SHARE // 100, LOW), HIGH)
+                        return amount + cost
+                    """, "SHARE", share), "LOW", low), "HIGH", high), new SketchEdit(2, "cost = max(min(amount * " + share + " // 100, " + low + "), " + high + ")"), new SketchEdit(2, "cost = min(max(amount * " + share + " // 100, " + high + "), " + high + ")")),
+                new LocateStage("deposit", "For every full " + each + " cents of the amount, a deposit of " + deposit + " cents is added.", Fill(Fill("""
+                    def add_deposit(amount):
+                        full = amount // EACH
+                        return amount + full * DEPOSIT
+                    """, "EACH", each), "DEPOSIT", deposit), new SketchEdit(2, "full = (amount + " + (each - 1) + ") // " + each), new SketchEdit(2, "full = amount // " + (each + deposit))),
+                new LocateStage("instalment", "The amount is paid in " + parts + " equal parts. A part is rounded up to a whole cent, and the amount becomes the sum of the parts.", Fill("""
+                    def in_parts(amount):
+                        part = -(-amount // PARTS)
+                        return part * PARTS
+                    """, "PARTS", parts), new SketchEdit(2, "part = amount // " + parts), new SketchEdit(2, "part = amount // " + parts + " + 1")),
                 new LocateStage("tax", tax + "% tax is added. The tax is rounded to the nearest cent, half a cent up.", Fill("""
                     def add_tax(amount):
                         tax = (amount * TAX + 50) // 100
                         return amount + tax
-                    """, "TAX", tax), new SketchEdit(2, "tax = amount * " + tax + " // 100"), new SketchEdit(2, "tax = (amount * " + tax + " + 99) // 100")),
+                    """, "TAX", tax), new SketchEdit(2, "tax = amount * " + tax + " // 100"), new SketchEdit(2, "tax = (amount * " + tax + " + 99) // 100"), new SketchEdit(2, "tax = (amount + 50) * " + tax + " // 100")),
                 new LocateStage("ceiling", "An amount above " + most + " cents is cut to " + most + " cents.", Fill("""
                     def apply_ceiling(amount):
                         above = max(amount - MOST, 0)

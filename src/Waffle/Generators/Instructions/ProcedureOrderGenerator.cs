@@ -5,12 +5,15 @@ namespace Waffle.Generators.Instructions
     using System.Linq;
     using System.Text;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Instructions.Levels;
     using Waffle.Generators.Text;
 
     /// <summary>
     /// instructions.procedure.order: a numbered procedure of 4 to 6 arithmetic steps that must be done and reported
     /// in order ("Step n: value"). Order-dependent operations make skipping or reordering visible. Graded by the
     /// procedureSteps checker (checks id.order and id.values).
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class ProcedureOrderGenerator : ICaseGenerator
     {
@@ -24,6 +27,8 @@ namespace Waffle.Generators.Instructions
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { StepProgram.Case(context, level) };
             int steps = context.Random.Range(4, 6);
             long value = context.Random.Range(3, 20);
             long start = value;
@@ -60,6 +65,10 @@ namespace Waffle.Generators.Instructions
             c.Parameters["steps"] = CaseKit.I(steps);
             CaseKit.Grader(c, "checker", CaseKit.Checker("steps", "procedureSteps", new Dictionary<string, string> { ["expected"] = String.Join("|", results) }));
             CaseKit.Flaw(CaseKit.Turn(c), CapacityGenerator.ForgetterModel, flaw.ToString().TrimEnd());
+            if (level > 0)
+            {
+                c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
+            }
             return new List<CaseInstance> { c };
         }
 

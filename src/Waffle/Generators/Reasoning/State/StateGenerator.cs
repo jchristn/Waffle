@@ -11,12 +11,12 @@ namespace Waffle.Generators.Reasoning.State
 
     /// <summary>
     /// reasoning.state.procedure: a numbered list of operations on a queue, on piles, on numbers of tokens or on who may
-    /// open a door, and a question about the end. The generator carries out the operations. Levels 1 to 5 have 6, 12, 20,
-    /// 32 and 48 of them, on more things, and from level 3 on some depend on the state.
+    /// open a door, and a question about the end. The generator carries out the operations. Levels 1 to 5 have 8, 16, 30,
+    /// 46 and 64 of them, on more things, and from level 3 on some depend on the state.
     /// </summary>
     public class StateGenerator : ICaseGenerator
     {
-        private static readonly int[] _Steps = new int[] { 6, 12, 20, 32, 48 };
+        private static readonly int[] _Steps = new int[] { 8, 16, 30, 46, 64 };
         private static readonly string[] _Things = new string[] { "coin", "lamp", "brush", "stone", "ribbon", "clock", "spoon", "mask", "globe", "drum", "kite", "vase", "whistle", "ladle", "compass", "magnet", "dice", "bell", "marble", "locket" };
         private static readonly string[] _Teams = new string[] { "Alpha", "Bravo", "Delta", "Sigma", "Omega" };
         private static readonly string[] _Doors = new string[] { "archive", "cellar", "garage", "studio" };

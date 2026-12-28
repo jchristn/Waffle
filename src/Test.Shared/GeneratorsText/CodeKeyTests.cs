@@ -23,7 +23,7 @@ namespace Test.Shared.GeneratorsText
     public static class CodeKeyTests
     {
         private const string _Suite = "Generators-CodeKeys";
-        private const int _Variants = 200;
+        private const int _Variants = 500;
         private const string _Python = "python";
         private const string _Marker = "waffle-next";
         private static readonly int[] _Seeds = new int[] { 11, 2026 };
@@ -47,6 +47,12 @@ namespace Test.Shared.GeneratorsText
             }
             return null;
         });
+
+        // Why programs cannot be run here, or null when they can.
+        internal static string? Missing
+        {
+            get { return _Missing.Value; }
+        }
 
         /// <summary>
         /// Create the suite.
@@ -226,7 +232,7 @@ namespace Test.Shared.GeneratorsText
         }
 
         // Every program in a scope of its own, in one process: a start for each would take minutes.
-        private static async Task<List<string>> RunAsync(string language, List<string> programs, CancellationToken token)
+        internal static async Task<List<string>> RunAsync(string language, List<string> programs, CancellationToken token)
         {
             string folder = Path.Combine(Path.GetTempPath(), "waffle-keys-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);

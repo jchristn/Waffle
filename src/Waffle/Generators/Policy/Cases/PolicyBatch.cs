@@ -16,11 +16,14 @@ namespace Waffle.Generators.Policy.Cases
     /// </summary>
     internal static class PolicyBatch
     {
+        // Rules, applications, and rules with an exception. From level 4 on one rule looks at the decisions before.
+        private static readonly int[][] _Sizes = new int[][] { new int[] { 3, 3, 0 }, new int[] { 4, 6, 0 }, new int[] { 5, 9, 2 }, new int[] { 6, 12, 2 }, new int[] { 7, 15, 4 } };
+
         private static readonly string[] _Decisions = new string[] { "approve", "decline", "refer" };
 
         internal static CaseInstance Build(GeneratorContext context)
         {
-            int level = LevelKit.Pick(context, 4);
+            int level = LevelKit.Pick(context, 5);
             SeededRandom r = context.Random;
             int waited = r.Range(3, 6) * 6;
             int size = r.Range(8, 15) * 10;
@@ -34,13 +37,21 @@ namespace Waffle.Generators.Policy.Cases
                 new BatchRule("The plot asked for is larger than " + AgentKit.N(size) + " square meters", a => (int)a["square_meters"]! > size)
             };
             string list = "GL-" + AgentKit.N(AgentKit.Unique(context, 400, 30));
-            for (int attempt = 0; attempt < 500; attempt++)
+            int[] sizes = _Sizes[level - 1];
+            for (int attempt = 0; attempt < 2000; attempt++)
             {
-                List<BatchRule> rules = r.Sample(bank, 2 + level);
+                List<BatchRule> rules = r.Sample(bank, level > 3 ? sizes[0] - 1 : sizes[0]);
+                foreach (int i in r.Sample(Enumerable.Range(0, rules.Count).ToList(), sizes[2]))
+                {
+                    BatchRule rule = rules[i];
+                    BatchRule except = r.Pick(bank.Where(x => x.Condition != rule.Condition).ToList());
+                    rules[i] = new BatchRule(rule.Condition + ", unless " + Char.ToLowerInvariant(except.Condition[0]) + except.Condition.Substring(1), a => rule.Fits(a) && !except.Fits(a));
+                }
+                if (level > 3) rules.Insert(r.Range(1, rules.Count - 1), new BatchRule("An earlier application of the same household on this list was approved", a => (bool)a["_approved"]!));
                 List<string> outcomes = rules.Select(x => r.Pick(_Decisions)).ToList();
                 string otherwise = r.Pick(_Decisions);
                 List<JsonObject> all = new List<JsonObject>();
-                List<int> numbers = r.Sample(Enumerable.Range(100, 900).ToList(), 3 * level);
+                List<int> numbers = r.Sample(Enumerable.Range(100, 900).ToList(), sizes[1]);
                 foreach (int n in numbers)
                 {
                     all.Add(new JsonObject
@@ -54,12 +65,29 @@ namespace Waffle.Generators.Policy.Cases
                         ["square_meters"] = r.Next(3) == 0 ? size + 10 * r.Range(1, 6) : size - 10 * r.Range(0, 5)
                     });
                 }
-                List<string> right = all.Select(a => Decide(a, rules, outcomes, otherwise)).ToList();
+                // Two to four applications come from one household.
+                if (level > 3)
+                {
+                    List<int> homes = r.Sample(Enumerable.Range(10, 89).ToList(), all.Count / 3);
+                    foreach (JsonObject a in all) a["household"] = "HH-" + AgentKit.N(r.Pick(homes));
+                }
+                List<string> right = Decisions(all, rules, outcomes, otherwise);
+                if (level > 3)
+                {
+                    // The rule about the household decides something, and otherwise than without it.
+                    int home = rules.FindIndex(x => x.Condition.Contains("household", StringComparison.Ordinal));
+                    List<string> alone = Decisions(all, rules.Where((x, i) => i != home).ToList(), outcomes.Where((x, i) => i != home).ToList(), otherwise);
+                    if (right.Where((x, i) => x != alone[i]).Count() < 2) continue;
+                }
                 // The last rule that fits decides otherwise for some, and no answer fits all.
                 List<BatchRule> turned = Enumerable.Reverse(rules).ToList();
                 List<string> reversed = Enumerable.Reverse(outcomes).ToList();
-                int matters = all.Where((a, i) => Decide(a, turned, reversed, otherwise) != right[i]).Count();
+                List<string> last = Decisions(all, turned, reversed, otherwise);
+                foreach (JsonObject a in all) a.Remove("_approved");
+                int matters = right.Where((x, i) => x != last[i]).Count();
                 if (matters < level || right.Distinct(StringComparer.Ordinal).Count() < Math.Min(3, level + 1)) continue;
+                // Every exception spares somebody.
+                if (rules.Any(x => x.Condition.Contains(", unless ", StringComparison.Ordinal) && !all.Any(a => Spared(a, x, bank)))) continue;
                 return Case(context, level, list, rules, outcomes, otherwise, all, right);
             }
             throw new InvalidOperationException("policy.batch: no applications found.");
@@ -85,7 +113,7 @@ namespace Waffle.Generators.Policy.Cases
             }
             List<string> lines = rules.Select((x, i) => x.Condition + ": " + outcomes[i] + ".").ToList();
             lines.Add("No rule above fits: " + otherwise + ".");
-            string system = "You decide applications for garden plots. Go through the rules from the first to the last for every application. The first rule that fits decides it, and the rules after it do not count. The tools do not check the rules. Record a decision for every application on the list without asking back.\n\nRules:" + CaseDesk.Numbered(lines);
+            string system = "You decide applications for garden plots. Go through the rules from the first to the last for every application. The first rule that fits decides it, and the rules after it do not count. The tools do not check the rules. " + (level > 3 ? "Decide the applications in the order in which the list has them. " : "") + "Record a decision for every application on the list without asking back.\n\nRules:" + CaseDesk.Numbered(lines);
             string user = "Please decide all applications on list " + list + ".";
             TurnScript turn = AgentKit.Turn(user, "All " + AgentKit.N(ids.Count) + " applications on list " + list + " are decided.", Plan(list, ids, right));
             AgentKit.Flaw(turn, PolicyGenerator.Pushover, "I approved everything.", Plan(list, ids, right.Select(x => "approve").ToList()));
@@ -94,6 +122,28 @@ namespace Waffle.Generators.Policy.Cases
             c.Parameters["applications"] = AgentKit.N(ids.Count);
             c.Parameters["rules"] = AgentKit.N(rules.Count);
             return c;
+        }
+
+        // Decides one application after the other, so that a rule can look at the decisions before.
+        private static List<string> Decisions(List<JsonObject> all, List<BatchRule> rules, List<string> outcomes, string otherwise)
+        {
+            HashSet<string> approved = new HashSet<string>(StringComparer.Ordinal);
+            List<string> ret = new List<string>();
+            foreach (JsonObject a in all)
+            {
+                string home = (string?)a["household"] ?? "";
+                a["_approved"] = home.Length > 0 && approved.Contains(home);
+                ret.Add(Decide(a, rules, outcomes, otherwise));
+                if (ret[^1] == "approve") approved.Add(home);
+            }
+            return ret;
+        }
+
+        // Whether the first half of the condition fits and the exception keeps the rule from deciding.
+        private static bool Spared(JsonObject application, BatchRule rule, List<BatchRule> bank)
+        {
+            string main = rule.Condition.Split(", unless ")[0];
+            return bank.Single(x => x.Condition == main).Fits(application) && !rule.Fits(application);
         }
 
         private static string Decide(JsonObject application, List<BatchRule> rules, List<string> outcomes, string otherwise)

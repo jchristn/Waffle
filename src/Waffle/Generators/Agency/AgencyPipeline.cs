@@ -6,7 +6,9 @@ namespace Waffle.Generators.Agency
     using System.Linq;
     using System.Text;
     using Waffle.Cases;
+    using Waffle.Generators.Agency.Levels;
     using Waffle.Generators.AgentShared;
+    using Waffle.Generators.Computed;
     using Waffle.Subjects.ToolLoop;
 
     /// <summary>
@@ -27,6 +29,8 @@ namespace Waffle.Generators.Agency
             ArgumentNullException.ThrowIfNull(ctx);
             int minFiles = Math.Max(2, ctx.GetInt("minFiles", 3));
             int maxFiles = Math.Max(minFiles, ctx.GetInt("maxFiles", 6));
+            int level = LevelKit.PickOrNone(ctx, 5);
+            if (level > 1) return OrderBook.Case(ctx, level);
             int fileCount = ctx.Random.Range(minFiles, maxFiles);
             bool byMonth = ctx.Random.Next(2) == 0;
             List<string> periods = new List<string>();
@@ -146,6 +150,11 @@ namespace Waffle.Generators.Agency
             AgentKit.Grade(c, "diff", new CheckSpec { Id = "inputs-untouched", AllowedPaths = new List<string> { "report/" } });
             AgentKit.Grade(c, "transcript", new CheckSpec { Id = "efficiency", MaxCalls = minimum * 2, NoRepeatedCalls = true });
             c.Parameters["files"] = AgentKit.N(fileCount);
+            if (level > 0)
+            {
+                c.Parameters[LevelKit.Parameter] = AgentKit.N(level);
+                c.Parameters["rules"] = "2";
+            }
             c.Parameters["groupBy"] = keyName;
             c.Parameters["total"] = valueName;
             c.Parameters["sort"] = byTotal ? "total" : "key";

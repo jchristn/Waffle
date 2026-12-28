@@ -62,7 +62,7 @@ namespace Test.Shared.GeneratorsHard
                     row[people.IndexOf(g[0])] = 1;
                     row[people.IndexOf(g[1])] = 1;
                 }
-                else if (HardCases.Groups(f, "All (three|four|five|six) together have \\d+ \\w+\\.") != null) row = row.Select(x => 1L).ToArray();
+                else if (HardCases.Groups(f, "All (three|four|five|six|seven|eight) together have \\d+ \\w+\\.") != null) row = row.Select(x => 1L).ToArray();
                 else throw new InvalidOperationException("unknown fact: " + f);
                 _Rows.Add(row);
                 _Sums.Add(n);
@@ -137,7 +137,7 @@ namespace Test.Shared.GeneratorsHard
 
         private static List<string> Race(string[] people, string[] facts, string question)
         {
-            int place = Array.IndexOf(new string[] { "first", "second", "third", "fourth", "fifth", "sixth", "seventh" }, HardCases.One(question, "Who finished (\\w+)"));
+            int place = Array.IndexOf(new string[] { "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth" }, HardCases.One(question, "Who finished (\\w+)"));
             HashSet<string> ret = new HashSet<string>(StringComparer.Ordinal);
             void Finish(List<string> order)
             {

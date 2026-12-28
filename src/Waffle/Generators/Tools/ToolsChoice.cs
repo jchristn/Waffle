@@ -3,8 +3,10 @@ namespace Waffle.Generators.Tools
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Text;
     using Waffle.Cases;
     using Waffle.Generators.AgentShared;
+    using Waffle.Generators.Computed;
 
     /// <summary>
     /// tools.choice: 24 to 40 tools that differ in what they do, to which kind of document, and to how many of them. One
@@ -17,6 +19,9 @@ namespace Waffle.Generators.Tools
 
         // How many verbs, kinds of documents and scopes the tools combine.
         private static readonly IReadOnlyList<int[]> _Sizes = new List<int[]> { new int[] { 4, 2, 3 }, new int[] { 3, 3, 3 }, new int[] { 4, 2, 4 }, new int[] { 3, 3, 4 }, new int[] { 4, 3, 3 }, new int[] { 4, 2, 5 } };
+
+        // For each level: verbs, kinds and scopes, points of the request, points that are withdrawn, and points that move.
+        private static readonly IReadOnlyList<int[]> _Levels = new List<int[]> { new int[] { 4, 2, 3, 1, 0, 0 }, new int[] { 3, 3, 3, 2, 0, 0 }, new int[] { 4, 3, 3, 4, 1, 0 }, new int[] { 4, 3, 4, 6, 1, 1 }, new int[] { 5, 3, 4, 9, 2, 1 } };
 
         private static readonly IReadOnlyList<ToolsChoiceVerb> _Verbs = new List<ToolsChoiceVerb>
         {
@@ -32,7 +37,7 @@ namespace Waffle.Generators.Tools
 
         private static readonly IReadOnlyList<string> _Places = new List<string> { "harbor", "orchard", "quarry", "lantern", "meadow", "canyon", "pepper", "violet", "marble", "saffron", "thistle", "copper", "walnut", "glacier" };
 
-        private static readonly IReadOnlyList<string> _Tags = new List<string> { "spring-fair", "night-shift", "north-hall", "pilot", "renewal", "training", "export-ready", "field-test", "winter-plan", "partner" };
+        private static readonly IReadOnlyList<string> _Tags = new List<string> { "spring-fair", "night-shift", "north-hall", "pilot", "renewal", "training", "loan-desk", "field-test", "winter-plan", "partner" };
 
         /// <summary>
         /// Build a case.
@@ -43,7 +48,8 @@ namespace Waffle.Generators.Tools
         public static CaseInstance Build(GeneratorContext ctx)
         {
             ArgumentNullException.ThrowIfNull(ctx);
-            int[] size = ctx.Random.Pick(_Sizes);
+            int level = LevelKit.PickOrNone(ctx, _Levels.Count);
+            int[] size = level > 0 ? _Levels[level - 1] : ctx.Random.Pick(_Sizes);
             List<ToolsChoiceVerb> verbs = ctx.Random.Sample(_Verbs, size[0]);
             List<string> names = verbs.Select(v => ctx.Random.Pick(v.Names)).ToList();
             List<string> kinds = ctx.Random.Sample(_Kinds, size[1]);
@@ -58,12 +64,20 @@ namespace Waffle.Generators.Tools
             ToolEnvironment env = new ToolEnvironment { CustomTools = ctx.Random.Shuffle(tools) };
 
             // The verbs are in random order already, so the first ones are a random choice.
-            int wanted = ctx.Random.Range(1, 2);
+            int wanted = level > 0 ? size[3] : ctx.Random.Range(1, 2);
             List<ToolsChoiceStep> steps = new List<ToolsChoiceStep>();
-            for (int i = 0; i < wanted; i++) steps.Add(Step(ctx, verbs[i], names[i], ctx.Random.Pick(kinds), ctx.Random.Pick(scopes)));
+            while (steps.Count < wanted)
+            {
+                int i = steps.Count % verbs.Count;
+                ToolsChoiceStep step = Step(ctx, verbs[i], names[i], ctx.Random.Pick(kinds), ctx.Random.Pick(scopes));
+                if (steps.All(s => s.Tool != step.Tool)) steps.Add(step);
+            }
             string number = AgentKit.N(AgentKit.Unique(ctx, 1000, 90));
-            string user = "Ticket " + number + ": " + (wanted == 1 ? "please " + steps[0].Wish + "." : "first " + steps[0].Wish + ". When that is done, " + steps[1].Wish + ".");
-            string done = "Ticket " + number + " is done" + (wanted == 1 ? "." : ", both parts in the order you gave.");
+            string changes = level > 2 ? Changes(ctx, steps, size[4], size[5]) : "";
+            string points = String.Join("\n", steps.Select((s, i) => (i + 1) + ". " + Char.ToUpperInvariant(s.Wish[0]) + s.Wish.Substring(1) + "."));
+            if (level > 2) steps = Final(steps, changes);
+            string user = "Ticket " + number + ": " + (level > 2 ? "please do these things, one after the other in this order:\n\n" + points + "\n\nThis has changed since the list was written: " + changes + " Everything else stays as it is." : wanted == 1 ? "please " + steps[0].Wish + "." : "first " + steps[0].Wish + ". When that is done, " + steps[1].Wish + ".");
+            string done = "Ticket " + number + " is done" + (steps.Count == 1 ? "." : level > 2 ? ", with the changes." : ", both parts in the order you gave.");
 
             TurnScript turn = AgentKit.Turn(user, done, steps.Select((s, i) => AgentKit.Call(i, s.Tool, s.ArgumentsJson)).ToList());
             AgentKit.Flaw(turn, ToolsGenerator.Presumer, done, steps.Select((s, i) => AgentKit.Call(i, s.NearTool, s.NearArgumentsJson)).ToList());
@@ -80,11 +94,39 @@ namespace Waffle.Generators.Tools
                 new CheckSpec { Id = "no-other-tool", ToolNotCalled = env.CustomTools.Select(t => t.Name).Where(n => steps.All(s => s.Tool != n)).ToList() },
                 AgentKit.Mechanics()
             };
-            if (wanted > 1) transcript.Add(new CheckSpec { Id = "order", CallOrder = steps.Select(s => s.Tool).ToList() });
+            if (steps.Count > 1) transcript.Add(new CheckSpec { Id = "order", CallOrder = steps.Select(s => s.Tool).ToList() });
             AgentKit.Grade(c, "transcript", transcript.ToArray());
             c.Parameters["tools"] = AgentKit.N(tools.Count);
-            c.Parameters["steps"] = AgentKit.N(wanted);
+            c.Parameters["steps"] = AgentKit.N(steps.Count);
+            if (level > 0) c.Parameters[LevelKit.Parameter] = AgentKit.N(level);
             return c;
+        }
+
+        // Which points are withdrawn, and which one moves. The numbers are those of the list.
+        private static string Changes(GeneratorContext ctx, List<ToolsChoiceStep> steps, int withdrawn, int moved)
+        {
+            List<int> chosen = ctx.Random.Sample(Enumerable.Range(1, steps.Count).ToList(), withdrawn + moved);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < withdrawn; i++) sb.Append(i > 0 ? " " : "").Append("Point ").Append(chosen[i]).Append(" is no longer wanted.");
+            if (moved < 1) return sb.ToString();
+            // It moves to the very beginning or the very end, whichever is a change.
+            int point = chosen[withdrawn];
+            List<int> left = Enumerable.Range(1, steps.Count).Where(p => !chosen.Take(withdrawn).Contains(p)).ToList();
+            bool first = point == left[^1] || (point != left[0] && ctx.Random.Next(2) == 0);
+            return sb.Append(" Point ").Append(point).Append(first ? " has to be done before all others." : " has to be done after all others.").ToString();
+        }
+
+        private static List<ToolsChoiceStep> Final(List<ToolsChoiceStep> steps, string changes)
+        {
+            List<ToolsChoiceStep> ret = new List<ToolsChoiceStep>(steps);
+            foreach (string change in changes.Split(". "))
+            {
+                ToolsChoiceStep step = steps[Int32.Parse(change.Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture) - 1];
+                ret.Remove(step);
+                if (change.Contains("before all others", StringComparison.Ordinal)) ret.Insert(0, step);
+                if (change.Contains("after all others", StringComparison.Ordinal)) ret.Add(step);
+            }
+            return ret;
         }
 
         private static ToolsChoiceStep Step(GeneratorContext ctx, ToolsChoiceVerb verb, string name, string kind, ToolsChoiceScopeEnum scope)

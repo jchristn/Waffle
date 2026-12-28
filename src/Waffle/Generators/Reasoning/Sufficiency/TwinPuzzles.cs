@@ -1,6 +1,7 @@
 namespace Waffle.Generators.Reasoning.Sufficiency
 {
     using System;
+    using System.Collections;
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Generators.Text;
@@ -22,7 +23,7 @@ namespace Waffle.Generators.Reasoning.Sufficiency
 
         private static TwinPuzzle? Amounts(SeededRandom random, int level)
         {
-            int n = 2 + level;
+            int n = new int[] { 3, 4, 5, 7, 8 }[level - 1];
             List<string> people = random.Sample(WordBank.Names, n);
             string thing = random.Pick(new string[] { "stamps", "shells", "marbles", "postcards", "buttons", "badges" });
             int[] has = people.Select(p => random.Range(6, 30)).ToArray();
@@ -49,7 +50,7 @@ namespace Waffle.Generators.Reasoning.Sufficiency
         private static TwinPuzzle? Survey(SeededRandom random, int level)
         {
             // Cells are the sets of drinks a person can like, as bits.
-            int drinks = level < 3 ? 2 : 3;
+            int drinks = level < 2 ? 2 : 3;
             string[] names = random.Sample(new string[] { "tea", "coffee", "juice", "cocoa", "lemonade" }, drinks).ToArray();
             int cells = 1 << drinks;
             int[] people = Enumerable.Range(0, cells).Select(c => random.Range(3, 15)).ToArray();
@@ -72,7 +73,7 @@ namespace Waffle.Generators.Reasoning.Sufficiency
                 }
             }
             string question = "How many like " + (drinks == 2 ? "both " + names[0] + " and " + names[1] : "all three drinks") + "?";
-            return Linear(random, pool, Row(cells, cells - 1, 1), people, level < 3 ? level + 2 : level + 1, "People were asked which of these drinks they like: " + CaseKit.Series(names) + ". A person can like any number of them, also none.", question, people[cells - 1]);
+            return Linear(random, pool, Row(cells, cells - 1, 1), people, level + 2, "People were asked which of these drinks they like: " + CaseKit.Series(names) + ". A person can like any number of them, also none.", question, people[cells - 1]);
         }
 
         private static void Add(List<TwinFact> pool, string text, int[] people, Func<int, bool> counted)
@@ -124,8 +125,10 @@ namespace Waffle.Generators.Reasoning.Sufficiency
                 }
             }
             pool = random.Shuffle(pool);
+            // Which orders each fact allows; the facts together allow what all of them do.
+            Dictionary<TwinFact, BitArray> allowed = pool.ToDictionary(f => f, f => new BitArray(orders.Select(f.Fits).ToArray()));
             int target = random.Next(n);
-            List<TwinFact>? closed = Needed(pool, s => People(orders, s, target).Count == 1);
+            List<TwinFact>? closed = Needed(pool, s => People(orders, s, target, allowed).Count == 1);
             if (closed == null || closed.Count < n - 1 || closed.Count > n + 1) return null;
             foreach (int i in random.Shuffle(Enumerable.Range(0, closed.Count)))
             {
@@ -133,8 +136,8 @@ namespace Waffle.Generators.Reasoning.Sufficiency
                 {
                     List<TwinFact> open = new List<TwinFact>(closed);
                     open[i] = g;
-                    if (People(orders, open, target).Count < 2) continue;
-                    string[] places = new string[] { "first", "second", "third", "fourth", "fifth", "sixth", "seventh" };
+                    if (People(orders, open, target, allowed).Count < 2) continue;
+                    string[] places = new string[] { "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth" };
                     return Twins(random, closed, open, CaseKit.Series(people.OrderBy(p => p, StringComparer.Ordinal).ToList()) + " ran a race. No two of them finished at the same time.", "Who finished " + places[target] + "?", people[target], String.Join(",", people.OrderBy(p => p, StringComparer.Ordinal)));
                 }
             }
@@ -142,11 +145,13 @@ namespace Waffle.Generators.Reasoning.Sufficiency
         }
 
         // Everyone who has the place in some order that fits.
-        private static HashSet<int> People(List<int[]> orders, List<TwinFact> facts, int place)
+        private static HashSet<int> People(List<int[]> orders, List<TwinFact> facts, int place, Dictionary<TwinFact, BitArray> allowed)
         {
             HashSet<int> ret = new HashSet<int>();
-            foreach (int[] o in orders)
-                if (facts.All(f => f.Fits(o))) ret.Add(Array.IndexOf(o, place));
+            BitArray left = new BitArray(orders.Count, true);
+            foreach (TwinFact f in facts) left.And(allowed[f]);
+            for (int i = 0; i < orders.Count; i++)
+                if (left[i]) ret.Add(Array.IndexOf(orders[i], place));
             return ret;
         }
 
@@ -185,7 +190,7 @@ namespace Waffle.Generators.Reasoning.Sufficiency
 
         private static string Word(int n)
         {
-            return n == 3 ? "three" : n == 4 ? "four" : n == 5 ? "five" : "six";
+            return n == 3 ? "three" : n == 4 ? "four" : n == 5 ? "five" : n == 6 ? "six" : n == 7 ? "seven" : "eight";
         }
 
         private static void Permute(int[] a, int k, List<int[]> ret)

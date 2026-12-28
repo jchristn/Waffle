@@ -6,12 +6,14 @@ namespace Waffle.Generators.Code
     using System.Text;
     using System.Text.RegularExpressions;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
     using Waffle.Generators.Text;
 
     /// <summary>
     /// code.regex: write a regular expression for a seeded specification, given a few strings that must and must
     /// not match. The regexSpec checker tests the answer against a larger hidden set of seeded positives and near
     /// misses (one or more of every kind). Known-flaw hint: a plausible pattern that is too loose.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class CodeRegexGenerator : ICaseGenerator
     {
@@ -30,6 +32,10 @@ namespace Waffle.Generators.Code
         /// </summary>
         public const int HiddenPositives = 12;
 
+        // Order ids, colors, versions and stock codes; then dates in a range of years, addresses and times.
+        private static readonly int[] _Easier = new int[] { 0, 2, 3, 6 };
+        private static readonly int[] _Harder = new int[] { 1, 4, 5 };
+
         /// <inheritdoc />
         public string Name
         {
@@ -40,7 +46,8 @@ namespace Waffle.Generators.Code
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
-            RegexSpec spec = CodeRegexFamilies.Random(context.Random);
+            int level = LevelKit.PickOrNone(context, 5);
+            RegexSpec spec = level > 2 ? CodeRegexRules.Build(context.Random, level) : level == 2 ? CodeRegexFamilies.Build(context.Random, context.Random.Pick(_Harder)) : level == 1 ? CodeRegexFamilies.Build(context.Random, context.Random.Pick(_Easier)) : CodeRegexFamilies.Random(context.Random);
             List<string> shownPos = Draw(() => spec.Positive(), ShownPositives, new HashSet<string>(StringComparer.Ordinal));
             HashSet<string> used = new HashSet<string>(shownPos, StringComparer.Ordinal);
             List<string> hiddenPos = Draw(() => spec.Positive(), HiddenPositives, used);
@@ -66,6 +73,7 @@ namespace Waffle.Generators.Code
 
             CaseInstance c = CaseKit.Single(context, null, null, sb.ToString(), "This pattern meets the specification.\nANSWER: `" + spec.Reference + "`");
             c.Parameters["family"] = spec.Family;
+            if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             CaseKit.Grader(c, "checker", CaseKit.Checker("regex", RegexSpecChecker.CheckerName, new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 { "positives", String.Join("\n", positives) },

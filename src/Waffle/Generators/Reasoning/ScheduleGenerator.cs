@@ -5,12 +5,15 @@ namespace Waffle.Generators.Reasoning
     using System.Linq;
     using System.Text;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Reasoning.Levels;
     using Waffle.Generators.Text;
 
     /// <summary>
     /// reasoning.constraints.schedule: assign N tasks to time slots with two rooms, ordering constraints and pairs
     /// that cannot share a slot. Built from a hidden valid schedule, so a solution exists; any valid schedule passes
     /// (checker scheduleValid).
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class ScheduleGenerator : ICaseGenerator
     {
@@ -24,7 +27,11 @@ namespace Waffle.Generators.Reasoning
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
-            int n = context.Random.Range(context.GetInt("minTasks", 4), context.GetInt("maxTasks", 7));
+            int minTasks = context.GetInt("minTasks", 4);
+            int maxTasks = context.GetInt("maxTasks", 7);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { SchedulePuzzles.Case(context, level) };
+            int n = context.Random.Range(minTasks, maxTasks);
             int slots = (n + 1) / 2 + 1;
             const int capacity = 2;
             List<string> tasks = Enumerable.Range(0, n).Select(i => ((char)('A' + i)).ToString()).ToList();
@@ -57,6 +64,7 @@ namespace Waffle.Generators.Reasoning
             for (int i = 0; i < n; i++) reference.Append(tasks[i]).Append(": ").Append(slotOf[i]).Append('\n');
             CaseInstance c = CaseKit.Single(context, null, null, sb.ToString(), reference.ToString().TrimEnd());
             c.Parameters["tasks"] = CaseKit.I(n);
+            if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             CaseKit.Grader(c, "checker", CaseKit.Checker("schedule", "scheduleValid", new Dictionary<string, string>
             {
                 ["tasks"] = String.Join(",", tasks),

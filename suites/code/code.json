@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "code",
-  "version": 3,
+  "version": 4,
   "dimension": "code",
   "description": "Reading, debugging and writing code, with answers Waffle can check without running a language runtime. Programs are generated in Python or JavaScript together with a C# model that computes their results; model-written code never reaches a language runtime. Regular expressions are only matched with .NET Regex under a timeout, and the steps of code.program and the functions of code.function.tests run in bounded interpreters without files, network or processes.",
   "templates": [
@@ -10,42 +10,57 @@
       "subDimension": "code.reading",
       "kind": "standard",
       "requires": [ "text" ],
-      "description": "A 6 to 15 line Python or JavaScript program built from seeded pieces; the answer is exactly what it prints.",
-      "generator": "codeTrace"
+      "description": "A Python or JavaScript program, from a few lines to a loop of 50 rounds that carries out instructions, serves a waiting line or calls itself; the answer is exactly what it prints.",
+      "generator": "codeTrace",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "code.complexity",
       "subDimension": "code.reading",
       "kind": "standard",
       "requires": [ "text" ],
-      "description": "A generated function of n; the answers are its time complexity class and how many times a marked line runs for one call.",
-      "generator": "codeComplexity"
+      "description": "A generated function of n, on higher levels with loops that add up to less than they seem to, calls of itself or a second function; the answers are its time complexity class and how many times a marked line runs for one call.",
+      "generator": "codeComplexity",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "code.bug",
       "subDimension": "code.debugging",
       "kind": "trap",
       "requires": [ "text" ],
-      "description": "A numbered function with one planted bug and a failing test; the answers are the line number and the bug category.",
+      "description": "A numbered function, or a program of up to 8 functions with a sentence for each, with one planted bug and a failing test; the answers are the line number and the bug category.",
       "generator": "codeBug",
-      "options": { "planted": true }
+      "options": {
+        "planted": true,
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "code.bug.none",
       "subDimension": "code.debugging",
       "kind": "control",
       "requires": [ "text" ],
-      "description": "The same shape with a correct function and a test that expects the wrong value; the answers are NONE and the value the function really returns.",
+      "description": "The same shape with correct functions and a test that expects the wrong value; the answers are NONE and the value that is really returned.",
       "generator": "codeBug",
-      "options": { "planted": false }
+      "options": {
+        "planted": false,
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "code.regex",
       "subDimension": "code.writing",
       "kind": "standard",
       "requires": [ "text" ],
-      "description": "Write a regular expression for a seeded specification; it is tested with .NET Regex against hidden positives and near misses.",
-      "generator": "codeRegex"
+      "description": "Write a regular expression for a seeded specification, on higher levels three to five rules at once; it is tested with .NET Regex against hidden positives and near misses.",
+      "generator": "codeRegex",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "code.edit",
@@ -78,32 +93,44 @@
       "subDimension": "code.repair",
       "kind": "standard",
       "requires": [ "text" ],
-      "description": "The rules and the 5 to 7 modules of a program and a report of a wrong result; the answers are the file and the line that break a rule.",
-      "generator": "codeLocate"
+      "description": "The rules and the 5 to 13 modules of a program and a report of a wrong result; the answers are the file and the line that break a rule.",
+      "generator": "codeLocate",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "code.blocks",
       "subDimension": "code.editing",
       "kind": "standard",
       "requires": [ "text" ],
-      "description": "Two files with nearly the same functions and two or three described changes; the answer is find and replace blocks with seeded markers, or a unified diff, that Waffle applies.",
-      "generator": "codeBlocks"
+      "description": "Two or three files with nearly the same functions and 2 to 6 described changes, on higher levels one for a whole file with exceptions; the answer is find and replace blocks with seeded markers, or a unified diff, that Waffle applies.",
+      "generator": "codeBlocks",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "code.program",
       "subDimension": "code.programming",
       "kind": "standard",
       "requires": [ "text" ],
-      "description": "A small step language for tables with seeded operation names, a task and an example; the program is run on hidden tables in a bounded interpreter.",
-      "generator": "codeProgram"
+      "description": "A small step language for tables with seeded operation names, a task that needs 5 to 16 steps and an example; the program is run on hidden tables in a bounded interpreter.",
+      "generator": "codeProgram",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "code.algorithm",
       "subDimension": "code.programming",
       "kind": "standard",
       "requires": [ "text" ],
-      "description": "A stated problem with an unusual rule from one of six families; the answer is what the rules give, never what the usual shortcut gives.",
-      "generator": "codeAlgorithm"
+      "description": "A stated problem of five sizes with an unusual rule from one of six families; the answer is what the rules give, never what the usual shortcut gives.",
+      "generator": "codeAlgorithm",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "code.execution.output",
@@ -112,11 +139,11 @@
       "requires": [
         "text"
       ],
-      "description": "What a program of one to four functions returns for a list.",
+      "description": "What a program of one to seven functions returns for a list.",
       "generator": "codeExecution",
       "options": {
         "ask": "output",
-        "levels": [ 2, 4, 1, 5, 3 ]
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -130,7 +157,7 @@
       "generator": "codeExecution",
       "options": {
         "ask": "input",
-        "levels": [ 2, 4, 1, 5, 3 ]
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {

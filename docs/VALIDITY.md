@@ -147,6 +147,11 @@ Results also test the tests. With at least five models that had the same cases, 
    their rank with `rankKnownFaults`, for all models alike.
 4. When it is not wrong, leave it. That a test is hard, or that a certain model fails it, is no reason to change it.
 
+**Tests that are too easy.** `everybodySolves` is not a fault, but such a test costs time and says nothing. In a pilot with two cases for each template, every strong model solved 80 of 112
+entries of the selection. 49 templates got harder levels for this reason. It was done without knowing which model did what, by adding structure (more steps, exceptions, facts in two places) and not by stricter checks, and
+the easy levels stayed, so that weaker models can still be told apart. The suites have new versions, and their earlier runs are not marked as faulty: they are compared among themselves. What the harder
+levels separate is known only after new runs. [Templates with levels](DIMENSIONS.md#templates-with-levels) says what grows. Templates whose skill is a yes or no, such as calling no tool when none is needed, were left as they are.
+
 With five models a correlation is very uncertain. Among hundreds of cases some get a flag by chance. That is why a flag asks for a look and proves nothing.
 
 ## Known limits

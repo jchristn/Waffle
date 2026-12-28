@@ -12,6 +12,8 @@ namespace Waffle.Generators.Code.Algorithm
     /// </summary>
     public class BlocksFamily : IAlgorithmFamily
     {
+        private static readonly int[] _Runs = new int[] { 6, 9, 12, 16, 20 };
+
         /// <inheritdoc />
         public string Id
         {
@@ -19,14 +21,15 @@ namespace Waffle.Generators.Code.Algorithm
         }
 
         /// <inheritdoc />
-        public AlgorithmProblem Build(SeededRandom random)
+        public AlgorithmProblem Build(SeededRandom random, int level)
         {
             ArgumentNullException.ThrowIfNull(random);
+            level = Math.Clamp(level, 1, 5);
             int pause = random.Range(5, 15);
             int start = random.Range(20, 60);
             List<int[]> runs = new List<int[]>();
             int at = random.Range(0, 30);
-            int count = random.Range(7, 9);
+            int count = _Runs[level - 1] + random.Next(3);
             for (int i = 0; i < count; i++)
             {
                 int length = random.Range(8, 40);

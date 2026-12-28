@@ -33,7 +33,12 @@ namespace Test.Shared.GeneratorsHard
 
         internal static string Permit(string prompt)
         {
-            string[] asked = HardCases.Groups(HardCases.One(prompt, "Request: ([^\n]+)"), "A (\\w+) wants to hold a (.+) in the (.+)\\. It starts on a (\\w+) and lasts (\\d) days\\.")!;
+            return Regex.Matches(prompt, "Request[ 0-9]*: ([^\n]+)", RegexOptions.CultureInvariant, HardCases.Timeout).Sum(m => Permit(prompt.Split("The notes mention rules")[0], m.Groups[1].Value)).ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static int Permit(string prompt, string request)
+        {
+            string[] asked = HardCases.Groups(request, "A (\\w+) wants to hold a (.+) in the (.+)\\. It starts on a (\\w+) and lasts (\\d) days\\.")!;
             int price = 0;
             int more = 0;
             bool reduced = true;
@@ -54,7 +59,7 @@ namespace Test.Shared.GeneratorsHard
                 if (less.Success) more -= Int32.Parse(less.Groups[1].Value, CultureInfo.InvariantCulture);
             }
             if (read < 9) throw new InvalidOperationException("rules were not read");
-            return (price + more).ToString(CultureInfo.InvariantCulture);
+            return price + more;
         }
 
         internal static string Person(string prompt)

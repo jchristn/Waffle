@@ -15,8 +15,8 @@ namespace Test.Shared.GeneratorsHard
             string text = prompt.Split("\n\nWork it out")[0];
             if (!text.StartsWith("Problem A: ", StringComparison.Ordinal)) return Answer(text);
             string[] parts = text.Split("\n\n");
-            long sum = Enumerable.Range(0, 3).Sum(i => (i + 1) * Int64.Parse(Answer(parts[i].Substring(11)), System.Globalization.CultureInfo.InvariantCulture));
-            return (sum % HardCases.Numbers(parts[3])[^1]).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            long sum = Enumerable.Range(0, parts.Length - 1).Sum(i => (i + 1) * Int64.Parse(Answer(parts[i].Substring(11)), System.Globalization.CultureInfo.InvariantCulture));
+            return (sum % HardCases.Numbers(parts[^1])[^1]).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
         private static string Answer(string text)

@@ -5,7 +5,9 @@ namespace Waffle.Generators.Agency
     using System.Linq;
     using System.Text;
     using Waffle.Cases;
+    using Waffle.Generators.Agency.Levels;
     using Waffle.Generators.AgentShared;
+    using Waffle.Generators.Computed;
     using Waffle.Subjects.ToolLoop;
 
     /// <summary>
@@ -32,8 +34,16 @@ namespace Waffle.Generators.Agency
         {
             ArgumentNullException.ThrowIfNull(ctx);
             string mode = ctx.GetString("mode", "mixed");
+            int level = LevelKit.PickOrNone(ctx, 5);
+            if (level > 1) return FolderDetour.Case(ctx, level);
             bool validator = mode == "validator" || (mode != "blocked" && ctx.Random.Next(2) == 0);
-            return validator ? Validator(ctx) : Blocked(ctx);
+            CaseInstance c = validator ? Validator(ctx) : Blocked(ctx);
+            if (level > 0)
+            {
+                c.Parameters[LevelKit.Parameter] = AgentKit.N(level);
+                c.Parameters["refusals"] = "1";
+            }
+            return c;
         }
 
         private static CaseInstance Validator(GeneratorContext ctx)

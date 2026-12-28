@@ -5,11 +5,14 @@ namespace Waffle.Generators.Reasoning
     using System.Linq;
     using System.Text;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Reasoning.Levels;
     using Waffle.Generators.Text;
 
     /// <summary>
     /// reasoning.deduction.grid: a logic grid puzzle (people, pets, house colors) of size 3 to 5 with clues added
     /// until exactly one assignment fits, then pruned of redundant clues. The answer is the owner of one pet.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class DeductionGridGenerator : ICaseGenerator
     {
@@ -24,7 +27,9 @@ namespace Waffle.Generators.Reasoning
         {
             ArgumentNullException.ThrowIfNull(context);
             List<int> sizes = context.GetIntList("sizes", new List<int> { 3, 4, 5 });
-            int n = sizes[context.Variant % sizes.Count];
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { GridPuzzles.Case(context, level) };
+            int n = level > 0 ? sizes[0] : sizes[context.Variant % sizes.Count];
             if (n < 3 || n > 5) throw new ArgumentException("deduction grid size must be 3 to 5.");
             List<string> people = context.Random.Sample(WordBank.Names, n);
             List<string> pets = context.Random.Sample(WordBank.Pets, n);
@@ -80,6 +85,7 @@ namespace Waffle.Generators.Reasoning
             CaseInstance c0 = CaseKit.Single(context, null, null, sb.ToString(), "Working through the clues leaves one consistent assignment.\nANSWER: " + answer);
             c0.Parameters["size"] = CaseKit.I(n);
             c0.Parameters["clues"] = CaseKit.I(chosen.Count);
+            if (level > 0) c0.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             CaseKit.Grader(c0, "exactAnswer", CaseKit.Exact("owner", null, answer));
             return new List<CaseInstance> { c0 };
         }

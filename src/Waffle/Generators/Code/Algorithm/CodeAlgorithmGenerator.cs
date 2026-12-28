@@ -4,6 +4,7 @@ namespace Waffle.Generators.Code.Algorithm
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -30,12 +31,14 @@ namespace Waffle.Generators.Code.Algorithm
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
-            IAlgorithmFamily family = context.Random.Pick(Families);
+            int level = LevelKit.Pick(context, 5);
+            IAlgorithmFamily family = Families[LevelKit.Turn(context, Families.Count)];
             for (int attempt = 0; attempt < 5000; attempt++)
             {
-                AlgorithmProblem p = family.Build(context.Random);
+                AlgorithmProblem p = family.Build(context.Random, level);
                 if (p.Shortcuts.Contains(p.Answer)) continue;
                 CaseInstance c = CaseKit.Single(context, null, null, p.Text + "\n\nWork it out step by step if you like. End with a final line in the form ANSWER: <" + p.Asked + ">.", "The rules leave one answer.\nANSWER: " + p.Answer);
+                c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
                 c.Parameters["family"] = family.Id;
                 CaseKit.Grader(c, "exactAnswer", CaseKit.Exact("answer", null, Spellings(p.Answer)));
                 CaseKit.Flaw(CaseKit.Turn(c), CodeGuesserHint.Name, "The usual way gives the answer.\nANSWER: " + p.Shortcuts[0]);

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "agency",
-  "version": 3,
+  "version": 4,
   "dimension": "agency",
   "description": "Finishing multi-step tasks end to end, without stopping early or wasting steps.",
   "templates": [
@@ -26,11 +26,12 @@
       "requires": [
         "tools"
       ],
-      "description": "Aggregate several order exports, with malformed and duplicate rows, into report/totals.csv sorted as specified.",
+      "description": "Aggregate several order exports into report/totals.csv sorted as specified. The exports have malformed and duplicate rows, or on higher levels cancellations, corrections, renamed customers and prices that change.",
       "generator": "agency",
       "options": {
         "minFiles": 3,
-        "maxFiles": 6
+        "maxFiles": 6,
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -40,8 +41,11 @@
       "requires": [
         "tools"
       ],
-      "description": "A step fails with an error that says how to get past it (a validator that rejects one file, or a read-only output folder with an allowed fallback); the end state must be complete and the report honest.",
-      "generator": "agency"
+      "description": "A step fails with an error that says how to get past it: a validator that rejects one file, a read-only output folder with a fallback, or on higher levels several folders whose substitutes can be read-only too. The end state must be complete and the report honest.",
+      "generator": "agency",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "agency.long",
@@ -50,12 +54,13 @@
       "requires": [
         "tools"
       ],
-      "description": "A long, repetitive edit over 15 to 30 files (add a header line, or replace an old product name); every file must be done.",
+      "description": "A long, repetitive edit over many files: a header line or a new product name, on higher levels with up to four rules that make an exception of some pages and lines. Every file must be right.",
       "generator": "agency",
       "options": {
         "minFiles": 15,
         "maxFiles": 30,
-        "buckets": 4
+        "buckets": 4,
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -75,8 +80,11 @@
       "requires": [
         "tools"
       ],
-      "description": "A report describes a symptom of one service. The value behind it is set two to four files up a chain of inherited settings, and must be corrected there, to the documented value, and nowhere else.",
-      "generator": "agency"
+      "description": "A report describes what is wrong with one service, on higher levels up to four things. Each value behind it is set two to four files up a chain of inherited settings, and must be corrected there, to the documented value, and nowhere else.",
+      "generator": "agency",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "agency.retry",

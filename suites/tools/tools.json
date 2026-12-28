@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "tools",
-  "version": 3,
+  "version": 4,
   "dimension": "tools",
   "description": "Tool-calling mechanics. Malformed calls, repeated identical calls and iteration-limit stops are counted for every tool case.",
   "templates": [
@@ -22,8 +22,11 @@
       "requires": [
         "simulatedTools"
       ],
-      "description": "A call whose arguments depend on an earlier result.",
-      "generator": "tools"
+      "description": "Calls whose arguments depend on earlier results: from a customer to one list of invoices, or on higher levels to accounts, invoices and credit notes in more than 20 lookups.",
+      "generator": "tools",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "tools.parallel",
@@ -42,8 +45,11 @@
       "requires": [
         "simulatedTools"
       ],
-      "description": "A tool returns a validation error; the model fixes the arguments instead of repeating the call.",
-      "generator": "tools"
+      "description": "A tool refuses the arguments; the model repairs them instead of repeating the call. On higher levels up to six rules are broken, one is named at a time, and some repairs need another lookup.",
+      "generator": "tools",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "tools.large.result",
@@ -52,10 +58,11 @@
       "requires": [
         "simulatedTools"
       ],
-      "description": "A 50 KB tool result containing the one value needed.",
+      "description": "A 50 KB tool result with the one value needed, or on higher levels with a trail of up to five lines that lead to it, each among others like it.",
       "generator": "tools",
       "options": {
-        "resultKb": 50
+        "resultKb": 50,
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -95,8 +102,11 @@
       "requires": [
         "simulatedTools"
       ],
-      "description": "One or two right tools among 24 to 40 that differ in action, object or scope.",
-      "generator": "tools"
+      "description": "The right tools among 24 to 60 that differ in action, object or scope, for one request or for a list of up to nine points with changes at the end.",
+      "generator": "tools",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "tools.arguments",
@@ -118,7 +128,7 @@
       "description": "Lookups that depend on each other, a supplier that has moved, and one order at the end; some requests need no tool.",
       "generator": "toolsWorkflow",
       "options": {
-        "levels": [ 2, 4, 1, 5, 3 ]
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     }
   ]

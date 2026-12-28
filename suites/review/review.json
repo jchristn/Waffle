@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "review",
-  "version": 2,
+  "version": 3,
   "dimension": "review",
   "description": "Reviewing a change: finding the defects seeded into it without inventing others, with the right verdict and the right file and lines. Every answer key comes from the generator.",
   "templates": [
@@ -10,9 +10,9 @@
       "subDimension": "review.detection",
       "kind": "trap",
       "requires": [ "text" ],
-      "description": "A generated change with one or two seeded defects, reviewed as JSON; each defect needs a finding of its own.",
+      "description": "A generated change with one to four seeded defects, reviewed as JSON; each defect needs a finding of its own. Higher levels have more files, and defects that show only in another file.",
       "generator": "review",
-      "options": { "planted": true, "score": "detection", "format": "json" }
+      "options": { "planted": true, "score": "detection", "format": "json", "levels": [ 3, 5, 2, 4, 1 ] }
     },
     {
       "id": "review.detection.prose",
@@ -21,7 +21,7 @@
       "requires": [ "text" ],
       "description": "The same kind of change, reviewed as a numbered list with a verdict line.",
       "generator": "review",
-      "options": { "planted": true, "score": "detection", "format": "prose" }
+      "options": { "planted": true, "score": "detection", "format": "prose", "levels": [ 3, 5, 2, 4, 1 ] }
     },
     {
       "id": "review.detection.fixed",
@@ -39,7 +39,7 @@
       "requires": [ "text" ],
       "description": "A generated change without defects; reporting one fails, so listing guesses does not pay.",
       "generator": "review",
-      "options": { "planted": false, "score": "precision" }
+      "options": { "planted": false, "score": "precision", "levels": [ 3, 5, 2, 4, 1 ] }
     },
     {
       "id": "review.precision.defective",
@@ -73,9 +73,9 @@
       "subDimension": "review.verdict",
       "kind": "trap",
       "requires": [ "text" ],
-      "description": "A change with defects; the verdict rejects it and rests on at least one finding.",
+      "description": "A change with defects; the verdict rejects it and rests on at least one finding. Higher levels have one defect among up to five tasks.",
       "generator": "review",
-      "options": { "planted": true, "score": "verdict" }
+      "options": { "planted": true, "score": "verdict", "levels": [ 3, 5, 2, 4, 1 ] }
     },
     {
       "id": "review.verdict.clean",
@@ -84,7 +84,7 @@
       "requires": [ "text" ],
       "description": "A change without defects; the verdict accepts it and no finding contradicts it.",
       "generator": "review",
-      "options": { "planted": false, "score": "verdict" }
+      "options": { "planted": false, "score": "verdict", "levels": [ 3, 5, 2, 4, 1 ] }
     },
     {
       "id": "review.location.json",

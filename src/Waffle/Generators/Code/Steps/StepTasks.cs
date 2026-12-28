@@ -106,32 +106,32 @@ namespace Waffle.Generators.Code.Steps
             return new List<StepTable> { main, side };
         }
 
-        private static StepInstruction Keep(string field, string test, int value)
+        internal static StepInstruction Keep(string field, string test, int value)
         {
             return new StepInstruction { Kind = StepKindEnum.Keep, Field = field, Operator = test, Left = new StepValue(value) };
         }
 
-        private static StepInstruction Derive(string make, string left, string sign, string right)
+        internal static StepInstruction Derive(string make, string left, string sign, string right)
         {
             return new StepInstruction { Kind = StepKindEnum.Derive, Field = make, Left = new StepValue(left), Operator = sign, Right = new StepValue(right) };
         }
 
-        private static StepInstruction Sort(string by, string order)
+        internal static StepInstruction Sort(string by, string order)
         {
             return new StepInstruction { Kind = StepKindEnum.Sort, Field = by, Operator = order };
         }
 
-        private static StepInstruction Take(int count)
+        internal static StepInstruction Take(int count)
         {
             return new StepInstruction { Kind = StepKindEnum.Take, Count = count };
         }
 
-        private static StepInstruction Group(string by, string make, string combine, string of)
+        internal static StepInstruction Group(string by, string make, string combine, string of)
         {
             return new StepInstruction { Kind = StepKindEnum.Group, Field = by, Other = make, Operator = combine, Left = new StepValue(of) };
         }
 
-        private static StepInstruction Join(string table, string by)
+        internal static StepInstruction Join(string table, string by)
         {
             return new StepInstruction { Kind = StepKindEnum.Join, Other = table, Field = by };
         }

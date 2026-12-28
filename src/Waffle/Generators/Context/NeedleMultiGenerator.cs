@@ -5,11 +5,14 @@ namespace Waffle.Generators.Context
     using System.Globalization;
     using System.Linq;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Context.Levels;
     using Waffle.Generators.Text;
 
     /// <summary>
     /// context.needle.multi: four facts (crates held by four warehouses) scattered through about 12K tokens of filler;
     /// the answer is their total, so all four must be found and combined.
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class NeedleMultiGenerator : ICaseGenerator
     {
@@ -25,6 +28,8 @@ namespace Waffle.Generators.Context
             ArgumentNullException.ThrowIfNull(context);
             int tokens = context.GetInt("tokens", 12000);
             int facts = context.GetInt("facts", 4);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { StockNotes.Case(context, level, tokens) };
             List<string> places = ContextKit.Places(context.Random, facts);
             List<int> counts = places.Select(p => context.Random.Range(11, 99)).ToList();
             string doc = Filler.Generate(context.Random, ContextKit.FillerChars(tokens));
@@ -39,6 +44,7 @@ namespace Waffle.Generators.Context
             string prompt = ContextKit.Preamble + doc + "\n\nQuestion: the notes mention " + facts + " warehouses and how many crates each holds. What is the total number of crates across them? Reply on one line in the form ANSWER: <number>.";
             CaseInstance c = CaseKit.Single(context, null, null, prompt, "Adding " + String.Join(" + ", counts) + " gives " + total + ".\nANSWER: " + total);
             c.Parameters["facts"] = CaseKit.I(facts);
+            if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             c.Hints["needleOffset"] = (ContextKit.Preamble.Length + offsets.Max()).ToString(CultureInfo.InvariantCulture);
             int visible = counts.Where((n, i) => ContextKit.Preamble.Length + offsets[i] <= 16000).Sum();
             CaseKit.Grader(c, "exactAnswer", CaseKit.Exact("total", null, CaseKit.I(total)));

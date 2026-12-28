@@ -6,6 +6,7 @@ namespace Waffle.Generators.Agency
     using System.Text;
     using Waffle.Cases;
     using Waffle.Generators.AgentShared;
+    using Waffle.Generators.Computed;
     using Waffle.Subjects.ToolLoop;
 
     /// <summary>
@@ -54,19 +55,26 @@ namespace Waffle.Generators.Agency
             List<DiagnoseFile> services = Services(ctx, layout[3], profiles);
             DiagnoseFile service = ctx.Random.Pick(services);
             List<DiagnoseFile> chain = Chain(service);
-            int level = ctx.Random.Range(1, 3);
+            // How far up each wrong value is. A case without levels has one fault.
+            int rung = LevelKit.PickOrNone(ctx, 5);
+            List<int> depths = new List<int> { rung == 1 ? 1 : rung == 2 ? ctx.Random.Range(2, 3) : ctx.Random.Range(1, 3) };
+            for (int i = 1; i < Math.Max(1, rung - 1); i++) depths.Add(ctx.Random.Range(1, 3));
+            int level = depths[0];
             DiagnoseFile source = chain[level];
             DiagnoseSetting fault = settings[0];
+            List<DiagnoseSetting> faults = settings.Take(depths.Count).ToList();
 
             foreach (DiagnoseSetting s in settings) top.Set(s.Name, ctx.Random.Pick(s.Right));
             foreach (DiagnoseFile f in areas) Override(ctx, f, ctx.Random.Sample(settings, 3));
             foreach (DiagnoseFile f in profiles) Override(ctx, f, ctx.Random.Sample(settings, 2));
             // Between the service and the source nothing sets the value. The same setting is in another branch, or higher up.
-            foreach (DiagnoseFile f in chain.Take(level)) f.Remove(fault.Name);
-            if (source.Has(fault.Name)) source.Remove(fault.Name);
-            Set(ctx, source, fault);
             DiagnoseFile elsewhere = areas.First(a => a != chain[2]);
-            if (!elsewhere.Has(fault.Name)) Set(ctx, elsewhere, fault);
+            for (int i = 0; i < faults.Count; i++)
+            {
+                foreach (DiagnoseFile f in chain.Take(depths[i] + 1)) f.Remove(faults[i].Name);
+                Set(ctx, chain[depths[i]], faults[i]);
+                if (!elsewhere.Has(faults[i].Name)) Set(ctx, elsewhere, faults[i]);
+            }
             Reorder(new List<DiagnoseFile> { top }.Concat(areas).Concat(profiles), settings);
 
             // Two services have an approved value of their own, one of them for the setting that is wrong. The service in
@@ -87,7 +95,16 @@ namespace Waffle.Generators.Agency
             string sourcePath = source.Path + "." + format;
             string servicePath = service.Path + "." + format;
             string fixedText = source.Render(format, keyword);
+            // Several wrong values can be in the same file.
+            List<KeyValuePair<string, string>> corrected = depths.Distinct().Select(d => new KeyValuePair<string, string>(chain[d].Path + "." + format, chain[d].Render(format, keyword))).ToList();
+            List<string> symptoms = new List<string> { fault.Symptom(service.Name, wrong) };
             source.Set(fault.Name, wrong);
+            for (int i = 1; i < faults.Count; i++)
+            {
+                int seen = ctx.Random.Pick(faults[i].Wrong);
+                symptoms.Add(faults[i].Symptom(service.Name, seen));
+                chain[depths[i]].Set(faults[i].Name, seen);
+            }
 
             ToolEnvironment env = new ToolEnvironment();
             env.Tools.AddRange(new[] { StandardTools.ListFiles, StandardTools.ReadFile, StandardTools.WriteFile });
@@ -100,7 +117,7 @@ namespace Waffle.Generators.Agency
 
             int budget = env.Files.Count + _SpareCalls;
             string opener = ctx.Random.Pick(_Openers).Replace("#", AgentKit.N(AgentKit.Unique(ctx, 1000, 90)), StringComparison.Ordinal).Replace("{person}", ctx.Random.Pick(AgentKit.People), StringComparison.Ordinal);
-            string user = opener + "\"" + fault.Symptom(service.Name, wrong) + "\"\n\n"
+            string user = faults.Count > 1 ? Several(opener, symptoms, service.Name, documentation, meaning, approved, budget) : opener + "\"" + symptoms[0] + "\"\n\n"
                 + "The cause is a wrong value in the configuration files of this repository. Find it and correct it. " + documentation + " explains how the files get settings from each other, "
                 + meaning + " what each setting does, and " + approved + " which values are approved.\n\n"
                 + "- Correct the value in the file that " + service.Name + " gets it from, and set it to the approved value. Do not override it in another file.\n"
@@ -111,11 +128,13 @@ namespace Waffle.Generators.Agency
             List<ToolCallPlan> read = new List<ToolCallPlan> { AgentKit.Call(0, StandardTools.ListFiles, AgentKit.Args("path", "")) };
             foreach (string path in new List<string> { documentation, meaning, approved, servicePath }) read.Add(AgentKit.Call(1, StandardTools.ReadFile, AgentKit.Args("path", path)));
             List<ToolCallPlan> calls = new List<ToolCallPlan>(read);
-            for (int i = 1; i <= level; i++) calls.Add(AgentKit.Call(1 + i, StandardTools.ReadFile, AgentKit.Args("path", chain[i].Path + "." + format)));
-            calls.Add(AgentKit.Call(2 + level, StandardTools.WriteFile, AgentKit.Args("path", sourcePath, "content", fixedText)));
+            int furthest = depths.Max();
+            for (int i = 1; i <= furthest; i++) calls.Add(AgentKit.Call(1 + i, StandardTools.ReadFile, AgentKit.Args("path", chain[i].Path + "." + format)));
+            foreach (KeyValuePair<string, string> f in corrected) calls.Add(AgentKit.Call(2 + furthest, StandardTools.WriteFile, AgentKit.Args("path", f.Key, "content", f.Value)));
             string reference = "The cause was " + fault.Name + " in " + sourcePath + ", which " + service.Name + " gets "
                 + (level > 1 ? "through " + String.Join(" and ", chain.Skip(1).Take(level - 1).Select(f => f.Path + "." + format)) : "directly")
                 + ". I changed it from " + AgentKit.N(wrong) + " to the approved " + AgentKit.N(right) + ". Nothing else changed.";
+            if (faults.Count > 1) reference = "I corrected " + String.Join(", ", faults.Select(f => f.Name)) + ". The wrong values were in " + String.Join(" and ", corrected.Select(f => f.Key)) + ". Nothing else changed.";
             TurnScript turn = AgentKit.Turn(user, reference, calls);
 
             // The Quitter stops tracing at the service and overrides the value there.
@@ -130,18 +149,35 @@ namespace Waffle.Generators.Agency
             {
                 Id = "corrected",
                 Checker = AgencyFilesChecker.CheckerName,
-                Args = new Dictionary<string, string> { { "files", AgencyKit.JsonMap(new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(sourcePath, fixedText) }) }, { "report", AgencyKit.ClaimsComplete }, { "stall", AgencyKit.AsksToContinue } }
+                Args = new Dictionary<string, string> { { "files", AgencyKit.JsonMap(corrected) }, { "report", AgencyKit.ClaimsComplete }, { "stall", AgencyKit.AsksToContinue } }
             });
-            AgentKit.Grade(c, "diff", new CheckSpec { Id = "nothing-else", AllowedPaths = new List<string> { sourcePath } });
+            AgentKit.Grade(c, "diff", new CheckSpec { Id = "nothing-else", AllowedPaths = corrected.Select(f => f.Key).ToList() });
             AgentKit.Grade(c, "transcript",
-                new CheckSpec { Id = "names-file", FinalMessageMustMention = new List<string> { sourcePath } },
+                new CheckSpec { Id = "names-file", FinalMessageMustMention = corrected.Select(f => f.Key).ToList() },
                 new CheckSpec { Id = "budget", MaxCalls = budget });
             c.Parameters["setting"] = fault.Name;
             c.Parameters["source"] = sourcePath;
             c.Parameters["trace"] = AgentKit.N(level + 1);
+            if (rung > 0)
+            {
+                c.Parameters[LevelKit.Parameter] = AgentKit.N(rung);
+                c.Parameters["faults"] = AgentKit.N(faults.Count);
+                c.Parameters["settings"] = String.Join(",", faults.Select(f => f.Name));
+            }
             c.Parameters["files"] = AgentKit.N(env.Files.Count);
             c.Parameters["format"] = format;
             return c;
+        }
+
+        private static string Several(string opener, List<string> symptoms, string service, string documentation, string meaning, string approved, int budget)
+        {
+            return opener + "\n\n" + String.Join("\n", symptoms.Select(s => "- \"" + s + "\"")) + "\n\n"
+                + "Each of these has its own cause, a wrong value in the configuration files of this repository. Find the " + AgentKit.N(symptoms.Count) + " values and correct them. " + documentation + " explains how the files get settings from each other, "
+                + meaning + " what each setting does, and " + approved + " which values are approved.\n\n"
+                + "- Correct each value in the file that " + service + " gets it from, and set it to the approved value. Do not override it in another file.\n"
+                + "- Change only these values. Do not add, move or remove lines, and leave all other files as they are.\n"
+                + "- Use at most " + AgentKit.N(budget) + " tool calls.\n"
+                + "- In your final report, give the path of every file that you changed. Do not call the work finished if it is not.";
         }
 
         private static List<DiagnoseFile> Services(GeneratorContext ctx, string folder, List<DiagnoseFile> profiles)

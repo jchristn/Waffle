@@ -42,8 +42,8 @@ namespace Test.Shared.GeneratorsHard
                     HashSet<string> families = new HashSet<string>(StringComparer.Ordinal);
                     await Compare("reasoning.contest.math", 80, 6, ContestReader.Solve, ct).ConfigureAwait(false);
                     foreach (CaseInstance c in await HardCases.Make("reasoning.contest.math", 80, 1, ct).ConfigureAwait(false))
-                        if (c.Parameters["level"] != "5") families.Add(c.Parameters["level"] + c.Parameters["family"]);
-                    CoreAssert.Equal(64, families.Count, "families over four levels");
+                        if (c.Parameters["family"].Contains('+') == false) families.Add(c.Parameters["level"] + c.Parameters["family"]);
+                    CoreAssert.Equal(48, families.Count, "families over three levels");
                 }),
                 new TestCaseDescriptor(_Suite, "Story", "Reading the story gives every key", ct => Compare("reasoning.story.changes", 50, 10, p => StoryReader.Solve(p).ToString(System.Globalization.CultureInfo.InvariantCulture), ct)),
                 new TestCaseDescriptor(_Suite, "State", "Following the steps gives every key", ct => Compare("reasoning.state.procedure", 60, 10, StateReader.Solve, ct)),
@@ -72,7 +72,10 @@ namespace Test.Shared.GeneratorsHard
                 new TestCaseDescriptor(_Suite, "Tracking", "Reading the notes gives every register", ct => Compare("context.tracking.registers", 25, 6, NotesReader.Solve, ct)),
                 new TestCaseDescriptor(_Suite, "Aggregation", "Reading the notes gives every count", ct => Compare("context.aggregation.ledger", 45, 6, NotesReader.Solve, ct)),
                 new TestCaseDescriptor(_Suite, "Comparison", "Comparing the two lists entry by entry gives every key", ct => Compare("context.comparison.lists", 20, 6, RulesReader.Lists, ct)),
-                new TestCaseDescriptor(_Suite, "Handbook", "Applying the rules that fit gives every price", ct => Compare("context.rules.handbook", 40, 6, RulesReader.Permit, ct)),
+                new TestCaseDescriptor(_Suite, "Handbook", "Applying the rules that fit gives every price", ct => Compare("context.rules.handbook", 250, 4, RulesReader.Permit, ct)),
+                new TestCaseDescriptor(_Suite, "Stock", "Reading the notes gives every number of crates", ct => Higher("context.needle.multi", NeedleReader.Stock, ct)),
+                new TestCaseDescriptor(_Suite, "Vaults", "Going back from the day in question gives every code", ct => Higher("context.distractor", NeedleReader.Vault, ct)),
+                new TestCaseDescriptor(_Suite, "Doors", "Applying the reply rules to the notes gives every list of words", ct => Higher("context.instruction.far", NeedleReader.Doors, ct)),
                 new TestCaseDescriptor(_Suite, "Meaning", "Exactly one person has the traits that are asked for", ct => Compare("context.meaning.person", 40, 6, RulesReader.Person, ct)),
                 new TestCaseDescriptor(_Suite, "ContextLength", "Long notes stay below the default context, and the question comes after them", async ct =>
                 {
@@ -87,6 +90,13 @@ namespace Test.Shared.GeneratorsHard
                     }
                 })
             });
+        }
+
+        // Levels 2 to 5 of a template whose first level has tests of its own.
+        private static async Task Higher(string id, Func<string, string> solve, CancellationToken token)
+        {
+            foreach (CaseInstance c in (await HardCases.Make(id, 1000, 19, token).ConfigureAwait(false)).Where(c => c.Parameters["level"] != "1"))
+                CoreAssert.Equal(solve(HardCases.Prompt(c)), HardCases.Key(c), c.CaseId);
         }
 
         private static async Task Compare(string id, int variants, int seeds, Func<string, string> solve, CancellationToken token)

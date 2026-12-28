@@ -360,7 +360,7 @@ namespace Test.Shared.GeneratorsAgent
 
         private static async Task<List<CaseInstance>> Of(string template, int seed, int variants, CancellationToken token)
         {
-            return (await Generate(seed, variants, token).ConfigureAwait(false)).Where(c => c.TemplateId == template).ToList();
+            return (await Generate(seed, variants, token).ConfigureAwait(false)).Where(c => c.TemplateId == template && (template != _Diagnose || c.Parameters["faults"] == "1")).ToList();
         }
 
         private static async Task<List<CaseInstance>> Generate(int seed, int variants, CancellationToken token)

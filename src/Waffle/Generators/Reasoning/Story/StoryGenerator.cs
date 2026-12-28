@@ -12,13 +12,13 @@ namespace Waffle.Generators.Reasoning.Story
     /// <summary>
     /// reasoning.story.changes: a week in a shop told in sentences, with numbers that do not matter, prices that change,
     /// refunds at an earlier price and, at the end, corrections of what was told. The answer is the stock or the money.
-    /// The generator plays the events; levels 1 to 5 have 3 to 16 of them.
+    /// The generator plays the events; levels 1 to 5 have 4 to 24 of them.
     /// </summary>
     public class StoryGenerator : ICaseGenerator
     {
         private static readonly string[] _Days = new string[] { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
-        private static readonly int[] _Events = new int[] { 3, 6, 9, 12, 16 };
-        private static readonly int[] _Distractors = new int[] { 1, 2, 3, 5, 7 };
+        private static readonly int[] _Events = new int[] { 4, 8, 13, 18, 24 };
+        private static readonly int[] _Distractors = new int[] { 1, 3, 5, 7, 9 };
         private static readonly string[] _Items = new string[] { "lamp", "kettle", "shawl", "candle", "notebook", "basket", "teapot", "blanket", "umbrella", "puzzle" };
         private static readonly string[] _Others = new string[]
         {
@@ -37,7 +37,7 @@ namespace Waffle.Generators.Reasoning.Story
         {
             ArgumentNullException.ThrowIfNull(context);
             int level = LevelKit.Pick(context, _Events.Length);
-            for (int attempt = 0; attempt < 500; attempt++)
+            for (int attempt = 0; attempt < 5000; attempt++)
             {
                 CaseInstance? c = Try(context, level);
                 if (c != null) return new List<CaseInstance> { c };
@@ -59,16 +59,17 @@ namespace Waffle.Generators.Reasoning.Story
             // What the story tells first; the corrections at the end restore the events above.
             List<StoryEvent> told = new List<StoryEvent>(events);
             List<string> corrections = new List<string>();
+            int wanted = level > 3 ? level - 2 : 0;
             int lastPart = events.FindLastIndex(e => e.Kind == StoryEventEnum.Part);
             // A correction names the day only, so it must be the one sale or delivery of that day.
-            foreach (int i in random.Shuffle(Enumerable.Range(0, events.Count).Where(i => i > lastPart && (events[i].Kind == StoryEventEnum.Sale || events[i].Kind == StoryEventEnum.Delivery) && events.Count(e => e.Day == events[i].Day && e.Kind == events[i].Kind) == 1)).Take(level - 3))
+            foreach (int i in random.Shuffle(Enumerable.Range(0, events.Count).Where(i => i > lastPart && (events[i].Kind == StoryEventEnum.Sale || events[i].Kind == StoryEventEnum.Delivery) && events.Count(e => e.Day == events[i].Day && e.Kind == events[i].Kind) == 1)).Take(wanted))
             {
                 StoryEvent e = events[i];
                 int wrong = e.Count + (e.Kind == StoryEventEnum.Sale ? random.Range(2, 6) : 1);
                 told[i] = e.With(wrong);
                 corrections.Add(e.Kind == StoryEventEnum.Sale ? "on " + _Days[e.Day] + " " + e.Count + " " + item + "s were sold at the normal price, not " + wrong : "on " + _Days[e.Day] + " " + e.Count + " box" + (e.Count == 1 ? "" : "es") + " arrived and " + (e.Count == 1 ? "was" : "were") + " paid, not " + wrong);
             }
-            if (level > 3 && corrections.Count != level - 3) return null;
+            if (corrections.Count != wanted) return null;
             StoryShop end = Play(stock, cash, price, events)!;
             StoryShop? first = Play(stock, cash, price, told);
             if (first == null) return null;

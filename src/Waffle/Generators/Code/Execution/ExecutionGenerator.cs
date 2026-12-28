@@ -10,7 +10,7 @@ namespace Waffle.Generators.Code.Execution
     using Waffle.Hashing;
 
     /// <summary>
-    /// code.execution.output and code.execution.input: a Python program of one to four small functions that pass a list
+    /// code.execution.output and code.execution.input: a Python program of one to seven small functions that pass a list
     /// on. Option ask is output (what does the call return) or input (which list makes the call return this one, where
     /// every list that does so is right). The interpreter for scripts computes the key. Levels 1 to 5 have more functions
     /// and longer lists.
@@ -18,8 +18,8 @@ namespace Waffle.Generators.Code.Execution
     public class ExecutionGenerator : ICaseGenerator
     {
         private const int _MaxInput = 20;
-        private static readonly int[][] _Output = new int[][] { new int[] { 1, 5 }, new int[] { 2, 6 }, new int[] { 2, 9 }, new int[] { 3, 10 }, new int[] { 4, 12 } };
-        private static readonly int[][] _Input = new int[][] { new int[] { 1, 4 }, new int[] { 1, 6 }, new int[] { 2, 5 }, new int[] { 2, 7 }, new int[] { 3, 7 } };
+        private static readonly int[][] _Output = new int[][] { new int[] { 1, 6 }, new int[] { 2, 9 }, new int[] { 4, 12 }, new int[] { 5, 14 }, new int[] { 7, 15 } };
+        private static readonly int[][] _Input = new int[][] { new int[] { 1, 5 }, new int[] { 2, 5 }, new int[] { 2, 8 }, new int[] { 3, 8 }, new int[] { 4, 8 } };
 
         /// <inheritdoc />
         public string Name
@@ -37,18 +37,19 @@ namespace Waffle.Generators.Code.Execution
             for (int attempt = 0; attempt < 500; attempt++)
             {
                 List<int> stages = context.Random.Sample(Enumerable.Range(0, ExecutionStages.Count).ToList(), size[0]);
-                List<string> names = Enumerable.Range(0, size[0]).Select(i => "step_" + "abcd"[i]).ToList();
+                List<string> names = Enumerable.Range(0, size[0]).Select(i => "step_" + "abcdefg"[i]).ToList();
                 List<string> parts = stages.Select((s, i) => ExecutionStages.Source(context.Random, s, names[i])).ToList();
                 string call = "xs";
                 foreach (string n in names) call = n + "(" + call + ")";
                 string source = String.Join("\n\n\n", parts) + "\n\n\ndef main(xs):\n    return " + call;
                 List<int> numbers = Enumerable.Range(0, size[1]).Select(i => context.Random.Range(0, _MaxInput)).ToList();
                 string? output = Run(source, numbers);
-                if (output == null || output.Length > 90 || output == Json(numbers)) continue;
+                if (output == null || output.Length > 120 || output == Json(numbers)) continue;
                 if (input && Guesses(output, size[1]).Any(g => Run(source, g) == output)) continue;
                 CaseInstance c = input ? Input(context, source, numbers, output, size[1]) : Output(context, source, numbers, output);
                 c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
                 c.Parameters["functions"] = CaseKit.I(size[0]);
+                c.Parameters["numbers"] = CaseKit.I(size[1]);
                 return new List<CaseInstance> { c };
             }
             throw new InvalidOperationException(context.Template.Id + ": no program found.");

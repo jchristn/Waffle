@@ -37,6 +37,16 @@ namespace Waffle.Generators.Review
         public IReadOnlyList<ReviewDefect> Defects { get; }
 
         /// <summary>
+        /// Path of a second file, which the change does not touch but has to fit. Null for none.
+        /// </summary>
+        public string? ShownPath { get; private set; } = null;
+
+        /// <summary>
+        /// Marked source of the second file. Null for none.
+        /// </summary>
+        public string? ShownSource { get; private set; } = null;
+
+        /// <summary>
         /// Instantiate.
         /// </summary>
         /// <param name="language">Language.</param>
@@ -58,6 +68,22 @@ namespace Waffle.Generators.Review
             Signature = signature;
             Source = source.Replace("\r\n", "\n", StringComparison.Ordinal);
             Defects = new List<ReviewDefect>(defects);
+        }
+
+        /// <summary>
+        /// Shows a second file that the change does not touch.
+        /// </summary>
+        /// <param name="path">Path. Not blank.</param>
+        /// <param name="source">Marked source. Not blank.</param>
+        /// <returns>This snippet.</returns>
+        /// <exception cref="ArgumentException">An argument is blank.</exception>
+        public ReviewSnippet With(string path, string source)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(path);
+            ArgumentException.ThrowIfNullOrWhiteSpace(source);
+            ShownPath = path;
+            ShownSource = source.Replace("\r\n", "\n", StringComparison.Ordinal);
+            return this;
         }
     }
 }

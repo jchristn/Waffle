@@ -10,7 +10,7 @@ namespace Waffle.Generators.Reasoning.Sufficiency
     /// <summary>
     /// reasoning.sufficiency.twins: two cases per variant with the same question. The facts of one settle it (control);
     /// the other differs in one sentence and leaves it open (trap), and the right answer is NOT DETERMINED. Amounts, an
-    /// order and a survey take turns. Levels 1 to 4 have more unknowns and more facts.
+    /// order and a survey take turns. Levels 1 to 5 have more unknowns and more facts.
     /// </summary>
     public class SufficiencyGenerator : ICaseGenerator
     {
@@ -24,7 +24,7 @@ namespace Waffle.Generators.Reasoning.Sufficiency
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
-            int level = LevelKit.Pick(context, 4);
+            int level = LevelKit.Pick(context, 5);
             int kind = LevelKit.Turn(context, TwinPuzzles.Kinds);
             for (int attempt = 0; attempt < 2000; attempt++)
             {

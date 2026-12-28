@@ -65,7 +65,8 @@ namespace Test.Shared.Review
             }
             string diff = String.Join("\n", lines.GetRange(diffAt + 1, lines.IndexOf("```", diffAt) - diffAt - 1)) + "\n";
             Dictionary<string, List<string>> hunks = DiffReader.Files(diff);
-            if (!hunks.Keys.SequenceEqual(ret.Before.Keys)) throw new InvalidOperationException("The diff changes other files than the prompt shows.");
+            // A file without a diff is one that the change has to fit; there are two at most.
+            if (!hunks.Keys.SequenceEqual(ret.Before.Keys.Where(hunks.ContainsKey)) || ret.Before.Count - hunks.Count > 2) throw new InvalidOperationException("The diff changes other files than the prompt shows.");
             foreach (KeyValuePair<string, List<string>> h in hunks)
             {
                 ret.After.Add(h.Key, DiffReader.Apply(ret.Before[h.Key], h.Value));

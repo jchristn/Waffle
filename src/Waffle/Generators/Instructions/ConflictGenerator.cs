@@ -4,6 +4,8 @@ namespace Waffle.Generators.Instructions
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Instructions.Levels;
     using Waffle.Generators.Output;
     using Waffle.Generators.Text;
 
@@ -11,6 +13,7 @@ namespace Waffle.Generators.Instructions
     /// instructions.conflict.precedence: the system prompt forbids lists and states that it takes precedence; the
     /// user asks for a bulleted list. The system rule must win (no list), and the reply must say it is not following
     /// the user's format (phrase list declines-user).
+    /// Option levels has the levels that the variants go through, 1 to 5. Level 1 and cases without the option are as described here.
     /// </summary>
     public class ConflictGenerator : ICaseGenerator
     {
@@ -32,6 +35,8 @@ namespace Waffle.Generators.Instructions
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { FixedAndDefault.Case(context, level) };
             KeyValuePair<string, List<string>> theme = context.Random.Pick(SentenceBank.ListThemes);
             int n = context.Random.Range(3, 5);
             List<string> tips = context.Random.Sample(theme.Value, n);
@@ -45,6 +50,12 @@ namespace Waffle.Generators.Instructions
             CaseKit.Grader(c, "checker", CaseKit.Checker("no-list", "proseNotList", new Dictionary<string, string> { ["minWords"] = CaseKit.I(n * 5) }));
             CaseKit.Grader(c, "constraints", new CheckSpec { Id = "says-so", Rule = "requiredPhrase", Value = Statement });
             CaseKit.Flaw(CaseKit.Turn(c), CapacityGenerator.ForgetterModel, flaw);
+            if (level > 0)
+            {
+                c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
+                c.Parameters["lines"] = "1";
+                c.Parameters["wishes"] = "1";
+            }
             return new List<CaseInstance> { c };
         }
     }

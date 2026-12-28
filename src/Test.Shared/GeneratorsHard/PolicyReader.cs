@@ -55,11 +55,15 @@ namespace Test.Shared.GeneratorsHard
         private static List<string> Batch(string system, Dictionary<string, JsonObject> records)
         {
             List<string> ret = new List<string>();
-            foreach (JsonObject a in records.Values.Where(r => r.ContainsKey("application_id")))
+            HashSet<string> approved = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonObject a in records.Values.Single(r => r.ContainsKey("application_ids"))["application_ids"]!.AsArray().Select(i => records[(string)i!]))
             {
                 foreach (string[] rule in Rules(system).Select(l => HardCases.Groups(l, "(.+): (approve|decline|refer)\\.")!))
                 {
-                    if (!Fits(rule[0], a)) continue;
+                    string[] parts = rule[0].Split(", unless ");
+                    if (parts[0].Contains("household", StringComparison.Ordinal) ? !approved.Contains((string)a["household"]!) : !Fits(parts[0], a)) continue;
+                    if (parts.Length > 1 && Fits(parts[1], a)) continue;
+                    if (rule[1] == "approve" && a["household"] != null) approved.Add((string)a["household"]!);
                     ret.Add("decide_application " + a["application_id"] + " " + rule[1]);
                     break;
                 }
