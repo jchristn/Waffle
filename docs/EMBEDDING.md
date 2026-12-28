@@ -134,6 +134,9 @@ namespace HostApplication
 ```
 
 Set it as `ApiSubjectOptions.Transport` or `SubjectSpec.Transport`. Waffle never disposes a handler that it gets here.
+At the start of a run the handler also sees a few requests that ask an OpenAI-compatible endpoint for its
+[context window](SUBJECTS.md#prompts-that-do-not-fit-the-context-window). They carry no prompt, count toward no limit and take no place of a
+limiter. An endpoint may answer them with 404.
 It sets its own time limits, so do not add one for the whole request. It also repeats failed requests itself; a handler
 that does so too hides attempts from the telemetry and the budget.
 
