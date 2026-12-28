@@ -3,6 +3,7 @@ namespace Waffle.Server.Core.Results
     using System.Collections.Generic;
     using System.Globalization;
     using System.Linq;
+    using Waffle.Catalog;
     using Waffle.Ranking;
     using Waffle.Reporting;
     using Waffle.Server.Core.Models;
@@ -82,7 +83,10 @@ namespace Waffle.Server.Core.Results
         internal string Coverage(string dimension)
         {
             Require.NotNull(dimension, nameof(dimension));
-            return SubDimensions.TryGetValue(dimension, out SortedSet<string>? found) ? System.String.Join('\n', found) : "";
+            // The tests of an own suite count in the score of their dimension, so only runs with the same own suites cover the same.
+            IEnumerable<string> own = Ranking.Suites.Where(s => DimensionCatalog.Get(s.Id) == null).Select(s => s.Id + " " + s.Sha256).Order(System.StringComparer.Ordinal);
+            IEnumerable<string> covered = SubDimensions.TryGetValue(dimension, out SortedSet<string>? found) ? found : new List<string>();
+            return System.String.Join('\n', covered.Concat(own));
         }
     }
 }

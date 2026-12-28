@@ -87,7 +87,7 @@ namespace Waffle.Server.Core.Responses
         public bool Capability { get; set; }
 
         /// <summary>
-        /// Whether the score covers the same sub-dimensions as those of most models. Only then can it count. Any value is valid. Default false.
+        /// Whether the score covers the same sub-dimensions as those of most models, with the same own suites. Only then can it count. Any value is valid. Default false.
         /// </summary>
         public bool Comparable { get; set; }
 
