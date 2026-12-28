@@ -244,17 +244,25 @@ namespace Waffle.Server.Http
             {
                 BodyType = typeof(EnumerationQuery), ResponseType = typeof(EnumerationResult<DimensionInfo>)
             },
-            new ApiRoute("Catalog", "GET", "/api/v1/templates", RoleEnum.Viewer, 200, "List case templates of the built-in suites, or of one stored suite.", new List<string> { "notFound" })
+            new ApiRoute("Catalog", "GET", "/api/v1/templates", RoleEnum.Viewer, 200, "List case templates of the built-in suites, of the own suites, of both, or of one stored suite.", new List<string> { "notFound" })
             {
                 QueryType = typeof(TemplateFilter), ResponseType = typeof(EnumerationResult<TemplateInfo>)
             },
-            new ApiRoute("Catalog", "POST", "/api/v1/templates/enumerate", RoleEnum.Viewer, 200, "List case templates of the built-in suites, or of one stored suite. Filter in the body.", new List<string> { "notFound" })
+            new ApiRoute("Catalog", "POST", "/api/v1/templates/enumerate", RoleEnum.Viewer, 200, "List case templates of the built-in suites, of the own suites, of both, or of one stored suite. Filter in the body.", new List<string> { "notFound" })
             {
                 BodyType = typeof(TemplateFilter), ResponseType = typeof(EnumerationResult<TemplateInfo>)
             },
             new ApiRoute("Catalog", "POST", "/api/v1/templates/{id}/preview", RoleEnum.Viewer, 200, "Generate sample cases.", new List<string> { "notFound", "validationFailed" })
             {
                 BodyType = typeof(TemplatePreviewRequest), ResponseType = typeof(TemplatePreviewResponse)
+            },
+            new ApiRoute("Catalog", "POST", "/api/v1/templates/{id}/copy", RoleEnum.Viewer, 200, "Turn one case of a template into a written test. Stores nothing.", new List<string> { "notFound", "validationFailed" })
+            {
+                BodyType = typeof(TestCopyRequest), ResponseType = typeof(TestCopyResponse)
+            },
+            new ApiRoute("Catalog", "POST", "/api/v1/tests/check", RoleEnum.Viewer, 200, "Try a test: its problems, whether the correct answer passes, examples, and the result of a reply. Stores nothing and calls no model.", new List<string> { "notFound", "validationFailed" })
+            {
+                BodyType = typeof(TestCheckRequest), ResponseType = typeof(TestCheckResponse)
             },
             new ApiRoute("Catalog", "GET", "/api/v1/graders", RoleEnum.Viewer, 200, "List graders.", new List<string> {  })
             {
@@ -319,6 +327,22 @@ namespace Waffle.Server.Http
             new ApiRoute("Catalog", "GET", "/api/v1/suites/{id}/files/{fileId}", RoleEnum.Viewer, 200, "Read a file. Includes content.", new List<string> { "notFound" })
             {
                 ResponseType = typeof(SuiteFile)
+            },
+            new ApiRoute("Catalog", "POST", "/api/v1/suites/{id}/tests", RoleEnum.TenantAdministrator, 201, "Add a written test to a suite. The server makes its id from the name and the dimension.", new List<string> { "validationFailed", "notFound", "conflict", "builtIn" })
+            {
+                BodyType = typeof(TestRequest), ResponseType = typeof(TestDetail)
+            },
+            new ApiRoute("Catalog", "GET", "/api/v1/suites/{id}/tests/{testId}", RoleEnum.Viewer, 200, "Read a test.", new List<string> { "notFound" })
+            {
+                ResponseType = typeof(TestDetail)
+            },
+            new ApiRoute("Catalog", "PUT", "/api/v1/suites/{id}/tests/{testId}", RoleEnum.TenantAdministrator, 200, "Change a written test. The definition replaces the stored one, and only its place in its file changes.", new List<string> { "validationFailed", "notFound", "conflict", "invalidState", "builtIn" })
+            {
+                BodyType = typeof(TestRequest), ResponseType = typeof(TestDetail)
+            },
+            new ApiRoute("Catalog", "DELETE", "/api/v1/suites/{id}/tests/{testId}", RoleEnum.TenantAdministrator, 204, "Delete a test. Query: suiteHash, the hash of the suite as you read it, required. The last test of a file takes the file with it.", new List<string> { "validationFailed", "notFound", "conflict", "builtIn" })
+            {
+                // No body.
             },
             new ApiRoute("Catalog", "GET", "/api/v1/packs", RoleEnum.Viewer, 200, "List packs.", new List<string> {  })
             {

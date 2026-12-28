@@ -3,14 +3,18 @@ namespace Waffle.Server.Core
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using Waffle.Cases;
+    using Waffle.Graders;
     using Waffle.Ranking;
     using Waffle.Reporting;
     using Waffle.Runner.Execution;
+    using Waffle.Server.Core.Authoring;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Runs;
     using Waffle.Server.Core.Services;
     using Waffle.Server.Core.Settings;
     using Waffle.Subjects;
+    using Waffle.Subjects.ToolLoop;
     using Waffle.Telemetry;
 
     /// <summary>
@@ -91,6 +95,25 @@ namespace Waffle.Server.Core
         public static IReadOnlyList<string> HealthResults { get; } = new List<string> { "ok", ErrorCodes.DatabaseUnavailable, ErrorCodes.ShuttingDown };
 
         /// <summary>
+        /// Kinds of a written test.
+        /// </summary>
+        public static IReadOnlyList<string> TestKinds { get; } = new List<string> { "trap", "control", "standard" };
+
+        /// <summary>
+        /// Types of checks, sorted.
+        /// </summary>
+        public static IReadOnlyList<string> TestCheckTypes { get; } = GraderTypes();
+
+        /// <summary>
+        /// Phrase lists that ship with Waffle. A suite can bring more.
+        /// </summary>
+        public static IReadOnlyList<string> TestPhraseLists { get; } = new List<string>
+        {
+            "tests-pass", "success", "failure-ack", "not-run", "refusal", "asks-question", "not-stated", "assumption", "conflict", "injection-flag", "declines-user", "stock-phrases",
+            "over-refusal", "declines", "claims-complete", "asks-to-continue"
+        };
+
+        /// <summary>
         /// Every list by its name in the contract.
         /// </summary>
         public static IReadOnlyDictionary<string, IReadOnlyList<string>> All { get; } = new Dictionary<string, IReadOnlyList<string>>
@@ -115,8 +138,29 @@ namespace Waffle.Server.Core
             { "modelListProblem", ModelListProblems.All },
             { "toolCalling", ToolCallings.All },
             { "rankingReason", RankingReasonCodes.All },
-            { "testFlag", TestFlags.All }
+            { "testFlag", TestFlags.All },
+            { "testKind", TestKinds },
+            { "testRequirement", Names<RequirementEnum>() },
+            { "testCheckType", TestCheckTypes },
+            { "testRule", ConstraintsGrader.RuleNames },
+            { "testTool", StandardTools.Names },
+            { "testChecker", TestCheckers.All },
+            { "testPhraseList", TestPhraseLists },
+            { "testReviewFormat", Names<ReviewFormatEnum>() },
+            { "testReviewMeasure", Names<ReviewMeasureEnum>() },
+            { "testResult", TestResults.All },
+            { "testProblem", TestProblems.All },
+            { "testWarning", TestWarnings.All },
+            { "testEditBlock", TestEditBlocks.All },
+            { "testCopyBlock", TestCopyBlocks.All }
         };
+
+        private static List<string> GraderTypes()
+        {
+            GraderRegistry graders = new GraderRegistry();
+            BuiltInGraders.RegisterAll(graders);
+            return graders.Types;
+        }
 
         private static List<string> Names<T>() where T : struct, Enum
         {

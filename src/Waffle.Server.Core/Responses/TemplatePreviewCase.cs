@@ -1,6 +1,7 @@
 namespace Waffle.Server.Core.Responses
 {
     using System.Collections.Generic;
+    using Waffle.Server.Core.Authoring;
 
     /// <summary>
     /// One generated case.
@@ -11,6 +12,9 @@ namespace Waffle.Server.Core.Responses
         private int _Variant = 0;
         private List<string> _Prompts = new List<string>();
         private Dictionary<string, string> _Parameters = new Dictionary<string, string>();
+        private string _Kind = "";
+        private List<TemplatePreviewSession> _Sessions = new List<TemplatePreviewSession>();
+        private List<TestGrader> _Graders = new List<TestGrader>();
 
         /// <summary>
         /// Case id.
@@ -57,5 +61,32 @@ namespace Waffle.Server.Core.Responses
         /// Reference reply.
         /// </summary>
         public string? Reference { get; set; }
+
+        /// <summary>
+        /// A code of <c>testKind</c>.
+        /// </summary>
+        public string Kind
+        {
+            get { return _Kind; }
+            set { _Kind = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Every conversation, complete.
+        /// </summary>
+        public List<TemplatePreviewSession> Sessions
+        {
+            get { return _Sessions; }
+            set { _Sessions = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// How the case is scored, with its values filled in.
+        /// </summary>
+        public List<TestGrader> Graders
+        {
+            get { return _Graders; }
+            set { _Graders = Require.NoNulls(value); }
+        }
     }
 }

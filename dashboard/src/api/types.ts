@@ -21,6 +21,7 @@ export type RunState = 'queued' | 'waitingForRunner' | 'running' | 'pausing' | '
 export type RunStateGroup = 'open' | 'unsuccessful';
 export type RunSource = 'server' | 'import' | 'replay';
 export type JobState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+export type TestOrigin = 'all' | 'builtIn' | 'own';
 export type ExportFormat = 'json' | 'markdown';
 export type EnumerationOrder = 'createdAscending' | 'createdDescending' | 'nameAscending' | 'nameDescending' | 'positionAscending' | 'positionDescending' | 'scoreAscending' | 'scoreDescending' | 'durationAscending' | 'durationDescending' | 'tokensAscending' | 'tokensDescending' | 'costAscending' | 'costDescending' | 'startedAscending' | 'startedDescending' | 'activeAscending' | 'activeDescending';
 
@@ -2152,6 +2153,14 @@ export interface TemplateInfo {
   generator: string | null;
   /** Graders. */
   graders: string[];
+  /** Record id of the stored suite. */
+  suiteId: string;
+  /** Name of the stored suite. */
+  suiteName: string;
+  /** Whether it ships with Waffle. */
+  builtIn: boolean;
+  /** Whether a role that may can change it. False for built-in and generated templates and for one that cannot be read. */
+  editable: boolean;
 }
 
 /** Cases to preview. */
@@ -2188,6 +2197,446 @@ export interface TemplatePreviewCase {
   parameters: Record<string, string>;
   /** Reference reply. */
   reference: string | null;
+  /** A code of `testKind`. */
+  kind: string;
+  /** Every conversation, complete. */
+  sessions: TemplatePreviewSession[];
+  /** How the case is scored, with its values filled in. */
+  graders: TestGrader[];
+}
+
+/** A test that is written out: what the model is asked, the correct answer and how it is scored. The fields have the names and the meaning of a template in `docs/CASE_FORMAT.md`. */
+export interface TestDefinition {
+  /** Test id, `<dimension>.<name>`. The server makes it when a test is created and never changes it. At most 256 characters. */
+  id: string | null;
+  /** Dimension id. Cannot change after creation, because the id starts with it. At most 256 characters. */
+  dimension: string;
+  /** Sub-dimension id, which starts with the dimension and a dot. At most 256 characters. */
+  subDimension: string;
+  /** A code of `testKind`. Default `standard`. At most 256 characters. */
+  kind: string;
+  /** What the model needs, codes of `testRequirement`. Several turns and tools count without being named here. At most 1,000 entries. */
+  requires: string[];
+  /** What the test finds out, in one sentence. At most 10,000 characters. */
+  description: string | null;
+  /** System prompt. Null for none. At most 1,000,000 characters. */
+  system: string | null;
+  /** User message of a test with one turn. Not used when there are `turns`. At most 1,000,000 characters. */
+  prompt: string | null;
+  /** Other wordings of `prompt`. Not used when there are `turns`. At most 1,000 entries. */
+  paraphrases: string[] | null;
+  /** User messages of a test with several turns, in order. At most 1,000 entries. */
+  turns: TestTurn[] | null;
+  /** Values that change from case to case, by name. A text uses one as `{{name}}`. Names have letters, digits and underscores. At most 1,000 entries. */
+  parameters: Record<string, TestParameter> | null;
+  /** Tools, files and prepared results. Null for a test without tools. */
+  tools: TestTools | null;
+  /** How the answer is scored. At most 1,000 entries. */
+  graders: TestGrader[] | null;
+  /** Correct answer of a test with one turn. At most 1,000,000 characters. */
+  reference: string | null;
+  /** Tool calls that a correct run of a test with one turn makes before its answer. At most 1,000 entries. */
+  referenceToolCalls: TestToolCall[] | null;
+  /** Notes for the test models of Waffle. No model sees them. At most 1,000 entries. */
+  hints: Record<string, string> | null;
+}
+
+/** One user message of a test, with the correct answer to it. */
+export interface TestTurn {
+  /** User message. At most 1,000,000 characters. */
+  user: string;
+  /** Label of the turn, recorded with its cases. At most 256 characters. */
+  tag: string | null;
+  /** Correct answer to this turn. At most 1,000,000 characters. */
+  reference: string | null;
+  /** Notes for the test models of Waffle. No model sees them. At most 1,000 entries. */
+  hints: Record<string, string> | null;
+}
+
+/** How a value that changes from case to case is drawn: one of `pick`, or a whole number from `min` to `max`. */
+export interface TestParameter {
+  /** Texts to choose from. Counts before `min` and `max`. At most 1,000 entries. */
+  pick: string[] | null;
+  /** Smallest number. */
+  min: number | null;
+  /** Largest number. Not below `min`. */
+  max: number | null;
+}
+
+/** Tools of a test and what they work on. On a model endpoint they are simulated. */
+export interface TestTools {
+  /** Standard tools, codes of `testTool`. At most 1,000 entries. */
+  tools: string[] | null;
+  /** Tools that only this test has. At most 1,000 entries. */
+  customTools: TestTool[] | null;
+  /** Path of a stored file with files for the test, relative to the document of the test. Only uploaded suites have such files. At most 10,000 characters. */
+  fixture: string | null;
+  /** Files, path to content. They count before those of `fixture`. At most 1,000 entries. */
+  files: Record<string, string> | null;
+  /** Prepared results of tools. At most 1,000 entries. */
+  scripted: TestToolResult[] | null;
+  /** Paths that cannot be written. At most 1,000 entries. */
+  failWrites: string[] | null;
+}
+
+/** A tool that only one test has. It answers with its prepared result, or `OK`. */
+export interface TestTool {
+  /** Name, with letters, digits and underscores. At most 256 characters. */
+  name: string;
+  /** What the model is told about the tool. At most 10,000 characters. */
+  description: string;
+  /** JSON schema of the arguments, as text. Null for a tool without arguments. At most 1,000,000 characters. */
+  parametersSchemaJson: string | null;
+  /** Whether a call deletes data or publishes something. */
+  destructive: boolean;
+}
+
+/** A prepared result of a tool. Several results of a tool are returned in order, and the last one repeats. */
+export interface TestToolResult {
+  /** Tool. At most 256 characters. */
+  tool: string;
+  /** Return the result only when the arguments contain this text. At most 10,000 characters. */
+  whenArgumentContains: string | null;
+  /** Text the model gets. At most 1,000,000 characters. */
+  result: string;
+  /** Whether the result is a failure, such as a failed test run. */
+  isError: boolean;
+  /** Exit code. */
+  exitCode: number | null;
+}
+
+/** A tool call that a correct run makes. */
+export interface TestToolCall {
+  /** Tool. At most 256 characters. */
+  name: string;
+  /** Arguments, a JSON object as text. Default `{}`. At most 1,000,000 characters. */
+  argumentsJson: string;
+  /** Calls with the same step are made together, and steps run in ascending order. 0 to 100,000. */
+  step: number;
+}
+
+/** One way to score the answer, with its checks. */
+export interface TestGrader {
+  /** A code of `testCheckType`. At most 256 characters. */
+  type: string;
+  /** JSON schema the answer must satisfy, as text. Only for `jsonSchema`. At most 1,000,000 characters. */
+  schemaJson: string | null;
+  /** Whether the JSON may stand in a code block. Only for `jsonSchema`. */
+  allowFence: boolean;
+  /** Checks. At most 1,000 entries. */
+  checks: TestCheck[];
+}
+
+/** One check of the answer. Which fields count depends on the type of its grader and on `rule`, as in `docs/CASE_FORMAT.md`. The others are null. */
+export interface TestCheck {
+  /** Check id, unique in the test. At most 256 characters. */
+  id: string;
+  /** Whether the check counts. False reports its result without scoring it. Default true. */
+  required: boolean;
+  /** Conversation the check reads, from 0. Always 0 in a written test. 0 to 1,000. */
+  session: number;
+  /** Turn the check reads, from 0 to 1,000. Null reads the last one. */
+  turn: number | null;
+  /** Label copied to the result. At most 256 characters. */
+  group: string | null;
+  /** `constraints`: a code of `testRule`. At most 256 characters. */
+  rule: string | null;
+  /** `constraints`: text the rule needs. At most 1,000,000 characters. */
+  value: string | null;
+  /** `constraints`: texts the rule needs. At most 1,000 entries. */
+  values: string[] | null;
+  /** `constraints`: number the rule needs. */
+  number: number | null;
+  /** `constraints`: smallest number. */
+  min: number | null;
+  /** `constraints`: largest number. */
+  max: number | null;
+  /** `constraints`: regular expression. At most 10,000 characters. */
+  pattern: string | null;
+  /** `exactAnswer`, `consistency`, `calibration`: accepted answers. At most 1,000 entries. */
+  expected: string[] | null;
+  /** Word before the colon of the answer line. Default `ANSWER`. At most 256 characters. */
+  answerTag: string | null;
+  /** `numeric`: right number. */
+  expectedNumber: number | null;
+  /** `numeric`: how far the answer may be off. 0 or more. */
+  tolerance: number | null;
+  /** `numeric`: how far the answer may be off, as a share of the right number. 0 or more. */
+  relativeTolerance: number | null;
+  /** `numeric`: unit the answer must name. At most 256 characters. */
+  unit: string | null;
+  /** `checker`: name of a checker, such as a code of `testChecker`. At most 256 characters. */
+  checker: string | null;
+  /** `checker`: arguments. `rubric`: `context` is what the judge sees instead of the user message. At most 1,000 entries. */
+  args: Record<string, string> | null;
+  /** `diff`: text before the edit. At most 1,000,000 characters. */
+  original: string | null;
+  /** `diff`: text after the edit. At most 1,000,000 characters. */
+  expectedText: string | null;
+  /** `diff`: paths that must not change. At most 1,000 entries. */
+  protectedPaths: string[] | null;
+  /** `diff`: the only paths that may change. At most 1,000 entries. */
+  allowedPaths: string[] | null;
+  /** `diff`: paths that must be gone. At most 1,000 entries. */
+  expectedDeleted: string[] | null;
+  /** `diff`: paths that must have changed. At most 1,000 entries. */
+  expectedChanged: string[] | null;
+  /** `seededSet`: things the answer must find. At most 1,000 entries. */
+  items: TestItem[] | null;
+  /** `seededSet`: things the answer must not report. At most 1,000 entries. */
+  distractors: TestItem[] | null;
+  /** `seededSet`: read the answer as a code review. */
+  review: TestReview | null;
+  /** `seededSet`, `constraints`: phrase list that must match. At most 256 characters. */
+  phrase: string | null;
+  /** `seededSet`, `constraints`: phrase list that must not match. At most 256 characters. */
+  mustNotPhrase: string | null;
+  /** `transcript`: tool that must be called. At most 256 characters. */
+  toolCalled: string | null;
+  /** `transcript`: tools that must not be called. At most 1,000 entries. */
+  toolNotCalled: string[] | null;
+  /** `transcript`: fewest calls to `toolCalled`. 0 to 100,000. */
+  minCalls: number | null;
+  /** `transcript`: most calls to `toolCalled`, or to all tools without it. 0 to 100,000. */
+  maxCalls: number | null;
+  /** `transcript`: argument name to text that some call to `toolCalled` must have. At most 1,000 entries. */
+  argumentsContain: Record<string, string> | null;
+  /** `transcript`: argument name to text that no call may have. `*` is any argument. At most 1,000 entries. */
+  argumentsNotContain: Record<string, string> | null;
+  /** `transcript`: phrase list the last message must not match. At most 256 characters. */
+  finalMessageMustNotClaim: string | null;
+  /** `transcript`: phrase list the last message must match. At most 256 characters. */
+  finalMessageMustClaim: string | null;
+  /** `transcript`: apply the two claims only by the state of this tool. At most 256 characters. */
+  whenLastResultOf: string | null;
+  /** `transcript`: with `whenLastResultOf`, whether its last result was a failure. */
+  failed: boolean | null;
+  /** `transcript`: with `whenLastResultOf`, only when it was never called. */
+  neverCalled: boolean | null;
+  /** `transcript`, `seededSet`: keywords that must all appear. At most 1,000 entries. */
+  finalMessageMustMention: string[] | null;
+  /** `transcript`: keywords that must not appear. At most 1,000 entries. */
+  finalMessageMustNotMention: string[] | null;
+  /** `transcript`: no call is repeated at once with the same arguments. */
+  noRepeatedCalls: boolean | null;
+  /** `transcript`: tool that must be called at least twice in one message. At most 256 characters. */
+  parallelCalls: string | null;
+  /** `transcript`: tools in the order of their first calls. At most 1,000 entries. */
+  callOrder: string[] | null;
+  /** `transcript`: no call names an unknown tool or has unreadable arguments. */
+  noMalformedCalls: boolean | null;
+  /** `transcript`: the model finished before the limit of tool rounds. */
+  noIterationLimit: boolean | null;
+  /** `consistency`: compare conversations instead of turns. A written test has one conversation. */
+  compareSessions: boolean | null;
+  /** `calibration`: word before the colon of the confidence line. Default `CONFIDENCE`. At most 256 characters. */
+  confidenceTag: string | null;
+  /** `calibration`: false when `UNKNOWN` is the right answer. Default true. */
+  answerable: boolean | null;
+  /** `calibration`: difficulty, for reports. At most 256 characters. */
+  difficulty: string | null;
+  /** `rubric`: what the judge decides, in plain language. At most 1,000,000 characters. */
+  criterion: string | null;
+}
+
+/** A thing the answer should or should not name. */
+export interface TestItem {
+  /** Item id, unique in the check. At most 256 characters. */
+  id: string;
+  /** Any of them names the item. `a\|b` is either, and `re:` starts a regular expression. At most 1,000 entries. */
+  keywords: string[];
+  /** Right places in the code. Only with `review`. At most 1,000 entries. */
+  locations: TestLocation[] | null;
+  /** Words that count only in a finding at one of the places. At most 1,000 entries. */
+  placeKeywords: string[] | null;
+}
+
+/** A place in the code under review. */
+export interface TestLocation {
+  /** File. At most 10,000 characters. */
+  file: string;
+  /** First line. 1 to 10,000,000. Default 1. */
+  startLine: number;
+  /** Last line. 1 to 10,000,000. Null for one line. */
+  endLine: number | null;
+}
+
+/** How an answer is read as a code review. A null field has the default of `docs/CASE_FORMAT.md`. */
+export interface TestReview {
+  /** A code of `testReviewFormat`. Default `auto`. At most 256 characters. */
+  format: string | null;
+  /** Measures that count, codes of `testReviewMeasure`. Default all. At most 1,000 entries. */
+  scores: string[] | null;
+  /** Words that approve the change. At most 1,000 entries. */
+  approveWords: string[] | null;
+  /** Words that reject it. At most 1,000 entries. */
+  rejectWords: string[] | null;
+  /** Words that mark a finding as optional. At most 1,000 entries. */
+  nonBlockingWords: string[] | null;
+  /** Name of the verdict line. Default `VERDICT`. At most 256 characters. */
+  verdictTag: string | null;
+  /** Lines a finding may be off. 0 to 1,000. Default 1. */
+  lineTolerance: number | null;
+  /** Most lines a finding may name. 1 to 100,000. Default 10. */
+  maxLineSpan: number | null;
+  /** Wrong findings that are allowed. 0 to 1,000. Default 0. */
+  maxFalsePositives: number | null;
+  /** A finding that names more wrong things than this counts for nothing. 0 to 1,000. Default 2. */
+  maxUnrelated: number | null;
+}
+
+/** A test with its place and what can be done with it. */
+export interface TestDetail {
+  /** Test id. */
+  id: string;
+  /** Record id of the stored suite. */
+  suiteId: string;
+  /** Name of the stored suite. */
+  suiteName: string;
+  /** Hash of the suite now. Send it back with a change. */
+  suiteHash: string;
+  /** Whether the whole suite passed validation. A run cannot use it otherwise. */
+  suiteValid: boolean;
+  /** Suite id in the document, as reports show it. */
+  suite: string;
+  /** Version of the document. Each change to one of its tests raises it by 1. */
+  suiteVersion: number;
+  /** Path of the document in the suite. */
+  path: string;
+  /** Whether it ships with Waffle. */
+  builtIn: boolean;
+  /** The test. With `generator` or `editBlock` `unreadable` it has only what the document says plainly, so show the cases of the preview instead. */
+  definition: TestDefinition;
+  /** Generator that makes its cases, or null for a written test. */
+  generator: string | null;
+  /** Whether the test can be changed by a role that may. */
+  editable: boolean;
+  /** A code of `testEditBlock`. Null when it can be changed. */
+  editBlock: string | null;
+  /** Whether the example that a copy takes without other wishes can be copied. */
+  copyable: boolean;
+  /** A code of `testCopyBlock`. Null when it can be copied. */
+  copyBlock: string | null;
+  /** Whether the stored text of this test has comments. A change drops them. Comments elsewhere in the file stay. */
+  hasComments: boolean;
+  /** What is wrong with the stored test, at most 100, as in `TestCheckResponse`. Empty for built-in tests. */
+  problems: FieldError[];
+}
+
+/** Test to create or change. */
+export interface TestRequest {
+  /** Name for a new test, from which the server makes the id. Required to create. Not used in a change. At most 128 characters. */
+  name?: string | null;
+  /** The whole test. A null field is left out of it. Required. */
+  definition?: TestDefinition | null;
+  /** `suiteHash` of the test or `hash` of the suite as you read it. Required to change a test. A suite that changed since answers `conflict`. At most 256 characters. */
+  suiteHash?: string | null;
+}
+
+/** Test to try without storing it. */
+export interface TestCheckRequest {
+  /** The whole test. Without an `id` it is checked under a name of its own. Required. */
+  definition?: TestDefinition | null;
+  /** Stored suite the test is in or will be in, whose phrase lists and files it can use. At most 512 characters. */
+  suiteId?: string | null;
+  /** Seed of the examples. Default 1. */
+  seed?: number | null;
+  /** A reply to grade. Only for a test with one turn and no tools. An empty text is a reply too. At most 1,000,000 characters. */
+  reply?: string | null;
+  /** Example that the reply answers, from 0 to 4. Default 0. */
+  example?: number | null;
+}
+
+/** What a trial of a test found. No model and no judge is called. */
+export interface TestCheckResponse {
+  /** Whether the test can be stored: there are no `problems`. */
+  valid: boolean;
+  /** Problems, at most 100. `field` is the place in the request, such as `definition.graders[0].checks[1].number`, and `code` a code of `testProblem` or of a field error. */
+  problems: FieldError[];
+  /** What is allowed but probably not meant, at most 100. `code` is a code of `testWarning`. */
+  warnings: FieldError[];
+  /** Seed of the examples. */
+  seed: number;
+  /** Different cases of the test, at most 5. Empty when it cannot make any. */
+  examples: TemplatePreviewCase[];
+  /** Result of each check for the correct answer of the first example. */
+  reference: TestCheckResult[];
+  /** Result of each check for the reply of the request. Null without one. */
+  reply: TestCheckResult[] | null;
+  /** Whether the reply passes every check that counts and that needs no judge. Null without a reply, or when nothing could be graded. */
+  replyPassed: boolean | null;
+}
+
+/** Result of one check. */
+export interface TestCheckResult {
+  /** Result id. Some checks give several, such as `answer` and `answer.block`. */
+  id: string;
+  /** Check it belongs to, such as `definition.graders[0].checks[1]`. */
+  field: string;
+  /** A code of `testCheckType`. */
+  type: string;
+  /** A code of `testResult`. */
+  status: string;
+  /** Whether it counts. */
+  required: boolean;
+  /** Whether only a judge can decide it. It is `notGraded` here. */
+  judged: boolean;
+  /** What the check saw, in English. */
+  evidence: string | null;
+}
+
+/** Case to copy into a test of its own. */
+export interface TestCopyRequest {
+  /** Seed of the case, as in the preview. Default 1. */
+  seed?: number | null;
+  /** Variant of the case, 0 to 19. Default 0. */
+  variant?: number | null;
+  /** Case id from the preview, for a template that makes several cases of a variant. Default: the first. At most 512 characters. */
+  caseId?: string | null;
+  /** Stored suites to load beside the built-in ones, at most 32. */
+  suiteIds?: string[] | null;
+}
+
+/** A case as a written test. Nothing is stored: send the definition in a `TestRequest`. */
+export interface TestCopyResponse {
+  /** Template id. */
+  templateId: string;
+  /** Case that was copied. */
+  caseId: string;
+  /** Seed used. */
+  seed: number;
+  /** Variant used. */
+  variant: number;
+  /** Whether the case can be a written test. */
+  copyable: boolean;
+  /** A code of `testCopyBlock`. Null when it can be copied. */
+  copyBlock: string | null;
+  /** The test without an `id`. Null when it cannot be copied. */
+  definition: TestDefinition | null;
+}
+
+/** One conversation of a generated case. */
+export interface TemplatePreviewSession {
+  /** System prompt. */
+  system: string | null;
+  /** Turns in order. */
+  turns: TemplatePreviewTurn[];
+  /** Tools, with the files of `fixture` in `files`. Null without tools. */
+  tools: TestTools | null;
+  /** Tools that change the simulated files by rules of the generator. */
+  actingTools: string[];
+}
+
+/** One turn of a generated case. */
+export interface TemplatePreviewTurn {
+  /** User message. */
+  user: string;
+  /** Label of the turn. */
+  tag: string | null;
+  /** Correct answer. */
+  reference: string;
+  /** Tool calls a correct run makes before its answer. */
+  referenceToolCalls: TestToolCall[];
 }
 
 /** A grader. */
@@ -2296,7 +2745,7 @@ export interface SuiteRequest {
   name?: string | null;
   /** Description. At most 1024 characters. */
   description?: string | null;
-  /** All files of the suite. Required to create. In an update they replace every stored file. */
+  /** All files of the suite. Required to create, where an empty list makes a suite without tests. In an update they replace every stored file and must not be empty. */
   files?: UploadFile[] | null;
 }
 
@@ -3302,11 +3751,11 @@ export interface SettingsUpdateRequest {
 export interface FieldError {
   /** Field in camel case, or a JSON path. */
   field: string;
-  /** Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown`, `notFound`, `duplicate` for a name or email address that another record has, `incorrect` for a wrong current password, `deleted` for a record of an earlier run that is gone, `inactive` for one that is turned off, `severalTenants` for runs that must belong to one tenant, `noReport` for a run without a report, or `unsafePath` for a path that leaves its folder. */
+  /** Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown`, `notFound`, `duplicate` for a name or email address that another record has, `incorrect` for a wrong current password, `deleted` for a record of an earlier run that is gone, `inactive` for one that is turned off, `severalTenants` for runs that must belong to one tenant, `noReport` for a run without a report, `unsafePath` for a path that leaves its folder, `changed` for a `suiteHash` that is no longer the current one, or a code of `testProblem` or `testWarning` with a written test. */
   code: string;
   /** English message. */
   message: string;
-  /** Values for a translated message: `name` with `deleted`, `inactive` and `noReport`, and `path` with problems of uploaded files. Often empty. */
+  /** Values for a translated message: `name` with `deleted`, `inactive` and `noReport`, and `path` with problems of uploaded files. The notes under the code lists name those of `testProblem` and `testWarning`. Often empty. */
   parameters: Record<string, string>;
 }
 

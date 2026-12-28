@@ -52,6 +52,13 @@ namespace Waffle.Server.Routes
             map.BindList<EnumerationQuery, DimensionInfo>("/api/v1/dimensions", (c, f) => catalog.ListDimensionsAsync(f, c.Token));
             map.BindList<TemplateFilter, TemplateInfo>("/api/v1/templates", (c, f) => catalog.ListTemplatesAsync(c.Caller, f, c.Token));
             map.Bind("POST /api/v1/templates/{id}/preview", c => catalog.PreviewAsync(c.Caller, c.Id, c.Read<TemplatePreviewRequest>(), c.Token));
+            TestService tests = services.Tests;
+            map.Bind("POST /api/v1/templates/{id}/copy", c => tests.CopyAsync(c.Caller, c.Id, c.Read<TestCopyRequest>(), c.Token));
+            map.Bind("POST /api/v1/tests/check", c => tests.CheckAsync(c.Caller, c.Read<TestCheckRequest>(), c.Token));
+            map.Bind("POST /api/v1/suites/{id}/tests", c => tests.CreateAsync(c.Caller, c.Id, c.Read<TestRequest>(), c.Token));
+            map.Bind("GET /api/v1/suites/{id}/tests/{testId}", c => tests.ReadAsync(c.Caller, c.Id, c.Parameter("testId"), c.Token));
+            map.Bind("PUT /api/v1/suites/{id}/tests/{testId}", c => tests.UpdateAsync(c.Caller, c.Id, c.Parameter("testId"), c.Read<TestRequest>(), c.Token));
+            map.BindEmpty("DELETE /api/v1/suites/{id}/tests/{testId}", c => tests.DeleteAsync(c.Caller, c.Id, c.Parameter("testId"), Query(c, "suiteHash"), c.Token));
             map.BindList<EnumerationQuery, GraderInfo>("/api/v1/graders", (c, f) => Task.FromResult(catalog.ListGraders(f)));
             map.BindList<TelemetryFieldFilter, TelemetryField>("/api/v1/telemetry/catalog", (c, f) => Task.FromResult(catalog.ListTelemetryFields(f)));
 
