@@ -158,9 +158,9 @@ export function removeTurn(d: Draft, index: number): Draft {
   return { ...d, turns: d.turns.filter((_, i) => i !== index), graders: followTurns(d.graders, (n) => (n === index ? null : n > index ? n - 1 : n)) };
 }
 export function moveTurn(d: Draft, from: number, to: number): Draft {
-  const order = d.turns.map((_, i) => i), [one] = order.splice(from, 1);
-  if (one === undefined || to < 0 || to >= d.turns.length) return d;
-  order.splice(to, 0, one);
+  const order = d.turns.map((_, i) => i);
+  if (!(from in order) || !(to in order)) return d;
+  order.splice(to, 0, ...order.splice(from, 1));
   return { ...d, turns: order.map((i) => d.turns[i]!), graders: followTurns(d.graders, (n) => { const at = order.indexOf(n); return at < 0 ? n : at; }) };
 }
 

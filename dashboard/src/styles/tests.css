@@ -159,3 +159,6 @@
   .bubble-user { margin-inline-end: 0; }
   .bubble-answer { margin-inline-start: 0; }
 }
+.test-list .data td { white-space: nowrap; }
+@media (max-width: 640px) { .test-list .data td { white-space: normal; } .test-list .data td:has(.clip) { grid-column: 1 / -1; } .test-list .data td .clip { max-width: none; white-space: normal; } }
+.conflict-actions { margin-block-start: 10px; }

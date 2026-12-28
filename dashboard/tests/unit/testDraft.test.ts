@@ -5,7 +5,7 @@ import contract from '../../mock/contract.json';
 import type { TestCheck, TestDefinition, TestTurn } from '../../src/api/types.ts';
 import { ENGLISH } from '../../src/i18n/resources.ts';
 import { addCheck, cardsOf, CHECK_GROUPS, CHECK_KINDS, kindById, kindOf, limitField, newCheckId, phraseField, removeCard, RULES, withWords, wordsOf } from '../../src/testcases/catalog.ts';
-import { fromCheck, fromDraft, newDraft, newTurn, pair, row, toCheck, toDraft, toolNames, type Draft, type DraftCheck } from '../../src/testcases/draft.ts';
+import { addParameter, fromCheck, fromDraft, moveTurn, nameParameter, newDraft, newTurn, pair, removeTurn, row, toCheck, toDraft, toolNames, type Draft, type DraftCheck } from '../../src/testcases/draft.ts';
 import { CHECK_FIELD_NAMES, CHECK_FIELDS, PHRASE_LISTS, REVIEW_FORMATS, REVIEW_MEASURES, STANDARD_TOOLS } from '../../src/testcases/fields.ts';
 import { isNumberText, kindForType, newNode, readGrid, readValue, writeGrid, writeValue } from '../../src/testcases/jsonValue.ts';
 import { numberText } from '../../src/testcases/keys.ts';
@@ -303,5 +303,45 @@ describe('problems of a test', () => {
   it('finds the place of a problem of the server', () => {
     const d = toDraft(define({ parameters: { a: { pick: ['1'], min: null, max: null }, count: { pick: null, min: 1, max: 2 } }, tools: { tools: null, customTools: null, fixture: null, files: { 'src/a.py': '' }, scripted: null, failWrites: null }, graders: [{ type: 'checker', schemaJson: null, allowFence: false, checks: [toWireCheck({ checker: 'x', args: { one: '1', two: '2' } })] }] }));
     expect(['definition.graders[0].checks[1].number', 'definition.parameters.count.pick', 'definition.parameters.count', 'definition.tools.files.src/a.py', 'definition.graders[0].checks[0].args.two', 'suiteHash', 'definition.parameters.gone'].map((p) => placeOf(d, p))).toEqual(['graders[0].checks[1].number', 'parameters[1].pick', 'parameters[1].name', 'tools.files[0].text', 'graders[0].checks[0].args[1].text', 'suiteHash', 'parameters.gone']);
+  });
+});
+
+describe('changes that other parts follow', () => {
+  const check = (turn: string): DraftCheck => ({ ...toCheck({ id: `c${turn}`, required: true } as TestCheck), turn });
+  const talk = (): Draft => ({ ...newDraft(), turns: ['a', 'b', 'c'].map((user) => ({ ...newTurn(), user })), graders: [{ key: 'g', type: 'constraints', schema: null, allowFence: false, checks: ['0', '1', '2', ''].map(check) }] });
+  const turns = (d: Draft) => d.graders[0]!.checks.map((c) => c.turn), users = (d: Draft) => d.turns.map((x) => x.user).join('');
+  it('a check of a removed message reads the last reply, and the others keep theirs', () => {
+    const d = removeTurn(talk(), 1);
+    expect([users(d), turns(d)]).toEqual(['ac', ['0', '', '1', '']]);
+  });
+  it('the only message stays', () => {
+    const d: Draft = { ...talk(), turns: [newTurn()] };
+    expect(removeTurn(d, 0)).toBe(d);
+  });
+  it.each([[0, 2, 'bca', ['2', '0', '1', '']], [2, 0, 'cab', ['1', '2', '0', '']], [1, 0, 'bac', ['1', '0', '2', '']]])('checks follow a message from %i to %i', (from, to, order, expected) => {
+    const d = moveTurn(talk(), from, to);
+    expect([users(d), turns(d)]).toEqual([order, expected]);
+  });
+  it.each([[0, -1], [2, 3], [5, 0], [-9, 1]])('a move from %i to %i is not possible', (from, to) => expect(users(moveTurn(talk(), from, to))).toBe('abc'));
+
+  const values = (): Draft => {
+    const d = addParameter({ ...newDraft(), turns: [{ ...newTurn(), user: '{{a}} and {{b}}' }] }, 'a').draft;
+    return addParameter(d, 'b').draft;
+  };
+  it('texts follow a new name of a value', () => {
+    const d = values(), next = nameParameter(d, d.parameters[0]!.key, 'price');
+    expect([next.turns[0]!.user, next.parameters[0]!.name]).toEqual(['{{price}} and {{b}}', 'price']);
+  });
+  it('a name typed through an empty or a taken one still reaches the texts', () => {
+    let d = values();
+    const key = d.parameters[0]!.key;
+    for (const name of ['', 'b', 'b!', 'bc']) d = nameParameter(d, key, name);
+    expect([d.turns[0]!.user, d.parameters.map((p) => p.name)]).toEqual(['{{bc}} and {{b}}', ['bc', 'b']]);
+  });
+  it('a value that does not exist changes nothing', () => { const d = values(); expect(nameParameter(d, 'none', 'x')).toBe(d); });
+  it('new values get free names', () => {
+    let d = newDraft();
+    const names = [1, 2, 3].map(() => { const x = addParameter(d); d = x.draft; return x.name; });
+    expect(names).toEqual(['value', 'value2', 'value3']);
   });
 });

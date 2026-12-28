@@ -183,7 +183,7 @@ export default function TestEditor({ test, start, suiteId = '', copyOf }: Editor
       {conflict !== null && (
         <Notice tone="warning">
           <strong>{t('testEdit.conflictTitle')}</strong> {t(conflict === 'gone' ? 'testEdit.conflictGone' : 'testEdit.conflictBody')}
-          {conflict !== 'gone' && <div className="row"><button type="button" className="btn btn-small" {...hint(t('testHint.loadTheirs'), t('testEdit.loadTheirs'))} onClick={theirs}>{t('testEdit.loadTheirs')}</button><button type="button" className="btn btn-small" {...hint(t('testHint.keepMine'), t('testEdit.keepMine'))} onClick={mine}>{t('testEdit.keepMine')}</button></div>}
+          {conflict !== 'gone' && <div className="row conflict-actions"><button type="button" className="btn btn-small" {...hint(t('testHint.loadTheirs'), t('testEdit.loadTheirs'))} onClick={theirs}>{t('testEdit.loadTheirs')}</button><button type="button" className="btn btn-small" {...hint(t('testHint.keepMine'), t('testEdit.keepMine'))} onClick={mine}>{t('testEdit.keepMine')}</button></div>}
         </Notice>
       )}
       <div className="editor-split">

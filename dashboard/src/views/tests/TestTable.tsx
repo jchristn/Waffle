@@ -54,12 +54,13 @@ export default function TestTable({ suiteId, title, about, version, onChanged }:
     ...(admin && !x.builtIn ? [{ label: t('common.delete'), hint: t('testHint.delete'), icon: 'trash' as const, danger: true, onSelect: () => void remove(x).then((gone) => { if (gone) onChanged(); }) }] : []),
   ];
   const columns = [
-    ...withCell(columnsFor<TemplateInfo>('!id', 'description', 'dimension', 'kind'), 'id', (x) => <Link className="mono nowrap" to={testAddress(x)} {...hint(t('testHint.open'), x.id)}><bdi>{x.id}</bdi></Link>, { label: t('tests.test'), help: t('testHint.testId') }),
+    ...withCell(columnsFor<TemplateInfo>('!id', 'dimension', 'kind'), 'id', (x) => <Link className="mono nowrap" to={testAddress(x)} {...hint(t('testHint.open'), x.id)}><bdi>{x.id}</bdi></Link>, { label: t('tests.test'), help: t('testHint.testId') }),
     ...(all ? withCell(columnsFor<TemplateInfo>('suiteName', 'builtIn'), 'builtIn', (x) => <Tag help={t(x.builtIn ? 'testHint.builtIn' : 'testHint.own')}>{t(x.builtIn ? 'testOrigin.builtIn' : 'testOrigin.own')}</Tag>, { label: label('field', 'origin'), help: t('testHint.filterOrigin') }) : []),
-    ...columnsFor<TemplateInfo>('-subDimension', '-requires', '-suite', '-suiteVersion', '-graders', '-generator', '-source'),
+    // Last, so that a narrow screen shows everything else without scrolling.
+    ...columnsFor<TemplateInfo>('description', '-subDimension', '-requires', '-suite', '-suiteVersion', '-graders', '-generator', '-source'),
   ];
   return (
-    <div className={all ? undefined : 'wide-text'}><DataTable
+    <div className={all ? 'test-list' : 'test-list wide-text'}><DataTable
       id={all ? 'tests' : 'suite-tests'} title={title} about={about} version={version} onOpen={open} rowId={(x) => `${x.suiteId} ${x.id}`} rowName={(x) => x.id} columns={columns} filters={filters} actions={actions}
       load={useCallback((q, s) => api.list('templates', { ...(all ? { origin: 'all' } : { suiteId }), ...q }, s), [api, all, suiteId])}
       empty={{ title: t('tests.none'), body: t(all ? 'tests.noneHelp' : 'tests.noneInSuite'), icon: 'book' }}

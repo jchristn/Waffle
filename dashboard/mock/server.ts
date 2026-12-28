@@ -573,6 +573,7 @@ function general(c: Call): unknown {
     if (method === 'DELETE') {
       if (row.protected) throw new Failure(409, 'protected');
       if (named === 'Subject' && store.all('Judge').some((j) => j.subjectId === row.id)) throw new Failure(409, 'inUse');
+      if (named === 'Suite') tests.removeSuite(row.id);
       drop(named, row.id);
     } else {
       if (row.protected && c.body.active === false) throw new Failure(409, 'protected');

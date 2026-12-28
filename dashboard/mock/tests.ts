@@ -81,6 +81,9 @@ export class TestStore {
     this.touch(suiteId);
     return stored;
   }
+  removeSuite(suiteId: string): void {
+    for (const x of [...this.tests.values()]) if (x.suiteId === suiteId) this.remove(suiteId, String(x.definition.id));
+  }
   remove(suiteId: string, id: string): void {
     this.tests.delete(key(suiteId, id));
     this.store.tables.set('TemplateInfo', this.store.all('TemplateInfo').filter((x) => !(x.suiteId === suiteId && x.id === id)));
