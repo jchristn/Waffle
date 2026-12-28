@@ -1,7 +1,10 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { expect, test, type Page } from '@playwright/test';
+import type { TestDefinition } from '../../src/api/types.ts';
+import { fromDraft, toDraft } from '../../src/testcases/draft.ts';
 import { settled, showRunColumns, signIn, watch } from '../e2e/support.ts';
 
 // One story on one new server: each test goes on where the last one ended.
@@ -156,6 +159,129 @@ test('a run is copied with its settings, and a session that ended does not lose 
   await expect(page.getByRole('heading', { name: 'Review the plan' })).toBeVisible();
   await page.getByRole('button', { name: 'Change' }).click();
   await expect(field(page, 'name')).toHaveValue('Changed copy');
+});
+
+const own = { suite: '', first: '' };
+const part = (page: Page, name: string) => page.locator(`.editor-form [data-path="${name}"]`);
+const saveTest = (page: Page) => page.getByRole('button', { name: 'Save test' }).click();
+async function addCheck(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: 'Add check' }).click();
+  await page.getByLabel('Find a check').fill(name);
+  await page.locator('.kind-choice', { has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) }).click();
+}
+interface StoredTest { editable: boolean; problems: unknown[]; definition: TestDefinition | null }
+
+test('a test is written in a new suite, tried, changed and found in the list', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  await page.goto('/tests/new');
+  await part(page, 'suiteId').selectOption({ label: 'New suite...' });
+  await part(page, 'suiteName').fill('Written by hand');
+  await part(page, 'name').fill('Lamps');
+  await part(page, 'dimension').selectOption('reasoning');
+  await part(page, 'subDimension').fill('totals');
+  await part(page, 'description').fill('Adds the price of some lamps.');
+  await part(page, 'prompt').fill('A lamp costs 12 dollars. What do ');
+  await page.locator('.bubble-user .insert-value').click();
+  await page.getByRole('menuitem', { name: 'New value' }).click();
+  await part(page, 'prompt').press('End');
+  await part(page, 'prompt').pressSequentially(' lamps cost? Write ANSWER: and the number.');
+  await part(page, 'parameters[0].name').fill('count');
+  await part(page, 'parameters[0].pick[0]').fill('3');
+  await part(page, 'parameters[0].pick[1]').fill('4');
+  await part(page, 'reference').fill('ANSWER: 36');
+  await addCheck(page, 'Must contain a text');
+  await part(page, 'graders[0].checks[0].values[0]').fill('ANSWER');
+  await expect(page.locator('.editor-side .bubble-user')).toContainText(/What do [34] lamps cost/);
+  await page.getByRole('button', { name: 'Try a reply' }).click();
+  await page.getByLabel('Reply to try').fill('It is 36.');
+  await expect(page.locator('.editor-side')).toContainText('This reply does not pass.');
+  await saveTest(page);
+  await expect(page).toHaveURL(/\/tests\/[^/]+\/reasoning\.lamps$/);
+  [own.suite, own.first] = new URL(page.url()).pathname.split('/').slice(2) as [string, string];
+  await expect(page.locator('.checks')).toContainText('The reply must contain “ANSWER”.');
+
+  const before = await api<StoredTest>(page, `/suites/${own.suite}/tests/${own.first}`);
+  expect(before).toMatchObject({ editable: true, problems: [] });
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
+  await part(page, 'description').fill('Multiplies the price of a lamp.');
+  await saveTest(page);
+  await expect(page.locator('.page-head')).toContainText('Multiplies the price of a lamp.');
+  const after = await api<StoredTest>(page, `/suites/${own.suite}/tests/${own.first}`);
+  expect(after.definition).toEqual({ ...before.definition, description: 'Multiplies the price of a lamp.' });
+  await page.goto('/tests?origin=own');
+  await settled(page);
+  await expect(page.locator('table.data tbody tr')).toHaveCount(1);
+  await expect(page.locator('table.data tbody tr')).toContainText('Written by hand');
+  expect(problems).toEqual([]);
+});
+
+test('every built-in test opens in the form and comes out unchanged', async ({ page }) => {
+  test.setTimeout(300000);
+  await signIn(page);
+  await page.goto('/tests');
+  await settled(page);
+  const token = await page.evaluate(() => localStorage.getItem('waffle.token'));
+  const list = (await api<{ objects: { id: string; dimension: string; suiteId: string }[]; totalCount: number }>(page, '/templates?origin=builtIn&maxResults=1000')).objects;
+  expect(list.length).toBeGreaterThan(100);
+  const shown = new Map<string, { id: string; suiteId: string }>();
+  const changed: string[] = [];
+  for (const x of list) {
+    const answer = await page.request.post(`/api/v1/templates/${x.id}/copy`, { headers: { Authorization: `Bearer ${token}` }, data: { seed: 7, variant: 0 } });
+    expect(answer.status(), x.id).toBe(200);
+    const { definition } = (await answer.json()) as { definition: TestDefinition | null };
+    if (!definition) continue;
+    if (!isDeepStrictEqual(fromDraft(toDraft(definition)), definition)) changed.push(x.id);
+    if (!shown.has(x.dimension)) shown.set(x.dimension, x);
+  }
+  expect(changed).toEqual([]);
+  // One of each dimension also opens on its page and as a copy, without an error and without the stored format.
+  for (const x of shown.values()) {
+    await page.goto(`/tests/${x.suiteId}/${x.id}`);
+    await settled(page);
+    await expect(page.locator('.bubble-user').first(), x.id).toBeVisible();
+    expect(await page.locator('.checks').innerText(), x.id).not.toMatch(/\{\{|"(rule|expected|type|graders)":/);
+    await page.getByRole('link', { name: 'Make my own copy' }).click();
+    await expect(page.locator('.editor-side .bubble-user').first(), x.id).toBeVisible();
+    await expect(page.locator('.editor-side'), x.id).not.toContainText('to correct');
+    await expect(page.locator('.check-card .result-failed'), x.id).toHaveCount(0);
+  }
+});
+
+test('a built-in test is copied, and a run of only this test starts from its page', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  await page.goto('/tests');
+  await settled(page);
+  const builtIn = (await api<{ objects: { id: string; suiteId: string }[] }>(page, '/templates?origin=builtIn&dimension=ambiguity&maxResults=1')).objects[0]!;
+  await page.goto(`/tests/${builtIn.suiteId}/${builtIn.id}`);
+  await page.getByRole('link', { name: 'Make my own copy' }).click();
+  await part(page, 'suiteId').selectOption(own.suite);
+  await part(page, 'name').fill('My copy');
+  await saveTest(page);
+  await expect(page).toHaveURL(new RegExp(`/tests/${own.suite}/[a-z]+\\.my-copy$`));
+  const id = new URL(page.url()).pathname.split('/')[3]!;
+  await page.getByRole('button', { name: 'Run this test' }).click();
+  await expect(page).toHaveURL(/\/runs\/new\?/);
+  await settled(page);
+  const subject = (await api<{ objects: { id: string }[] }>(page, '/subjects')).objects[0]!;
+  await field(page, 'subjectId').selectOption(subject.id);
+  await field(page, 'name').fill('One test of my own');
+  await page.getByRole('button', { name: 'Review plan' }).click();
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await expect(page).toHaveURL(/\/runs\/run_[^/]+\/live$/);
+  const run = page.url().split('/').at(-2)!;
+  await expect(page.locator('.page-head')).toContainText('Completed', { timeout: 60000 });
+  const cases = (await api<{ objects: { template: string }[] }>(page, `/runs/${run}/cases`)).objects;
+  expect(cases.length).toBeGreaterThan(0);
+  expect([...new Set(cases.map((x) => x.template))]).toEqual([id]);
+
+  await page.goto(`/tests/${own.suite}/${id}`);
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page).toHaveURL(new RegExp(`/suites/${own.suite}$`));
+  await expect(page.locator('table.data tbody tr')).toHaveCount(1);
+  expect(problems).toEqual([]);
 });
 
 test('a runner is enrolled in the dashboard, and a run on it shows its progress and its results', async ({ page }) => {

@@ -29,7 +29,7 @@ export interface Editable {
 export type RunAction = 'pause' | 'resume' | 'cancel';
 
 /** Lists whose records are shared by every tenant, or that are not records at all. They take no tenant. */
-const UNSCOPED: ReadonlySet<string> = new Set(['tenants', 'dimensions', 'templates', 'graders', 'telemetry/catalog']);
+const UNSCOPED: ReadonlySet<string> = new Set(['tenants', 'dimensions', 'graders', 'telemetry/catalog']);
 
 const id = encodeURIComponent;
 
@@ -75,6 +75,15 @@ export class WaffleApi {
   /** Models of an endpoint that no subject is saved for yet. Nothing is stored. */
   endpointModels(body: T.SubjectModelsRequest, tenantId?: string | null, signal?: AbortSignal): Promise<T.Page<T.ModelInfo>> { return this.http.json('POST', `${V1}/subjects/models`, { body, query: this.scoped('subjects', undefined, tenantId), signal }); }
   previewTemplate(key: string, body: T.TemplatePreviewRequest): Promise<T.TemplatePreviewResponse> { return this.http.post(`${V1}/templates/${id(key)}/preview`, body); }
+  /** One case of a template as a written test. Stores nothing. */
+  copyTemplate(key: string, body: T.TestCopyRequest, signal?: AbortSignal): Promise<T.TestCopyResponse> { return this.http.json('POST', `${V1}/templates/${id(key)}/copy`, { body, signal }); }
+  test(suiteId: string, testId: string, signal?: AbortSignal): Promise<T.TestDetail> { return this.http.get(`${V1}/suites/${id(suiteId)}/tests/${id(testId)}`, undefined, signal); }
+  createTest(suiteId: string, body: T.TestRequest): Promise<T.TestDetail> { return this.http.post(`${V1}/suites/${id(suiteId)}/tests`, body); }
+  updateTest(suiteId: string, testId: string, body: T.TestRequest): Promise<T.TestDetail> { return this.http.json('PUT', `${V1}/suites/${id(suiteId)}/tests/${id(testId)}`, { body }); }
+  /** `suiteHash` is the hash of the suite as the person saw it. */
+  removeTest(suiteId: string, testId: string, suiteHash: string): Promise<void> { return this.http.json('DELETE', `${V1}/suites/${id(suiteId)}/tests/${id(testId)}`, { query: { suiteHash } }); }
+  /** Tries a test without storing it. */
+  checkTest(body: T.TestCheckRequest, signal?: AbortSignal): Promise<T.TestCheckResponse> { return this.http.json('POST', `${V1}/tests/check`, { body, signal }); }
   upload(kind: 'suites' | 'packs', file: Blob, name: string, description: string, tenantId?: string | null): Promise<T.Suite | T.Pack> {
     return this.http.json('POST', `${V1}/${kind}/upload`, { raw: new Blob([file], { type: 'application/zip' }), query: this.scoped(kind, { name, description }, tenantId) });
   }

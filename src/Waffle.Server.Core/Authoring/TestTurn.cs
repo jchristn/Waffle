@@ -1,0 +1,51 @@
+namespace Waffle.Server.Core.Authoring
+{
+    using System.Collections.Generic;
+
+    /// <summary>
+    /// One user message of a test, with the correct answer to it.
+    /// </summary>
+    public class TestTurn
+    {
+        private string _User = "";
+        private string? _Tag = null;
+        private string? _Reference = null;
+        private Dictionary<string, string>? _Hints = null;
+
+        /// <summary>
+        /// User message. At most 1,000,000 characters.
+        /// </summary>
+        public string User
+        {
+            get { return _User; }
+            set { _User = TestLimits.Text(value) ?? ""; }
+        }
+
+        /// <summary>
+        /// Label of the turn, recorded with its cases. At most 256 characters.
+        /// </summary>
+        public string? Tag
+        {
+            get { return _Tag; }
+            set { _Tag = TestLimits.Name(value); }
+        }
+
+        /// <summary>
+        /// Correct answer to this turn. At most 1,000,000 characters.
+        /// </summary>
+        public string? Reference
+        {
+            get { return _Reference; }
+            set { _Reference = TestLimits.Text(value); }
+        }
+
+        /// <summary>
+        /// Notes for the test models of Waffle. No model sees them. At most 1,000 entries.
+        /// </summary>
+        public Dictionary<string, string>? Hints
+        {
+            get { return _Hints; }
+            set { _Hints = TestLimits.Map(value); }
+        }
+    }
+}

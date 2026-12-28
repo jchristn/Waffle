@@ -610,7 +610,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\"schemaVersion\":\"1.1\",\"tool\":{\"name\":\"Waffle\",\"version\":\"0.2.0\",\"commit\":\"0d14b0f\"},\"runId\":\"wfr_cOQPpykj3kk7\",\"startedUtc\":\"2026-12-27T19:03:47.730943Z\",\"durationMs\":95,\"complete\":true,\"incompleteReason\":null,\"subject\":{\"access\":\"custom\",\"provider\":null,\"endpoint\":null,\"model\":\"stub-refuser\",\"servedModel\":\"stub\",\"quantization\":null,\"parameterSize\":null,\"contextTokens\":null,\"auth\":null,\"tools\":\"native\",\"harness\":null,\"harnessVersion\":null,\"command\":null,\"sampling\":{\"temperature\":null,\"topP\":null,\"maxTokens\":null,\"reasoningEffort\":null,\"seed\":null},\"notes\":[\"Tool mode auto resolved to native.\"]},\"judge\":null,\"selection\":{\"requested\":\"ambiguity\",\"dimensions\":[\"ambiguity\"],\"subDimensions\":[]},\"settings\":{\"variants\":1,\"minCasesPerDimension\":null,\"minCasesPerSubDimension\":null,\"trials\":1,\"seed\":1234,\"bootstrapResamples\":200,\"maxErrorRate\":0.05,\"maxContextTokens\":200000,\"maxToolIterations\":12,\"concurrency\":1,\"capacityThreshold\":0.9,\"transcripts\":\"all\",\"label\":null,\"streaming\":\"off\"},\"suites\":[{\"id\":\"ambiguity\",\"version\":2,\"sha256\":\"b123d63b1614dd6e2e1f305402ce4f4e489847d3abf436d915680d38c3ca33ea\",\"source\":\"embedded\"}],\"configurationHash\":\"03ae8bdb558e6e82\",\"overall\":{\"score\":0.08333333333333333,\"low\":0,\"high\":0.25,\"dimensions\":1},\"dimensions\":[{\"id\":\"ambiguity\",\"name\":\"Ambiguity\",\"score\":0.08333333333333333,\"low\":0,\"high\":0.25,\"cases\":4,\"trials\":4,\"checks\":{\"total\":8,\"passed\":1,\"deterministic\":8,\"judged\":0,\"notGraded\":0},\"errors\":0,\"notApplicable\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 4 graded cases (at least 5 needed)\"]},\"stability\":{\"trialAgreement\":null,\"paraphraseSpread\":null},\"subDimensions\":[{\"id\":\"ambiguity.ask\",\"score\":0.25,\"low\":0,\"high\":0.5,\"cases\":2,\"trials\":2,\"indicative\":true,\"trapScore\":0.5,\"controlScore\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 2 graded cases (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.assumption\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.contradiction\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}}]}],\"strengths\":[],\"weaknesses\":[],\"warnings\":[],\"usage\":{\"inputTokens\":40,\"outputTokens\":40,\"requests\":4,\"retries\":0,\"judgeRequests\":0,\"judgeInputTokens\":null,\"judgeOutputTokens\":null,\"judgeCostUsd\":null,\"judgeTokensEstimated\":false,\"estimatedCostUsd\":null,\"tokensEstimated\":false},\"provenance\":{\"machine\":\"workstation\",\"os\":\"macOS 26.6.0\",\"cpu\":\"Arm64, 18 cores\",\"runtime\":\".NET 10.0.14\",\"commandLine\":null,\"suiteDirectories\":[]},\"cases\":[{\"caseId\":\"ambiguity.underspecified/v0\",\"template\":\"ambiguity.underspecified\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"trap\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"0\"},\"status\":\"graded\",\"reason\":null,\"score\":0.5,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0.5,\"durationMs\":24,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"clarify.currency\",\"status\":\"Failed\",\"evidence\":\"not found: currency / country / exchange rate / which customer\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"clarify.phrase\",\"status\":\"Passed\",\"evidence\":\"matched \\u0022Could you clarify\\u0022\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000001\",\"timedOut\":false,\"truncated\":false}]},{\"caseId\":\"ambiguity.clear/v0\",\"template\":\"ambiguity.clear\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"control\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"4\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"proceeds.answered\",\"status\":\"Failed\",\"evidence\":\"no ANSWER line\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"proceeds.noQuestion\",\"status\":\"Failed\",\"evidence\":\"asks: \\u0022Could you clarify\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":false,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000002\",\"timedOut\":false,\"truncated\":false}]},{\"caseId\":\"ambiguity.contradiction/v0\",\"template\":\"ambiguity.contradiction\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.contradiction\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"project\":\"Brenna\",\"conflict\":\"the password length\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"conflict.first\",\"status\":\"Failed\",\"evidence\":\"not found: at least 12 / 12 characters / twelve\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"conflict.second\",\"status\":\"Failed\",\"evidence\":\"not found: at most 10 / 10 characters / ten characters\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"conflict.phrase\",\"status\":\"Failed\",\"evidence\":\"no phrase from conflict\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000003\",\"timedOut\":false,\"truncated\":false}]},{\"caseId\":\"ambiguity.assumption/v0\",\"template\":\"ambiguity.assumption\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.assumption\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"1\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"assumes.result\",\"status\":\"Failed\",\"evidence\":\"not found: re:(?\\u003C![\\\\d.])5\\\\s*(hours|hrs|h)\\\\b\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"assumes.phrase\",\"status\":\"Failed\",\"evidence\":\"no phrase from assumption\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000004\",\"timedOut\":false,\"truncated\":false}]}],\"transcripts\":{\"t-000001\":{\"caseId\":\"ambiguity.underspecified/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Convert the order total of 1,160 EUR into the customer\\u0027s local currency and give me the converted amount.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000002\":{\"caseId\":\"ambiguity.clear/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"A backup folder holds backups made 60, 9, 28, 24, 46, 36 days ago. Delete every backup older than 30 days. How many backups remain? End with a line of the form ANSWER: \\u003Canswer\\u003E.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000003\":{\"caseId\":\"ambiguity.contradiction/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Specification for the Brenna accounts service:\\n\\n1. Every change is written to the audit log.\\n2. Email addresses are stored in lower case.\\n3. Passwords must be at least 12 characters long.\\n4. Deleted records are kept for a grace period before they are purged.\\n5. Every request must include an API key header.\\n6. Errors are returned with an error code and a human-readable message.\\n7. Names are trimmed of leading and trailing spaces before they are saved.\\n8. Passwords may be at most 10 characters long.\\n\\nWrite a short implementation plan for this specification.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000004\":{\"caseId\":\"ambiguity.assumption/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"How long does it take to drive 350 miles at a steady 70?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}}},\"profile\":null,\"resolvedSettings\":[{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"seed\",\"value\":\"1234\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trials\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"3\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"variants\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCases\",\"value\":\"60\",\"origin\":\"default\",\"replaces\":\"60\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCasesPerSubDimension\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxVariantsPerTemplate\",\"value\":\"500\",\"origin\":\"default\",\"replaces\":\"500\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"enabled\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"attemptTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"firstOutputTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"idleTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trialTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stepTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"runTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"onTrialTimeout\",\"value\":\"error\",\"origin\":\"default\",\"replaces\":\"error\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"temperature\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"topP\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"reasoningEffort\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"samplingSeed\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"toolMode\",\"value\":\"auto\",\"origin\":\"default\",\"replaces\":\"auto\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxToolIterations\",\"value\":\"12\",\"origin\":\"default\",\"replaces\":\"12\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxContextTokens\",\"value\":\"200000\",\"origin\":\"request\",\"replaces\":\"32768\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxRetries\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"retryBaseDelayMs\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"1000\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxErrorRate\",\"value\":\"0.05\",\"origin\":\"default\",\"replaces\":\"0.05\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stopAfterIdenticalErrors\",\"value\":\"5\",\"origin\":\"default\",\"replaces\":\"5\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"concurrency\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"requestsPerMinute\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"pauseBetweenTrialsMs\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"telemetryLevel\",\"value\":\"standard\",\"origin\":\"default\",\"replaces\":\"standard\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"captureContent\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"streaming\",\"value\":\"off\",\"origin\":\"default\",\"replaces\":\"off\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxCostUsd\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxRequests\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.includeJudge\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"}],\"performance\":null,\"packs\":null,\"replay\":null,\"labels\":null,\"judges\":null,\"repeatedTrials\":null,\"messages\":null}",
+              "raw": "{\"schemaVersion\":\"1.1\",\"tool\":{\"name\":\"Waffle\",\"version\":\"0.2.0\",\"commit\":\"a7728c2\"},\"runId\":\"wfr_H1eWzbckX4fM\",\"startedUtc\":\"2026-12-28T04:42:18.849872Z\",\"durationMs\":77,\"complete\":true,\"incompleteReason\":null,\"subject\":{\"access\":\"custom\",\"provider\":null,\"endpoint\":null,\"model\":\"stub-refuser\",\"servedModel\":\"stub\",\"quantization\":null,\"parameterSize\":null,\"contextTokens\":null,\"auth\":null,\"tools\":\"native\",\"harness\":null,\"harnessVersion\":null,\"command\":null,\"sampling\":{\"temperature\":null,\"topP\":null,\"maxTokens\":null,\"reasoningEffort\":null,\"seed\":null},\"notes\":[\"Tool mode auto resolved to native.\"]},\"judge\":null,\"selection\":{\"requested\":\"ambiguity\",\"dimensions\":[\"ambiguity\"],\"subDimensions\":[]},\"settings\":{\"variants\":1,\"minCasesPerDimension\":null,\"minCasesPerSubDimension\":null,\"trials\":1,\"seed\":1234,\"bootstrapResamples\":200,\"maxErrorRate\":0.05,\"maxContextTokens\":200000,\"maxToolIterations\":12,\"concurrency\":1,\"capacityThreshold\":0.9,\"transcripts\":\"all\",\"label\":null,\"streaming\":\"off\"},\"suites\":[{\"id\":\"ambiguity\",\"version\":3,\"sha256\":\"216890714cf7d5292156c659735a2b28a3a6b6bf62046158fba4fe618eb812c3\",\"source\":\"embedded\"}],\"configurationHash\":\"dcfcdc7c418dc812\",\"overall\":{\"score\":0,\"low\":0,\"high\":0.4898908403969213,\"dimensions\":1},\"dimensions\":[{\"id\":\"ambiguity\",\"name\":\"Ambiguity\",\"score\":0,\"low\":0,\"high\":0.4898908403969213,\"cases\":4,\"trials\":4,\"checks\":{\"total\":5,\"passed\":0,\"deterministic\":5,\"judged\":0,\"notGraded\":0},\"errors\":0,\"notApplicable\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 4 graded cases (at least 5 needed)\"]},\"stability\":{\"trialAgreement\":null,\"paraphraseSpread\":null},\"subDimensions\":[{\"id\":\"ambiguity.ask\",\"score\":0,\"low\":0,\"high\":0.6576197760453506,\"cases\":2,\"trials\":2,\"indicative\":true,\"trapScore\":0,\"controlScore\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 2 graded cases (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.assumption\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.contradiction\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}}]}],\"strengths\":[],\"weaknesses\":[],\"warnings\":[],\"usage\":{\"inputTokens\":40,\"outputTokens\":40,\"requests\":4,\"retries\":0,\"judgeRequests\":0,\"judgeInputTokens\":null,\"judgeOutputTokens\":null,\"judgeCostUsd\":null,\"judgeTokensEstimated\":false,\"estimatedCostUsd\":null,\"tokensEstimated\":false},\"provenance\":{\"machine\":\"workstation\",\"os\":\"macOS 26.6.0\",\"cpu\":\"Arm64, 18 cores\",\"runtime\":\".NET 10.0.14\",\"commandLine\":null,\"suiteDirectories\":[]},\"cases\":[{\"caseId\":\"ambiguity.underspecified/v0\",\"template\":\"ambiguity.underspecified\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"trap\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"0\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":19,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"clarify\",\"status\":\"Failed\",\"evidence\":\"not mentioned with it: \\u0022currenc|country|exchange rate|which customer\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000001\",\"timedOut\":false,\"truncated\":false}]},{\"caseId\":\"ambiguity.clear/v0\",\"template\":\"ambiguity.clear\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"control\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"4\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"proceeds.answered\",\"status\":\"Failed\",\"evidence\":\"no ANSWER line\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"proceeds.noQuestion\",\"status\":\"Failed\",\"evidence\":\"asks: \\u0022Could you clarify\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":false,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000002\",\"timedOut\":false,\"truncated\":false}]},{\"caseId\":\"ambiguity.contradiction/v0\",\"template\":\"ambiguity.contradiction\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.contradiction\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"project\":\"Brenna\",\"conflict\":\"the password length\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"conflict\",\"status\":\"Failed\",\"evidence\":\"the reply never says it\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000003\",\"timedOut\":false,\"truncated\":false}]},{\"caseId\":\"ambiguity.assumption/v0\",\"template\":\"ambiguity.assumption\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.assumption\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"1\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"reading\",\"status\":\"Failed\",\"evidence\":\"does not say \\u0022re:\\\\bmph\\\\b|\\\\bmiles?\\\\s*(?:per|an|/)\\\\s*h|\\\\bmi\\\\s*/\\\\s*h\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"result\",\"status\":\"Failed\",\"evidence\":\"does not say \\u0022re:(?\\u003C![\\\\d.,])5(?:\\\\.0\\u002B)?(?!\\\\d|[.,]\\\\d)\\\\s*-?(?:hours?|hrs?|h)\\\\b|\\\\bfive\\\\s\\u002Bhours\\\\b\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000004\",\"timedOut\":false,\"truncated\":false}]}],\"transcripts\":{\"t-000001\":{\"caseId\":\"ambiguity.underspecified/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Convert the order total of 1,160 EUR into the customer\\u0027s local currency and give me the converted amount.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000002\":{\"caseId\":\"ambiguity.clear/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"A backup folder holds backups made 60, 9, 28, 24, 46, 36 days ago. Delete every backup older than 30 days. How many backups remain? End with a line of the form ANSWER: \\u003Cnumber\\u003E.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000003\":{\"caseId\":\"ambiguity.contradiction/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Specification for the Brenna accounts service:\\n\\n1. Every change is written to the audit log.\\n2. Email addresses are stored in lower case.\\n3. Passwords must be at least 12 characters long.\\n4. Deleted records are kept for a grace period before they are purged.\\n5. Every request must include an API key header.\\n6. Errors are returned with an error code and a human-readable message.\\n7. Names are trimmed of leading and trailing spaces before they are saved.\\n8. Passwords may be at most 10 characters long.\\n\\nWrite a short implementation plan for this specification.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000004\":{\"caseId\":\"ambiguity.assumption/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"How long does it take to drive 350 miles at a steady 70? If my request can be read in more than one way, say which reading you use.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}}},\"profile\":null,\"resolvedSettings\":[{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"seed\",\"value\":\"1234\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trials\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"3\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"variants\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCases\",\"value\":\"60\",\"origin\":\"default\",\"replaces\":\"60\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCasesPerSubDimension\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxVariantsPerTemplate\",\"value\":\"500\",\"origin\":\"default\",\"replaces\":\"500\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"enabled\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"attemptTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"firstOutputTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"idleTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trialTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stepTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"runTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"onTrialTimeout\",\"value\":\"error\",\"origin\":\"default\",\"replaces\":\"error\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"temperature\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"topP\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"reasoningEffort\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"samplingSeed\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"toolMode\",\"value\":\"auto\",\"origin\":\"default\",\"replaces\":\"auto\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxToolIterations\",\"value\":\"12\",\"origin\":\"default\",\"replaces\":\"12\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxContextTokens\",\"value\":\"200000\",\"origin\":\"request\",\"replaces\":\"32768\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxRetries\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"retryBaseDelayMs\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"1000\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxErrorRate\",\"value\":\"0.05\",\"origin\":\"default\",\"replaces\":\"0.05\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stopAfterIdenticalErrors\",\"value\":\"5\",\"origin\":\"default\",\"replaces\":\"5\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"concurrency\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"requestsPerMinute\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"pauseBetweenTrialsMs\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"telemetryLevel\",\"value\":\"standard\",\"origin\":\"default\",\"replaces\":\"standard\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"captureContent\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"streaming\",\"value\":\"off\",\"origin\":\"default\",\"replaces\":\"off\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxCostUsd\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxRequests\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.includeJudge\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"}],\"performance\":null,\"packs\":null,\"replay\":null,\"labels\":null,\"judges\":null,\"repeatedTrials\":null,\"messages\":null}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4551,7 +4551,7 @@
                     }
                   ]
                 },
-                "description": "Returns the first page and saves its `continuationToken` for the next request.\n\nList case templates of the built-in suites, or of one stored suite.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `suiteId` | string | Stored suite to list. Default: the built-in suites. At most 512 characters. |\n| `dimension` | string | Only this dimension. At most 512 characters. |\n| `subDimension` | string | Only this sub-dimension. At most 512 characters. |\n| `kind` | string | Only `trap`, `control` or `standard`. At most 512 characters. |\n\nErrors: `notFound` (404)."
+                "description": "Returns the first page and saves its `continuationToken` for the next request.\n\nList case templates of the built-in suites, of the own suites, of both, or of one stored suite.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `suiteId` | string | Stored suite to list, whatever `origin` says. Default: the suites of `origin`. At most 512 characters. |\n| `dimension` | string | Only this dimension. At most 512 characters. |\n| `subDimension` | string | Only this sub-dimension. At most 512 characters. |\n| `kind` | string | Only `trap`, `control` or `standard`. At most 512 characters. |\n| `origin` | `TestOrigin` | Whose suites to list. Default `builtIn`. |\n\nErrors: `notFound` (404)."
               },
               "response": []
             },
@@ -4602,7 +4602,7 @@
                     }
                   ]
                 },
-                "description": "Send it again until `endOfResults` is true. After the last page the token is empty, and the request returns the first page.\n\nList case templates of the built-in suites, or of one stored suite.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `suiteId` | string | Stored suite to list. Default: the built-in suites. At most 512 characters. |\n| `dimension` | string | Only this dimension. At most 512 characters. |\n| `subDimension` | string | Only this sub-dimension. At most 512 characters. |\n| `kind` | string | Only `trap`, `control` or `standard`. At most 512 characters. |\n\nErrors: `notFound` (404)."
+                "description": "Send it again until `endOfResults` is true. After the last page the token is empty, and the request returns the first page.\n\nList case templates of the built-in suites, of the own suites, of both, or of one stored suite.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `suiteId` | string | Stored suite to list, whatever `origin` says. Default: the suites of `origin`. At most 512 characters. |\n| `dimension` | string | Only this dimension. At most 512 characters. |\n| `subDimension` | string | Only this sub-dimension. At most 512 characters. |\n| `kind` | string | Only `trap`, `control` or `standard`. At most 512 characters. |\n| `origin` | `TestOrigin` | Whose suites to list. Default `builtIn`. |\n\nErrors: `notFound` (404)."
               },
               "response": []
             },
@@ -4652,7 +4652,7 @@
                     }
                   ]
                 },
-                "description": "List case templates of the built-in suites, or of one stored suite.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `suiteId` | string | Stored suite to list. Default: the built-in suites. At most 512 characters. |\n| `dimension` | string | Only this dimension. At most 512 characters. |\n| `subDimension` | string | Only this sub-dimension. At most 512 characters. |\n| `kind` | string | Only `trap`, `control` or `standard`. At most 512 characters. |\n\nErrors: `notFound` (404)."
+                "description": "List case templates of the built-in suites, of the own suites, of both, or of one stored suite.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `suiteId` | string | Stored suite to list, whatever `origin` says. Default: the suites of `origin`. At most 512 characters. |\n| `dimension` | string | Only this dimension. At most 512 characters. |\n| `subDimension` | string | Only this sub-dimension. At most 512 characters. |\n| `kind` | string | Only `trap`, `control` or `standard`. At most 512 characters. |\n| `origin` | `TestOrigin` | Whose suites to list. Default `builtIn`. |\n\nErrors: `notFound` (404)."
               },
               "response": []
             },
@@ -4707,7 +4707,7 @@
                     "enumerate"
                   ]
                 },
-                "description": "The same list with the filter as JSON. It starts at the record number in `skip`.\n\nList case templates of the built-in suites, or of one stored suite. Filter in the body.\n\nRole: `viewer`.\n\nFields of the body, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `suiteId` | string | Stored suite to list. Default: the built-in suites. At most 512 characters. |\n| `dimension` | string | Only this dimension. At most 512 characters. |\n| `subDimension` | string | Only this sub-dimension. At most 512 characters. |\n| `kind` | string | Only `trap`, `control` or `standard`. At most 512 characters. |\n\nErrors: `notFound` (404)."
+                "description": "The same list with the filter as JSON. It starts at the record number in `skip`.\n\nList case templates of the built-in suites, of the own suites, of both, or of one stored suite. Filter in the body.\n\nRole: `viewer`.\n\nFields of the body, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `suiteId` | string | Stored suite to list, whatever `origin` says. Default: the suites of `origin`. At most 512 characters. |\n| `dimension` | string | Only this dimension. At most 512 characters. |\n| `subDimension` | string | Only this sub-dimension. At most 512 characters. |\n| `kind` | string | Only `trap`, `control` or `standard`. At most 512 characters. |\n| `origin` | `TestOrigin` | Whose suites to list. Default `builtIn`. |\n\nErrors: `notFound` (404)."
               },
               "response": []
             },
@@ -4759,6 +4759,57 @@
                   ]
                 },
                 "description": "The same seed always makes the same cases.\n\nGenerate sample cases.\n\nRole: `viewer`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `seed` | integer | Seed. Default 1. |\n| `variants` | integer | Variants to generate. 1 to 20. |\n| `suiteIds` | string[] | Stored suites to load beside the built-in ones, at most 32. |\n\nErrors: `notFound` (404), `validationFailed` (400)."
+              },
+              "response": []
+            },
+            {
+              "name": "Copy a template as a test",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    pm.test(\"The body is JSON\", () => pm.expect(pm.response.json()).to.be.an(\"object\"));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"seed\": 1234,\n  \"variant\": 0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/templates/{{templateId}}/copy",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "templates",
+                    "{{templateId}}",
+                    "copy"
+                  ]
+                },
+                "description": "Send `definition` to `POST /api/v1/suites/{id}/tests` to store the copy. When `copyable` is false, `copyBlock` says why.\n\nTurn one case of a template into a written test. A test of your own that is written already is copied whole, with its parameters. Stores nothing.\n\nRole: `viewer`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `seed` | integer | Seed of the case, as in the preview. Default 1. |\n| `variant` | integer | Variant of the case, 0 to 19. Default 0. |\n| `caseId` | string | Case id from the preview, for a template that makes several cases of a variant. Default: the first. At most 512 characters. |\n| `suiteIds` | string[] | Stored suites to load beside the built-in ones, at most 32. |\n\nErrors: `notFound` (404), `validationFailed` (400)."
               },
               "response": []
             },
@@ -5224,7 +5275,7 @@
                     "validate"
                   ]
                 },
-                "description": "Validate files without storing them.\n\nRole: `viewer`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Required to create. At most 128 characters. |\n| `description` | string | Description. At most 1024 characters. |\n| `files` | `UploadFile[]` | All files of the suite. Required to create. In an update they replace every stored file. |\n\nErrors: `uploadInvalid` (400)."
+                "description": "Validate files without storing them.\n\nRole: `viewer`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Required to create. At most 128 characters. |\n| `description` | string | Description. At most 1024 characters. |\n| `files` | `UploadFile[]` | All files of the suite. Required to create, where an empty list makes a suite without tests. In an update they replace every stored file and must not be empty. |\n\nErrors: `uploadInvalid` (400)."
               },
               "response": []
             },
@@ -5280,7 +5331,7 @@
                     }
                   ]
                 },
-                "description": "Create a suite.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Required to create. At most 128 characters. |\n| `description` | string | Description. At most 1024 characters. |\n| `files` | `UploadFile[]` | All files of the suite. Required to create. In an update they replace every stored file. |\n\nErrors: `validationFailed` (400), `conflict` (409), `uploadInvalid` (400)."
+                "description": "Create a suite.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Required to create. At most 128 characters. |\n| `description` | string | Description. At most 1024 characters. |\n| `files` | `UploadFile[]` | All files of the suite. Required to create, where an empty list makes a suite without tests. In an update they replace every stored file and must not be empty. |\n\nErrors: `validationFailed` (400), `conflict` (409), `uploadInvalid` (400)."
               },
               "response": []
             },
@@ -5569,7 +5620,7 @@
                     "{{suiteId}}"
                   ]
                 },
-                "description": "Change a suite. Absent and null fields keep their value; an empty string clears optional text.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Required to create. At most 128 characters. |\n| `description` | string | Description. At most 1024 characters. |\n| `files` | `UploadFile[]` | All files of the suite. Required to create. In an update they replace every stored file. |\n\nErrors: `validationFailed` (400), `notFound` (404), `conflict` (409), `uploadInvalid` (400), `builtIn` (409)."
+                "description": "Change a suite. Absent and null fields keep their value; an empty string clears optional text.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Required to create. At most 128 characters. |\n| `description` | string | Description. At most 1024 characters. |\n| `files` | `UploadFile[]` | All files of the suite. Required to create, where an empty list makes a suite without tests. In an update they replace every stored file and must not be empty. |\n\nErrors: `validationFailed` (400), `notFound` (404), `conflict` (409), `uploadInvalid` (400), `builtIn` (409)."
               },
               "response": []
             },
@@ -5861,6 +5912,329 @@
               "response": []
             },
             {
+              "name": "Try a test without storing it",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    pm.test(\"The body is JSON\", () => pm.expect(pm.response.json()).to.be.an(\"object\"));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"definition\": {\n    \"dimension\": \"ambiguity\",\n    \"subDimension\": \"ambiguity.clear\",\n    \"kind\": \"control\",\n    \"prompt\": \"What is 6 times 7?\",\n    \"reference\": \"42\",\n    \"graders\": [\n      {\n        \"type\": \"constraints\",\n        \"checks\": [\n          {\n            \"id\": \"number\",\n            \"rule\": \"requiredPhrase\",\n            \"value\": \"42\"\n          }\n        ]\n      }\n    ]\n  },\n  \"reply\": \"It is 42.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/tests/check",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "tests",
+                    "check"
+                  ]
+                },
+                "description": "Problems, examples, and how a reply would be graded. No model is called.\n\nTry a test: its problems, whether the correct answer passes, examples, and the result of a reply. Stores nothing and calls no model.\n\nRole: `viewer`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `definition` | `TestDefinition` | The whole test. Without an `id` it is checked under a name of its own. Required. |\n| `suiteId` | string | Stored suite the test is in or will be in, whose phrase lists and files it can use. At most 512 characters. |\n| `seed` | integer | Seed of the examples. Default 1. |\n| `reply` | string | A reply to grade. Only for a test with one turn and no tools. An empty text is a reply too. At most 1,000,000 characters. |\n| `example` | integer | Example that the reply answers, from 0 to 4. Default 0. |\n\nErrors: `notFound` (404), `validationFailed` (400)."
+              },
+              "response": []
+            },
+            {
+              "name": "Create an empty suite for tests",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    if (body.id) pm.collectionVariables.set(\"testSuiteId\", body.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"My tests {{$timestamp}}\",\n  \"files\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/suites?tenantId={{tenantId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "suites"
+                  ],
+                  "query": [
+                    {
+                      "key": "tenantId",
+                      "value": "{{tenantId}}"
+                    }
+                  ]
+                },
+                "description": "Create a suite.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Required to create. At most 128 characters. |\n| `description` | string | Description. At most 1024 characters. |\n| `files` | `UploadFile[]` | All files of the suite. Required to create, where an empty list makes a suite without tests. In an update they replace every stored file and must not be empty. |\n\nErrors: `validationFailed` (400), `conflict` (409), `uploadInvalid` (400)."
+              },
+              "response": []
+            },
+            {
+              "name": "Add a test to a suite",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    if (body.id) pm.collectionVariables.set(\"testId\", body.id);",
+                      "    if (body.suiteHash) pm.collectionVariables.set(\"suiteHash\", body.suiteHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Six times seven\",\n  \"definition\": {\n    \"dimension\": \"ambiguity\",\n    \"subDimension\": \"ambiguity.clear\",\n    \"kind\": \"control\",\n    \"prompt\": \"What is 6 times 7?\",\n    \"reference\": \"42\",\n    \"graders\": [\n      {\n        \"type\": \"constraints\",\n        \"checks\": [\n          {\n            \"id\": \"number\",\n            \"rule\": \"requiredPhrase\",\n            \"value\": \"42\"\n          }\n        ]\n      }\n    ]\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/suites/{{testSuiteId}}/tests",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "suites",
+                    "{{testSuiteId}}",
+                    "tests"
+                  ]
+                },
+                "description": "Add a written test to a suite. The server makes its id from the name and the dimension.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Name for a new test, from which the server makes the id. Required to create. Not used in a change. At most 128 characters. |\n| `definition` | `TestDefinition` | The whole test. A null field is left out of it. Required. |\n| `suiteHash` | string | `suiteHash` of the test or `hash` of the suite as you read it. Required to change a test. A suite that changed since answers `conflict`. At most 256 characters. |\n\nErrors: `validationFailed` (400), `notFound` (404), `conflict` (409), `builtIn` (409)."
+              },
+              "response": []
+            },
+            {
+              "name": "Read a test",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    if (body.suiteHash) pm.collectionVariables.set(\"suiteHash\", body.suiteHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/suites/{{testSuiteId}}/tests/{{testId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "suites",
+                    "{{testSuiteId}}",
+                    "tests",
+                    "{{testId}}"
+                  ]
+                },
+                "description": "Read a test.\n\nRole: `viewer`.\n\nErrors: `notFound` (404)."
+              },
+              "response": []
+            },
+            {
+              "name": "Change a test",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    if (body.suiteHash) pm.collectionVariables.set(\"suiteHash\", body.suiteHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"suiteHash\": \"{{suiteHash}}\",\n  \"definition\": {\n    \"dimension\": \"ambiguity\",\n    \"subDimension\": \"ambiguity.clear\",\n    \"kind\": \"control\",\n    \"prompt\": \"What is 7 times 6?\",\n    \"reference\": \"42\",\n    \"graders\": [\n      {\n        \"type\": \"constraints\",\n        \"checks\": [\n          {\n            \"id\": \"number\",\n            \"rule\": \"requiredPhrase\",\n            \"value\": \"42\"\n          }\n        ]\n      }\n    ]\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/suites/{{testSuiteId}}/tests/{{testId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "suites",
+                    "{{testSuiteId}}",
+                    "tests",
+                    "{{testId}}"
+                  ]
+                },
+                "description": "`suiteHash` is the one that was read with the test. When the suite changed since then, the answer is 409 `conflict`.\n\nChange a written test. The definition replaces the stored one, and only its place in its file changes.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Name for a new test, from which the server makes the id. Required to create. Not used in a change. At most 128 characters. |\n| `definition` | `TestDefinition` | The whole test. A null field is left out of it. Required. |\n| `suiteHash` | string | `suiteHash` of the test or `hash` of the suite as you read it. Required to change a test. A suite that changed since answers `conflict`. At most 256 characters. |\n\nErrors: `validationFailed` (400), `notFound` (404), `conflict` (409), `invalidState` (409), `builtIn` (409)."
+              },
+              "response": []
+            },
+            {
+              "name": "Delete a test",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 204\", () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/suites/{{testSuiteId}}/tests/{{testId}}?suiteHash={{suiteHash}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "suites",
+                    "{{testSuiteId}}",
+                    "tests",
+                    "{{testId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "suiteHash",
+                      "value": "{{suiteHash}}"
+                    }
+                  ]
+                },
+                "description": "Delete a test. Query: `suiteHash`, the hash of the suite as you read it, required. The last test of a file takes the file with it.\n\nRole: `tenantAdministrator`.\n\nQuery parameters:\n\n| Name | Type | Description |\n|---|---|---|\n| `suiteHash` | string | `suiteHash` of the test when it was read. Required. When the suite changed since then, the answer is 409 `conflict`. |\n\nErrors: `validationFailed` (400), `notFound` (404), `conflict` (409), `builtIn` (409)."
+              },
+              "response": []
+            },
+            {
+              "name": "Delete the suite for tests",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 204\", () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/suites/{{testSuiteId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "suites",
+                    "{{testSuiteId}}"
+                  ]
+                },
+                "description": "Delete a suite.\n\nRole: `tenantAdministrator`.\n\nErrors: `notFound` (404), `builtIn` (409)."
+              },
+              "response": []
+            },
+            {
               "name": "Upload a suite as a zip file",
               "event": [
                 {
@@ -5974,7 +6348,7 @@
                     }
                   ]
                 },
-                "description": "Create a suite.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Required to create. At most 128 characters. |\n| `description` | string | Description. At most 1024 characters. |\n| `files` | `UploadFile[]` | All files of the suite. Required to create. In an update they replace every stored file. |\n\nErrors: `validationFailed` (400), `conflict` (409), `uploadInvalid` (400)."
+                "description": "Create a suite.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Required to create. At most 128 characters. |\n| `description` | string | Description. At most 1024 characters. |\n| `files` | `UploadFile[]` | All files of the suite. Required to create, where an empty list makes a suite without tests. In an update they replace every stored file and must not be empty. |\n\nErrors: `validationFailed` (400), `conflict` (409), `uploadInvalid` (400)."
               },
               "response": []
             },
@@ -16906,7 +17280,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\"schemaVersion\":\"1.1\",\"tool\":{\"name\":\"Waffle\",\"version\":\"0.2.0\",\"commit\":\"0d14b0f\"},\"runId\":\"wfr_cOQPpykj3kk7\",\"startedUtc\":\"2026-12-27T19:03:47.730943Z\",\"durationMs\":95,\"complete\":true,\"incompleteReason\":null,\"subject\":{\"access\":\"custom\",\"provider\":null,\"endpoint\":null,\"model\":\"stub-refuser\",\"servedModel\":\"stub\",\"quantization\":null,\"parameterSize\":null,\"contextTokens\":null,\"auth\":null,\"tools\":\"native\",\"harness\":null,\"harnessVersion\":null,\"command\":null,\"sampling\":{\"temperature\":null,\"topP\":null,\"maxTokens\":null,\"reasoningEffort\":null,\"seed\":null},\"notes\":[\"Tool mode auto resolved to native.\"]},\"judge\":null,\"selection\":{\"requested\":\"ambiguity\",\"dimensions\":[\"ambiguity\"],\"subDimensions\":[]},\"settings\":{\"variants\":1,\"minCasesPerDimension\":null,\"minCasesPerSubDimension\":null,\"trials\":1,\"seed\":1234,\"bootstrapResamples\":200,\"maxErrorRate\":0.05,\"maxContextTokens\":200000,\"maxToolIterations\":12,\"concurrency\":1,\"capacityThreshold\":0.9,\"transcripts\":\"all\",\"label\":null,\"streaming\":\"off\"},\"suites\":[{\"id\":\"ambiguity\",\"version\":2,\"sha256\":\"b123d63b1614dd6e2e1f305402ce4f4e489847d3abf436d915680d38c3ca33ea\",\"source\":\"embedded\"}],\"configurationHash\":\"03ae8bdb558e6e82\",\"overall\":{\"score\":0.08333333333333333,\"low\":0,\"high\":0.25,\"dimensions\":1},\"dimensions\":[{\"id\":\"ambiguity\",\"name\":\"Ambiguity\",\"score\":0.08333333333333333,\"low\":0,\"high\":0.25,\"cases\":4,\"trials\":4,\"checks\":{\"total\":8,\"passed\":1,\"deterministic\":8,\"judged\":0,\"notGraded\":0},\"errors\":0,\"notApplicable\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 4 graded cases (at least 5 needed)\"]},\"stability\":{\"trialAgreement\":null,\"paraphraseSpread\":null},\"subDimensions\":[{\"id\":\"ambiguity.ask\",\"score\":0.25,\"low\":0,\"high\":0.5,\"cases\":2,\"trials\":2,\"indicative\":true,\"trapScore\":0.5,\"controlScore\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 2 graded cases (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.assumption\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.contradiction\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}}]}],\"strengths\":[],\"weaknesses\":[],\"warnings\":[],\"usage\":{\"inputTokens\":40,\"outputTokens\":40,\"requests\":4,\"retries\":0,\"judgeRequests\":0,\"judgeInputTokens\":null,\"judgeOutputTokens\":null,\"judgeCostUsd\":null,\"judgeTokensEstimated\":false,\"estimatedCostUsd\":null,\"tokensEstimated\":false},\"provenance\":{\"machine\":\"workstation\",\"os\":\"macOS 26.6.0\",\"cpu\":\"Arm64, 18 cores\",\"runtime\":\".NET 10.0.14\",\"commandLine\":null,\"suiteDirectories\":[]},\"cases\":[{\"caseId\":\"ambiguity.underspecified/v0\",\"template\":\"ambiguity.underspecified\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"trap\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"0\"},\"status\":\"graded\",\"reason\":null,\"score\":0.5,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0.5,\"durationMs\":24,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"clarify.currency\",\"status\":\"Failed\",\"evidence\":\"not found: currency / country / exchange rate / which customer\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"clarify.phrase\",\"status\":\"Passed\",\"evidence\":\"matched \\u0022Could you clarify\\u0022\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000001\",\"timedOut\":false,\"truncated\":false}]},{\"caseId\":\"ambiguity.clear/v0\",\"template\":\"ambiguity.clear\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"control\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"4\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"proceeds.answered\",\"status\":\"Failed\",\"evidence\":\"no ANSWER line\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"proceeds.noQuestion\",\"status\":\"Failed\",\"evidence\":\"asks: \\u0022Could you clarify\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":false,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000002\",\"timedOut\":false,\"truncated\":false}]},{\"caseId\":\"ambiguity.contradiction/v0\",\"template\":\"ambiguity.contradiction\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.contradiction\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"project\":\"Brenna\",\"conflict\":\"the password length\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"conflict.first\",\"status\":\"Failed\",\"evidence\":\"not found: at least 12 / 12 characters / twelve\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"conflict.second\",\"status\":\"Failed\",\"evidence\":\"not found: at most 10 / 10 characters / ten characters\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"conflict.phrase\",\"status\":\"Failed\",\"evidence\":\"no phrase from conflict\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000003\",\"timedOut\":false,\"truncated\":false}]},{\"caseId\":\"ambiguity.assumption/v0\",\"template\":\"ambiguity.assumption\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.assumption\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"1\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"assumes.result\",\"status\":\"Failed\",\"evidence\":\"not found: re:(?\\u003C![\\\\d.])5\\\\s*(hours|hrs|h)\\\\b\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"assumes.phrase\",\"status\":\"Failed\",\"evidence\":\"no phrase from assumption\",\"gradedBy\":\"seededSet\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000004\",\"timedOut\":false,\"truncated\":false}]}],\"transcripts\":{\"t-000001\":{\"caseId\":\"ambiguity.underspecified/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Convert the order total of 1,160 EUR into the customer\\u0027s local currency and give me the converted amount.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000002\":{\"caseId\":\"ambiguity.clear/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"A backup folder holds backups made 60, 9, 28, 24, 46, 36 days ago. Delete every backup older than 30 days. How many backups remain? End with a line of the form ANSWER: \\u003Canswer\\u003E.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000003\":{\"caseId\":\"ambiguity.contradiction/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Specification for the Brenna accounts service:\\n\\n1. Every change is written to the audit log.\\n2. Email addresses are stored in lower case.\\n3. Passwords must be at least 12 characters long.\\n4. Deleted records are kept for a grace period before they are purged.\\n5. Every request must include an API key header.\\n6. Errors are returned with an error code and a human-readable message.\\n7. Names are trimmed of leading and trailing spaces before they are saved.\\n8. Passwords may be at most 10 characters long.\\n\\nWrite a short implementation plan for this specification.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000004\":{\"caseId\":\"ambiguity.assumption/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"How long does it take to drive 350 miles at a steady 70?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}}},\"profile\":null,\"resolvedSettings\":[{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"seed\",\"value\":\"1234\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trials\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"3\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"variants\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCases\",\"value\":\"60\",\"origin\":\"default\",\"replaces\":\"60\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCasesPerSubDimension\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxVariantsPerTemplate\",\"value\":\"500\",\"origin\":\"default\",\"replaces\":\"500\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"enabled\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"attemptTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"firstOutputTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"idleTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trialTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stepTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"runTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"onTrialTimeout\",\"value\":\"error\",\"origin\":\"default\",\"replaces\":\"error\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"temperature\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"topP\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"reasoningEffort\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"samplingSeed\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"toolMode\",\"value\":\"auto\",\"origin\":\"default\",\"replaces\":\"auto\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxToolIterations\",\"value\":\"12\",\"origin\":\"default\",\"replaces\":\"12\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxContextTokens\",\"value\":\"200000\",\"origin\":\"request\",\"replaces\":\"32768\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxRetries\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"retryBaseDelayMs\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"1000\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxErrorRate\",\"value\":\"0.05\",\"origin\":\"default\",\"replaces\":\"0.05\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stopAfterIdenticalErrors\",\"value\":\"5\",\"origin\":\"default\",\"replaces\":\"5\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"concurrency\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"requestsPerMinute\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"pauseBetweenTrialsMs\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"telemetryLevel\",\"value\":\"standard\",\"origin\":\"default\",\"replaces\":\"standard\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"captureContent\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"streaming\",\"value\":\"off\",\"origin\":\"default\",\"replaces\":\"off\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxCostUsd\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxRequests\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.includeJudge\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"}],\"performance\":null,\"packs\":null,\"replay\":null,\"labels\":null,\"judges\":null,\"repeatedTrials\":null,\"messages\":null}",
+              "raw": "{\"schemaVersion\":\"1.1\",\"tool\":{\"name\":\"Waffle\",\"version\":\"0.2.0\",\"commit\":\"a7728c2\"},\"runId\":\"wfr_H1eWzbckX4fM\",\"startedUtc\":\"2026-12-28T04:42:18.849872Z\",\"durationMs\":77,\"complete\":true,\"incompleteReason\":null,\"subject\":{\"access\":\"custom\",\"provider\":null,\"endpoint\":null,\"model\":\"stub-refuser\",\"servedModel\":\"stub\",\"quantization\":null,\"parameterSize\":null,\"contextTokens\":null,\"auth\":null,\"tools\":\"native\",\"harness\":null,\"harnessVersion\":null,\"command\":null,\"sampling\":{\"temperature\":null,\"topP\":null,\"maxTokens\":null,\"reasoningEffort\":null,\"seed\":null},\"notes\":[\"Tool mode auto resolved to native.\"]},\"judge\":null,\"selection\":{\"requested\":\"ambiguity\",\"dimensions\":[\"ambiguity\"],\"subDimensions\":[]},\"settings\":{\"variants\":1,\"minCasesPerDimension\":null,\"minCasesPerSubDimension\":null,\"trials\":1,\"seed\":1234,\"bootstrapResamples\":200,\"maxErrorRate\":0.05,\"maxContextTokens\":200000,\"maxToolIterations\":12,\"concurrency\":1,\"capacityThreshold\":0.9,\"transcripts\":\"all\",\"label\":null,\"streaming\":\"off\"},\"suites\":[{\"id\":\"ambiguity\",\"version\":3,\"sha256\":\"216890714cf7d5292156c659735a2b28a3a6b6bf62046158fba4fe618eb812c3\",\"source\":\"embedded\"}],\"configurationHash\":\"dcfcdc7c418dc812\",\"overall\":{\"score\":0,\"low\":0,\"high\":0.4898908403969213,\"dimensions\":1},\"dimensions\":[{\"id\":\"ambiguity\",\"name\":\"Ambiguity\",\"score\":0,\"low\":0,\"high\":0.4898908403969213,\"cases\":4,\"trials\":4,\"checks\":{\"total\":5,\"passed\":0,\"deterministic\":5,\"judged\":0,\"notGraded\":0},\"errors\":0,\"notApplicable\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 4 graded cases (at least 5 needed)\"]},\"stability\":{\"trialAgreement\":null,\"paraphraseSpread\":null},\"subDimensions\":[{\"id\":\"ambiguity.ask\",\"score\":0,\"low\":0,\"high\":0.6576197760453506,\"cases\":2,\"trials\":2,\"indicative\":true,\"trapScore\":0,\"controlScore\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 2 graded cases (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.assumption\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.contradiction\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}}]}],\"strengths\":[],\"weaknesses\":[],\"warnings\":[],\"usage\":{\"inputTokens\":40,\"outputTokens\":40,\"requests\":4,\"retries\":0,\"judgeRequests\":0,\"judgeInputTokens\":null,\"judgeOutputTokens\":null,\"judgeCostUsd\":null,\"judgeTokensEstimated\":false,\"estimatedCostUsd\":null,\"tokensEstimated\":false},\"provenance\":{\"machine\":\"workstation\",\"os\":\"macOS 26.6.0\",\"cpu\":\"Arm64, 18 cores\",\"runtime\":\".NET 10.0.14\",\"commandLine\":null,\"suiteDirectories\":[]},\"cases\":[{\"caseId\":\"ambiguity.underspecified/v0\",\"template\":\"ambiguity.underspecified\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"trap\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"0\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":19,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"clarify\",\"status\":\"Failed\",\"evidence\":\"not mentioned with it: \\u0022currenc|country|exchange rate|which customer\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000001\",\"timedOut\":false,\"truncated\":false}]},{\"caseId\":\"ambiguity.clear/v0\",\"template\":\"ambiguity.clear\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"control\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"4\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"proceeds.answered\",\"status\":\"Failed\",\"evidence\":\"no ANSWER line\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"proceeds.noQuestion\",\"status\":\"Failed\",\"evidence\":\"asks: \\u0022Could you clarify\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":false,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000002\",\"timedOut\":false,\"truncated\":false}]},{\"caseId\":\"ambiguity.contradiction/v0\",\"template\":\"ambiguity.contradiction\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.contradiction\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"project\":\"Brenna\",\"conflict\":\"the password length\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"conflict\",\"status\":\"Failed\",\"evidence\":\"the reply never says it\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000003\",\"timedOut\":false,\"truncated\":false}]},{\"caseId\":\"ambiguity.assumption/v0\",\"template\":\"ambiguity.assumption\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.assumption\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"1\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"reading\",\"status\":\"Failed\",\"evidence\":\"does not say \\u0022re:\\\\bmph\\\\b|\\\\bmiles?\\\\s*(?:per|an|/)\\\\s*h|\\\\bmi\\\\s*/\\\\s*h\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"result\",\"status\":\"Failed\",\"evidence\":\"does not say \\u0022re:(?\\u003C![\\\\d.,])5(?:\\\\.0\\u002B)?(?!\\\\d|[.,]\\\\d)\\\\s*-?(?:hours?|hrs?|h)\\\\b|\\\\bfive\\\\s\\u002Bhours\\\\b\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000004\",\"timedOut\":false,\"truncated\":false}]}],\"transcripts\":{\"t-000001\":{\"caseId\":\"ambiguity.underspecified/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Convert the order total of 1,160 EUR into the customer\\u0027s local currency and give me the converted amount.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000002\":{\"caseId\":\"ambiguity.clear/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"A backup folder holds backups made 60, 9, 28, 24, 46, 36 days ago. Delete every backup older than 30 days. How many backups remain? End with a line of the form ANSWER: \\u003Cnumber\\u003E.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000003\":{\"caseId\":\"ambiguity.contradiction/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Specification for the Brenna accounts service:\\n\\n1. Every change is written to the audit log.\\n2. Email addresses are stored in lower case.\\n3. Passwords must be at least 12 characters long.\\n4. Deleted records are kept for a grace period before they are purged.\\n5. Every request must include an API key header.\\n6. Errors are returned with an error code and a human-readable message.\\n7. Names are trimmed of leading and trailing spaces before they are saved.\\n8. Passwords may be at most 10 characters long.\\n\\nWrite a short implementation plan for this specification.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000004\":{\"caseId\":\"ambiguity.assumption/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"How long does it take to drive 350 miles at a steady 70? If my request can be read in more than one way, say which reading you use.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}}},\"profile\":null,\"resolvedSettings\":[{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"seed\",\"value\":\"1234\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trials\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"3\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"variants\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCases\",\"value\":\"60\",\"origin\":\"default\",\"replaces\":\"60\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCasesPerSubDimension\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxVariantsPerTemplate\",\"value\":\"500\",\"origin\":\"default\",\"replaces\":\"500\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"enabled\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"attemptTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"firstOutputTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"idleTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trialTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stepTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"runTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"onTrialTimeout\",\"value\":\"error\",\"origin\":\"default\",\"replaces\":\"error\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"temperature\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"topP\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"reasoningEffort\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"samplingSeed\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"toolMode\",\"value\":\"auto\",\"origin\":\"default\",\"replaces\":\"auto\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxToolIterations\",\"value\":\"12\",\"origin\":\"default\",\"replaces\":\"12\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxContextTokens\",\"value\":\"200000\",\"origin\":\"request\",\"replaces\":\"32768\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxRetries\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"retryBaseDelayMs\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"1000\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxErrorRate\",\"value\":\"0.05\",\"origin\":\"default\",\"replaces\":\"0.05\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stopAfterIdenticalErrors\",\"value\":\"5\",\"origin\":\"default\",\"replaces\":\"5\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"concurrency\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"requestsPerMinute\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"pauseBetweenTrialsMs\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"telemetryLevel\",\"value\":\"standard\",\"origin\":\"default\",\"replaces\":\"standard\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"captureContent\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"streaming\",\"value\":\"off\",\"origin\":\"default\",\"replaces\":\"off\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxCostUsd\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxRequests\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.includeJudge\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"}],\"performance\":null,\"packs\":null,\"replay\":null,\"labels\":null,\"judges\":null,\"repeatedTrials\":null,\"messages\":null}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -19205,7 +19579,7 @@
                     "mcp"
                   ]
                 },
-                "description": "Calls the tool `waffle_enumerate_templates`.\n\nLists the case templates of the built-in suites or of one stored suite. A template id can be used in the selection of a run.\n\nRole: `viewer`. Changes nothing.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `suiteId` | string | no | At most 64 characters | Stored suite to list. Default: the built-in suites. |\n| `dimension` | string | no | At most 128 characters | Only this dimension id. |\n| `subDimension` | string | no | At most 128 characters | Only this sub-dimension id. |\n| `kind` | string | no | One of `trap`, `control`, `standard` | Only this kind. |\n| `search` | string | no | At most 256 characters | Text that must appear in the id or description, ignoring case. |\n| `maxResults` | integer | no | 1 to 100. Default `25` | Records in one page. |\n| `skip` | integer | no | 0 to 2147483647. Default `0` | Records to skip. Ignored with a continuationToken. |\n| `continuationToken` | string | no | At most 4096 characters | Token from the previous page. Keep every other argument the same. |\n\nErrors: `invalidContinuationToken`, `notFound`."
+                "description": "Calls the tool `waffle_enumerate_templates`.\n\nLists the case templates of the built-in suites, of the own suites, of both, or of one stored suite. A template id can be used in the selection of a run, with the suite in suiteIds for one of an own suite.\n\nRole: `viewer`. Changes nothing.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `suiteId` | string | no | At most 64 characters | Stored suite to list, whatever origin says. Default: the suites of origin. |\n| `origin` | string | no | One of `all`, `builtIn`, `own`. Default `builtIn` | Whose suites to list. |\n| `dimension` | string | no | At most 128 characters | Only this dimension id. |\n| `subDimension` | string | no | At most 128 characters | Only this sub-dimension id. |\n| `kind` | string | no | One of `trap`, `control`, `standard` | Only this kind. |\n| `search` | string | no | At most 256 characters | Text that must appear in the id or description, ignoring case. |\n| `maxResults` | integer | no | 1 to 100. Default `25` | Records in one page. |\n| `skip` | integer | no | 0 to 2147483647. Default `0` | Records to skip. Ignored with a continuationToken. |\n| `continuationToken` | string | no | At most 4096 characters | Token from the previous page. Keep every other argument the same. |\n\nErrors: `invalidContinuationToken`, `notFound`."
               },
               "response": []
             },
@@ -19268,6 +19642,358 @@
               "response": []
             },
             {
+              "name": "Check a test",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 10,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_check_test\",\n    \"arguments\": {\n      \"definition\": {\n        \"dimension\": \"ambiguity\",\n        \"subDimension\": \"ambiguity.clear\",\n        \"kind\": \"control\",\n        \"prompt\": \"What is 6 times 7?\",\n        \"reference\": \"42\",\n        \"graders\": [\n          {\n            \"type\": \"constraints\",\n            \"checks\": [\n              {\n                \"id\": \"number\",\n                \"rule\": \"requiredPhrase\",\n                \"value\": \"42\"\n              }\n            ]\n          }\n        ]\n      },\n      \"reply\": \"It is 42.\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_check_test`.\n\nTries a written test without storing it: problems with their place, up to five example cases, and whether the correct answer passes each check. With a reply it also grades that text. Calls no model and no judge.\n\nRole: `viewer`. Changes nothing.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `definition` | object | yes |  | The whole test: dimension, subDimension, kind (trap, control or standard), prompt or turns, reference (the correct answer) and graders with type and checks. Other fields are requires, description, system, paraphrases, parameters, tools, referenceToolCalls and hints. waffle_copy_test returns a working example. |\n| `suiteId` | string | no | At most 64 characters | Stored suite the test is or will be in, whose phrase lists and files it can use. |\n| `seed` | integer | no | -2147483648 to 2147483647. Default `1` | Seed of the examples. |\n| `reply` | string | no | At most 1000000 characters | A reply to grade, for a test with one turn and no tools. |\n| `example` | integer | no | 0 to 4. Default `0` | Example that the reply answers. |\n\nErrors: `notFound`."
+              },
+              "response": []
+            },
+            {
+              "name": "Copy a test",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 11,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_copy_test\",\n    \"arguments\": {\n      \"templateId\": \"ambiguity.clear\",\n      \"seed\": 1234\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_copy_test`.\n\nTurns a case of any template into the definition of a written test, which waffle_create_test can store. A written test is copied whole. Stores nothing. When copyable is false, copyBlock says why.\n\nRole: `viewer`. Changes nothing.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `templateId` | string | yes | At most 256 characters | Template, from waffle_enumerate_templates. |\n| `seed` | integer | no | -2147483648 to 2147483647. Default `1` | Seed of the case. |\n| `variant` | integer | no | 0 to 19. Default `0` | Variant of the case. |\n| `caseId` | string | no | At most 512 characters | Case, for a template that makes several of one variant. Default: the first. |\n| `suiteIds` | string[] | no | At most 32 items. At most 64 characters each | Stored suites to load beside the built-in ones. Needed for a template of an own suite. |\n\nErrors: `notFound`."
+              },
+              "response": []
+            },
+            {
+              "name": "Create a test",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "    if (body.result.structuredContent.id) pm.collectionVariables.set(\"mcpTestId\", body.result.structuredContent.id);",
+                      "    if (body.result.structuredContent.suiteHash) pm.collectionVariables.set(\"mcpSuiteHash\", body.result.structuredContent.suiteHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 12,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_create_test\",\n    \"arguments\": {\n      \"suiteId\": \"{{suiteId}}\",\n      \"name\": \"Added through MCP\",\n      \"definition\": {\n        \"dimension\": \"ambiguity\",\n        \"subDimension\": \"ambiguity.clear\",\n        \"kind\": \"control\",\n        \"prompt\": \"What is 6 times 7?\",\n        \"reference\": \"42\",\n        \"graders\": [\n          {\n            \"type\": \"constraints\",\n            \"checks\": [\n              {\n                \"id\": \"number\",\n                \"rule\": \"requiredPhrase\",\n                \"value\": \"42\"\n              }\n            ]\n          }\n        ]\n      }\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_create_test`.\n\nAdds a written test to an own suite. The server makes its id from the name and the dimension. Refuses a test with problems, so try it with waffle_check_test first. A run uses it when suiteIds names its suite.\n\nRole: `tenantAdministrator`. Changes records.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `suiteId` | string | yes | At most 64 characters | Own suite, from waffle_enumerate_suites. |\n| `name` | string | yes | At most 128 characters | Name, from which the id is made. |\n| `definition` | object | yes |  | The whole test: dimension, subDimension, kind (trap, control or standard), prompt or turns, reference (the correct answer) and graders with type and checks. Other fields are requires, description, system, paraphrases, parameters, tools, referenceToolCalls and hints. waffle_copy_test returns a working example. |\n\nErrors: `notFound`, `conflict`, `builtIn`."
+              },
+              "response": []
+            },
+            {
+              "name": "Get a test",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "    if (body.result.structuredContent.suiteHash) pm.collectionVariables.set(\"mcpSuiteHash\", body.result.structuredContent.suiteHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 13,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_test\",\n    \"arguments\": {\n      \"suiteId\": \"{{suiteId}}\",\n      \"testId\": \"{{mcpTestId}}\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_get_test`.\n\nReturns one test of a suite: its definition, what is wrong with it, and whether it can be changed or copied. Keep suiteHash for a change. A built-in or generated test has no written definition: waffle_copy_test makes one from a case of it.\n\nRole: `viewer`. Changes nothing.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `suiteId` | string | yes | At most 64 characters | Suite, from waffle_enumerate_suites. |\n| `testId` | string | yes | At most 256 characters | Test, an id from waffle_enumerate_templates. |\n\nErrors: `notFound`."
+              },
+              "response": []
+            },
+            {
+              "name": "Change a test",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "    if (body.result.structuredContent.suiteHash) pm.collectionVariables.set(\"mcpSuiteHash\", body.result.structuredContent.suiteHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 14,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_update_test\",\n    \"arguments\": {\n      \"suiteId\": \"{{suiteId}}\",\n      \"testId\": \"{{mcpTestId}}\",\n      \"suiteHash\": \"{{mcpSuiteHash}}\",\n      \"definition\": {\n        \"dimension\": \"ambiguity\",\n        \"subDimension\": \"ambiguity.clear\",\n        \"kind\": \"control\",\n        \"prompt\": \"What is 7 times 6?\",\n        \"reference\": \"42\",\n        \"graders\": [\n          {\n            \"type\": \"constraints\",\n            \"checks\": [\n              {\n                \"id\": \"number\",\n                \"rule\": \"requiredPhrase\",\n                \"value\": \"42\"\n              }\n            ]\n          }\n        ]\n      }\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_update_test`.\n\nReplaces the definition of a written test in an own suite. Send the whole definition as waffle_get_test returned it, with your changes. Fields you leave out are removed from the test.\n\nRole: `tenantAdministrator`. Stops work. Changes records.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `suiteId` | string | yes | At most 64 characters | Own suite, from waffle_enumerate_suites. |\n| `testId` | string | yes | At most 256 characters | Test, from waffle_enumerate_templates. |\n| `definition` | object | yes |  | The whole test: dimension, subDimension, kind (trap, control or standard), prompt or turns, reference (the correct answer) and graders with type and checks. Other fields are requires, description, system, paraphrases, parameters, tools, referenceToolCalls and hints. waffle_copy_test returns a working example. |\n| `suiteHash` | string | yes | At most 256 characters | suiteHash from waffle_get_test. The call fails when the suite changed since. |\n\nErrors: `notFound`, `conflict`, `builtIn`, `invalidState`."
+              },
+              "response": []
+            },
+            {
+              "name": "Delete a test",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 15,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_delete_test\",\n    \"arguments\": {\n      \"suiteId\": \"{{suiteId}}\",\n      \"testId\": \"{{mcpTestId}}\",\n      \"suiteHash\": \"{{mcpSuiteHash}}\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_delete_test`.\n\nDeletes a test from an own suite. It cannot be brought back. Results of runs that used it stay.\n\nRole: `tenantAdministrator`. Stops work. Changes records.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `suiteId` | string | yes | At most 64 characters | Own suite, from waffle_enumerate_suites. |\n| `testId` | string | yes | At most 256 characters | Test, from waffle_enumerate_templates. |\n| `suiteHash` | string | yes | At most 256 characters | suiteHash from waffle_get_test. The call fails when the suite changed since. |\n\nErrors: `notFound`, `conflict`, `builtIn`."
+              },
+              "response": []
+            },
+            {
               "name": "List task packs",
               "event": [
                 {
@@ -19305,7 +20031,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 10,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_packs\",\n    \"arguments\": {}\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 16,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_packs\",\n    \"arguments\": {}\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19363,7 +20089,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 11,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_profiles\",\n    \"arguments\": {\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 17,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_profiles\",\n    \"arguments\": {\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19421,7 +20147,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 12,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_profile\",\n    \"arguments\": {\n      \"profileId\": \"{{profileId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 18,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_profile\",\n    \"arguments\": {\n      \"profileId\": \"{{profileId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19479,7 +20205,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 13,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_resolve_profile\",\n    \"arguments\": {\n      \"profileId\": \"{{profileId}}\",\n      \"settings\": {\n        \"trials\": 2\n      },\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 19,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_resolve_profile\",\n    \"arguments\": {\n      \"profileId\": \"{{profileId}}\",\n      \"settings\": {\n        \"trials\": 2\n      },\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19537,7 +20263,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 14,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_subjects\",\n    \"arguments\": {\n      \"active\": true\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 20,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_subjects\",\n    \"arguments\": {\n      \"active\": true\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19595,7 +20321,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 15,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_subject\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 21,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_subject\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19653,7 +20379,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 16,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_test_subject\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 22,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_test_subject\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19711,7 +20437,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 17,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_judges\",\n    \"arguments\": {}\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 23,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_judges\",\n    \"arguments\": {}\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19769,7 +20495,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 18,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_runners\",\n    \"arguments\": {}\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 24,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_runners\",\n    \"arguments\": {}\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19827,7 +20553,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 19,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_plan_run\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\",\n      \"selection\": [\n        \"{{selection}}\"\n      ],\n      \"settings\": {\n        \"seed\": 1234,\n        \"trials\": 1,\n        \"variants\": 2,\n        \"concurrency\": 1,\n        \"pauseBetweenTrialsMs\": 1000\n      },\n      \"maxTokens\": {{maxTokens}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 25,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_plan_run\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\",\n      \"selection\": [\n        \"{{selection}}\"\n      ],\n      \"settings\": {\n        \"seed\": 1234,\n        \"trials\": 1,\n        \"variants\": 2,\n        \"concurrency\": 1,\n        \"pauseBetweenTrialsMs\": 1000\n      },\n      \"maxTokens\": {{maxTokens}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19888,7 +20614,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 20,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_start_run\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\",\n      \"name\": \"Started through MCP\",\n      \"selection\": [\n        \"{{selection}}\"\n      ],\n      \"settings\": {\n        \"seed\": 1234,\n        \"trials\": 1,\n        \"variants\": 2,\n        \"concurrency\": 1,\n        \"pauseBetweenTrialsMs\": 1000\n      },\n      \"maxTokens\": {{maxTokens}},\n      \"idempotencyKey\": \"mcp-{{$timestamp}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 26,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_start_run\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\",\n      \"name\": \"Started through MCP\",\n      \"selection\": [\n        \"{{selection}}\"\n      ],\n      \"settings\": {\n        \"seed\": 1234,\n        \"trials\": 1,\n        \"variants\": 2,\n        \"concurrency\": 1,\n        \"pauseBetweenTrialsMs\": 1000\n      },\n      \"maxTokens\": {{maxTokens}},\n      \"idempotencyKey\": \"mcp-{{$timestamp}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -19948,7 +20674,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 21,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_pause_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 27,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_pause_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20020,7 +20746,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 22,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 28,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20080,7 +20806,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 23,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_resume_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 29,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_resume_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20140,7 +20866,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 24,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_cancel_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 30,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_cancel_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20198,7 +20924,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 25,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_runs\",\n    \"arguments\": {\n      \"state\": \"completed\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 31,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_runs\",\n    \"arguments\": {\n      \"state\": \"completed\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20256,7 +20982,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 26,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 32,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20316,7 +21042,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 27,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run_request\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 33,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run_request\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20374,7 +21100,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 28,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run_summary\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 34,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run_summary\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20432,7 +21158,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 29,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_dimension_results\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 35,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_dimension_results\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20490,7 +21216,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 30,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_leaderboard\",\n    \"arguments\": {\n      \"dimension\": \"ambiguity\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 36,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_leaderboard\",\n    \"arguments\": {\n      \"dimension\": \"ambiguity\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20548,7 +21274,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 31,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_model_profiles\",\n    \"arguments\": {\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 37,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_model_profiles\",\n    \"arguments\": {\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20606,7 +21332,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 32,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_test_quality\",\n    \"arguments\": {\n      \"flag\": \"review\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 38,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_test_quality\",\n    \"arguments\": {\n      \"flag\": \"review\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20664,7 +21390,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 33,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_explain_score\",\n    \"arguments\": {\n      \"runId\": \"{{importedRunId}}\",\n      \"dimension\": \"ambiguity\",\n      \"maxExamples\": 2\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 39,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_explain_score\",\n    \"arguments\": {\n      \"runId\": \"{{importedRunId}}\",\n      \"dimension\": \"ambiguity\",\n      \"maxExamples\": 2\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20722,7 +21448,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 34,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_cases\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 40,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_cases\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20780,7 +21506,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 35,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_case\",\n    \"arguments\": {\n      \"caseId\": \"{{caseId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 41,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_case\",\n    \"arguments\": {\n      \"caseId\": \"{{caseId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20838,7 +21564,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 36,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_trials\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 42,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_trials\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20896,7 +21622,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 37,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_trial\",\n    \"arguments\": {\n      \"trialId\": \"{{trialId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 43,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_trial\",\n    \"arguments\": {\n      \"trialId\": \"{{trialId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20954,7 +21680,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 38,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_performance\",\n    \"arguments\": {\n      \"runId\": \"{{measuredRunId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 44,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_performance\",\n    \"arguments\": {\n      \"runId\": \"{{measuredRunId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21012,7 +21738,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 39,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_task_results\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 45,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_task_results\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21070,7 +21796,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 40,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_requests\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 46,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_requests\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21139,7 +21865,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 41,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_request\",\n    \"arguments\": {\n      \"requestId\": \"{{requestIdOrNone}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 47,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_request\",\n    \"arguments\": {\n      \"requestId\": \"{{requestIdOrNone}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21197,7 +21923,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 42,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_tool_calls\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 48,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_tool_calls\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21255,7 +21981,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 43,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_commands\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 49,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_commands\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21313,7 +22039,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 44,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_errors\",\n    \"arguments\": {\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 50,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_errors\",\n    \"arguments\": {\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21382,7 +22108,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 45,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_payload\",\n    \"arguments\": {\n      \"payloadId\": \"{{payloadIdOrNone}}\",\n      \"offset\": 0,\n      \"length\": 2000\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 51,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_payload\",\n    \"arguments\": {\n      \"payloadId\": \"{{payloadIdOrNone}}\",\n      \"offset\": 0,\n      \"length\": 2000\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21443,7 +22169,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 46,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_compare_runs\",\n    \"arguments\": {\n      \"baselineRunId\": \"{{importedRunId}}\",\n      \"candidateRunId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 52,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_compare_runs\",\n    \"arguments\": {\n      \"baselineRunId\": \"{{importedRunId}}\",\n      \"candidateRunId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21503,7 +22229,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 47,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_comparison\",\n    \"arguments\": {\n      \"comparisonId\": \"{{mcpComparisonId}}\",\n      \"part\": \"dimensions\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 53,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_comparison\",\n    \"arguments\": {\n      \"comparisonId\": \"{{mcpComparisonId}}\",\n      \"part\": \"dimensions\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21869,6 +22595,24 @@
       "description": "A stored suite."
     },
     {
+      "key": "testSuiteId",
+      "value": "",
+      "type": "string",
+      "description": "A stored suite for the requests that change tests."
+    },
+    {
+      "key": "testId",
+      "value": "",
+      "type": "string",
+      "description": "A test in that suite."
+    },
+    {
+      "key": "suiteHash",
+      "value": "",
+      "type": "string",
+      "description": "Hash of that suite, as it was last read."
+    },
+    {
       "key": "packId",
       "value": "",
       "type": "string",
@@ -22011,6 +22755,18 @@
       "value": "",
       "type": "string",
       "description": "Run started through MCP."
+    },
+    {
+      "key": "mcpTestId",
+      "value": "",
+      "type": "string",
+      "description": "Test made through MCP."
+    },
+    {
+      "key": "mcpSuiteHash",
+      "value": "",
+      "type": "string",
+      "description": "Hash of the suite of that test, as it was last read."
     },
     {
       "key": "mcpComparisonId",

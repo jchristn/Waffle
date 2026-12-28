@@ -16,12 +16,13 @@ without Docker, or to look up a setting. Before other people can reach the serve
 5. [Stored content](#stored-content)
 6. [Retention](#retention)
 7. [Runs and restarts](#runs-and-restarts)
-8. [Back up and restore](#back-up-and-restore)
-9. [Upgrade](#upgrade)
-10. [Master key](#master-key)
-11. [Health and metrics](#health-and-metrics)
-12. [Limits](#limits)
-13. [All settings](#all-settings)
+8. [Tests of your own](#tests-of-your-own)
+9. [Back up and restore](#back-up-and-restore)
+10. [Upgrade](#upgrade)
+11. [Master key](#master-key)
+12. [Health and metrics](#health-and-metrics)
+13. [Limits](#limits)
+14. [All settings](#all-settings)
 
 ## Install and start
 
@@ -202,6 +203,34 @@ The planned cases are stored when a run is created. While it goes on, the server
 at most every two seconds, and less often when a run is so large that counting takes long. `plannedCases` and `completedCases` of a
 dimension, and `trialCount` and `completedTrials` of a case, say how far it is. The overall score of a run stays empty until its report
 is there.
+
+## Tests of your own
+
+A stored suite holds tests of your own beside the built-in ones. Upload its files, or start with an empty suite and add tests one by
+one. Viewers can read, try and copy every test. Tenant administrators can add, change and delete the tests of their tenant's suites.
+
+| Step | Request |
+|---|---|
+| Find tests | `GET /api/v1/templates?origin=own`, or `builtIn` or `all` |
+| Read one | `GET /api/v1/suites/{id}/tests/{testId}` |
+| Try one without storing it | `POST /api/v1/tests/check`. It names each problem and its field, shows up to five examples, and grades a reply that you type. It never calls a model. |
+| Start from another test | `POST /api/v1/templates/{id}/copy` |
+| Add, change and delete | `POST`, `PUT` and `DELETE` below `/api/v1/suites/{id}/tests` |
+
+- A change is stored only when the test has no problems. A suite that is not valid because of another test can still be changed,
+  so it can be repaired one test at a time.
+- A change needs the `suiteHash` that was read with the test. When somebody else changed the suite since then, the answer is 409
+  and nothing is overwritten.
+- Only the changed test and the `version` of its document are written. Every other test, comment and file keeps its text. Comments
+  inside the changed test are lost, and `hasComments` says so before.
+- Built-in tests never change. Neither do tests that a generator makes. Copy one of its cases instead. A few built-in tests have no
+  copy, because their tools or conversations do more than a written test can, and `copyBlock` names the reason.
+- A run reads its suites when it starts, so a change while it waits in the queue counts. A change while it runs does not. Its report
+  records the version and the hash of the suites it used. A paused or cancelled run cannot go on after its suite changed.
+- A run that loads suites of your own is not ranked together with runs without them, because it did not take the same test. Select
+  the built-in tests alone, without `suiteIds`, for the leaderboard.
+
+MCP has the same as tools, from `waffle_get_test` to `waffle_delete_test`. See [MCP_API.md](../MCP_API.md).
 
 ## Back up and restore
 

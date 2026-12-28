@@ -1,15 +1,15 @@
 // Pictures of pages against the mock API, to look at. Usage: node scripts/shots.mjs <folder> <base URL> [route ...]
-// Options by environment: WIDTH (1280), THEME (light), LANGUAGE (en), FULL=1 for whole pages.
+// Options by environment: WIDTH (1280), THEME (light), LANGUAGE (en), HEIGHT (860), FULL=1 for whole pages.
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 
 const [out, base, ...routes] = process.argv.slice(2);
 if (!out || !base) throw new Error('Give a folder and a base URL.');
-const { WIDTH = '1280', THEME = 'light', LANGUAGE = 'en', FULL } = process.env;
+const { WIDTH = '1280', THEME = 'light', LANGUAGE = 'en', HEIGHT = '860', FULL } = process.env;
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
-const context = await browser.newContext({ viewport: { width: Number(WIDTH), height: 860 }, timezoneId: 'UTC' });
+const context = await browser.newContext({ viewport: { width: Number(WIDTH), height: Number(HEIGHT) }, timezoneId: 'UTC' });
 await context.addInitScript(([theme, language]) => { localStorage.setItem('waffle.theme', theme); localStorage.setItem('waffle.locale', language); localStorage.setItem('waffle.setup.usr_admin', 'true'); }, [THEME, LANGUAGE]);
 const page = await context.newPage();
 const problems = [];

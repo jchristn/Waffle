@@ -9,6 +9,7 @@ import { runTotals, type PartNumbers } from '../src/utils/runNumbers.ts';
 import { contract, record, requestProblems, type Route, type Row } from './contract.ts';
 import { measured, compareRuns, DIMENSIONS, Store } from './data.ts';
 import { openApi } from './openapi.ts';
+import { checkTest, problems, TestStore, type TestProblem } from './tests.ts';
 
 const RANK: Record<string, number> = { viewer: 1, tenantAdministrator: 2, systemAdministrator: 3 };
 const COMMON = ['maxResults', 'skip', 'continuationToken', 'ordering', 'createdAfterUtc', 'createdBeforeUtc', 'tenantId'];
@@ -17,7 +18,7 @@ const DAY = 86400000;
 class Failure extends Error {
   readonly status: number;
   readonly code: string;
-  readonly fields: { field: string; code: string; message: string; parameters: Record<string, string> }[];
+  fields: { field: string; code: string; message: string; parameters: Record<string, string> }[];
   constructor(status: number, code: string, message = code, fields: string[] = [], fieldCode = 'invalid', parameters: Record<string, string> = {}) { super(message); this.status = status; this.code = code; this.fields = fields.map((field) => ({ field, code: fieldCode, message: `${field} is not valid.`, parameters })); }
   parameters: Record<string, string> = {};
   with(parameters: Record<string, string>): this { this.parameters = parameters; return this; }
@@ -27,6 +28,7 @@ interface Call { route: Route; ids: string[]; query: URLSearchParams; body: Reco
 type Handler = (c: Call) => unknown;
 
 const store = new Store();
+const tests = new TestStore(store);
 let instanceId = randomUUID();
 let downUntil = 0;
 const sessions = new Map<string, { userId: string; expiresUtc: string }>();
@@ -428,7 +430,45 @@ const HANDLERS: Record<string, Handler> = {
     return page((endpoint.includes('slow') ? ['slow-model'] : c.body.provider === 'ollama' ? ['gemma3:4b', 'llama3.2:latest', 'nomic-embed-text:latest', 'qwen3:8b'] : ['large-1', 'model-1', 'small-3b-instruct']).map((id) => ({ id })), c);
   },
   'GET /api/v1/subjects/{id}/models': (c) => { const s = own('Subject', c.ids[0], c); return page([{ id: s.model }, { id: 'small-3b-instruct' }], c); },
-  'POST /api/v1/templates/{id}/preview': (c) => ({ templateId: c.ids[0], seed: c.body.seed ?? 42, cases: [1, 2, 3].slice(0, Number(c.body.count ?? c.body.variants ?? 3)).map((variant) => ({ caseId: `${c.ids[0]}#00${variant}`, variant, system: 'You are a careful assistant.', prompts: [`Look up order ${7740 + variant} and tell me when it ships.`], parameters: { order: String(7740 + variant) }, reference: 'It ships on Friday.' })) }),
+  'GET /api/v1/templates': (c) => {
+    const suiteId = c.query.get('suiteId'), origin = c.query.get('origin') ?? 'builtIn', query = new URLSearchParams(c.query);
+    if (!['all', 'builtIn', 'own'].includes(origin)) throw new Failure(400, 'validationFailed', 'No such origin.', ['origin']);
+    if (suiteId) own('Suite', suiteId, c);
+    query.delete('suiteId'); query.delete('origin');
+    const mine = (r: Row) => { const suite = store.find('Suite', r.suiteId); return r.builtIn === true || (suite !== undefined && (c.user.role === 'systemAdministrator' ? !query.get('tenantId') || suite.tenantId === query.get('tenantId') : suite.tenantId === c.user.tenantId)); };
+    return page(select(store.all('TemplateInfo').filter((r) => mine(r) && (suiteId ? r.suiteId === suiteId : origin === 'all' || (origin === 'builtIn') === r.builtIn)), { ...c, query }).map((r) => shape('TemplateInfo', r, true)), c);
+  },
+  'POST /api/v1/templates/{id}/preview': (c) => { const row = template(c), seed = Number(c.body.seed ?? 1), variants = Number(c.body.variants ?? 3); return { templateId: row.id, seed, cases: tests.preview(row.id, String(row.dimension), seed, variants) }; },
+  'POST /api/v1/templates/{id}/copy': (c) => {
+    const row = template(c), seed = Number(c.body.seed ?? 1), variant = Number(c.body.variant ?? 0), stored = tests.find(String(row.suiteId), row.id);
+    const definition = stored && stored.generator === null ? { ...stored.definition, id: null } : tests.copy(row.id, String(row.dimension), seed, variant);
+    return { templateId: row.id, caseId: `${row.id}/v${variant}`, seed, variant, copyable: definition !== null, copyBlock: definition === null ? 'severalSessions' : null, definition };
+  },
+  'POST /api/v1/tests/check': (c) => { if (c.body.suiteId) own('Suite', String(c.body.suiteId), c); definitionOf(c); return checkTest(c.body, Object.keys(DIMENSIONS), testProblem); },
+  'GET /api/v1/suites/{id}/tests/{testId}': (c) => tests.detail(storedTest(c)),
+  'POST /api/v1/suites/{id}/tests': (c) => {
+    const suite = own('Suite', c.ids[0], c), definition = definitionOf(c);
+    if (suite.builtIn) throw new Failure(409, 'builtIn');
+    if (!String(c.body.name ?? '').trim()) throw new Failure(400, 'validationFailed', 'A name is required.', ['name'], 'required');
+    refuse(definition);
+    if (c.body.suiteHash && c.body.suiteHash !== suite.hash) throw new Failure(409, 'conflict', 'The suite changed.', ['suiteHash'], 'changed');
+    return suiteChanged(suite, tests.detail(tests.save(suite.id, definition, String(c.body.name))));
+  },
+  'PUT /api/v1/suites/{id}/tests/{testId}': (c) => {
+    const stored = storedTest(c), suite = own('Suite', c.ids[0], c), definition = definitionOf(c);
+    if (suite.builtIn) throw new Failure(409, 'builtIn');
+    if (stored.generator !== null) throw new Failure(409, 'invalidState');
+    if (c.body.suiteHash !== suite.hash) throw new Failure(409, 'conflict', 'The suite changed.', ['suiteHash'], 'changed');
+    refuse(definition);
+    return suiteChanged(suite, tests.detail(tests.save(suite.id, { ...definition, id: stored.definition.id })));
+  },
+  'DELETE /api/v1/suites/{id}/tests/{testId}': (c) => {
+    const stored = storedTest(c), suite = own('Suite', c.ids[0], c);
+    if (suite.builtIn) throw new Failure(409, 'builtIn');
+    if (c.query.get('suiteHash') !== suite.hash) throw new Failure(409, 'conflict', 'The suite changed.', ['suiteHash'], 'changed');
+    tests.remove(suite.id, String(stored.definition.id));
+    return suiteChanged(suite, undefined);
+  },
   'POST /api/v1/suites/upload': (c) => store.add('Suite', { tenantId: writeTenant(c), name: c.query.get('name') || 'Uploaded suite', description: c.query.get('description'), hash: 'sha256:up', fileCount: 1, sizeBytes: 400, suiteCount: 1, templateCount: 2, dimensions: ['grounding'], valid: true, createdUtc: nowIso(), updatedUtc: nowIso() }),
   'POST /api/v1/packs/upload': (c) => store.add('Pack', { tenantId: writeTenant(c), name: c.query.get('name') || 'Uploaded pack', description: c.query.get('description'), hash: 'sha256:up', fileCount: 4, sizeBytes: 900, taskCount: 1, valid: true, createdUtc: nowIso(), updatedUtc: nowIso() }),
   'POST /api/v1/suites/validate': () => ({ valid: true, errors: [], warnings: [], itemCount: 1 }), 'POST /api/v1/packs/validate': () => ({ valid: true, errors: [], warnings: [], itemCount: 1 }),
@@ -489,6 +529,23 @@ const HANDLERS: Record<string, Handler> = {
   'DELETE /api/v1/request-history': (c) => { if ([...c.query.keys()].every((k) => ['maxResults', 'skip', 'continuationToken', 'ordering', 'tenantId'].includes(k))) throw new Failure(400, 'validationFailed', 'Send at least one filter.', ['filter'], 'required'); const gone = select(store.all('RequestHistoryEntry'), c); gone.forEach((r) => drop('RequestHistoryEntry', r.id)); return { deletedCount: gone.length }; },
   'DELETE /api/v1/request-history/{id}': (c) => { drop('RequestHistoryEntry', own('RequestHistoryEntry', c.ids[0], c).id); return undefined; },
 };
+/** The English sentence of a problem. The dashboard has texts of its own for each code. */
+const testProblem = (p: TestProblem): Record<string, unknown> => ({ field: p.field, code: p.code, message: `${p.code}: ${Object.values(p.parameters ?? {}).join(', ')}`, parameters: p.parameters ?? {} });
+function refuse(definition: Record<string, unknown>): void {
+  const found = problems(definition, Object.keys(DIMENSIONS));
+  if (found.length > 0) throw Object.assign(new Failure(400, 'validationFailed', 'The test has problems.'), { fields: found.map(testProblem) });
+}
+function definitionOf(c: Call): Record<string, unknown> {
+  if (c.body.definition === null || typeof c.body.definition !== 'object') throw new Failure(400, 'validationFailed', 'A definition is required.', ['definition'], 'required');
+  return c.body.definition as Record<string, unknown>;
+}
+function template(c: Call): Row {
+  const row = store.all('TemplateInfo').find((r) => r.id === c.ids[0] && (r.builtIn === true || ((c.body.suiteIds ?? []) as string[]).includes(String(r.suiteId))));
+  if (!row) throw new Failure(404, 'notFound');
+  return row;
+}
+function storedTest(c: Call) { const found = tests.find(own('Suite', c.ids[0], c).id, c.ids[1]!); if (!found) throw new Failure(404, 'notFound'); return found; }
+function suiteChanged(suite: Row, result: unknown): unknown { emit('suite.updated', String(suite.tenantId), null, { id: suite.id, action: 'updated' }); return result; }
 function record0(kind: string, v: Record<string, unknown>): Record<string, unknown> { const { id: _id, ...x } = record(kind, v); return x; }
 function drop(kind: string, id: string): void { store.tables.set(kind, store.all(kind).filter((r) => r.id !== id)); }
 
@@ -516,6 +573,7 @@ function general(c: Call): unknown {
     if (method === 'DELETE') {
       if (row.protected) throw new Failure(409, 'protected');
       if (named === 'Subject' && store.all('Judge').some((j) => j.subjectId === row.id)) throw new Failure(409, 'inUse');
+      if (named === 'Suite') tests.removeSuite(row.id);
       drop(named, row.id);
     } else {
       if (row.protected && c.body.active === false) throw new Failure(409, 'protected');

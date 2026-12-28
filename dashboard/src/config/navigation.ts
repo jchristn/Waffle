@@ -25,6 +25,7 @@ export const NAVIGATION: readonly NavGroup[] = [
       { key: 'secrets', path: '/secrets', role: 'tenantAdministrator' },
     ] },
     { key: 'tests', icon: 'book', pages: [
+      { key: 'tests', path: '/tests', role: 'viewer' },
       { key: 'suites', path: '/suites', role: 'viewer' },
       { key: 'packs', path: '/packs', role: 'viewer' },
       { key: 'profiles', path: '/profiles', role: 'viewer' },

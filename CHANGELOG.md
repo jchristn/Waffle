@@ -103,7 +103,7 @@ alpha and may contain breaking changes.
 - The server upgrades its database by itself at the start. A database of the images that were published on 2026-12-26 keeps its data.
 - The menu of the dashboard has nine entries instead of 27. The other pages are tabs, and every page keeps its address. "Subjects" is now called "Models" there.
 - Added a web dashboard in 12 languages (translations not yet reviewed by speakers), with run planning and live progress, a trial inspector, score explanations, comparison, analytics, API and MCP explorers and administration.
-- The server has an MCP endpoint at `/mcp` with 39 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
+- The server has an MCP endpoint at `/mcp` with 48 tools. `REST_API.md`, `MCP_API.md` and `Waffle.postman_collection.json` describe every route and tool, and tests keep them in step with the code.
 - Resuming a run that errors ended can repeat its errored trials (`waffle resume --retry-errors`, `EvaluationRequest.RetryErroredTrials`). The report counts them.
 - Added `waffle runner`, which connects a computer to a Waffle server and runs evaluations there: API endpoints, agent harnesses and local commands. The computer's owner decides what is allowed, keys can stay on the computer, and results are kept on disk while the server is away. It can run as a launchd, systemd or Windows background service. It applies run profiles within the owner's limits, continues interrupted runs without repeating finished trials, and runs approved task packs.
 - Added telemetry records for every run, case, trial, request, attempt, tool call, check and judge vote, with a documented field catalog and JSON schema, `.trace.jsonl.gz` files, and OpenTelemetry traces and metrics named `Waffle`. `waffle trace` summarizes, lists, exports and checks a trace.
@@ -120,6 +120,7 @@ alpha and may contain breaking changes.
 - Added `ollama` as an API style beside `openai`, `anthropic` and `gemini`, for `--provider`, `--judge-provider`, saved subjects, the terminal user interface, the server, runners and the dashboard. It needs no key, uses `http://127.0.0.1:11434/v1` by default, and adds `/v1` to an address without a path. Subjects that reach Ollama with `openai` work as before.
 - The setup wizard and the model form of the dashboard list the models of an endpoint before it is saved (`POST /api/v1/subjects/models`), and the terminal user interface does so for models and judges. When there is no list, the error `endpointFailed` says why in `reason`. `ServerInfo.inContainer` tells whether the server runs in a container. An address where nothing answers is reported after 4 seconds.
 - The connection test of the server and of runners asks the model to introduce itself, measures how fast it answers, and tells whether tool calls work (`SubjectTestResponse`).
+- Tests can be read and written in the dashboard without any JSON. The new page **Tests** lists built-in tests and your own, a test shows its conversation and says each check in a sentence, and an editor with a form for every part of a test finds problems while you write, shows an example and grades a reply that you type. Built-in tests can be copied, a run can start with one test, and suites can be made and named. "Templates" are called "Tests" there.
 - Every table of the dashboard has pages and a **Columns** button in its bar, which opens a menu to show or hide columns. The tables of comparisons, plans, resolved settings and charts had neither.
 - The API and MCP explorers have one column over the whole width: a dropdown with a search, the request and the response. Every part of a response can be copied.
 - A click on the menu answers at once when the code of a page is slow to load. Nothing happened before until it was there.
@@ -151,6 +152,11 @@ alpha and may contain breaking changes.
 - Fixed: the summary of the request history failed when its end was in the first second of a time slot that had a request, and pages of scores could repeat a row when scores had the same place.
 - Fixed: choosing more rows per page on a late page of a table opened its last page instead of the first.
 - Releases have installers for the tool and for a runner, and a removal script, for macOS, Linux, WSL and Windows. They need no .NET and no clone. The Runners page shows one command that installs, enrolls and starts a runner.
+- The server reads, tries, copies, adds, changes and deletes single tests of stored suites (`/api/v1/suites/{id}/tests`, `/api/v1/tests/check`, `/api/v1/templates/{id}/copy`, and six MCP tools). A change keeps the text of everything else in the suite. A suite can be empty, and `GET /api/v1/templates` lists own tests with `origin`.
+- Changed: the hash of a suite of your own includes its `phrases.json`, because phrase lists change how replies are graded. Such a suite has a new hash, `waffle replay` warns about it once, and a run that was paused before this change cannot go on with it.
+- Changed: scores of runs with suites of your own are not `comparable` on the leaderboard with those of runs without them. Such runs were not ranked together before either.
+- Changed: a stored suite that has only phrase lists and no test is left out of runs.
+- Fixed: a parameter value with quotes or backslashes gave wrong arguments for the tool calls of a reference, and a parameter with a range of more than 2,147,483,647 numbers stopped the generation.
 
 ## 0.1.0 (alpha, 2026-12-25)
 

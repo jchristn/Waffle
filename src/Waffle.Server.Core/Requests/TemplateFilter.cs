@@ -1,5 +1,7 @@
 namespace Waffle.Server.Core.Requests
 {
+    using Waffle.Server.Core.Enums;
+
     /// <summary>
     /// Filter and paging for case templates.
     /// </summary>
@@ -9,9 +11,10 @@ namespace Waffle.Server.Core.Requests
         private string? _Dimension = null;
         private string? _SubDimension = null;
         private string? _Kind = null;
+        private TestOriginEnum? _Origin = null;
 
         /// <summary>
-        /// Stored suite to list. Default: the built-in suites.
+        /// Stored suite to list, whatever <c>origin</c> says. Default: the suites of <c>origin</c>.
         /// </summary>
         public string? SuiteId
         {
@@ -44,6 +47,15 @@ namespace Waffle.Server.Core.Requests
         {
             get { return _Kind; }
             set { _Kind = Require.MaxLength(value, 512); }
+        }
+
+        /// <summary>
+        /// Whose suites to list. Default <c>builtIn</c>.
+        /// </summary>
+        public TestOriginEnum? Origin
+        {
+            get { return _Origin; }
+            set { _Origin = Require.Defined(value); }
         }
     }
 }

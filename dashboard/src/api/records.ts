@@ -42,7 +42,7 @@ export const RECORDS = {
   Job: 'id:string tenantId?:string kind:string state:JobState progressDone:integer progressTotal?:integer attempts:integer maxAttempts:integer cancelRequested:boolean runId?:string fileName?:string errorCode?:string errorMessage?:string createdByUserId?:string startedUtc?:time completedUtc?:time updatedUtc:time createdUtc:time',
   RequestHistoryEntry: 'id:string tenantId?:string userId?:string credentialId?:string principal?:string method:string path:string url:string statusCode:integer durationMs:number sourceIp?:string requestId?:string traceId?:string requestHeaders:map_of_string requestBody?:string requestBodyBytes:integer requestBodyTruncated:boolean responseHeaders:map_of_string responseBody?:string responseBodyBytes:integer responseBodyTruncated:boolean completedUtc?:time createdUtc:time',
   SignInOptions: 'defaultSignIn:boolean',
-  TemplateInfo: 'id:string dimension:string subDimension:string kind:string suite:string suiteVersion:integer source:string description?:string requires:string[] generator?:string graders:string[]',
+  TemplateInfo: 'id:string dimension:string subDimension:string kind:string suite:string suiteVersion:integer source:string description?:string requires:string[] generator?:string graders:string[] suiteId:string suiteName:string builtIn:boolean editable:boolean',
   TelemetryField: 'name:string recordKind:string type:string unit?:string description:string sensitivity:string',
   RunPlanPacks: 'tasks:integer trials:integer packs:RunPlanPack[]',
   RunPlanPack: 'packId:string name:string tasks:integer trials:integer',

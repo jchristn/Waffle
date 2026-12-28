@@ -37,7 +37,7 @@ export default function NewRun() {
   const [params] = useSearchParams();
   const from = params.get('from');
   const given = useMemo<RunStart>(() => ({
-    values: { subjectId: params.get('subjectId') ?? '', profileId: params.get('profileId') ?? '' }, suiteIds: [], packIds: [], settings: {}, missing: NOTHING,
+    values: { subjectId: params.get('subjectId') ?? '', profileId: params.get('profileId') ?? '' }, suiteIds: (params.get('suiteIds') ?? '').split(',').filter((x) => /^[A-Za-z0-9_-]{1,128}$/.test(x)).slice(0, 32), packIds: [], settings: {}, missing: NOTHING,
     selection: (params.get('selection') ?? '').split(',').filter((x) => /^[A-Za-z0-9_.-]+$/.test(x)),
   }), [params]);
   const asked = Number(params.get('subCases') ?? '');

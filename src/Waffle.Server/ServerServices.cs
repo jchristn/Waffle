@@ -85,6 +85,11 @@ namespace Waffle.Server
         /// <summary>Dimensions, templates, suites and packs.</summary>
         public CatalogService Catalog { get; }
 
+        /// <summary>
+        /// Written tests of suites.
+        /// </summary>
+        public TestService Tests { get; }
+
         /// <summary>Profiles.</summary>
         public ProfileService Profiles { get; }
 
@@ -162,6 +167,7 @@ namespace Waffle.Server
             RunnerHub = new RunnerHub(Database, new RunnerLeaseStore(Database, Events), Events, Logging, options.RunnerLink);
             Subjects = new SubjectService(Database, Protector, Guard, _Transport, changes, RunnerHub);
             Catalog = new CatalogService(Database, Content, current.Rest, changes);
+            Tests = new TestService(Catalog);
             Profiles = new ProfileService(Database, changes);
             Contents = new ContentService(Database, Content, Audit);
             Reports = new ReportStore(Database, Content, Contents);
