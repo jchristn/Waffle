@@ -42,7 +42,7 @@ namespace Waffle.Server.Core.Authoring
         public bool IsError { get; set; } = false;
 
         /// <summary>
-        /// Exit code.
+        /// Exit code. Any value is valid.
         /// </summary>
         public int? ExitCode { get; set; }
     }

@@ -13,7 +13,7 @@ namespace Waffle.Server.Core.Requests
         private List<string>? _SuiteIds = null;
 
         /// <summary>
-        /// Seed of the case, as in the preview. Default 1.
+        /// Seed of the case, as in the preview. Default 1. Any value is valid.
         /// </summary>
         public int? Seed { get; set; }
 

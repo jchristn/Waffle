@@ -216,12 +216,13 @@ namespace Waffle.Server.Mcp
         /// </summary>
         /// <param name="name">Name.</param>
         /// <param name="description">Description.</param>
+        /// <param name="required">Whether a call needs it.</param>
         /// <returns>Parameter.</returns>
-        public static McpParameter Json(string name, string description)
+        public static McpParameter Json(string name, string description, bool required = false)
         {
             Require.NotNull(name, nameof(name));
             Require.NotNull(description, nameof(description));
-            return new McpParameter(name, McpParameterTypeEnum.Json, description);
+            return new McpParameter(name, McpParameterTypeEnum.Json, description) { Required = required };
         }
 
         /// <summary>

@@ -23,6 +23,7 @@ namespace Test.Shared.Server.Docs
         {
             { "POST /api/v1/imports", new List<string[]> { new string[] { "name", "string", "Name of the run. At most 256 characters. Default: the name in the report." } } },
             { "POST /api/v1/suites/upload", new List<string[]> { new string[] { "name", "string", "Display name. Required. At most 128 characters." }, new string[] { "description", "string", "Description. At most 1024 characters." } } },
+            { "DELETE /api/v1/suites/{id}/tests/{testId}", new List<string[]> { new string[] { "suiteHash", "string", "`suiteHash` of the test when it was read. Required. When the suite changed since then, the answer is 409 `conflict`." } } },
             { "POST /api/v1/packs/upload", new List<string[]> { new string[] { "name", "string", "Display name. At most 128 characters. Default: the name in `waffle-pack.json`." }, new string[] { "description", "string", "Description. At most 1024 characters." } } },
             { "GET /api/v1/comparisons/{id}/content", new List<string[]> { new string[] { "format", "`ExportFormat`", "Format of the file. Default `json`." } } },
             { "GET /api/v1/payloads/{id}/content", new List<string[]> { new string[] { "offset", "integer", "First byte. At least 0. Default 0." }, new string[] { "length", "integer", "Bytes to return. 1 to 1048576. Default 1048576." } } }

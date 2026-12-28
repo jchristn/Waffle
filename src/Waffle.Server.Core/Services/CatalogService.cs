@@ -13,6 +13,7 @@ namespace Waffle.Server.Core.Services
     using Waffle.Exceptions;
     using Waffle.Packs;
     using Waffle.Runner.Policy;
+    using Waffle.Server.Core.Authoring;
     using Waffle.Server.Core.Catalog;
     using Waffle.Server.Core.Content;
     using Waffle.Server.Core.Database;
@@ -31,16 +32,32 @@ namespace Waffle.Server.Core.Services
     public sealed class CatalogService
     {
         private const int _MaxErrors = 100;
-        private const int _ValidationSeconds = 60;
+        private const int _KeptLists = 500;
+        private static readonly IReadOnlyCollection<string> _Texts = new HashSet<string> { "name", "description" };
+        private static readonly IReadOnlyCollection<string> _Contents = new HashSet<string> { "hash", "file_count", "size_bytes", "suite_count", "template_count", "dimensions", "valid", "errors" };
         private readonly IDatabase _Database;
         private readonly ContentStore _Content;
         private readonly ConcurrentDictionary<string, PackOutline> _Outlines = new ConcurrentDictionary<string, PackOutline>();
         private readonly RestSettings _Settings;
         private readonly ChangeLog _Changes;
+        private readonly ConcurrentDictionary<string, List<TemplateInfo>> _Lists = new ConcurrentDictionary<string, List<TemplateInfo>>();
         private readonly WaffleEvaluator _Evaluator = new WaffleEvaluator();
         private readonly SemaphoreSlim _Loading = new SemaphoreSlim(1, 1);
         private readonly SemaphoreSlim _Validating = new SemaphoreSlim(2, 2);
         private LoadedSuites? _BuiltIn = null;
+
+        /// <summary>
+        /// Seconds after which a validation stops.
+        /// </summary>
+        internal const int ValidationSeconds = 60;
+
+        /// <summary>
+        /// Graders, checkers and generators.
+        /// </summary>
+        internal WaffleEvaluator Evaluator
+        {
+            get { return _Evaluator; }
+        }
 
         /// <summary>
         /// Instantiate.
@@ -123,40 +140,13 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(filter, nameof(filter));
-            List<LoadedSuite> suites;
-            if (filter.SuiteId == null)
-            {
-                suites = (await BuiltInAsync(token).ConfigureAwait(false)).Suites;
-            }
-            else
-            {
-                Suite suite = await ReadSuiteAsync(caller, filter.SuiteId, token).ConfigureAwait(false);
-                suites = suite.BuiltIn ? (await BuiltInAsync(token).ConfigureAwait(false)).Suites : (await LoadAsync(caller, new List<string> { suite.Id }, token).ConfigureAwait(false)).Suites.Where(s => s.Source == SourceName(suite)).ToList();
-            }
+            List<Suite> suites = new List<Suite>();
+            if (filter.SuiteId != null) suites.Add(await ReadSuiteAsync(caller, filter.SuiteId, token).ConfigureAwait(false));
+            else if (filter.Origin == TestOriginEnum.Own || filter.Origin == TestOriginEnum.All) suites = await OwnSuitesAsync(caller.Scope, token).ConfigureAwait(false);
+            if (filter.SuiteId == null && filter.Origin != TestOriginEnum.Own) suites.Insert(0, await BuiltInSuiteAsync(token).ConfigureAwait(false) ?? new Suite { BuiltIn = true, Name = "Waffle" });
             List<TemplateInfo> all = new List<TemplateInfo>();
-            foreach (LoadedSuite suite in suites.OrderBy(s => DimensionCatalog.IndexOf(s.Suite.Dimension)).ThenBy(s => s.Path, StringComparer.Ordinal))
-            {
-                if (filter.Dimension != null && suite.Suite.Dimension != filter.Dimension) continue;
-                foreach (CaseTemplate template in suite.Suite.Templates)
-                {
-                    if (filter.SubDimension != null && template.SubDimension != filter.SubDimension) continue;
-                    if (filter.Kind != null && template.Kind != filter.Kind) continue;
-                    all.Add(new TemplateInfo
-                    {
-                        Id = template.Id,
-                        Dimension = suite.Suite.Dimension,
-                        SubDimension = template.SubDimension,
-                        Kind = template.Kind,
-                        Suite = suite.Suite.Id,
-                        SuiteVersion = suite.Suite.Version,
-                        Source = suite.Source,
-                        Description = template.Description,
-                        Requires = template.Requires,
-                        Generator = template.Generator,
-                        Graders = template.Graders?.Select(g => g.Type).Distinct().ToList() ?? new List<string>()
-                    });
-                }
-            }
+            foreach (Suite suite in suites) all.AddRange(await TemplatesAsync(suite, token).ConfigureAwait(false));
+            all = all.Where(t => (filter.Dimension == null || t.Dimension == filter.Dimension) && (filter.SubDimension == null || t.SubDimension == filter.SubDimension) && (filter.Kind == null || t.Kind == filter.Kind)).ToList();
             return Page(all, filter, t => t.Id + "\n" + t.Description);
         }
 
@@ -189,15 +179,7 @@ namespace Waffle.Server.Core.Services
             {
                 TemplateId = id,
                 Seed = seed,
-                Cases = cases.Take(20).Select(c => new TemplatePreviewCase
-                {
-                    CaseId = c.CaseId,
-                    Variant = c.Variant,
-                    System = c.Sessions.FirstOrDefault()?.System,
-                    Prompts = c.Sessions.SelectMany(s => s.Turns).Select(t => t.User).ToList(),
-                    Parameters = c.Parameters,
-                    Reference = c.Sessions.LastOrDefault()?.Turns.LastOrDefault()?.Reference.Text
-                }).ToList()
+                Cases = cases.Take(20).Select(TestText.Preview).ToList()
             };
         }
 
@@ -254,16 +236,9 @@ namespace Waffle.Server.Core.Services
             {
                 Suite suite = await _Database.Suites.ReadAsync(scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("suite", id);
                 if (suite.BuiltIn) continue;
-                Dictionary<string, string> files = new Dictionary<string, string>();
-                SuiteFileFilter filter = new SuiteFileFilter { ParentId = id, MaxResults = EnumerationQuery.MaxPageSize };
-                do
-                {
-                    EnumerationResult<SuiteFile> page = await _Database.SuiteFiles.EnumerateAsync(scope, filter, true, token).ConfigureAwait(false);
-                    foreach (SuiteFile file in page.Objects) files[file.Path] = file.Content ?? "";
-                    filter.ContinuationToken = page.ContinuationToken;
-                }
-                while (filter.ContinuationToken != null);
-                ret.Add(new StoredSuiteSource(SourceName(suite), files));
+                SuiteContent content = await ContentAsync(scope, suite, token).ConfigureAwait(false);
+                // Without a test there is nothing to add, and phrase lists alone would change how built-in tests are scored without a trace in the report.
+                if (content.HasDocuments) ret.Add(new StoredSuiteSource(SourceName(suite), content.Texts));
             }
             return ret;
         }
@@ -301,14 +276,15 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(request, nameof(request));
-            return CreateSuiteAsync(caller, request.Name, request.Description, FileSet.FromUpload(Required(request.Files), _Settings.MaxUploadBytes), token);
+            List<UploadFile> files = Required(request.Files);
+            return CreateSuiteAsync(caller, request.Name, request.Description, files.Count < 1 ? FileSet.Empty() : FileSet.FromUpload(files, _Settings.MaxUploadBytes), token);
         }
 
         /// <summary>Store a suite.</summary>
         /// <param name="caller">Caller.</param>
         /// <param name="name">Name.</param>
         /// <param name="description">Description, or null.</param>
-        /// <param name="files">Files.</param>
+        /// <param name="files">Files. None make an empty suite, to which tests can be added.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Suite.</returns>
         public async Task<Suite> CreateSuiteAsync(Caller caller, string? name, string? description, FileSet files, CancellationToken token = default)
@@ -316,7 +292,7 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(files, nameof(files));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Suite ret = new Suite { TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false), Name = Name(name, null), Description = Input.KeepOptional(description, null) };
-            Describe(ret, files, await InspectSuiteAsync(files, token).ConfigureAwait(false));
+            Describe(ret, files, await InspectSuiteAsync(files, files.Files.Count < 1, token).ConfigureAwait(false));
             await StoreAsync(ret, files, true, token).ConfigureAwait(false);
             await _Changes.RecordAsync(caller, "suite", "created", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
@@ -337,7 +313,7 @@ namespace Waffle.Server.Core.Services
             ret.Name = Input.Keep(request.Name, ret.Name, "name");
             ret.Description = Input.KeepOptional(request.Description, ret.Description);
             FileSet? files = request.Files == null ? null : FileSet.FromUpload(request.Files, _Settings.MaxUploadBytes);
-            if (files != null) Describe(ret, files, await InspectSuiteAsync(files, token).ConfigureAwait(false));
+            if (files != null) Describe(ret, files, await InspectSuiteAsync(files, false, token).ConfigureAwait(false));
             ret.UpdatedUtc = Require.Now();
             await StoreAsync(ret, files, false, token).ConfigureAwait(false);
             await _Changes.RecordAsync(caller, "suite", "updated", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
@@ -365,10 +341,10 @@ namespace Waffle.Server.Core.Services
         public async Task<ValidationResponse> ValidateSuiteAsync(SuiteRequest request, CancellationToken token = default)
         {
             Require.NotNull(request, nameof(request));
-            return Response(await InspectSuiteAsync(FileSet.FromUpload(Required(request.Files), _Settings.MaxUploadBytes), token).ConfigureAwait(false));
+            return Response(await InspectSuiteAsync(FileSet.FromUpload(Required(request.Files), _Settings.MaxUploadBytes), false, token).ConfigureAwait(false));
         }
 
-        /// <summary>Validate a stored suite again and store the outcome.</summary>
+        /// <summary>Validate a stored suite again.</summary>
         /// <param name="caller">Caller.</param>
         /// <param name="id">Suite.</param>
         /// <param name="token">Cancellation token.</param>
@@ -379,8 +355,9 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(id, nameof(id));
             Suite suite = await ReadSuiteAsync(caller, id, token).ConfigureAwait(false);
             if (suite.BuiltIn) return new ValidationResponse { Valid = true, ItemCount = suite.TemplateCount };
-            StoredSuiteSource source = (StoredSuiteSource)(await SourcesAsync(caller, new List<string> { id }, token).ConfigureAwait(false))[0];
-            SuiteInspection found = await InspectSuiteAsync(FileSet.FromUpload((await source.ReadAllAsync(token).ConfigureAwait(false)).Select(d => new UploadFile { Path = d.Path, Content = d.Content }).ToList(), Int64.MaxValue), token).ConfigureAwait(false);
+            SuiteContent content = await ContentAsync(caller.Scope, suite, token).ConfigureAwait(false);
+            // A suite that is valid without a document lost its last test in the editor. An upload without one never was.
+            SuiteInspection found = await InspectSuiteAsync(content.Texts, suite.Valid, token).ConfigureAwait(false);
             return Response(found);
         }
 
@@ -634,9 +611,14 @@ namespace Waffle.Server.Core.Services
 
         private static void Describe(Suite suite, FileSet files, SuiteInspection found)
         {
-            suite.Hash = files.Hash;
-            suite.FileCount = files.Files.Count;
-            suite.SizeBytes = files.SizeBytes;
+            Describe(suite, files.Hash, files.Files.Count, files.SizeBytes, found);
+        }
+
+        private static void Describe(Suite suite, string hash, int count, long size, SuiteInspection found)
+        {
+            suite.Hash = hash;
+            suite.FileCount = count;
+            suite.SizeBytes = size;
             suite.SuiteCount = found.SuiteCount;
             suite.TemplateCount = found.ItemCount;
             suite.Dimensions = found.Dimensions;
@@ -657,7 +639,12 @@ namespace Waffle.Server.Core.Services
             pack.Valid = found.Errors.Count < 1;
         }
 
-        private async Task<LoadedSuites> BuiltInAsync(CancellationToken token)
+        /// <summary>
+        /// The suites of Waffle.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Suites.</returns>
+        internal async Task<LoadedSuites> BuiltInAsync(CancellationToken token)
         {
             if (_BuiltIn != null) return _BuiltIn;
             await _Loading.WaitAsync(token).ConfigureAwait(false);
@@ -676,7 +663,15 @@ namespace Waffle.Server.Core.Services
             return (await _Database.Suites.EnumerateAsync(TenantScope.All, new SuiteFilter { BuiltIn = true, MaxResults = 1 }, false, token).ConfigureAwait(false)).Objects.FirstOrDefault();
         }
 
-        private async Task<Suite> OwnSuiteAsync(Caller caller, string id, CancellationToken token)
+        /// <summary>
+        /// Read a suite that the caller may change.
+        /// </summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Suite.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Suite.</returns>
+        /// <exception cref="ServerException"><c>accessDenied</c>, <c>notFound</c> or <c>builtIn</c>.</exception>
+        internal async Task<Suite> OwnSuiteAsync(Caller caller, string id, CancellationToken token)
         {
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Suite ret = await ReadSuiteAsync(caller, id, token).ConfigureAwait(false);
@@ -687,6 +682,8 @@ namespace Waffle.Server.Core.Services
         {
             WriteBatch batch = new WriteBatch();
             if (create) batch.Add(new List<Suite> { suite });
+            // Without files only the name changes. What a test editor stored since the suite was read stays.
+            else if (files == null) batch.Step(sql => TableSql.UpdateAsync(sql, TableRegistry.For<Suite>(), suite, _Contents));
             else batch.Update(suite);
             if (files != null)
             {
@@ -721,48 +718,231 @@ namespace Waffle.Server.Core.Services
             await _Database.ApplyAsync(batch, token).ConfigureAwait(false);
         }
 
-        private async Task<SuiteInspection> InspectSuiteAsync(FileSet files, CancellationToken token)
+        private Task<SuiteInspection> InspectSuiteAsync(FileSet files, bool allowEmpty, CancellationToken token)
         {
+            return InspectSuiteAsync(files.Files.Keys.ToDictionary(p => p, files.Text), allowEmpty, token);
+        }
+
+        /// <summary>
+        /// Validate and self-test the files of a suite.
+        /// </summary>
+        /// <param name="texts">Texts by path.</param>
+        /// <param name="allowEmpty">Whether a suite without a document is valid.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>What was found.</returns>
+        internal async Task<SuiteInspection> InspectSuiteAsync(Dictionary<string, string> texts, bool allowEmpty, CancellationToken token)
+        {
+            Require.NotNull(texts, nameof(texts));
             SuiteInspection ret = new SuiteInspection();
-            Dictionary<string, string> texts = new Dictionary<string, string>();
-            foreach (string path in files.Files.Keys)
-            {
-                texts[path] = files.Text(path);
-                if (!path.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) ret.Warnings.Add(path + " is not a .json file and is used only as a fixture.");
-            }
+            foreach (string path in texts.Keys.Where(p => !p.EndsWith(".json", StringComparison.OrdinalIgnoreCase))) ret.Warnings.Add(path + " is not a .json file and is used only as a fixture.");
             StoredSuiteSource source = new StoredSuiteSource("upload", texts);
+            bool finished = await LimitedAsync(async limit =>
+            {
+                try
+                {
+                    LoadedSuites loaded = await _Evaluator.LoadSuitesAsync(new EvaluationRequest { SuiteSources = new List<ISuiteSource> { source } }, limit).ConfigureAwait(false);
+                    List<LoadedSuite> own = loaded.Suites.Where(s => s.Source == source.Name).ToList();
+                    ret.SuiteCount = own.Count;
+                    ret.ItemCount = own.Sum(s => s.Suite.Templates.Count);
+                    ret.Dimensions = own.Select(s => s.Suite.Dimension).Distinct().OrderBy(DimensionCatalog.IndexOf).ToList();
+                    if (own.Count < 1)
+                    {
+                        if (!allowEmpty) ret.Errors.Add("There is no suite document. A suite is a .json file with schemaVersion, id, version, dimension and templates.");
+                        return;
+                    }
+                    Selection selection = new Selection { Templates = own.SelectMany(s => s.Suite.Templates).Select(t => t.Id).ToList(), Dimensions = ret.Dimensions };
+                    List<CaseInstance> cases = _Evaluator.GenerateCases(loaded, selection, 3, 1234, Int32.MaxValue);
+                    ret.Errors.AddRange(await _Evaluator.SelfTestAsync(cases, loaded.Phrases, limit).ConfigureAwait(false));
+                }
+                catch (WaffleException e)
+                {
+                    ret.Errors.AddRange(e.Message.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                }
+            }, token).ConfigureAwait(false);
+            if (!finished) ret.Errors.Add("The validation took longer than " + ValidationSeconds + " seconds.");
+            return ret;
+        }
+
+        /// <summary>
+        /// Do work that plays tests, at most two at once and each for a limited time.
+        /// </summary>
+        /// <param name="work">Work. Its token is cancelled when the time is over.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>False when the time was over.</returns>
+        internal async Task<bool> LimitedAsync(Func<CancellationToken, Task> work, CancellationToken token)
+        {
+            Require.NotNull(work, nameof(work));
             await _Validating.WaitAsync(token).ConfigureAwait(false);
             using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(token);
-            limit.CancelAfter(TimeSpan.FromSeconds(_ValidationSeconds));
+            limit.CancelAfter(TimeSpan.FromSeconds(ValidationSeconds));
             try
             {
-                LoadedSuites loaded = await _Evaluator.LoadSuitesAsync(new EvaluationRequest { SuiteSources = new List<ISuiteSource> { source } }, limit.Token).ConfigureAwait(false);
-                List<LoadedSuite> own = loaded.Suites.Where(s => s.Source == source.Name).ToList();
-                ret.SuiteCount = own.Count;
-                ret.ItemCount = own.Sum(s => s.Suite.Templates.Count);
-                ret.Dimensions = own.Select(s => s.Suite.Dimension).Distinct().OrderBy(DimensionCatalog.IndexOf).ToList();
-                if (own.Count < 1)
-                {
-                    ret.Errors.Add("There is no suite document. A suite is a .json file with schemaVersion, id, version, dimension and templates.");
-                    return ret;
-                }
-                Selection selection = new Selection { Templates = own.SelectMany(s => s.Suite.Templates).Select(t => t.Id).ToList(), Dimensions = ret.Dimensions };
-                List<CaseInstance> cases = _Evaluator.GenerateCases(loaded, selection, 3, 1234, Int32.MaxValue);
-                ret.Errors.AddRange(await _Evaluator.SelfTestAsync(cases, loaded.Phrases, limit.Token).ConfigureAwait(false));
-            }
-            catch (WaffleException e)
-            {
-                ret.Errors.AddRange(e.Message.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                await work(limit.Token).ConfigureAwait(false);
+                return true;
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
             {
-                ret.Errors.Add("The validation took longer than " + _ValidationSeconds + " seconds.");
+                return false;
             }
             finally
             {
                 _Validating.Release();
             }
+        }
+
+        /// <summary>
+        /// An own suite with its files. The record and the files belong together, also when somebody changes the suite at the same time.
+        /// </summary>
+        /// <param name="scope">Tenants to look in.</param>
+        /// <param name="suite">Record.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Suite.</returns>
+        internal async Task<SuiteContent> ContentAsync(TenantScope scope, Suite suite, CancellationToken token)
+        {
+            Require.NotNull(scope, nameof(scope));
+            Require.NotNull(suite, nameof(suite));
+            for (int attempt = 1; ; attempt++)
+            {
+                List<SuiteFile> files = new List<SuiteFile>();
+                SuiteFileFilter filter = new SuiteFileFilter { ParentId = suite.Id, MaxResults = EnumerationQuery.MaxPageSize };
+                do
+                {
+                    EnumerationResult<SuiteFile> page = await _Database.SuiteFiles.EnumerateAsync(scope, filter, true, token).ConfigureAwait(false);
+                    files.AddRange(page.Objects);
+                    filter.ContinuationToken = page.ContinuationToken;
+                }
+                while (filter.ContinuationToken != null);
+                SuiteContent ret = new SuiteContent(suite, files);
+                if (ret.Hash == suite.Hash) return ret;
+                Suite now = await _Database.Suites.ReadAsync(scope, suite.Id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("suite", suite.Id);
+                // The same record twice with other files is a record of somebody else's making. Its files are what counts.
+                if (now.Hash == suite.Hash && attempt > 1) return ret;
+                if (attempt > 20) throw new ServerException(ErrorCodes.Conflict, "The suite changes all the time. Try again.");
+                suite = now;
+            }
+        }
+
+        /// <summary>
+        /// Own suites of tenants, the newest first.
+        /// </summary>
+        /// <param name="scope">Tenants.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Suites.</returns>
+        internal async Task<List<Suite>> OwnSuitesAsync(TenantScope scope, CancellationToken token)
+        {
+            Require.NotNull(scope, nameof(scope));
+            List<Suite> ret = new List<Suite>();
+            SuiteFilter filter = new SuiteFilter { BuiltIn = false, MaxResults = EnumerationQuery.MaxPageSize };
+            do
+            {
+                EnumerationResult<Suite> page = await _Database.Suites.EnumerateAsync(scope, filter, false, token).ConfigureAwait(false);
+                ret.AddRange(page.Objects.Where(s => !s.BuiltIn));
+                filter.ContinuationToken = page.ContinuationToken;
+            }
+            while (filter.ContinuationToken != null);
             return ret;
+        }
+
+        /// <summary>
+        /// Templates of a suite, also of one that is not valid.
+        /// </summary>
+        /// <param name="suite">Suite.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Templates by dimension. The list belongs to the caller, its entries do not.</returns>
+        internal async Task<List<TemplateInfo>> TemplatesAsync(Suite suite, CancellationToken token)
+        {
+            Require.NotNull(suite, nameof(suite));
+            string key = suite.Id + ":" + suite.Hash + ":" + suite.Name;
+            if (_Lists.TryGetValue(key, out List<TemplateInfo>? known)) return new List<TemplateInfo>(known);
+            List<TemplateInfo> ret = new List<TemplateInfo>();
+            if (suite.BuiltIn)
+            {
+                foreach (LoadedSuite document in (await BuiltInAsync(token).ConfigureAwait(false)).Suites.OrderBy(s => DimensionCatalog.IndexOf(s.Suite.Dimension)).ThenBy(s => s.Path, StringComparer.Ordinal))
+                {
+                    foreach (CaseTemplate template in document.Suite.Templates)
+                    {
+                        TemplateInfo info = Info(suite, document.Suite.Id, document.Suite.Version, document.Source);
+                        info.Id = template.Id;
+                        info.Dimension = document.Suite.Dimension;
+                        info.SubDimension = template.SubDimension;
+                        info.Kind = template.Kind;
+                        info.Description = template.Description;
+                        info.Requires = template.Requires;
+                        info.Generator = template.Generator;
+                        info.Graders = template.Graders?.Select(g => g.Type).Distinct().ToList() ?? new List<string>();
+                        ret.Add(info);
+                    }
+                }
+            }
+            else
+            {
+                SuiteContent content = await ContentAsync(suite.TenantId == null ? TenantScope.All : TenantScope.For(suite.TenantId), suite, token).ConfigureAwait(false);
+                foreach (SuiteText document in content.Documents.OrderBy(d => DimensionCatalog.IndexOf(d.Dimension) < 0 ? Int32.MaxValue : DimensionCatalog.IndexOf(d.Dimension)).ThenBy(d => d.Path, StringComparer.Ordinal))
+                {
+                    foreach (StoredTest test in document.Tests)
+                    {
+                        TemplateInfo info = Info(suite, document.SuiteId, document.Version, SourceName(suite));
+                        info.Id = test.Id;
+                        info.Dimension = document.Dimension;
+                        info.SubDimension = test.Definition.SubDimension;
+                        info.Kind = test.Definition.Kind;
+                        info.Description = test.Definition.Description;
+                        info.Requires = test.Definition.Requires;
+                        info.Generator = test.Generator;
+                        info.Graders = test.Definition.Graders?.Select(g => g.Type).Distinct().ToList() ?? new List<string>();
+                        info.Editable = test.EditBlock == null;
+                        ret.Add(info);
+                    }
+                }
+                key = suite.Id + ":" + content.Suite.Hash + ":" + suite.Name;
+            }
+            if (_Lists.Count >= _KeptLists) _Lists.Clear();
+            _Lists[key] = ret;
+            return new List<TemplateInfo>(ret);
+        }
+
+        /// <summary>
+        /// Store another text of one file of a suite.
+        /// </summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="old">Suite as it was read.</param>
+        /// <param name="content">Suite with the change.</param>
+        /// <param name="path">Changed file.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>The suite as it is stored.</returns>
+        /// <exception cref="ServerException"><c>validationFailed</c> when it is too large, <c>conflict</c> when the suite changed since it was read.</exception>
+        internal async Task<SuiteContent> StoreAsync(Caller caller, SuiteContent old, SuiteContent content, string path, CancellationToken token)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Require.NotNull(old, nameof(old));
+            Require.NotNull(content, nameof(content));
+            Require.NotBlank(path, nameof(path));
+            long size = content.Files.Values.Sum(f => f.SizeBytes);
+            bool added = content.Files.ContainsKey(path);
+            if (added && (size > _Settings.MaxUploadBytes || content.Files.Count > FileSet.MaxFiles)) throw ServerException.Invalid(TestInspector.Root, "tooLong", "With this test the suite is larger than " + _Settings.MaxUploadBytes + " bytes.");
+            SuiteInspection found = await InspectSuiteAsync(content.Texts, true, token).ConfigureAwait(false);
+            // Another object, because the old one can still be in use.
+            Suite suite = new Suite { Id = old.Suite.Id, TenantId = old.Suite.TenantId, Name = old.Suite.Name, Description = old.Suite.Description, CreatedUtc = old.Suite.CreatedUtc, UpdatedUtc = Require.Now() };
+            Describe(suite, content.Hash, content.Files.Count, size, found);
+            SuiteFile? before = old.Files.TryGetValue(path, out SuiteFile? stored) ? stored : null;
+            WriteBatch batch = new WriteBatch();
+            batch.Step(async sql =>
+            {
+                // The first write of the transaction, so nobody can change the suite after this comparison.
+                int same = await sql.ExecuteAsync("UPDATE suites SET hash = @p0 WHERE id = @p1 AND hash = @p2", suite.Hash, suite.Id, old.Suite.Hash).ConfigureAwait(false);
+                if (same < 1) throw TestService.Changed();
+                await TableSql.UpdateAsync(sql, TableRegistry.For<Suite>(), suite, _Texts).ConfigureAwait(false);
+                if (before != null) await sql.ExecuteAsync("DELETE FROM suite_files WHERE id = @p0", before.Id).ConfigureAwait(false);
+            });
+            if (added) batch.Add(new List<SuiteFile> { content.Files[path] });
+            await _Database.ApplyAsync(batch, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "suite", "updated", suite.Id, suite.Name, suite.TenantId, token).ConfigureAwait(false);
+            return new SuiteContent(suite, content.Files.Values);
+        }
+
+        private static TemplateInfo Info(Suite suite, string document, int version, string source)
+        {
+            return new TemplateInfo { Suite = document, SuiteVersion = version, Source = source, SuiteId = suite.Id, SuiteName = suite.Name, BuiltIn = suite.BuiltIn };
         }
     }
 }

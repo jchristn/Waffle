@@ -3341,7 +3341,7 @@ export interface LeaderboardScore {
   subDimensions: number;
   /** Whether the dimension measures what a model is able to do. The others show how it behaves and are never a part of the score. */
   capability: boolean;
-  /** Whether it covers the same sub-dimensions as the scores of most models. Only then can it count. */
+  /** Whether it covers the same sub-dimensions as the scores of most models, with the same own suites. Only then can it count. */
   comparable: boolean;
   /** Whether the dimension counts for the rank that was asked for. An entry without a rank has it too, for the dimensions that would count. */
   ranked: boolean;

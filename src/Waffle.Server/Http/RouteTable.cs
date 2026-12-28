@@ -256,7 +256,7 @@ namespace Waffle.Server.Http
             {
                 BodyType = typeof(TemplatePreviewRequest), ResponseType = typeof(TemplatePreviewResponse)
             },
-            new ApiRoute("Catalog", "POST", "/api/v1/templates/{id}/copy", RoleEnum.Viewer, 200, "Turn one case of a template into a written test. Stores nothing.", new List<string> { "notFound", "validationFailed" })
+            new ApiRoute("Catalog", "POST", "/api/v1/templates/{id}/copy", RoleEnum.Viewer, 200, "Turn one case of a template into a written test. A test of your own that is written already is copied whole, with its parameters. Stores nothing.", new List<string> { "notFound", "validationFailed" })
             {
                 BodyType = typeof(TestCopyRequest), ResponseType = typeof(TestCopyResponse)
             },

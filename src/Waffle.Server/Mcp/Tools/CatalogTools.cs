@@ -4,6 +4,8 @@ namespace Waffle.Server.Mcp.Tools
     using System.Collections.Generic;
     using System.Linq;
     using System.Text.Json.Nodes;
+    using Waffle.Server.Core;
+    using Waffle.Server.Core.Authoring;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Models;
@@ -16,6 +18,7 @@ namespace Waffle.Server.Mcp.Tools
     internal static class CatalogTools
     {
         private const string _Group = "Catalog";
+        private const string _Definition = "The whole test: dimension, subDimension, kind (trap, control or standard), prompt or turns, reference (the correct answer) and graders with type and checks. Other fields are requires, description, system, paraphrases, parameters, tools, referenceToolCalls and hints. waffle_copy_test returns a working example.";
         private static readonly string[] _None = Array.Empty<string>();
         private static readonly string[] _Named = new string[] { "created", "name" };
 
@@ -30,10 +33,11 @@ namespace Waffle.Server.Mcp.Tools
                 new List<McpParameter> { McpParameter.Text("search", "Text that must appear in the id, name or description, ignoring case.", 256) }, _None, null, null, false,
                 (call, filter) => call.Services.Catalog.ListDimensionsAsync(filter, call.Token));
             yield return McpLists.Create<TemplateFilter, TemplateInfo>(_Group, "waffle_enumerate_templates", "List case templates",
-                "Lists the case templates of the built-in suites or of one stored suite. A template id can be used in the selection of a run.",
+                "Lists the case templates of the built-in suites, of the own suites, of both, or of one stored suite. A template id can be used in the selection of a run, with the suite in suiteIds for one of an own suite.",
                 new List<McpParameter>
                 {
-                    McpParameter.Id("suiteId", "Stored suite to list. Default: the built-in suites.", false),
+                    McpParameter.Id("suiteId", "Stored suite to list, whatever origin says. Default: the suites of origin.", false),
+                    McpParameter.Choice("origin", "Whose suites to list.", new string[] { "all", "builtIn", "own" }, "builtIn"),
                     McpParameter.Text("dimension", "Only this dimension id.", 128),
                     McpParameter.Text("subDimension", "Only this sub-dimension id.", 128),
                     McpParameter.Choice("kind", "Only this kind.", new string[] { "trap", "control", "standard" }),
@@ -84,6 +88,82 @@ namespace Waffle.Server.Mcp.Tools
             {
                 IsList = true,
                 Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.ProfileInvalid, ErrorCodes.InvalidContinuationToken }
+            };
+            yield return new McpTool(_Group, "waffle_get_test", "Get a test", RoleEnum.Viewer,
+                "Returns one test of a suite: its definition, what is wrong with it, and whether it can be changed or copied. Keep suiteHash for a change. A built-in or generated test has no written definition: waffle_copy_test makes one from a case of it.",
+                new List<McpParameter> { McpParameter.Id("suiteId", "Suite, from waffle_enumerate_suites."), McpParameter.Text("testId", "Test, an id from waffle_enumerate_templates.", 256, true) },
+                async call => McpShape.Object(await call.Services.Tests.ReadAsync(call.Caller, call.Id("suiteId"), call.Id("testId"), call.Token).ConfigureAwait(false)))
+            {
+                Errors = new List<string> { ErrorCodes.NotFound }
+            };
+            yield return new McpTool(_Group, "waffle_check_test", "Check a test", RoleEnum.Viewer,
+                "Tries a written test without storing it: problems with their place, up to five example cases, and whether the correct answer passes each check. With a reply it also grades that text. Calls no model and no judge.",
+                new List<McpParameter>
+                {
+                    McpParameter.Json("definition", _Definition, true),
+                    McpParameter.Id("suiteId", "Stored suite the test is or will be in, whose phrase lists and files it can use.", false),
+                    McpParameter.Whole("seed", "Seed of the examples.", Int32.MinValue, Int32.MaxValue, 1),
+                    McpParameter.Text("reply", "A reply to grade, for a test with one turn and no tools.", TestLimits.MaxText),
+                    McpParameter.Whole("example", "Example that the reply answers.", 0, 4, 0)
+                },
+                async call => McpShape.Object(await call.Services.Tests.CheckAsync(call.Caller, call.To<TestCheckRequest>(), call.Token).ConfigureAwait(false)))
+            {
+                Errors = new List<string> { ErrorCodes.NotFound }
+            };
+            yield return new McpTool(_Group, "waffle_copy_test", "Copy a test", RoleEnum.Viewer,
+                "Turns a case of any template into the definition of a written test, which waffle_create_test can store. A written test is copied whole. Stores nothing. When copyable is false, copyBlock says why.",
+                new List<McpParameter>
+                {
+                    McpParameter.Text("templateId", "Template, from waffle_enumerate_templates.", 256, true),
+                    McpParameter.Whole("seed", "Seed of the case.", Int32.MinValue, Int32.MaxValue, 1),
+                    McpParameter.Whole("variant", "Variant of the case.", 0, 19, 0),
+                    McpParameter.Text("caseId", "Case, for a template that makes several of one variant. Default: the first.", 512),
+                    McpParameter.Texts("suiteIds", "Stored suites to load beside the built-in ones. Needed for a template of an own suite.", 32, 64)
+                },
+                async call => McpShape.Object(await call.Services.Tests.CopyAsync(call.Caller, call.Id("templateId"), call.To<TestCopyRequest>("templateId"), call.Token).ConfigureAwait(false)))
+            {
+                Errors = new List<string> { ErrorCodes.NotFound }
+            };
+            yield return new McpTool(_Group, "waffle_create_test", "Create a test", RoleEnum.TenantAdministrator,
+                "Adds a written test to an own suite. The server makes its id from the name and the dimension. Refuses a test with problems, so try it with waffle_check_test first. A run uses it when suiteIds names its suite.",
+                new List<McpParameter>
+                {
+                    McpParameter.Id("suiteId", "Own suite, from waffle_enumerate_suites."),
+                    McpParameter.Text("name", "Name, from which the id is made.", 128, true),
+                    McpParameter.Json("definition", _Definition, true)
+                },
+                async call => McpShape.Object(await call.Services.Tests.CreateAsync(call.Caller, call.Id("suiteId"), call.To<TestRequest>("suiteId"), call.Token).ConfigureAwait(false)))
+            {
+                Changes = true, Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.Conflict, ErrorCodes.BuiltIn }
+            };
+            yield return new McpTool(_Group, "waffle_update_test", "Change a test", RoleEnum.TenantAdministrator,
+                "Replaces the definition of a written test in an own suite. Send the whole definition as waffle_get_test returned it, with your changes. Fields you leave out are removed from the test.",
+                new List<McpParameter>
+                {
+                    McpParameter.Id("suiteId", "Own suite, from waffle_enumerate_suites."),
+                    McpParameter.Text("testId", "Test, from waffle_enumerate_templates.", 256, true),
+                    McpParameter.Json("definition", _Definition, true),
+                    McpParameter.Text("suiteHash", "suiteHash from waffle_get_test. The call fails when the suite changed since.", 256, true)
+                },
+                async call => McpShape.Object(await call.Services.Tests.UpdateAsync(call.Caller, call.Id("suiteId"), call.Id("testId"), call.To<TestRequest>("suiteId", "testId"), call.Token).ConfigureAwait(false)))
+            {
+                Changes = true, Destructive = true, Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.Conflict, ErrorCodes.BuiltIn, ErrorCodes.InvalidState }
+            };
+            yield return new McpTool(_Group, "waffle_delete_test", "Delete a test", RoleEnum.TenantAdministrator,
+                "Deletes a test from an own suite. It cannot be brought back. Results of runs that used it stay.",
+                new List<McpParameter>
+                {
+                    McpParameter.Id("suiteId", "Own suite, from waffle_enumerate_suites."),
+                    McpParameter.Text("testId", "Test, from waffle_enumerate_templates.", 256, true),
+                    McpParameter.Text("suiteHash", "suiteHash from waffle_get_test. The call fails when the suite changed since.", 256, true)
+                },
+                async call =>
+                {
+                    await call.Services.Tests.DeleteAsync(call.Caller, call.Id("suiteId"), call.Id("testId"), call.Id("suiteHash"), call.Token).ConfigureAwait(false);
+                    return new JsonObject { ["id"] = call.Id("testId"), ["deleted"] = true };
+                })
+            {
+                Changes = true, Destructive = true, Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.Conflict, ErrorCodes.BuiltIn }
             };
         }
     }

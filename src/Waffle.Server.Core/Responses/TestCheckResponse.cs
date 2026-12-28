@@ -37,7 +37,7 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// Seed of the examples.
+        /// Seed of the examples. Any value is valid.
         /// </summary>
         public int Seed { get; set; } = 0;
 

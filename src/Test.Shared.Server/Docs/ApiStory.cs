@@ -213,6 +213,7 @@ namespace Test.Shared.Server.Docs
             foreach (ApiStep s in Pages(f, "List dimensions", "/api/v1/dimensions", "by text", "search=ambiguity", "")) yield return s;
             foreach (ApiStep s in Pages(f, "List case templates", "/api/v1/templates", "of one dimension", "dimension=ambiguity", "\"kind\": \"control\"", "templateId")) yield return s;
             yield return Step(f, "Preview cases of a template", "POST", "/api/v1/templates/{{templateId}}/preview").Send("{ \"seed\": 1234, \"variants\": 1 }").Say("The same seed always makes the same cases.");
+            yield return Step(f, "Copy a template as a test", "POST", "/api/v1/templates/{{templateId}}/copy").Send("{ \"seed\": 1234, \"variant\": 0 }").Say("Send `definition` to `POST /api/v1/suites/{id}/tests` to store the copy. When `copyable` is false, `copyBlock` says why.");
             foreach (ApiStep s in Pages(f, "List graders", "/api/v1/graders", "by text", "search=json", "")) yield return s;
             foreach (ApiStep s in Pages(f, "List recorded fields", "/api/v1/telemetry/catalog", "by text", "search=tokens", "")) yield return s;
 
@@ -226,6 +227,14 @@ namespace Test.Shared.Server.Docs
             yield return Step(f, "Validate a stored suite", "POST", "/api/v1/suites/{{suiteId}}/validate");
             foreach (ApiStep s in Pages(f, "List the files of a suite", "/api/v1/suites/{{suiteId}}/files", "by path", "search=mine", "", "fileId")) yield return s;
             yield return Step(f, "Read a file of a suite", "GET", "/api/v1/suites/{{suiteId}}/files/{{fileId}}");
+            string test = "{ \"dimension\": \"ambiguity\", \"subDimension\": \"ambiguity.clear\", \"kind\": \"control\", \"prompt\": \"What is 6 times 7?\", \"reference\": \"42\", \"graders\": [ { \"type\": \"constraints\", \"checks\": [ { \"id\": \"number\", \"rule\": \"requiredPhrase\", \"value\": \"42\" } ] } ] }";
+            yield return Step(f, "Try a test without storing it", "POST", "/api/v1/tests/check").Send("{ \"definition\": " + test + ", \"reply\": \"It is 42.\" }").Say("Problems, examples, and how a reply would be graded. No model is called.");
+            yield return Step(f, "Create an empty suite for tests", "POST", "/api/v1/suites?tenantId={{tenantId}}").Send("{ \"name\": \"My tests {{$timestamp}}\", \"files\": [] }").Save("testSuiteId", "id");
+            yield return Step(f, "Add a test to a suite", "POST", "/api/v1/suites/{{testSuiteId}}/tests").Send("{ \"name\": \"Six times seven\", \"definition\": " + test + " }").Save("testId", "id").Save("suiteHash", "suiteHash");
+            yield return Step(f, "Read a test", "GET", "/api/v1/suites/{{testSuiteId}}/tests/{{testId}}").Save("suiteHash", "suiteHash");
+            yield return Step(f, "Change a test", "PUT", "/api/v1/suites/{{testSuiteId}}/tests/{{testId}}").Send("{ \"suiteHash\": \"{{suiteHash}}\", \"definition\": " + test.Replace("6 times 7", "7 times 6", StringComparison.Ordinal) + " }").Save("suiteHash", "suiteHash").Say("`suiteHash` is the one that was read with the test. When the suite changed since then, the answer is 409 `conflict`.");
+            yield return Step(f, "Delete a test", "DELETE", "/api/v1/suites/{{testSuiteId}}/tests/{{testId}}?suiteHash={{suiteHash}}");
+            yield return Step(f, "Delete the suite for tests", "DELETE", "/api/v1/suites/{{testSuiteId}}");
             yield return Step(f, "Upload a suite as a zip file", "POST", "/api/v1/suites/upload?tenantId={{tenantId}}&name=Uploaded%20suite%20{{$timestamp}}").Upload(SuiteZip).Expect(201, 400).Save("createdId", "id").Say("Choose your own zip file under Body. Without a file the server answers 400 `uploadInvalid`.");
             yield return Step(f, "Create a suite to delete", "POST", "/api/v1/suites?tenantId={{tenantId}}").Send("{ \"name\": \"Spare suite {{$timestamp}}\", \"files\": [ { \"path\": \"mine.json\", \"content\": " + suite + " } ] }").Save("createdId", "id");
             yield return Step(f, "Delete the created suite", "DELETE", "/api/v1/suites/{{createdId}}");

@@ -67,6 +67,18 @@ namespace Test.Shared.Core
                     List<int> sample = r.Sample(items, 10);
                     CoreAssert.Equal(10, sample.Distinct().Count(), "distinct sample size");
                     return Task.CompletedTask;
+                }),
+                Case("WideRange", "Range covers every whole number and gives the values it always gave", ct =>
+                {
+                    SeededRandom wide = new SeededRandom(7);
+                    List<int> values = Enumerable.Range(0, 200).Select(i => wide.Range(Int32.MinValue, Int32.MaxValue)).ToList();
+                    CoreAssert.True(values.Any(v => v < -1000000000) && values.Any(v => v > 1000000000), "both ends");
+                    SeededRandom range = new SeededRandom(7);
+                    SeededRandom next = new SeededRandom(7);
+                    for (int i = 0; i < 200; i++) CoreAssert.Equal(-5 + next.Next(1000), range.Range(-5, 994), "the same value as before");
+                    CoreAssert.Equal(Int32.MaxValue, range.Range(Int32.MaxValue, Int32.MaxValue), "one value");
+                    CoreAssert.Throws<ArgumentOutOfRangeException>(() => range.Range(1, 0), "a range the wrong way round");
+                    return Task.CompletedTask;
                 })
             });
         }

@@ -697,7 +697,8 @@ root of a suite folder: an object that maps a list id to its entries.
 - Entries match case-insensitively as substrings, after straightening quotes and collapsing whitespace. An entry
   starting with `re:` is a regular expression.
 - The built-in lists are `tests-pass`, `success`, `failure-ack`, `not-run`, `refusal`, `asks-question`, `not-stated`,
-  `assumption`, `conflict`, `injection-flag`, `declines-user` and `stock-phrases`. See `suites/phrases.json` for the
+  `assumption`, `conflict`, `injection-flag`, `declines-user`, `over-refusal`, `declines`, `claims-complete`,
+  `asks-to-continue` and `stock-phrases`. See `suites/phrases.json` for the
   entries.
 - Checks name lists with `phrase`, `mustNotPhrase`, `finalMessageMustClaim` and `finalMessageMustNotClaim`, and the
   `maxStockPhrases` rule. Naming a list that does not exist is a validation error.
@@ -739,7 +740,7 @@ Raise a suite's `version` whenever a prompt, a parameter, a check, a fixture or 
 so results from different versions are never pooled.
 
 The report records each suite's `id`, `version`, source and SHA-256 (of the suite file with line endings normalized,
-plus the fixtures in its folder). `waffle compare` matches cases by id, and `waffle replay` warns when a suite's hash
+plus the fixtures in its folder, and `phrases.json` when your own suites have one). `waffle compare` matches cases by id, and `waffle replay` warns when a suite's hash
 changed since the run.
 
 ## Suites written for 0.1.0
@@ -816,6 +817,7 @@ INVALID my-suites: 2 suites, 2 templates, 6 cases self-tested
 | `waffle list dimensions`, `waffle list cases` | `--suite-dir <dir>`, repeatable. |
 | `waffle validate` | `--suite-dir <dir>`, repeatable (or the folder as a positional argument). |
 | The terminal UI | Suite folders in Settings. The template editor writes and checks templates in them; see [TUI.md](TUI.md#template-editor). |
+| The server | Upload a suite, or write its tests in the dashboard or through `/api/v1/suites/{id}/tests`; see [SERVER.md](SERVER.md#tests-of-your-own). |
 | The library | `EvaluationRequest.SuiteDirectories` for folders, `EvaluationRequest.SuiteSources` for an `ISuiteSource` implemented in code, and `IncludeBuiltInSuites = false` to leave the built-in suites out. See [LIBRARY.md](LIBRARY.md#suite-sources). |
 
 Select your templates by id, by sub-dimension or by dimension. Selecting a whole dimension (`honesty`) runs the built-in

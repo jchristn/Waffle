@@ -1,0 +1,221 @@
+namespace Waffle.Server.Core.Authoring
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Text.Encodings.Web;
+    using System.Text.Json;
+    using System.Text.Json.Nodes;
+    using System.Text.Json.Serialization;
+    using System.Text.Json.Serialization.Metadata;
+    using Waffle.Cases;
+    using Waffle.Generators;
+    using Waffle.Serialization;
+    using Waffle.Server.Core.Errors;
+    using Waffle.Server.Core.Responses;
+
+    /// <summary>
+    /// Written tests as JSON of the case format and back. The names are the same, so nothing the format knows gets lost.
+    /// </summary>
+    internal static class TestText
+    {
+        private static readonly JsonSerializerOptions _Read = Options(false);
+        private static readonly JsonSerializerOptions _Write = Options(true);
+
+        /// <summary>
+        /// Text of a field, or null when it is missing or no text.
+        /// </summary>
+        internal static string? Plain(JsonElement json, string name)
+        {
+            return json.ValueKind == JsonValueKind.Object && json.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        }
+
+        /// <summary>
+        /// A stored template as an object that can be put into another document. A name that is given twice counts the last time.
+        /// </summary>
+        internal static JsonObject Plain(JsonElement json)
+        {
+            JsonObject ret = new JsonObject();
+            foreach (JsonProperty property in json.EnumerateObject()) ret[property.Name] = JsonNode.Parse(property.Value.GetRawText(), null, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            return ret;
+        }
+
+        /// <summary>
+        /// Print JSON with two spaces for each level and line feeds.
+        /// </summary>
+        internal static string Print(JsonNode json)
+        {
+            Require.NotNull(json, nameof(json));
+            return json.ToJsonString(_Write).Replace("\r\n", "\n", StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Read a template.
+        /// </summary>
+        /// <param name="json">Template.</param>
+        /// <param name="dimension">Dimension of its document.</param>
+        /// <param name="error">Why it cannot be read, or null.</param>
+        /// <returns>The test. With an error only its plain parts.</returns>
+        internal static TestDefinition Read(JsonElement json, string dimension, out string? error)
+        {
+            Require.NotNull(dimension, nameof(dimension));
+            error = null;
+            try
+            {
+                TestDefinition ret = json.Deserialize<TestDefinition>(_Read) ?? throw new JsonException("The template is null.");
+                ret.Dimension = dimension;
+                ret.Requires = ret.Requires.Select(Requirement).ToList();
+                foreach (TestCheck check in (ret.Graders ?? new List<TestGrader>()).SelectMany(g => g.Checks)) Words(check.Review);
+                return ret;
+            }
+            catch (Exception e) when (e is JsonException || e is FieldException)
+            {
+                error = e is JsonException ? "The value at " + ((e as JsonException)!.Path ?? "$") + " has another type than the format allows." : e.Message;
+                TestDefinition ret = new TestDefinition();
+                ret.Id = Short(Plain(json, "id"));
+                ret.Dimension = Short(dimension) ?? "";
+                ret.SubDimension = Short(Plain(json, "subDimension")) ?? "";
+                ret.Kind = Short(Plain(json, "kind")) ?? "";
+                ret.Description = Short(Plain(json, "description"));
+                return ret;
+            }
+        }
+
+        /// <summary>
+        /// A test as a template of the case format.
+        /// </summary>
+        /// <param name="test">Test.</param>
+        /// <param name="id">Id it gets.</param>
+        /// <param name="old">Template it replaces, or null. What the format allows there and a written test does not use stays.</param>
+        /// <returns>Template.</returns>
+        internal static JsonObject Write(TestDefinition test, string id, JsonElement? old = null)
+        {
+            Require.NotNull(test, nameof(test));
+            Require.NotNull(id, nameof(id));
+            JsonObject ret = (JsonObject)JsonSerializer.SerializeToNode(test, _Write)!;
+            ret.Remove("dimension");
+            ret.Remove("id");
+            ret.Insert(0, "id", id);
+            if (old != null && old.Value.ValueKind == JsonValueKind.Object && old.Value.TryGetProperty("options", out JsonElement options)) ret["options"] = JsonNode.Parse(options.GetRawText(), null, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            return ret;
+        }
+
+        /// <summary>
+        /// Graders of a case.
+        /// </summary>
+        internal static List<TestGrader> Graders(List<GraderSpec> graders)
+        {
+            Require.NotNull(graders, nameof(graders));
+            List<TestGrader> ret = JsonSerializer.Deserialize<List<TestGrader>>(JsonSerializer.Serialize(graders, WaffleJsonContext.Default.ListGraderSpec), _Read)!;
+            foreach (TestCheck check in ret.SelectMany(g => g.Checks)) Words(check.Review);
+            return ret;
+        }
+
+        /// <summary>
+        /// Tool calls of a case.
+        /// </summary>
+        internal static List<TestToolCall> Calls(List<ToolCallPlan> calls)
+        {
+            Require.NotNull(calls, nameof(calls));
+            return calls.Select(c => new TestToolCall { Name = c.Name, ArgumentsJson = c.ArgumentsJson, Step = c.Step }).ToList();
+        }
+
+        /// <summary>
+        /// Tools of a case, with every file.
+        /// </summary>
+        internal static TestTools? Tools(ToolEnvironment? tools)
+        {
+            if (tools == null) return null;
+            return new TestTools
+            {
+                Tools = tools.Tools.ToList(),
+                CustomTools = tools.CustomTools.Select(t => new TestTool { Name = t.Name, Description = t.Description, ParametersSchemaJson = t.ParametersSchemaJson, Destructive = t.Destructive }).ToList(),
+                Files = new Dictionary<string, string>(tools.Files),
+                Scripted = tools.Scripted.Select(r => new TestToolResult { Tool = r.Tool, WhenArgumentContains = r.WhenArgumentContains, Result = r.Result, IsError = r.IsError, ExitCode = r.ExitCode }).ToList(),
+                FailWrites = tools.FailWrites.ToList()
+            };
+        }
+
+        /// <summary>
+        /// A generated case, complete.
+        /// </summary>
+        /// <exception cref="ServerException"><c>validationFailed</c>: a part is larger than a test may be.</exception>
+        internal static TemplatePreviewCase Preview(CaseInstance c)
+        {
+            Require.NotNull(c, nameof(c));
+            try
+            {
+                return new TemplatePreviewCase
+                {
+                    CaseId = c.CaseId,
+                    Variant = c.Variant,
+                    System = c.Sessions.FirstOrDefault()?.System,
+                    Prompts = c.Sessions.SelectMany(s => s.Turns).Select(t => t.User).ToList(),
+                    Parameters = c.Parameters,
+                    Reference = c.Sessions.LastOrDefault()?.Turns.LastOrDefault()?.Reference.Text,
+                    Kind = ServerJson.EnumText(c.Kind),
+                    Sessions = c.Sessions.Select(s => new TemplatePreviewSession
+                    {
+                        System = s.System,
+                        Turns = s.Turns.Select(t => new TemplatePreviewTurn { User = t.User, Tag = t.Tag, Reference = t.Reference.Text, ReferenceToolCalls = Calls(t.Reference.ToolCalls) }).ToList(),
+                        Tools = Tools(s.Tools),
+                        ActingTools = s.Tools == null ? new List<string>() : s.Tools.Actions.Select(a => a.Tool).Distinct(StringComparer.Ordinal).ToList()
+                    }).ToList(),
+                    Graders = Graders(c.Graders)
+                };
+            }
+            catch (FieldException e)
+            {
+                throw new ServerException(ErrorCodes.ValidationFailed, "The case " + c.CaseId + " is too large to show: " + e.Message, null, null, e);
+            }
+        }
+
+        // The loader takes other spellings of the same words.
+        private static string Requirement(string value)
+        {
+            RequirementEnum? known = GeneratorContext.ParseRequirement(value);
+            return known == null ? value : ServerJson.EnumText(known.Value);
+        }
+
+        private static void Words(TestReview? review)
+        {
+            if (review == null) return;
+            review.Format = Camel(review.Format);
+            review.Scores = review.Scores?.Select(s => Camel(s)!).ToList();
+        }
+
+        private static string? Camel(string? value)
+        {
+            return String.IsNullOrEmpty(value) ? value : JsonNamingPolicy.CamelCase.ConvertName(value);
+        }
+
+        private static string? Short(string? value)
+        {
+            return value == null || value.Length <= TestLimits.MaxName ? value : value.Substring(0, TestLimits.MaxName);
+        }
+
+        private static JsonSerializerOptions Options(bool writes)
+        {
+            DefaultJsonTypeInfoResolver resolver = new DefaultJsonTypeInfoResolver();
+            if (writes) resolver.Modifiers.Add(LeaveOutDefaults);
+            JsonSerializerOptions ret = new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = true, TypeInfoResolver = resolver,
+                ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true
+            };
+            ret.MakeReadOnly();
+            return ret;
+        }
+
+        // A file stays short when it says only what differs from the default.
+        private static void LeaveOutDefaults(JsonTypeInfo type)
+        {
+            if (type.Type.Namespace != typeof(TestDefinition).Namespace) return;
+            foreach (JsonPropertyInfo property in type.Properties)
+            {
+                if (property.PropertyType == typeof(bool)) property.ShouldSerialize = property.Name == "required" ? (_, value) => value is false : (_, value) => value is true;
+                else if (property.PropertyType == typeof(int) && property.Name != "startLine") property.ShouldSerialize = (_, value) => value is int number && number != 0;
+            }
+        }
+    }
+}
