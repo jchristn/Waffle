@@ -41,6 +41,7 @@ namespace Test.Shared.Runner
                 new TestCaseDescriptor(_Suite, "Addresses", "Metadata addresses are blocked in every form that reaches them", AddressesAsync),
                 new TestCaseDescriptor(_Suite, "Names", "A name that resolves to a blocked address is not contacted", NamesAsync),
                 new TestCaseDescriptor(_Suite, "Timing", "New connections are measured, and connections that were open are not", TimingAsync),
+                new TestCaseDescriptor(_Suite, "SignsOfLife", "Sockets for models ask the other side for signs of life", SignsOfLifeAsync),
                 new TestCaseDescriptor(_Suite, "Redirects", "A redirect is not followed, so a key stays with its host", RedirectsAsync),
                 new TestCaseDescriptor(_Suite, "ResponseSize", "An endless reply ends at the limit, also when it is compressed", ResponseSizeAsync),
                 new TestCaseDescriptor(_Suite, "Headers", "Headers of the connection cannot be set", HeadersAsync),
@@ -53,6 +54,19 @@ namespace Test.Shared.Runner
                 new TestCaseDescriptor(_Suite, "WriteOnce", "A keyed record is written once, also after a restart, and again when it was lost", WriteOnceAsync),
                 new TestCaseDescriptor(_Suite, "Sink", "Telemetry reaches the server once, with and without content", SinkAsync)
             });
+        }
+
+        private static Task SignsOfLifeAsync(CancellationToken token)
+        {
+            using (Socket socket = ModelSocket.Create())
+            {
+                CoreAssert.True(socket.NoDelay, "small messages are sent at once");
+                CoreAssert.True((int)socket.GetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive)! != 0, "signs of life are on");
+                CoreAssert.Equal(ModelSocket.IdleSeconds, (int)socket.GetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime)!, "silence before the first question");
+                CoreAssert.Equal(ModelSocket.IntervalSeconds, (int)socket.GetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval)!, "time between questions");
+                CoreAssert.Equal(ModelSocket.Probes, (int)socket.GetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount)!, "questions before the end");
+            }
+            return Task.CompletedTask;
         }
 
         private static async Task InFolderAsync(Func<string, Task> test)

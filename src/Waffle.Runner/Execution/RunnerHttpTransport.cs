@@ -111,7 +111,7 @@ namespace Waffle.Runner.Execution
             IPAddress[] allowed = found.Where(a => !IsBlocked(a)).ToArray();
             if (allowed.Length < 1) throw new HttpRequestException("The address of " + context.DnsEndPoint.Host + " is link-local or a metadata address, which this runner never contacts.");
             long resolved = Stopwatch.GetTimestamp();
-            Socket socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+            Socket socket = ModelSocket.Create();
             try
             {
                 await socket.ConnectAsync(allowed, context.DnsEndPoint.Port, token).ConfigureAwait(false);

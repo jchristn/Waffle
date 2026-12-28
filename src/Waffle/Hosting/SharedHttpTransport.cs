@@ -45,7 +45,7 @@ namespace Waffle.Hosting
         {
             ConnectionTiming? timing;
             context.InitialRequestMessage.Options.TryGetValue(ConnectionTiming.Key, out timing);
-            Socket socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+            Socket socket = ModelSocket.Create();
             try
             {
                 long start = Stopwatch.GetTimestamp();

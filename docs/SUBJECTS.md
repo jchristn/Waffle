@@ -366,6 +366,8 @@ Transient errors are retried up to `--max-retries` times (default 4, range 0 to 
 
 - HTTP 429, 500, 502, 503, 504 and 529.
 - A request that times out (`--timeout`, default 300 seconds) or a connection that fails.
+- A connection that breaks while the model is working, for example because this computer slept or the network failed. Waffle notices it after about
+  a minute and a half without a sign of life from the other side, and does not wait for the timeout.
 - A harness episode or a command that runs past its timeout and is killed.
 
 Two answers of Ollama with HTTP 500 are not errors of the server, so they are neither retried nor counted as errors. They become an empty answer,

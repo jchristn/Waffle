@@ -57,7 +57,7 @@ namespace Waffle.Server.Core.Endpoints
         {
             IReadOnlyList<IPAddress> addresses = await _Guard.ResolveAsync(context.DnsEndPoint.Host, token).ConfigureAwait(false);
             if (addresses.Count < 1) throw new SocketException((int)SocketError.HostNotFound);
-            Socket socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+            Socket socket = ModelSocket.Create();
             try
             {
                 await socket.ConnectAsync(addresses.ToArray(), context.DnsEndPoint.Port, token).ConfigureAwait(false);
