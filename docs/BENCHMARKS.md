@@ -183,7 +183,11 @@ hours, probably because of other load, and these 8 ended as errors. After the ru
 sampling settings, one at a time and with a limit of 1,800 seconds. All got a reply, and 4 of them were right.
 
 The deviation from the leaderboard is not explained. Its two rows and the reports of Microsoft and Qwen also differ from each
-other by up to 6.7 points. One possible cause is the chat template: that of Ollama adds line breaks that the original does not have.
+other by up to 6.7 points. What we know:
+
+- The chat template is at most a small part of it. That of Ollama adds line breaks that the original does not have. With the original template the score was
+  62.8% (58.7% to 66.8%), and the verdicts stay the same. 41 prompts were right only with the original template and 34 only with that of Ollama, which is no clear difference.
+- Not tested yet: weights with 16 bits.
 
 ### IFEval with gemma3:4b
 
