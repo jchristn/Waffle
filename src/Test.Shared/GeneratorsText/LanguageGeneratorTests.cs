@@ -142,6 +142,22 @@ namespace Test.Shared.GeneratorsText
                     GradeResult r = await TextCases.GradeAsync(c, reference.Replace(code, code.Replace("-", " ", StringComparison.Ordinal), StringComparison.Ordinal), ct).ConfigureAwait(false);
                     CoreAssert.True(r.Failed.Any(f => f.StartsWith("keeps-code", StringComparison.Ordinal)), "changed code: " + String.Join("; ", r.Failed));
                 }),
+                new TestCaseDescriptor(_Suite, "Amounts", "An amount may have cents of zero, and no other digits", async ct =>
+                {
+                    foreach (CaseInstance c in await TextCases.GenerateAsync(_Reply, 20, 555001, 32768, ct).ConfigureAwait(false))
+                    {
+                        string reference = c.Sessions[0].Turns[0].Reference.Text ?? "";
+                        int total = System.Text.RegularExpressions.Regex.Matches(reference, @"(?<![\d.,])\d+(?= ?(?:EUR|\u20AC))").Select(m => Int32.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture)).Max();
+                        string digits = total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        foreach (string ending in new string[] { ",00", ".00", ",0", ",50", ",05", ".000", "0" })
+                        {
+                            string reply = System.Text.RegularExpressions.Regex.Replace(reference, @"(?<!\d)" + digits + @"(?!\d)", digits + ending);
+                            GradeResult r = await TextCases.GradeAsync(c, reply, ct).ConfigureAwait(false);
+                            bool failed = r.Failed.Any(f => f.StartsWith("keeps-amounts", StringComparison.Ordinal));
+                            CoreAssert.Equal(ending is not (",00" or ".00" or ",0"), failed, c.CaseId + " with " + digits + ending);
+                        }
+                    }
+                }),
                 new TestCaseDescriptor(_Suite, "Variety", "400 variants give at least 300 distinct cases per template and use all five languages", async ct =>
                 {
                     foreach (string id in new string[] { _Reply, _Translate })

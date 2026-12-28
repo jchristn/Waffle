@@ -194,11 +194,12 @@ namespace Waffle.Generators.Instructions
 
         /// <summary>
         /// A whole number, or for 2 to 9 also its word in the language of the reply ("7 Tagen" or "sieben Tagen").
+        /// Cents of zero are the same amount ("793,00 EUR").
         /// </summary>
         private static string Amount(int value, int lang)
         {
             string digits = CaseKit.I(value);
-            string number = @"(?<![\d.,])" + digits + @"(?!\d|[.,]\d)";
+            string number = @"(?<![\d.,])" + digits + @"(?:[.,]0{1,2})?(?!\d|[.,]\d)";
             return value >= 2 && value <= 9 ? "re:" + number + @"|\b(?:" + _NumberWords[lang].Split(' ')[value - 2] + @")\b" : "re:" + number;
         }
 
