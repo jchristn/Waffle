@@ -121,8 +121,34 @@ Keep in mind:
 
 ## Results
 
-One run of a known model is complete: `ifeval` with `gemma3:4b` on Ollama 0.40.21, all 541 prompts, temperature 0. One reply was
-cut off, a loop that never ended, and no request failed.
+Two runs of known models are complete, both `ifeval` on Ollama 0.40.21 with all 541 prompts and temperature 0. In each, one reply
+was cut off at the output limit. The official Python code gives the same verdict as Waffle for all 832 instructions of each run that
+can be compared.
+
+### IFEval with phi4:14b
+
+The weights have 4 bits (Q4_K_M).
+
+| Metric | Measured | 95% interval | Published | Verdict |
+|---|---|---|---|---|
+| `promptStrict` | 61.6% | 57.4% to 65.6% | 63.0%, Microsoft, metric not stated | Agrees |
+| `promptStrict` | | | 62.1%, Qwen3 report | Agrees |
+| `promptStrict` | | | 67.3%, Open LLM Leaderboard, 4 bits | Agrees, near the edge of the rule |
+| `promptStrict` | | | 68.8%, Open LLM Leaderboard, 16 bits | **Deviates** |
+| `promptLoose` | 69.3% | 65.3% to 73.1% | none | |
+| `instructionStrict` | 71.9% | 68.8% to 74.9% | none | |
+| `instructionLoose` | 77.8% | 74.9% to 80.5% | none | |
+| `meanOfFour` | 70.2% | 66.2% to 73.9% | none | |
+
+8 of the 541 prompts were repeated. At the start of the run the server answered no request within 600 seconds for more than two
+hours, probably because of other load, and these 8 ended as errors. After the run exactly these 8 were asked again, with the same
+sampling settings, one at a time and with a limit of 1,800 seconds. All got a reply, and 4 of them were right.
+
+The deviation from the leaderboard is not explained. Its two rows and the reports of Microsoft and Qwen also differ from each
+other by up to 6.7 points. One possible cause is the chat template: that of Ollama adds line breaks that the original does not have.
+
+### IFEval with gemma3:4b
+
 
 | Metric | Measured | 95% interval | Published | Verdict |
 |---|---|---|---|---|
@@ -134,15 +160,10 @@ cut off, a loop that never ended, and no request failed.
 
 The deviation from Google's score is not explained. What we know:
 
-- The scoring is not the cause. The official Python code gives the same verdict for all 832 instructions of these replies that can
-  be compared. Other seeds for its language detection move the score by at most 0.2 points.
+- The scoring is not the cause. The official code gives the same verdicts. Other seeds for its language detection move the score by at most 0.2 points.
 - The failures we read were real ones. Often the model writes an introduction or an offer to continue where the prompt forbids it.
 - Google's score fits only `instructionLoose`, the most lenient of the metrics. The report does not say that it is the one used.
 - Not tested yet: Google's sampling settings, and weights with full precision.
-
-`ifeval` with `phi4:14b` is still running. Its first 8 prompts got no reply: for more than two hours the server answered no request
-within 600 seconds, probably because of other load. They are not counted as wrong. When the run ends, exactly these 8 are asked
-again with the same settings and a longer time limit, and only then is the result compared.
 
 The other models have no result yet. Their runs will be compared with these scores. The code (`PublishedScores`) has more, with
 the place in each source.
