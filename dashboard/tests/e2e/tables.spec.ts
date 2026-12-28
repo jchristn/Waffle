@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { COMPARISON, accessibility, go, signIn } from './support.ts';
 
 /** Pages with a table whose rows have a menu, and the tables of a comparison. */
-const TABLES = ['/runs', '/runs/run_1008/cases', '/runs/run_1008/cases?t.status=graded', '/runs/run_1008/requests', '/runs/run_1008/tools', '/runs/run_1008/overview', '/jobs', '/baselines', '/subjects', '/judges', '/profiles', '/suites', '/packs', '/runners', '/credentials', '/users', '/tenants', '/audit', '/request-history', '/telemetry/requests', '/telemetry/checks', '/compare', COMPARISON];
+const TABLES = ['/runs', '/runs/run_1008/cases', '/runs/run_1008/cases?t.status=graded', '/runs/run_1008/requests', '/runs/run_1008/tools', '/runs/run_1008/overview', '/jobs', '/baselines', '/subjects', '/judges', '/profiles', '/tests', '/suites', '/suites/suite_support', '/packs', '/runners', '/credentials', '/users', '/tenants', '/audit', '/request-history', '/telemetry/requests', '/telemetry/checks', '/compare', COMPARISON];
 
 /** Every number in a table that a reader cannot see whole: behind the edge of its box or of the page, or under another cell of its row. */
 export const cutNumbers = (page: Page): Promise<string[]> => page.evaluate(() => {

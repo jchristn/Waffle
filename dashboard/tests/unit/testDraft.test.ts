@@ -262,7 +262,7 @@ describe('checks in plain sentences', () => {
   });
   it('uses only sentences that the catalog of texts has', () => {
     const source = fs.readFileSync(path.resolve(import.meta.dirname, '../../src/testcases/sentences.ts'), 'utf8');
-    const named = new Set([...source.matchAll(/say\((?:[^()']*? \? )?'(\w+)'/g)].map((m) => m[1]!));
+    const named = new Set([...source.matchAll(/tell\((?:[^()']*? \? )?'(\w+)'/g)].map((m) => m[1]!));
     expect(named.size).toBeGreaterThan(40);
     for (const key of named) expect(`checkText.${key}` in ENGLISH || `checkText.${key}_other` in ENGLISH, key).toBe(true);
     expect(speak({ key: 'unit', parts: { unit: { quote: '$t(x) {{y}}' } } })).toBe('The answer must also name the unit “$t(x) {{y}}”.');

@@ -3,7 +3,7 @@ import path from 'node:path';
 
 export interface Field { name: string; type: string; nullable: boolean; text: string }
 export interface Route { method: string; path: string; role: string; request: string | null; query: string | null; status: number; response: string | null; errors: string[] }
-interface ContractFile { enums: Record<string, string[]>; records: Record<string, { about: string; fields: Field[] }>; lists: Record<string, { filters: string[]; sorts: string[]; order: string; search: boolean }>; routes: Route[] }
+interface ContractFile { enums: Record<string, string[]>; records: Record<string, { about: string; fields: Field[] }>; codes: Record<string, { values: string[] }>; lists: Record<string, { filters: string[]; sorts: string[]; order: string; search: boolean }>; routes: Route[] }
 
 /** The server contract as data, written by scripts/contract.mjs. The mock takes shapes, filters and roles from it. */
 export const contract = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'contract.json'), 'utf8')) as ContractFile;
@@ -28,7 +28,8 @@ export function record(kind: string, values: Record<string, unknown>, now = '202
   if (unknown.length > 0) throw new Error(`${kind} has no field ${unknown.join(', ')}`);
   for (const f of about.fields) {
     const v = values[f.name];
-    const allowed = f.type === 'string' && /^(status|outcome|kind|severity|confidence|purpose|operation|sensitivity|tokensSource|streamingMode|retryDecision|lineEndings|probe|telemetryLevel|name)$/.test(f.name) && !/for example|such as/.test(f.text) ? [...f.text.matchAll(/`(\w+)`/g)].map((m) => m[1]) : [];
+    const list = contract.codes[/^A code of `(\w+)`/.exec(f.text)?.[1] ?? ''];
+    const allowed = list ? list.values : f.type === 'string' && /^(status|outcome|kind|severity|confidence|purpose|operation|sensitivity|tokensSource|streamingMode|retryDecision|lineEndings|probe|telemetryLevel|name)$/.test(f.name) && !/for example|such as/.test(f.text) ? [...f.text.matchAll(/`(\w+)`/g)].map((m) => m[1]) : [];
     if (allowed.length > 1 && typeof v === 'string' && !allowed.includes(v)) throw new Error(`${kind}.${f.name} cannot be ${v}. The contract lists ${allowed.join(', ')}.`);
   }
   // Every row keeps an id to find it by, also where the contract has none.

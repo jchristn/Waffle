@@ -62,7 +62,7 @@ test.describe('keys missing from a catalog', () => {
 });
 
 test.describe('roles', () => {
-  const ADMIN = ['/runs/new', '/secrets', '/request-history', '/tenants', '/users', '/credentials', '/audit'];
+  const ADMIN = ['/runs/new', '/tests/new', '/tests/suite_support/honesty.failing-tests/edit', '/secrets', '/request-history', '/tenants', '/users', '/credentials', '/audit'];
   for (const as of ['team', 'viewer'] as const) {
     test(`${as} sees every page of the role and no other`, async ({ page }) => {
       const problems = watch(page, (r, status) => status === 403 && r.url().includes('/content'));
@@ -233,7 +233,7 @@ test.describe('menu', () => {
     await expect(menu(page)).toHaveText(['Home', 'Runs', 'Models', 'Tests', 'Analytics', 'Telemetry', 'API', 'Access', 'System']);
     await expect(tabs(page)).toHaveCount(0);
     const wanted: Record<string, string[]> = {
-      Runs: ['Runs', 'Compare', 'Baselines'], Models: ['Models', 'Judges', 'Secrets'], Tests: ['Suites', 'Task packs', 'Profiles'], Analytics: ['Leaderboard', 'Quality', 'Test quality', 'Performance', 'Usage', 'Errors'],
+      Runs: ['Runs', 'Compare', 'Baselines'], Models: ['Models', 'Judges', 'Secrets'], Tests: ['Tests', 'Suites', 'Task packs', 'Profiles'], Analytics: ['Leaderboard', 'Quality', 'Test quality', 'Performance', 'Usage', 'Errors'],
       API: ['API explorer', 'MCP explorer', 'Request history'], Access: ['Tenants', 'Users', 'Access keys', 'Audit log'], System: ['Runners', 'Jobs', 'Settings', 'Server'],
     };
     for (const [entry, names] of Object.entries(wanted)) {
@@ -293,7 +293,7 @@ test.describe('menu', () => {
 test('a click on the menu answers at once, also when the code of a page is slow', async ({ page }) => {
   let release = () => undefined as void;
   const held = new Promise<void>((done) => { release = done; });
-  await page.route(/\/assets\/Suites-[^/]+\.js$/, async (r) => { await held; await r.continue(); });
+  await page.route(/\/assets\/Tests-[^/]+\.js$/, async (r) => { await held; await r.continue(); });
   await signIn(page);
   await go(page, '/subjects');
   await page.locator('aside nav').getByRole('link', { name: 'Tests' }).click();
@@ -301,12 +301,12 @@ test('a click on the menu answers at once, also when the code of a page is slow'
   await expect(page.locator('#main h1')).toHaveCount(0, { timeout: 1000 });
   await expect(page.locator('#main .state')).toBeVisible();
   release();
-  await expect(page.locator('#main h1')).toHaveText('Suites');
+  await expect(page.locator('#main h1')).toHaveText('Tests');
 });
 
 test('the code of the other pages is there before a click', async ({ page }) => {
   await signIn(page);
-  const read = page.waitForResponse(/\/assets\/Suites-[^/]+\.js$/);
+  const read = page.waitForResponse(/\/assets\/Tests-[^/]+\.js$/);
   await go(page, '/home');
   expect((await read).ok()).toBe(true);
 });

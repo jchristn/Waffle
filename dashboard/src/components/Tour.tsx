@@ -4,7 +4,7 @@ import Modal from './Modal.tsx';
 import { useText } from '../i18n/useText.ts';
 
 /** The path from an endpoint to an answer. Each stop opens its page behind the dialog. */
-const STOPS = [['subjects', '/subjects'], ['profiles', '/profiles'], ['newRun', '/runs/new'], ['runs', '/runs'], ['compare', '/compare'], ['telemetry', '/telemetry/requests']] as const;
+const STOPS = [['subjects', '/subjects'], ['tests', '/tests'], ['profiles', '/profiles'], ['newRun', '/runs/new'], ['runs', '/runs'], ['compare', '/compare'], ['telemetry', '/telemetry/requests']] as const;
 
 export default function Tour({ onClose }: { onClose: () => void }) {
   const { t } = useText();

@@ -1,6 +1,7 @@
 import { CHECK_FIELD_NAMES, CHECK_FIELDS, REVIEW_NUMBERS, REVIEW_WORDS, type CheckFieldName, type ReviewNumber } from './fields.ts';
 import { readValue, writeValue, type ValueNode } from './jsonValue.ts';
 import { newKey, numberText, type Keyed } from './keys.ts';
+import { isValueName, renameValue } from './values.ts';
 import { readSchema, writeSchema, type SchemaDraft } from './schema.ts';
 import type { TestCheck, TestDefinition, TestGrader, TestItem, TestReview } from '../api/types.ts';
 
@@ -10,7 +11,7 @@ export interface TextRow extends Keyed { text: string }
 export interface PairRow extends Keyed { name: string; text: string }
 
 export interface DraftTurn extends Keyed { user: string; reference: string; tag: string; hints: PairRow[] | null }
-export interface DraftParameter extends Keyed { name: string; kind: 'list' | 'range'; picks: TextRow[]; min: string; max: string }
+export interface DraftParameter extends Keyed { name: string; /** The name that the texts use while another one is typed. */ used?: string; kind: 'list' | 'range'; picks: TextRow[]; min: string; max: string }
 export interface DraftTool extends Keyed { name: string; description: string; destructive: boolean; schema: SchemaDraft }
 export interface DraftResult extends Keyed { tool: string; when: string; result: string; isError: boolean; exitCode: string }
 export interface DraftCall extends Keyed { name: string; step: string; args: ValueNode | null; source: string; changed: boolean }
@@ -146,5 +147,34 @@ export function fromDraft(d: Draft): TestDefinition {
 
 /** Names of every tool that the test offers. */
 export const toolNames = (d: Draft): string[] => (d.tools ? [...d.tools.standard, ...d.tools.custom.map((c) => c.name).filter((n) => n !== '')] : []);
-/** Tools that the test really asks for, also when no tool is offered yet. */
-export const usesTools = (d: Draft): boolean => d.tools !== null;
+
+/** The checks after turns changed their places. `to` gives the new place of a turn, or null for one that is gone. */
+function followTurns(graders: readonly DraftGrader[], to: (turn: number) => number | null): DraftGrader[] {
+  return graders.map((g) => ({ ...g, checks: g.checks.map((c) => { const now = numberOr(c.turn); return now === null ? c : { ...c, turn: numberText(to(now)) }; }) }));
+}
+/** Removes a turn. A check that read it reads the last one. */
+export function removeTurn(d: Draft, index: number): Draft {
+  if (d.turns.length < 2) return d;
+  return { ...d, turns: d.turns.filter((_, i) => i !== index), graders: followTurns(d.graders, (n) => (n === index ? null : n > index ? n - 1 : n)) };
+}
+export function moveTurn(d: Draft, from: number, to: number): Draft {
+  const order = d.turns.map((_, i) => i), [one] = order.splice(from, 1);
+  if (one === undefined || to < 0 || to >= d.turns.length) return d;
+  order.splice(to, 0, one);
+  return { ...d, turns: order.map((i) => d.turns[i]!), graders: followTurns(d.graders, (n) => { const at = order.indexOf(n); return at < 0 ? n : at; }) };
+}
+
+/** Another name for a changing value, also in every text that uses it. Texts follow only a name that can be used. */
+export function nameParameter(d: Draft, key: string, name: string): Draft {
+  const p = d.parameters.find((x) => x.key === key);
+  if (!p) return d;
+  const old = p.used ?? p.name, ready = isValueName(name) && !d.parameters.some((x) => x.key !== key && x.name === name);
+  const next = ready && isValueName(old) && old !== name ? renameValue(d, old, name) : d;
+  return { ...next, parameters: next.parameters.map((x) => (x.key === key ? { ...x, name, used: ready ? undefined : old } : x)) };
+}
+/** Adds a changing value. Without a name it gets a free one. */
+export function addParameter(d: Draft, name?: string): { draft: Draft; name: string } {
+  let free = name ?? 'value';
+  for (let n = 2; name === undefined && d.parameters.some((x) => x.name === free); n += 1) free = `value${n}`;
+  return { draft: { ...d, parameters: [...d.parameters, { ...newParameter(), name: free }] }, name: free };
+}
