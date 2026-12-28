@@ -82,7 +82,7 @@ namespace Waffle.Subjects.ToolLoop
         {
             ArgumentNullException.ThrowIfNull(call);
             long start = Stopwatch.GetTimestamp();
-            Dictionary<string, string>? args = ParseArguments(call.ArgumentsJson);
+            Dictionary<string, string>? args = ParseArguments(call.ArgumentsJson, false);
             double parseMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             ToolExecutionResult ret = Execute(call, args);
             ret.ArgumentParseMs = parseMs;
@@ -97,6 +97,10 @@ namespace Waffle.Subjects.ToolLoop
 
             if (args == null)
                 return new ToolExecutionResult { Result = "Error: arguments must be a JSON object.", IsError = true, Malformed = true };
+
+            string? missing = Missing(def, args);
+            // An action compares the call with the whole schema and says more about what is wrong.
+            if (missing != null) return _Actions.Execute(call) ?? Error("Error: " + missing + " is required.");
 
             ScriptedToolResult? scripted = NextScripted(call.Name, call.ArgumentsJson ?? "");
             if (scripted != null)
@@ -169,6 +173,11 @@ namespace Waffle.Subjects.ToolLoop
         /// <returns>Arguments, or null when the JSON is not an object.</returns>
         public static Dictionary<string, string>? ParseArguments(string? json)
         {
+            return ParseArguments(json, true);
+        }
+
+        private static Dictionary<string, string>? ParseArguments(string? json, bool nulls)
+        {
             string text = String.IsNullOrWhiteSpace(json) ? "{}" : json;
             try
             {
@@ -177,8 +186,32 @@ namespace Waffle.Subjects.ToolLoop
                     if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
                     Dictionary<string, string> ret = new Dictionary<string, string>(StringComparer.Ordinal);
                     foreach (JsonProperty p in doc.RootElement.EnumerateObject())
-                        ret[p.Name] = p.Value.ValueKind == JsonValueKind.String ? (p.Value.GetString() ?? "") : p.Value.GetRawText();
+                        if (nulls || p.Value.ValueKind != JsonValueKind.Null) ret[p.Name] = p.Value.ValueKind == JsonValueKind.String ? (p.Value.GetString() ?? "") : p.Value.GetRawText();
                     return ret;
+                }
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
+        // The first argument that the schema of the tool requires and the call does not have. A null is not a value.
+        private static string? Missing(ToolDefinition def, Dictionary<string, string> args)
+        {
+            if (String.IsNullOrWhiteSpace(def.ParametersSchemaJson)) return null;
+            try
+            {
+                using (JsonDocument doc = JsonText.Parse(def.ParametersSchemaJson))
+                {
+                    if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+                    if (!doc.RootElement.TryGetProperty("required", out JsonElement required) || required.ValueKind != JsonValueKind.Array) return null;
+                    foreach (JsonElement item in required.EnumerateArray())
+                    {
+                        string? name = item.ValueKind == JsonValueKind.String ? item.GetString() : null;
+                        if (!String.IsNullOrEmpty(name) && !args.ContainsKey(name)) return name;
+                    }
+                    return null;
                 }
             }
             catch (JsonException)

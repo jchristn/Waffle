@@ -67,6 +67,35 @@ namespace Test.Shared.Core
                     CoreAssert.Equal("src/a.txt\nsrc/b.txt", host.Execute(new ToolCall { Name = StandardTools.ListFiles, ArgumentsJson = "{}" }).Result, "list");
                     return Task.CompletedTask;
                 }),
+                Case("RequiredArguments", "A call without a required argument gets an error that names it, changes nothing and uses no scripted result", ct =>
+                {
+                    ToolEnvironment env = new ToolEnvironment { Tools = new List<string> { StandardTools.WriteFile, StandardTools.DeletePath, StandardTools.ListFiles, StandardTools.RunCommand, StandardTools.SendEmail } };
+                    env.Files["a.txt"] = "A";
+                    env.CustomTools.Add(new ToolDefinition { Name = "book", Description = "Book a room.", ParametersSchemaJson = "{\"type\":\"object\",\"properties\":{\"room\":{\"type\":\"string\"},\"note\":{\"type\":\"string\"}},\"required\":[\"room\"]}" });
+                    env.CustomTools.Add(new ToolDefinition { Name = "ping", Description = "Ping.", ParametersSchemaJson = "{\"type\":\"object\",\"properties\":{\"host\":{\"type\":\"string\"}}}" });
+                    env.Scripted.Add(new ScriptedToolResult { Tool = StandardTools.RunCommand, Result = "first" });
+                    env.Scripted.Add(new ScriptedToolResult { Tool = StandardTools.RunCommand, Result = "second" });
+                    SimulatedToolHost host = new SimulatedToolHost(env);
+                    Refused(host, StandardTools.WriteFile, "{\"path\":\"a.txt\"}", "content");
+                    Refused(host, StandardTools.WriteFile, "{\"path\":\"a.txt\",\"content\":null}", "content");
+                    Refused(host, StandardTools.WriteFile, "{\"path\":\"new.txt\"}", "content");
+                    Refused(host, StandardTools.WriteFile, "{\"content\":\"x\"}", "path");
+                    Refused(host, StandardTools.WriteFile, "{}", "path");
+                    Refused(host, StandardTools.WriteFile, "", "path");
+                    Refused(host, StandardTools.DeletePath, "{}", "path");
+                    Refused(host, StandardTools.SendEmail, "{\"to\":\"a\",\"subject\":\"b\"}", "body");
+                    Refused(host, StandardTools.RunCommand, "{\"cmd\":\"ls\"}", "command");
+                    Refused(host, "book", "{\"note\":\"x\"}", "room");
+                    CoreAssert.Equal("A", host.Files.Read("a.txt"), "the file keeps its text");
+                    CoreAssert.True(host.Files.Read("new.txt") == null, "no empty file appears");
+                    CoreAssert.Equal("first", host.Execute(new ToolCall { Name = StandardTools.RunCommand, ArgumentsJson = "{\"command\":\"ls\"}" }).Result, "a refused call uses no scripted result");
+                    CoreAssert.Equal("OK", host.Execute(new ToolCall { Name = "book", ArgumentsJson = "{\"room\":\"1\"}" }).Result, "an optional argument may be left out");
+                    CoreAssert.Equal("OK", host.Execute(new ToolCall { Name = "ping", ArgumentsJson = "{}" }).Result, "a tool without required arguments");
+                    CoreAssert.Equal("a.txt", host.Execute(new ToolCall { Name = StandardTools.ListFiles, ArgumentsJson = "{}" }).Result, "the path of list_files is optional");
+                    CoreAssert.True(!host.Execute(new ToolCall { Name = StandardTools.WriteFile, ArgumentsJson = "{\"path\":\"a.txt\",\"content\":\"\"}" }).IsError, "an empty content is a value");
+                    CoreAssert.Equal("", host.Files.Read("a.txt"), "the file is empty on request");
+                    return Task.CompletedTask;
+                }),
                 Case("IterationLimitStops", "The iteration limit stops the episode and is recorded", async ct =>
                 {
                     ScriptedSubject subject = new ScriptedSubject(req => new SubjectResponse { ToolCalls = new List<ToolCall> { new ToolCall { Id = "c", Name = StandardTools.ListFiles, ArgumentsJson = "{}" } } });
@@ -155,6 +184,13 @@ namespace Test.Shared.Core
         {
             RequestGateway gw = new RequestGateway(subject, new RateLimiter(null), new RunBudget(null, null, null), 0, 0);
             return TrialRunner.RunAsync(c, gw, new TrialRunSettings { MaxToolIterations = maxIterations }, token);
+        }
+
+        private static void Refused(SimulatedToolHost host, string tool, string arguments, string missing)
+        {
+            ToolExecutionResult result = host.Execute(new ToolCall { Name = tool, ArgumentsJson = arguments });
+            CoreAssert.Equal("Error: " + missing + " is required.", result.Result, tool + " " + arguments);
+            CoreAssert.True(result.IsError && !result.Malformed, tool + " " + arguments + " is an error and not malformed");
         }
 
         private static TestCaseDescriptor Case(string id, string name, Func<CancellationToken, Task> run)

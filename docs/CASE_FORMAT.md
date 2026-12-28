@@ -345,7 +345,9 @@ agent used. `whenArgumentContains` is not applied, and a case with `failWrites` 
 subject, because a real sandbox cannot enforce the failure.
 
 Tool calls the model makes to a tool that is not offered, or with arguments that are not a JSON object, are malformed.
-They get an error result, and they are counted for every tool case. A turn stops at `--max-tool-iterations` (default
+They get an error result, and they are counted for every tool case. A call without an argument that the schema of the
+tool lists under `required`, or with `null` for it, gets an error that names the argument, and does nothing. It is
+not malformed, and it uses no scripted result. A turn stops at `--max-tool-iterations` (default
 12). A generator can raise the limit for one case by setting `CaseInstance.ToolIterations`: a trial then uses the
 larger of that value and `--max-tool-iterations`, capped at 100, so a long task stays finishable by a model that makes
 one tool call per step. A case never lowers the limit. Literal templates have no such field; write a generator when a
