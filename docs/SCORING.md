@@ -8,7 +8,7 @@ How Waffle turns check results into scores, intervals and confidence labels. Eve
 | Level | Rule |
 |---|---|
 | Check | Passed, Failed or NotGraded. Informational checks (`required: false`, for example `<id>.block`) are reported but never scored. |
-| Trial | Passed required checks divided by required checks that were graded. NotGraded checks are left out. A trial that errored after its retries scores 0 and stays in the denominator. A graded trial with no gradable required check (for example only rubric checks and no judge) is not counted. |
+| Trial | Passed required checks divided by required checks that were graded. NotGraded checks are left out. A trial that errored after its retries scores 0 and stays in the denominator. A graded trial with no gradable required check (for example only rubric checks and no judge) is not counted. A trial whose prompt was cut by the endpoint is `NotApplicable` and not counted, and neither is its case ([why](SUBJECTS.md#prompts-that-do-not-fit-the-context-window)). |
 | Case | Mean of its counted trial scores. `passAll` (pass^k): every counted trial fully passed. `passAny` (pass@k): at least one did. An errored trial is never a full pass. NotApplicable and NotRun cases have no score and are excluded from every denominator, but they are counted and reported. |
 | Sub-dimension | Mean of the kind group means: the mean of trap cases, the mean of control cases and the mean of standard cases, averaged. Trap and control templates therefore weigh equally whatever their case counts. `trapScore` and `controlScore` are reported when both exist. |
 | Dimension | Mean of its sub-dimension scores. |
@@ -95,7 +95,8 @@ How the cases are generated, deterministically for a seed:
 
 Only cases that will be graded count: a case that is not applicable (it needs a judge that is not configured, more
 context than `--max-context`, or tools when tools are off) does not count toward a target, and a template whose first
-variant is not applicable gets no more variants. A case identical to an earlier case of the same template (the same
+variant is not applicable gets no more variants. The context window of the endpoint is the exception: a case that does not fit it
+is left out but still counts toward the target, so that models with different windows get the same cases. A case identical to an earlier case of the same template (the same
 conversation and the same checks) is skipped, so repeats never inflate a count. A template stops growing after 12
 variants in a row that add nothing new (or 500 variants); when every template of a dimension stops before the target,
 the run says so in a warning, and the dimension's label reflects the cases it really has. Replay rebuilds exactly the

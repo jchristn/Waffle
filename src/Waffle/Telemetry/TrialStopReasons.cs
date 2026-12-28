@@ -28,8 +28,13 @@ namespace Waffle.Telemetry
         public const string ToolsUnsupported = "toolsUnsupported";
 
         /// <summary>
+        /// The endpoint read only a part of the prompt, so the trial has no grade.
+        /// </summary>
+        public const string PromptCut = "promptCut";
+
+        /// <summary>
         /// Every code.
         /// </summary>
-        public static IReadOnlyList<string> All { get; } = new List<string> { TrialTimeout, ToolIterations, RunStopped, ToolsUnsupported };
+        public static IReadOnlyList<string> All { get; } = new List<string> { TrialTimeout, ToolIterations, RunStopped, ToolsUnsupported, PromptCut };
     }
 }

@@ -37,6 +37,11 @@ namespace Waffle.Execution
                 r.StopReason = TrialStopReasons.TrialTimeout;
                 scope.Event(TelemetryEventEnum.Limit, "The trial reached its time limit of " + (settings.Behavior.TrialTimeoutSeconds ?? 0).ToString(CultureInfo.InvariantCulture) + " seconds.", "trialTimeoutSeconds");
             }
+            else if (result.PromptCut)
+            {
+                status = TelemetryStatusEnum.Skipped;
+                r.StopReason = TrialStopReasons.PromptCut;
+            }
             else if (result.Status == TrialStatusEnum.Error) status = TelemetryStatusEnum.Error;
             else if (result.Status == TrialStatusEnum.NotRun)
             {

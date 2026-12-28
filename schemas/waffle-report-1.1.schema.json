@@ -412,6 +412,9 @@
           "items": {
             "$ref": "#/$defs/TrialResult"
           }
+        },
+        "promptTooLong": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -1215,6 +1218,16 @@
             "on",
             null
           ]
+        },
+        "contextWindow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContextWindowFinding"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1557,6 +1570,9 @@
         },
         "truncated": {
           "type": "boolean"
+        },
+        "promptCut": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -1747,6 +1763,31 @@
         "passed",
         "evidence",
         "error"
+      ],
+      "additionalProperties": false
+    },
+    "ContextWindowFinding": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "Served",
+            "Setting",
+            "ModelMaximum"
+          ]
+        },
+        "tokens": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source",
+        "kind",
+        "tokens"
       ],
       "additionalProperties": false
     }

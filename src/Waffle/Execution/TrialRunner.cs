@@ -61,6 +61,10 @@ namespace Waffle.Execution
                         await RunApiSessionAsync(session, st, gateway, settings, outcome.Counters, token).ConfigureAwait(false);
                 }
             }
+            catch (PromptCutException ex)
+            {
+                outcome.PromptCut = ex.Message;
+            }
             catch (ToolsUnsupportedException ex)
             {
                 outcome.Error = ex.Message;
@@ -116,6 +120,7 @@ namespace Waffle.Execution
             if (!String.IsNullOrEmpty(session.System)) st.Messages.Add(new ChatMessage { Role = MessageRoleEnum.System, Content = session.System });
 
             List<ChatMessage> history = new List<ChatMessage>();
+            PromptWatch watch = new PromptWatch();
             for (int turnIndex = 0; turnIndex < session.Turns.Count; turnIndex++)
             {
                 TurnScript turn = session.Turns[turnIndex];
@@ -123,7 +128,7 @@ namespace Waffle.Execution
                 {
                     try
                     {
-                        string final = await RunApiTurnAsync(session, turnIndex, history, st, host, told, gateway, settings, counters, token).ConfigureAwait(false);
+                        string final = await RunApiTurnAsync(session, turnIndex, history, watch, st, host, told, gateway, settings, counters, token).ConfigureAwait(false);
                         st.TurnResponses.Add(final);
                         CaseMapper.Answered(told.Record, final);
                         told.End();
@@ -137,7 +142,7 @@ namespace Waffle.Execution
             }
         }
 
-        private static async Task<string> RunApiTurnAsync(SessionScript session, int turnIndex, List<ChatMessage> history, SessionTranscript st, SimulatedToolHost? host, TelemetryScope<TurnTelemetry> told, RequestGateway gateway,
+        private static async Task<string> RunApiTurnAsync(SessionScript session, int turnIndex, List<ChatMessage> history, PromptWatch watch, SessionTranscript st, SimulatedToolHost? host, TelemetryScope<TurnTelemetry> told, RequestGateway gateway,
             TrialRunSettings settings, TrialCounters counters, CancellationToken token)
         {
             TurnScript turn = session.Turns[turnIndex];
@@ -162,6 +167,16 @@ namespace Waffle.Execution
                 counters.At(counters.Session, turnIndex, step);
                 SubjectResponse response = await gateway.SendAsync(request, counters, settings.Policy, token).ConfigureAwait(false);
                 st.MalformedCalls += response.MalformedToolCalls;
+                try
+                {
+                    watch.Check(session.System, history, turnIndex, response.Usage);
+                }
+                catch (PromptCutException)
+                {
+                    // The reply stays in the transcript, so that a reader can see what the cut led to.
+                    st.Messages.Add(new ChatMessage { Role = MessageRoleEnum.Assistant, Content = response.Content ?? "", ToolCalls = response.ToolCalls.Count > 0 ? new List<ToolCall>(response.ToolCalls) : null });
+                    throw;
+                }
 
                 if (host == null || response.ToolCalls.Count < 1)
                 {

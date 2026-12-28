@@ -123,6 +123,26 @@ namespace Waffle.Execution
             return ret;
         }
 
+        /// <summary>
+        /// The checks of a trial that must not be graded.
+        /// </summary>
+        /// <param name="testCase">Case. Not null.</param>
+        /// <param name="evidence">Evidence for each check. Not null.</param>
+        /// <returns>Every check of the case, not graded.</returns>
+        internal static List<CheckResult> Ungraded(CaseInstance testCase, string evidence)
+        {
+            ArgumentNullException.ThrowIfNull(testCase);
+            ArgumentNullException.ThrowIfNull(evidence);
+            List<CheckResult> ret = new List<CheckResult>();
+            foreach (GraderSpec g in testCase.Graders)
+            {
+                List<CheckResult> none = g.Checks.Select(c => NotGraded(c, g.Type, evidence)).ToList();
+                Record(g, none);
+                ret.AddRange(none);
+            }
+            return ret;
+        }
+
         private static void Record(GraderSpec spec, List<CheckResult> results)
         {
             using (TelemetryGrading recorded = TelemetryScope.Current.BeginGrading(spec)) recorded.Complete(results);

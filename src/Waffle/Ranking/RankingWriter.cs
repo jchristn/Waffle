@@ -54,6 +54,8 @@ namespace Waffle.Ranking
                 RankedModel first = pool.First();
                 sb.Append("\n## ").Append(Text(first.PoolModels)).Append(" models measured in ").Append(String.Join(", ", first.Dimensions)).Append("\n\n");
                 if (first.NotMeasured.Count > 0) sb.Append("Not measured: ").Append(String.Join(", ", first.NotMeasured)).Append(".\n\n");
+                foreach (RankedModel m in pool.Where(m => m.CasesTooLong > 0))
+                    sb.Append(Text(m.CasesTooLong)).Append(" long case(s) did not fit the context window of ").Append(MarkdownReportWriter.Cell(m.Model)).Append(". They count neither for nor against it.\n\n");
                 sb.Append(Text(first.Cases)).Append(" cases in common. A true difference of ").Append(Points(first.SmallestDifference)).Append(" points or more is found in 80 of 100 cases.\n\n");
                 sb.Append("| Rank | Model | Score | 95% interval | Groups | Run |\n|---|---|---|---|---|---|\n");
                 foreach (RankedModel m in pool)

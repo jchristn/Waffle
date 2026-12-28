@@ -188,7 +188,7 @@ namespace Waffle.Ranking
             return new RankingCase
             {
                 CaseId = c.CaseId, Template = c.Template, Dimension = c.Dimension, SubDimension = c.SubDimension, Kind = c.Kind, Score = c.Score, Solved = c.PassAll, SolvedOnce = c.PassAny,
-                NotApplicable = String.Equals(c.Status, "notApplicable", StringComparison.OrdinalIgnoreCase), Trials = counted.Count, Errors = counted.Count(t => t.Status == TrialStatusEnum.Error), Truncated = counted.Count(t => t.Truncated)
+                NotApplicable = String.Equals(c.Status, "notApplicable", StringComparison.OrdinalIgnoreCase), PromptTooLong = c.PromptTooLong, Trials = counted.Count, Errors = counted.Count(t => t.Status == TrialStatusEnum.Error), Truncated = counted.Count(t => t.Truncated)
             };
         }
     }

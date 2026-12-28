@@ -2,6 +2,7 @@ namespace Waffle
 {
     using System.Collections.Generic;
     using Waffle.Configuration;
+    using Waffle.Performance;
     using Waffle.Reporting;
 
     /// <summary>
@@ -26,6 +27,12 @@ namespace Waffle
         private List<string> _Warnings = new List<string>();
         private List<ReportMessage>? _Messages = null;
         private List<ResolvedSettingInfo> _Settings = new List<ResolvedSettingInfo>();
+
+        /// <summary>
+        /// The context window that the endpoint reports for the model, or null when it reports none. Cases that do not fit are not
+        /// applicable. Of a model that is not loaded, only the most it supports may be known, and the run can then leave out more.
+        /// </summary>
+        public ContextWindowFinding? ContextWindow { get; set; }
 
         /// <summary>
         /// Seed in effect.

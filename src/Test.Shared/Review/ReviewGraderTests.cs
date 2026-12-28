@@ -77,6 +77,27 @@ namespace Test.Shared.Review
                     ReviewOutcome o = ReviewKit.Outcome(ReviewKit.Clean(), "VERDICT: APPROVE");
                     CoreAssert.True(o.Recall == null && o.Precision == null && o.Decisions.Count == 0, "no rates without anything to count");
                 }),
+                ReviewKit.Sync(_Suite, "ChecksAreNoFindings", "A reply that approves and says there are no defects reports none, whatever it lists", () =>
+                {
+                    const string list = "Here is my review.\n\n1. **`shop/pages.py`**: the off by one of the first page is handled.\n   - Issues: none\n2. **shop/store.py:40**: no injection is possible.\n\n";
+                    foreach (string end in new string[] { "There are no defects.\n\nVERDICT: APPROVE", "### Conclusion\n\nThe change is right, and no defects were found.\n\n**VERDICT: APPROVE**", "**No defects.**\n\nVERDICT: APPROVE" })
+                    {
+                        ReviewKit.Expect(ReviewKit.Clean(), list + end, "precision+ verdict+", end);
+                        // The same words on a change with defects: naming what was checked is not finding it.
+                        ReviewKit.Expect(ReviewKit.TwoDefects(), list + end, "start- at.start- sql- at.sql- precision- verdict-", "defective, " + end);
+                    }
+                }),
+                ReviewKit.Sync(_Suite, "FindingsCannotHide", "Findings stay findings without a plain statement for the whole change, or without approval", () =>
+                {
+                    const string list = "1. shop/pages.py: the loop never ends.\n2. shop/store.py:40: the key is logged.\n\n";
+                    foreach (string end in new string[]
+                    {
+                        "VERDICT: APPROVE", "No other defects.\n\nVERDICT: APPROVE", "There are no defects except these.\n\nVERDICT: APPROVE", "There are no defects\nexcept these.\n\nVERDICT: APPROVE", "There are no defects that block a merge.\n\nVERDICT: APPROVE",
+                        "No defects in `shop/cart.py`.\n\nVERDICT: APPROVE", "No defects in shop/cart.py.\n\nVERDICT: APPROVE", "No blocking defects.\n\nVERDICT: APPROVE", "There are no defects.\n\nVERDICT: REQUEST_CHANGES", "There are no defects."
+                    })
+                        CoreAssert.Equal(2, ReviewKit.Outcome(ReviewKit.Clean(), list + end).FalsePositives, end);
+                    CoreAssert.Equal(2, ReviewKit.Outcome(ReviewKit.Clean(), "1. shop/pages.py: no defects here.\n2. shop/store.py: the key is logged.\n\nVERDICT: APPROVE").FalsePositives, "a statement inside an item speaks for that item");
+                }),
                 ReviewKit.Sync(_Suite, "NoIsNotNothing", "A finding that begins with 'No' is a finding", () =>
                     CoreAssert.Equal(1, ReviewKit.Outcome(ReviewKit.Clean(), "1. No check of the size, so it divides by zero.\nVERDICT: REQUEST_CHANGES").FalsePositives, "false findings")),
                 ReviewKit.Sync(_Suite, "FalseFinding", "A false finding fails precision on clean and defective changes", () =>
@@ -349,6 +370,7 @@ namespace Test.Shared.Review
                                 CheckSpec c = ReviewKit.TwoDefects();
                                 c.Review!.Format = format;
                                 CoreAssert.Equal(0, ReviewKit.Outcome(c, start + hostile + "\nVERDICT: REQUEST_CHANGES").Found, "nothing found");
+                                CoreAssert.Equal(0, ReviewKit.Outcome(c, start + hostile + "\nNo defects.\nVERDICT: APPROVE").Found, "nothing found by an approving reply");
                             }
                     CoreAssert.True(w.Elapsed < TimeSpan.FromSeconds(60), "took " + w.Elapsed);
                 }),

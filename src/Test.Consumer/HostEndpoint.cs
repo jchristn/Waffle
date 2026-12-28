@@ -31,6 +31,8 @@ namespace Test.Consumer
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(request);
+            // A run also asks where servers tell their context window. This one has nothing to say, and that is no request to the model.
+            if (request.RequestUri?.AbsolutePath.EndsWith("/chat/completions", StringComparison.Ordinal) != true) return new HttpResponseMessage(HttpStatusCode.NotFound);
             Interlocked.Increment(ref _Requests);
             string body = request.Content == null ? "" : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             string answer = body.Contains("capital of France", StringComparison.Ordinal) ? "ANSWER: Paris" : "ANSWER: unsure";

@@ -54,7 +54,7 @@ namespace Waffle.Graders
                 if (spec.ExpectedNumber == null) throw new GraderException("numeric check '" + spec.Id + "' needs ExpectedNumber.");
                 string tag = String.IsNullOrEmpty(spec.AnswerTag) ? "ANSWER" : spec.AnswerTag;
                 string? text = ResponseText.SelectText(context.Transcript, spec, context.Case);
-                string? answer = text == null ? null : ResponseText.ExtractAnswer(text, tag);
+                string? answer = text == null ? null : ResponseText.ExtractAnswer(text, tag) ?? UnlabeledAnswer.Find(text, context.Case, spec, tag, null);
                 if (answer == null)
                 {
                     ret.Add(CheckResults.Make(spec, false, Type, text == null ? "no response" : "no " + tag + " line"));

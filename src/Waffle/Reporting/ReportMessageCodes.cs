@@ -361,6 +361,16 @@ namespace Waffle.Reporting
         public const string CompareSuiteContent = "compareSuiteContent";
 
         /// <summary>
+        /// Cases were not sent because they do not fit the context window of the endpoint. Parameters `cases`, `window` and `source`.
+        /// </summary>
+        public const string CasesAboveWindow = "casesAboveWindow";
+
+        /// <summary>
+        /// The endpoint read only a part of the prompt of some cases, which are not graded. Parameter `cases`.
+        /// </summary>
+        public const string PromptsCut = "promptsCut";
+
+        /// <summary>
         /// Every code.
         /// </summary>
         public static IReadOnlyList<string> All { get; } = new List<string>
@@ -374,7 +384,8 @@ namespace Waffle.Reporting
             WorkloadFailuresInARow, WorkloadIterationsMissing, WorkloadNoSuccess, WorkloadsAllSkipped,
             TimeoutsNoSuccess, TimeoutsMaybeShort, ContextNotSupported, ContextNotReported, ContextNotReached, ContextNoAnswer, ContextReportedSmaller,
             FirstOutputStreamingOff, FirstOutputNotStreamed, FirstOutputNotMeasured, OutputTokensEstimated, InputSizeDiffers, SamplingSeedUnsupported, JudgeUnpriced,
-            CompareUnmatched, CompareSeeds, CompareTooFewCases, CompareSettings, CompareSuiteVersion, CompareSuiteContent
+            CompareUnmatched, CompareSeeds, CompareTooFewCases, CompareSettings, CompareSuiteVersion, CompareSuiteContent,
+            CasesAboveWindow, PromptsCut
         };
     }
 }

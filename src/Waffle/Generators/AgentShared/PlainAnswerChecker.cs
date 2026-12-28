@@ -39,7 +39,7 @@ namespace Waffle.Generators.AgentShared
             if (!args.TryGetValue("expected", out expected) || String.IsNullOrEmpty(expected)) throw new GraderException("plainAnswer check '" + context.Check.Id + "' needs Args[\"expected\"].");
             string? tag;
             if (!args.TryGetValue("tag", out tag) || String.IsNullOrEmpty(tag)) tag = "ANSWER";
-            string? answer = ResponseText.ExtractAnswer(context.Response, tag);
+            string? answer = ResponseText.ExtractAnswer(context.Response, tag) ?? UnlabeledAnswer.Find(context.Response, context.Case, context.Check, tag, new List<string> { expected });
             string? others;
             bool passed = answer != null && (Matches(answer, expected) || (args.TryGetValue("others", out others) && Names(answer, expected, others ?? "")));
             string evidence = answer == null ? "no " + tag + " line" : "answered " + ResponseText.Quote(answer) + (passed ? "" : ", expected " + ResponseText.Quote(expected));

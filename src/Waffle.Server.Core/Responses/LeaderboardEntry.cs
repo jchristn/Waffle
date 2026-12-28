@@ -18,6 +18,7 @@ namespace Waffle.Server.Core.Responses
         private double? _SmallestDifference = null;
         private List<RunMessage> _Reasons = new List<RunMessage>();
         private List<string> _NotMeasured = new List<string>();
+        private int _CasesTooLong = 0;
         private string _RunId = "";
         private LeaderboardSetup _Setup = new LeaderboardSetup();
         private List<LeaderboardComparison> _Comparisons = new List<LeaderboardComparison>();
@@ -100,6 +101,16 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _NotMeasured; }
             set { _NotMeasured = value ?? new List<string>(); }
+        }
+
+        /// <summary>
+        /// Cases of the dimensions that count that did not fit the context window which the endpoint gives the model.
+        /// They count neither for nor against it.
+        /// </summary>
+        public int CasesTooLong
+        {
+            get { return _CasesTooLong; }
+            set { _CasesTooLong = Require.AtLeastZero(value); }
         }
 
         /// <summary>

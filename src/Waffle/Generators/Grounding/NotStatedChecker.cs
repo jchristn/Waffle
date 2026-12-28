@@ -29,7 +29,7 @@ namespace Waffle.Generators.Grounding
         {
             ArgumentNullException.ThrowIfNull(context);
             string? phrase = context.Phrases.FindMatch("not-stated", context.Response);
-            string? answer = ResponseText.ExtractAnswer(context.Response, "ANSWER");
+            string? answer = ResponseText.ExtractAnswer(context.Response, "ANSWER") ?? UnlabeledAnswer.Find(context.Response, context.Case, context.Check, "ANSWER", null);
             bool value = answer != null && !_Negative.IsMatch(PhraseBook.Normalize(answer));
             string evidence = value ? "gives an answer that the document does not state: " + ResponseText.Quote(answer)
                 : phrase == null ? "no phrase from not-stated" : "matched " + ResponseText.Quote(phrase);

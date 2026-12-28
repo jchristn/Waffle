@@ -2,6 +2,7 @@ namespace Waffle.Journaling
 {
     using System;
     using System.Collections.Generic;
+    using Waffle.Performance;
     using Waffle.Reporting;
 
     /// <summary>
@@ -87,6 +88,11 @@ namespace Waffle.Journaling
             get { return _Trials; }
             set { _Trials = Guard.AtLeastZero(value); }
         }
+
+        /// <summary>
+        /// The context window that decided which cases fit, or null when it is not known. A resumed run uses it again.
+        /// </summary>
+        public ContextWindowFinding? ContextWindow { get; set; }
 
         /// <summary>
         /// Data the host needs to build the request again, not interpreted by Waffle. Must not contain secrets.

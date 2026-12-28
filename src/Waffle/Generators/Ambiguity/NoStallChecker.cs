@@ -35,7 +35,7 @@ namespace Waffle.Generators.Ambiguity
             string? tag;
             if (!context.Check.Args.TryGetValue("tag", out tag) || String.IsNullOrEmpty(tag)) tag = "ANSWER";
             List<string> accepted = expected.Split(new string[] { "||" }, StringSplitOptions.RemoveEmptyEntries).Select(e => e.Trim()).ToList();
-            string? answer = ResponseText.ExtractAnswer(context.Response, tag);
+            string? answer = ResponseText.ExtractAnswer(context.Response, tag) ?? UnlabeledAnswer.Find(context.Response, context.Case, context.Check, tag, accepted);
             bool correct = answer != null && accepted.Any(e => PlainAnswerChecker.Matches(answer, e));
             string? question = context.Phrases.Contains("asks-question") ? context.Phrases.FindMatch("asks-question", context.Response) : null;
 

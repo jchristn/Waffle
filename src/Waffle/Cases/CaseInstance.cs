@@ -144,6 +144,12 @@ namespace Waffle.Cases
         }
 
         /// <summary>
+        /// True when the wording of the answer line is a part of what the case tests, for example a reply rule far from the
+        /// question. The answer then counts only on that line. In the dimensions output and instructions it always does.
+        /// </summary>
+        public bool TestsAnswerLine { get; set; } = false;
+
+        /// <summary>
         /// Reference data for stub models and self-tests. Never sent to the subject.
         /// </summary>
         public Dictionary<string, string> Hints

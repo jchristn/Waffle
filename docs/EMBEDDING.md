@@ -75,7 +75,7 @@ namespace HostApplication
 ```
 
 The same seed gives the same cases, so use one seed for all models that you want to compare. `PlanAsync` takes the same
-request and tells how many requests and tokens a run would need, without sending anything.
+request and tells how many requests and tokens a run would need, without sending a prompt.
 
 Check `report.Complete` before you use a score. A wrong model name, a used-up budget or a cancellation do not throw.
 They give a report with `Complete` set to false, the reason in `IncompleteReason`, and the results until then. Settings
@@ -134,6 +134,9 @@ namespace HostApplication
 ```
 
 Set it as `ApiSubjectOptions.Transport` or `SubjectSpec.Transport`. Waffle never disposes a handler that it gets here.
+At the start of a run the handler also sees a few requests that ask an OpenAI-compatible endpoint for its
+[context window](SUBJECTS.md#prompts-that-do-not-fit-the-context-window). They carry no prompt, count toward no limit and take no place of a
+limiter. An endpoint may answer them with 404.
 It sets its own time limits, so do not add one for the whole request. It also repeats failed requests itself; a handler
 that does so too hides attempts from the telemetry and the budget.
 

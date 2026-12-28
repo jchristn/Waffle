@@ -85,6 +85,11 @@ namespace Waffle.Ranking
         public bool NotApplicable { get; set; } = false;
 
         /// <summary>
+        /// Whether it is not applicable because its prompt did not fit the context window of the endpoint, or was cut there.
+        /// </summary>
+        public bool PromptTooLong { get; set; } = false;
+
+        /// <summary>
         /// Trials that count: graded ones and those that ended with an error. Minimum 0.
         /// </summary>
         public int Trials

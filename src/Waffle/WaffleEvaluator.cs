@@ -21,6 +21,7 @@ namespace Waffle
     using Waffle.Hosting;
     using Waffle.Journaling;
     using Waffle.Judging;
+    using Waffle.Performance;
     using Waffle.Provenance;
     using Waffle.Reporting;
     using Waffle.Scoring;
@@ -169,6 +170,11 @@ namespace Waffle
 
             Dictionary<string, string?> notApplicable = new Dictionary<string, string?>(StringComparer.Ordinal);
             foreach (CaseInstance c in cases) notApplicable[c.CaseId] = config.Applicability(c, subject.Capabilities);
+            // A resumed run keeps the window of its first part, so that the same cases are left out.
+            ContextWindowFinding? window = history != null ? history.Plan.ContextWindow : cases.Any(c => notApplicable[c.CaseId] == null) ? await WindowAsync(subject, true, token).ConfigureAwait(false) : null;
+            HashSet<string> tooLong = new HashSet<string>(StringComparer.Ordinal);
+            foreach (CaseInstance c in cases.Where(c => notApplicable[c.CaseId] == null))
+                if ((notApplicable[c.CaseId] = WindowFit.Reason(c, window, config.For(c.TemplateId))) != null) tooLong.Add(c.CaseId);
 
             RunBudget budget = new RunBudget(config.Caps(), request.Pricing, request.TokenBudget, new TokenBudgetRequest { RunId = runId, Labels = new Dictionary<string, string>(request.Labels, StringComparer.Ordinal) }) { HasJudge = config.JudgeConfigured };
             RequestGateway gateway = new RequestGateway(subject, new RateLimiter(null), budget, config.Behavior.MaxRetries ?? 4, config.Behavior.RetryBaseDelayMs ?? 1000);
@@ -176,7 +182,8 @@ namespace Waffle
             warnings.Take(config.Warnings);
             warnings.Take(generation.Warnings);
             foreach (ReportMessage unpriced in config.UnpricedJudges(cases.Where(c => notApplicable[c.CaseId] == null))) MessageLog.Add(warnings, unpriced);
-            RunState state = new RunState(cases, notApplicable, c => config.For(c.TemplateId).Trials) { Judge = history?.Judge ?? new JudgeMeter() };
+            if (tooLong.Count > 0) MessageLog.Add(warnings, ReportMessages.CasesAboveWindow(tooLong.Count, window!));
+            RunState state = new RunState(cases, notApplicable, c => config.For(c.TemplateId).Trials) { Judge = history?.Judge ?? new JudgeMeter(), ContextWindow = window, TooLong = tooLong };
             JournalRecorder recorder = new JournalRecorder(journal, request.SecretValues, w => { lock (warnings) MessageLog.Add(warnings, w); });
             // Judge requests from before an interruption, on top of what the judge objects counted.
             long judgeRequestsBefore = history == null ? 0 : Math.Max(0, history.JudgeRequests - config.Judges.Sum(j => j.Requests));
@@ -289,7 +296,8 @@ namespace Waffle
         }
 
         /// <summary>
-        /// Plan a run without sending anything: the cases, applicability and an estimate.
+        /// Plan a run without sending a prompt: the cases, applicability and an estimate. A subject that is an
+        /// <see cref="IContextWindowSource"/> is asked for its context window, without loading the model.
         /// </summary>
         /// <param name="request">Request. Not null; Subject may be null, in which case every case is applicable.</param>
         /// <param name="token">Cancellation token.</param>
@@ -315,9 +323,13 @@ namespace Waffle
             plan.Settings = config.Rows;
             plan.Dimensions = config.Selection.Dimensions;
             plan.Suites = loaded.Infos;
+            plan.ContextWindow = await WindowAsync(request.Subject, false, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            int tooLong = 0;
             foreach (CaseInstance c in cases)
             {
                 string? reason = config.Applicability(c, request.Subject?.Capabilities);
+                if (reason == null && (reason = WindowFit.Reason(c, plan.ContextWindow, config.For(c.TemplateId))) != null) tooLong++;
                 int trials = config.For(c.TemplateId).Trials;
                 PlannedCase pc = new PlannedCase { Case = c, Trials = trials, Applicable = reason == null, Reason = reason, EstimatedInputTokens = (int)Math.Min(Int32.MaxValue, CaseApplicability.EstimateContextTokens(c)) };
                 plan.Cases.Add(pc);
@@ -346,6 +358,7 @@ namespace Waffle
                 plan.EstimatedInputTokens += input * trials;
                 plan.EstimatedOutputTokens += output * trials;
             }
+            if (tooLong > 0) MessageLog.Add(warnings, ReportMessages.CasesAboveWindow(tooLong, plan.ContextWindow!));
             plan.EstimatedCostUsd = RunBudget.Cost(plan.EstimatedInputTokens, plan.EstimatedOutputTokens, request.Pricing.InputPerMillionTokens, request.Pricing.OutputPerMillionTokens);
             JudgeEstimate judged = new JudgeEstimate();
             foreach (PlannedCase planned in plan.Cases.Where(p => p.Applicable)) judged.Add(planned.Case, config.For(planned.Case.TemplateId));
@@ -1030,7 +1043,15 @@ namespace Waffle
                     return;
                 }
                 int stopAfter = context.Configuration.Behavior.StopAfterIdenticalErrors ?? 5;
-                if (outcome.Error != null)
+                if (outcome.PromptCut != null)
+                {
+                    result.PromptCut = true;
+                    result.Checks = TrialGrader.Ungraded(testCase, outcome.PromptCut);
+                    result.Status = TrialStatusEnum.NotApplicable;
+                    state.RecordForEarlyStop(null, stopAfter);
+                    Raise(Events.TrialGraded, new TrialEvent { CaseId = testCase.CaseId, Dimension = testCase.Dimension, Trial = trial, Result = result });
+                }
+                else if (outcome.Error != null)
                 {
                     result.Status = TrialStatusEnum.Error;
                     result.Score = 0;
@@ -1082,6 +1103,7 @@ namespace Waffle
             {
                 string? message = null;
                 if (result.Status == TrialStatusEnum.Error) message = testCase.CaseId + " trial " + trial + ": error: " + result.Error;
+                else if (result.PromptCut) message = testCase.CaseId + " trial " + trial + ": not graded: " + outcome.PromptCut;
                 else if (result.Status == TrialStatusEnum.Graded)
                 {
                     CheckResult? failed = result.Checks.FirstOrDefault(c => c.Required && c.Status == CheckStatusEnum.Failed);
@@ -1174,7 +1196,7 @@ namespace Waffle
         private static async Task BeginJournalAsync(JournalRecorder recorder, JournalHistory? history, EvaluationRequest request, RunConfiguration config, ISubject subject, LoadedSuites loaded, List<CaseInstance> cases,
             RunState state, int seed, DateTime started, string runId, CancellationToken token)
         {
-            EvaluationReport head = BuildHead(request, config, subject, loaded, cases, seed, started, runId, null);
+            EvaluationReport head = BuildHead(request, config, subject, loaded, cases, seed, started, runId, null, state.ContextWindow);
             RunJournalPlan plan = new RunJournalPlan
             {
                 RunId = runId,
@@ -1184,7 +1206,8 @@ namespace Waffle
                 ConfigurationHash = head.ConfigurationHash,
                 Configuration = ConfigurationHash.ResumeLines(head),
                 Suites = head.Suites,
-                Trials = state.Remaining
+                Trials = state.Remaining,
+                ContextWindow = state.ContextWindow
             };
             if (history == null)
             {
@@ -1264,7 +1287,7 @@ namespace Waffle
             Warn(report, ReportMessages.JudgeFailed(failed.Count, judged.Count, failed[0].Evidence));
         }
 
-        private static EvaluationReport BuildHead(EvaluationRequest request, RunConfiguration config, ISubject subject, LoadedSuites loaded, List<CaseInstance> cases, int seed, DateTime started, string runId, string? servedModel)
+        private static EvaluationReport BuildHead(EvaluationRequest request, RunConfiguration config, ISubject subject, LoadedSuites loaded, List<CaseInstance> cases, int seed, DateTime started, string runId, string? servedModel, ContextWindowFinding? window)
         {
             EvaluationReport report = new EvaluationReport();
             report.Tool = EnvironmentCapture.Tool();
@@ -1312,7 +1335,8 @@ namespace Waffle
                 CapacityThreshold = request.Scoring.CapacityThreshold,
                 Transcripts = request.Transcripts.ToString().ToLowerInvariant(),
                 Label = request.Label,
-                Streaming = b.Streaming ?? "off"
+                Streaming = b.Streaming ?? "off",
+                ContextWindow = window
             };
             report.Profile = request.Profile;
             report.ResolvedSettings = config.Rows;
@@ -1321,6 +1345,22 @@ namespace Waffle
             report.Suites = loaded.Suites.Where(s => usedSuites.Contains(s.Suite.Dimension)).Select(s => new SuiteInfo { Id = s.Suite.Id, Version = s.Suite.Version, Sha256 = s.Sha256, Source = s.Source }).ToList();
             report.ConfigurationHash = ConfigurationHash.Compute(report);
             return report;
+        }
+
+        // The window that decides which cases fit, or null when the subject cannot tell. Nothing that goes wrong here may stop a run.
+        private static async Task<ContextWindowFinding?> WindowAsync(ISubject? subject, bool load, CancellationToken token)
+        {
+            if (!(subject is IContextWindowSource source) || token.IsCancellationRequested) return null;
+            try
+            {
+                ContextWindowReport? told = load ? await source.LoadContextWindowAsync(token).ConfigureAwait(false) : await source.DiscoverContextWindowAsync(token).ConfigureAwait(false);
+                return told?.Limit();
+            }
+            catch (Exception)
+            {
+                // Without a window every case is sent, and the count of tokens that the endpoint reports still shows a cut prompt.
+                return null;
+            }
         }
 
         // Asked after the trials, when the model is loaded and its context window is known.
@@ -1351,7 +1391,7 @@ namespace Waffle
         private static EvaluationReport BuildReport(EvaluationRequest request, RunConfiguration config, ISubject subject, LoadedSuites loaded, List<CaseInstance> cases, RunState state,
             int seed, DateTime started, string runId, RequestGateway gateway, MessageLog warnings)
         {
-            EvaluationReport report = BuildHead(request, config, subject, loaded, cases, seed, started, runId, gateway.ServedModel);
+            EvaluationReport report = BuildHead(request, config, subject, loaded, cases, seed, started, runId, gateway.ServedModel, state.ContextWindow);
 
             report.Provenance = EnvironmentCapture.Capture();
             // Who hides the endpoint wants to share the report, and the name of a computer says who made it.
@@ -1360,6 +1400,7 @@ namespace Waffle
             foreach (string dir in request.SuiteDirectories) report.Provenance.SuiteDirectories.Add(dir + " @ " + GitInfo.Capture(dir).ToString());
 
             int refCounter = 0;
+            int cutCases = 0;
             foreach (CaseInstance c in cases)
             {
                 CaseResult cr = new CaseResult
@@ -1378,6 +1419,7 @@ namespace Waffle
                 {
                     cr.Status = "notApplicable";
                     cr.Reason = reason;
+                    cr.PromptTooLong = state.TooLong.Contains(c.CaseId);
                 }
                 else
                 {
@@ -1387,6 +1429,15 @@ namespace Waffle
                     {
                         cr.Status = "notRun";
                         cr.Reason = "the run stopped before this case ran";
+                    }
+                    TrialResult? cut = trials.FirstOrDefault(t => t.PromptCut);
+                    if (cut != null)
+                    {
+                        // The trials that did get the whole prompt are kept, but a score from only those would be another test.
+                        cr.Status = "notApplicable";
+                        cr.Reason = cut.Checks.FirstOrDefault()?.Evidence ?? "the endpoint cut the prompt";
+                        cr.PromptTooLong = true;
+                        cutCases++;
                     }
                     foreach (TrialResult t in trials)
                     {
@@ -1426,6 +1477,7 @@ namespace Waffle
                 EstimatedCostUsd = gateway.Budget.CostUsd,
                 TokensEstimated = gateway.TokensEstimated
             };
+            if (cutCases > 0) Warn(report, ReportMessages.PromptsCut(cutCases));
             if (gateway.TokensEstimated) Warn(report, ReportMessages.TokensEstimated());
             if (gateway.EmptyAnswers > gateway.Answers / 2) Warn(report, ReportMessages.EmptyAnswers(gateway.EmptyAnswers, gateway.Answers));
             lock (warnings)

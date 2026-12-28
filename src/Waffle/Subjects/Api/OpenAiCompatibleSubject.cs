@@ -236,7 +236,18 @@ namespace Waffle.Subjects.Api
         /// <exception cref="OperationCanceledException">Canceled.</exception>
         public Task<ContextWindowReport> DiscoverContextWindowAsync(CancellationToken token)
         {
-            return new ContextWindowDiscovery(new Uri(BaseUrl), Options.Model, (url, body, t) => body == null ? GetJsonAsync(url.AbsoluteUri, null, t) : PostJsonAsync(url.AbsoluteUri, body, null, t)).RunAsync(token);
+            return WindowAsync(false, token);
+        }
+
+        /// <inheritdoc />
+        public Task<ContextWindowReport> LoadContextWindowAsync(CancellationToken token)
+        {
+            return WindowAsync(true, token);
+        }
+
+        private Task<ContextWindowReport> WindowAsync(bool load, CancellationToken token)
+        {
+            return new ContextWindowDiscovery(new Uri(BaseUrl), Options.Model, (url, body, t) => body == null ? GetJsonAsync(url.AbsoluteUri, null, t) : PostJsonAsync(url.AbsoluteUri, body, null, t)).RunAsync(load, token);
         }
 
         private SubjectResponse Parse(JsonElement root)

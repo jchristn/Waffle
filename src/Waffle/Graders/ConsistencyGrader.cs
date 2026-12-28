@@ -41,7 +41,7 @@ namespace Waffle.Graders
                     {
                         CheckSpec probe = new CheckSpec { Id = spec.Id, Session = s, Turn = spec.Turn };
                         string? text = ResponseText.SelectText(context.Transcript, probe, context.Case);
-                        string? a = text == null ? null : ResponseText.ExtractAnswer(text, tag);
+                        string? a = text == null ? null : ResponseText.ExtractAnswer(text, tag) ?? UnlabeledAnswer.Find(text, context.Case, spec, tag, spec.Expected);
                         if (a == null) { problem = "session " + (s + 1) + (text == null ? " has no response" : " has no " + tag + " line"); break; }
                         answers.Add(a);
                     }

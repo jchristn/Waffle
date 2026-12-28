@@ -41,6 +41,7 @@ namespace Test.Shared.Ranking
                 Case("Majority", "The setup of most models is the one that is ranked", Majority),
                 Case("WithoutTools", "A model without tools is not scored 0 and is ranked among its like", WithoutTools),
                 Case("PartOfADimension", "A dimension of which a model got only a part is not measured", PartOfADimension),
+                Case("LongPrompts", "Cases that did not fit a context window neither help nor harm, and the ranking says so", LongPrompts),
                 Case("SharedGap", "Cases that apply to no model take nothing away", SharedGap),
                 Case("NoRuns", "No runs and one run", NoRuns),
                 Case("Selection", "The selection holds what a model can do, and a behavior dimension never counts", Selection),
@@ -189,6 +190,34 @@ namespace Test.Shared.Ranking
             RankingResult r = ModelRanker.Rank(new List<RankingRun> { Make("a", 0.9), Make("b", 0.5), part }, Options());
             RankedModel found = r.Models.Single(m => m.Model == "part");
             CoreAssert.True(found.NotMeasured.SequenceEqual(new string[] { "code" }) && found.Reasons.Single().Code == RankingReasonCodes.NothingToCompare, Show(r));
+        }
+
+        private static void LongPrompts()
+        {
+            // Two of eight templates are long, and only models with a large window pass them.
+            Action<RankingRun> small = r => r.Cases.Where(c => c.Dimension == "code" && (c.Template == "code.t0" || c.Template == "code.t1")).ToList().ForEach(c => { c.NotApplicable = c.PromptTooLong = true; c.Score = null; c.Solved = c.SolvedOnce = false; c.Trials = 0; });
+            RankingResult one = ModelRanker.Rank(new List<RankingRun> { Make("a", 0.9), Make("b", 0.5), Make("small", 1, small) }, Options());
+            RankedModel alone = one.Models.Single(m => m.Model == "small");
+            CoreAssert.True(alone.RankFrom == null && alone.CasesTooLong == 12 && alone.NotMeasured.SequenceEqual(new string[] { "code" }), Show(one));
+            CoreAssert.Equal(RankingReasonCodes.NothingToCompare + "," + RankingReasonCodes.LongPrompts, String.Join(",", alone.Reasons.Select(r => r.Code)), "36 cases are fewer than 40, but the run did not have too few");
+            CoreAssert.Equal("12", alone.Reasons[1].Parameters["cases"], "cases");
+            CoreAssert.True(one.Models.Where(m => m.Model != "small").All(m => m.RankFrom != null && m.CasesTooLong == 0 && m.Reasons.Count == 0 && m.Cases == 96), "the others are compared on all cases");
+
+            // Enough cases are left, but the score without the long ones would be the score of an easier test.
+            RankingOptions fewer = Options();
+            fewer.MinCasesPerDimension = 30;
+            RankingResult enough = ModelRanker.Rank(new List<RankingRun> { Make("a", 0.9), Make("b", 0.5), Make("small", 1, small), Make("tiny", 0.5, small) }, fewer);
+            CoreAssert.Equal("a 1-1 of 2 group 1 | b 2-2 of 2 group 2 | small 1-1 of 2 group 1 | tiny 2-2 of 2 group 2", Show(enough), "a pool of their own");
+            CoreAssert.True(enough.Models.Where(m => m.Pool == 2).All(m => m.CasesTooLong == 12 && m.NotMeasured.SequenceEqual(new string[] { "code" }) && m.Cases == 48), "without the dimension");
+
+            // Models with the same small window share the cases that are left.
+            RankingResult same = ModelRanker.Rank(new List<RankingRun> { Make("small", 0.9, small), Make("tiny", 0.5, small) }, fewer);
+            CoreAssert.True(same.Models.All(m => m.RankFrom != null && m.NotMeasured.Count == 0 && m.Cases == 84 && m.CasesTooLong == 12), "shared cases: " + Show(same));
+
+            string markdown = RankingWriter.ToMarkdown(enough);
+            CoreAssert.True(markdown.Contains("12 long case(s) did not fit the context window of small.", StringComparison.Ordinal) && !markdown.Contains("window of a.", StringComparison.Ordinal), markdown);
+            CoreAssert.True(RankingWriter.ToMarkdown(one).Contains("did not fit the context window", StringComparison.Ordinal) && RankingWriter.ToJson(one).Contains("\"casesTooLong\": 12", StringComparison.Ordinal), "the reason of a model without a rank");
+            CoreAssert.True(new RankedModel { CasesTooLong = -3 }.CasesTooLong == 0, "clamped");
         }
 
         private static void SharedGap()

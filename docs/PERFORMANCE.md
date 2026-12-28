@@ -135,7 +135,11 @@ The result compares the size with the configured `maxContextTokens` and warns wh
 do not fit are skipped with a reason; if none is left, the result is incomplete. Ollama only reports the served size of
 a loaded model, so Waffle asks again at the end when it had no such size at the start.
 
-Each lookup has 10 seconds. Lookups do not count against request limits. Anthropic and Gemini endpoints are not asked,
+`IContextWindowSource.LoadContextWindowAsync` is for the start of a run: when Ollama has not loaded the model, it asks Ollama to load it,
+without a prompt and for at most 10 minutes, and then reads the served size. `ContextWindowReport.Limit()` is the size that prompt and
+reply must fit into.
+
+Each other lookup has 10 seconds. Lookups do not count against request limits. Anthropic and Gemini endpoints are not asked,
 and the result says so.
 
 A host's own subject takes part by implementing `IContextWindowSource`. `ContextWindowDiscovery` does the lookups above
