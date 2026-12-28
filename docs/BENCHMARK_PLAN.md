@@ -127,3 +127,6 @@ All before the first model was asked:
 - The sizes of GraphWalks were stated as 10,000, 20,000 and 50,000 characters. The prompts in these groups really have about 14,000, 28,000 and 55,000. The items are the same.
 - SQuAD 2.0 comes from the repository of its authors instead of the copy on Hugging Face. All 11,873 questions, passages and answers are equal.
 - gpt-oss:20b and gpt-oss:120b belong to the confirmation models, and gemma4:31b stays a development model. All three join once both machines have the same weights.
+- Waffle's runs must come from commit `72cf3c3d` or later. Items that do not fit the context window of a model are left out and counted, and its set is then not compared. Before, a cut
+  prompt would have been scored. With a window of 16,384 tokens this leaves out 200 of the 300 items of GraphWalks, all those of about 28,000 and 55,000 characters, by the estimate of Waffle.
+  No item of another set is affected.
