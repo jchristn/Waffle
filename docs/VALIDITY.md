@@ -60,6 +60,17 @@ trials: none of the right answers needed more, and one needed more than 24,576.
 **Models without tools.** A dimension that needs tools is "not measured" for them, never 0. They are ranked in a pool of their own, among models
 whose scores cover the same dimensions. Ranks of two pools cannot be compared.
 
+**Prompts that do not fit.** An endpoint can give a model a smaller context window than the tests need. Cases that do not fit are left out for that
+model and are never failures ([how this is found](SUBJECTS.md#prompts-that-do-not-fit-the-context-window)). So that the model neither gains nor loses by it:
+
+- A dimension of which only this model misses cases is "not measured" for it, also when enough cases are left. The long cases may be the hard ones, and
+  a score without them would be the score of an easier test. The model is ranked in the pool of models whose scores cover the same dimensions.
+- Models that miss the same cases are compared on the cases that they share, if at least 40 are left in the dimension.
+- The leaderboard and `waffle rank` say how many long cases did not fit (`casesTooLong`). A model that has no rank for this reason also has the
+  code `rankLongPrompts`.
+
+To rank such a model with the others, give it a window of at least 40,960 tokens on its server and run it again.
+
 ## The statistics
 
 1. **Same cases.** Two models are compared by the difference of their scores on the cases that both have, paired by case id. The difficulty of a case falls out.

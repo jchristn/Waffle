@@ -15,6 +15,7 @@ namespace Waffle.Cli.Commands
     using Waffle.Exceptions;
     using Waffle.Journaling;
     using Waffle.Judging;
+    using Waffle.Performance;
     using Waffle.Reporting;
     using Waffle.Subjects;
     using Waffle.Subjects.Api;
@@ -139,8 +140,10 @@ namespace Waffle.Cli.Commands
                     if (!dryRun) foreach (KeyValuePair<RunStepEnum, string> step in request.SkippedSteps.OrderBy(s => s.Key)) await env.Stderr.WriteLineAsync(style.Yellow("Warning: ") + ProfileSteps.Skipped(step.Key, step.Value)).ConfigureAwait(false);
                     if (!dryRun && resume == null && !a.Has("--max-context") && !GivesContext(profile) && built.Subject is OpenAiCompatibleSubject openAi && IsLoopback(openAi.Info.Endpoint))
                     {
-                        int? window = await openAi.DetectContextWindowAsync(token).ConfigureAwait(false);
-                        if (window != null && window.Value >= 1024)
+                        // The size that the server gives the model, which can be far below the most the model supports. A smaller one than the
+                        // default changes nothing here: the run itself then leaves out what does not fit, and says so.
+                        int? window = (await openAi.LoadContextWindowAsync(token).ConfigureAwait(false)).Limit()?.Tokens;
+                        if (window != null && window.Value > request.MaxContextTokens)
                         {
                             request.MaxContextTokens = Math.Min(window.Value, 2000000);
                             log.Debug("Detected a context window of " + request.MaxContextTokens.ToString(CultureInfo.InvariantCulture) + " tokens.");
@@ -373,6 +376,8 @@ namespace Waffle.Cli.Commands
             if (String.IsNullOrEmpty(reason)) return "not applicable";
             int i = reason.IndexOf(" tokens of context, above the limit of ", StringComparison.Ordinal);
             if (i > 0) return "needs more context than the limit of" + reason.Substring(i + " tokens of context, above the limit of".Length) + " tokens (raise --max-context)";
+            int colon = reason.IndexOf(": the prompt has about ", StringComparison.Ordinal);
+            if (colon > 0) return reason.Substring(0, colon) + " with room for a reply";
             return reason;
         }
 
@@ -402,14 +407,17 @@ namespace Waffle.Cli.Commands
                 throw new CliUsageException(e.Message);
             }
             TextWriter o = env.Stdout;
-            await o.WriteLineAsync("Dry run (no requests sent)").ConfigureAwait(false);
+            await o.WriteLineAsync("Dry run (no prompts sent)").ConfigureAwait(false);
             await o.WriteLineAsync("Seed:              " + plan.Seed.ToString(CultureInfo.InvariantCulture)).ConfigureAwait(false);
             await o.WriteLineAsync("Dimensions:        " + String.Join(", ", plan.Dimensions)).ConfigureAwait(false);
             ResolvedSettingInfo? context = SettingRows.Behavior(plan.Settings, "maxContextTokens");
             string contextNote = context != null && context.Origin == "request" ? "from --max-context"
                 : context != null && context.Origin != "default" ? "from the run profile"
-                : (wouldDetect ? "default; a real run asks the local model server for the model's context window and uses that instead" : "default");
+                : (wouldDetect ? "default; a real run asks the local model server for the model's context window and uses that when it is larger" : "default");
             await o.WriteLineAsync("Context limit:     " + (context?.Value ?? request.MaxContextTokens.ToString(CultureInfo.InvariantCulture)) + " tokens (" + contextNote + ")").ConfigureAwait(false);
+            if (plan.ContextWindow != null)
+                await o.WriteLineAsync("Context window:    " + plan.ContextWindow.Tokens.ToString(CultureInfo.InvariantCulture) + " tokens (" + plan.ContextWindow.Source
+                    + (plan.ContextWindow.Kind == ContextWindowKindEnum.Served ? ")" : "; the server may give the model less, which a run finds out when the model is loaded)")).ConfigureAwait(false);
             await o.WriteLineAsync("Cases:             " + plan.Cases.Count.ToString(CultureInfo.InvariantCulture) + " (" + plan.ApplicableCases.ToString(CultureInfo.InvariantCulture) + " applicable)").ConfigureAwait(false);
             List<IGrouping<string, PlannedCase>> perDimension = plan.Cases.Where(c => c.Applicable).GroupBy(c => c.Case.Dimension).ToList();
             string? variants = SettingRows.Behavior(plan.Settings, "variants")?.Value;

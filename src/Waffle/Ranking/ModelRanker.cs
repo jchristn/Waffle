@@ -40,7 +40,7 @@ namespace Waffle.Ranking
             }
             ret.Models.AddRange(chosen.Where(e => e.Reasons.Count > 0).OrderBy(e => e.Run.Model, StringComparer.Ordinal).Select(e => new RankedModel
             {
-                Model = e.Run.Model, RunId = e.Run.Id, Dimensions = e.Measured.ToList(), NotMeasured = e.NotMeasured.ToList(), Reasons = e.Reasons
+                Model = e.Run.Model, RunId = e.Run.Id, Dimensions = e.Measured.ToList(), NotMeasured = e.NotMeasured.ToList(), CasesTooLong = e.CasesTooLong, Reasons = e.Explained()
             }));
             return ret;
         }
@@ -129,7 +129,7 @@ namespace Waffle.Ranking
                 {
                     Model = pool[m].Run.Model, RunId = pool[m].Run.Id, Score = score, Low = score - half, High = score + half, Pool = number, PoolModels = pool.Count, Cases = cases, SmallestDifference = middle,
                     RankFrom = 1 + order.Count(o => apart[m, o] && bootstrap.Scores[o] > score), RankTo = pool.Count - order.Count(o => apart[m, o] && bootstrap.Scores[o] < score),
-                    Groups = Enumerable.Range(0, groups.Count).Where(g => groups[g].Contains(m)).Select(g => g + 1).ToList(), Dimensions = measured.ToList(), NotMeasured = pool[m].NotMeasured.ToList()
+                    Groups = Enumerable.Range(0, groups.Count).Where(g => groups[g].Contains(m)).Select(g => g + 1).ToList(), Dimensions = measured.ToList(), NotMeasured = pool[m].NotMeasured.ToList(), CasesTooLong = pool[m].CasesTooLong
                 });
             }
             result.Pairs.AddRange(pairs.OrderByDescending(p => p.Difference).ThenBy(p => p.First, StringComparer.Ordinal).ThenBy(p => p.Second, StringComparer.Ordinal));

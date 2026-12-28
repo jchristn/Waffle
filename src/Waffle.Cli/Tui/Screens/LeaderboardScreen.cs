@@ -349,7 +349,8 @@ namespace Waffle.Cli.Tui.Screens
             ArgumentNullException.ThrowIfNull(row);
             if (!_Runs.ContainsKey(row.Path)) return IsReading(row) ? "..." : "The report cannot be read.";
             if (!_Ranked.TryGetValue(row.RunId, out RankedModel? ranked)) return "";
-            return ranked.RankFrom == null ? String.Join(" ", ranked.Reasons.Select(r => r.Text)) : String.Join(", ", ranked.Groups.Select(g => g.ToString(CultureInfo.InvariantCulture))) + (ranked.NotMeasured.Count > 0 ? " (not measured: " + String.Join(", ", ranked.NotMeasured) + ")" : "");
+            return ranked.RankFrom == null ? String.Join(" ", ranked.Reasons.Select(r => r.Text)) : String.Join(", ", ranked.Groups.Select(g => g.ToString(CultureInfo.InvariantCulture))) + (ranked.NotMeasured.Count > 0 ? " (not measured: " + String.Join(", ", ranked.NotMeasured) + ")" : "")
+                + (ranked.CasesTooLong > 0 ? " (" + ranked.CasesTooLong.ToString(CultureInfo.InvariantCulture) + " long cases did not fit)" : "");
         }
 
         private bool IsReading(ReportSummary row)

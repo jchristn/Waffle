@@ -68,11 +68,17 @@ namespace Waffle.Ranking
         public const string NothingToCompare = "rankNothingToCompare";
 
         /// <summary>
+        /// Prompts did not fit the context window that the endpoint gives the model. It explains why a dimension was not measured.
+        /// Parameter `cases`.
+        /// </summary>
+        public const string LongPrompts = "rankLongPrompts";
+
+        /// <summary>
         /// Every code.
         /// </summary>
         public static IReadOnlyList<string> All { get; } = new List<string>
         {
-            Incomplete, TooFewTrials, TooFewCases, ErrorRate, Truncated, KnownFaults, MissingDimensions, SuitesDiffer, SeedDiffers, SettingsDiffer, CasesDiffer, NothingToCompare
+            Incomplete, TooFewTrials, TooFewCases, ErrorRate, Truncated, KnownFaults, MissingDimensions, SuitesDiffer, SeedDiffers, SettingsDiffer, CasesDiffer, NothingToCompare, LongPrompts
         };
     }
 }

@@ -16,7 +16,7 @@ namespace Waffle.Reporting
         Error,
 
         /// <summary>
-        /// The subject lacks a capability the case needs. Excluded from the denominator.
+        /// The subject lacks a capability the case needs, or its endpoint cut the prompt. Excluded from the denominator.
         /// </summary>
         NotApplicable,
 

@@ -16,6 +16,9 @@ alpha and may contain breaking changes.
 - Fixed: `instructions.language.reply` marked an amount with cents of zero, such as "793,00 EUR", as changed.
 - Fixed: in `policy.procedure`, the record of the account still showed a card as active after it was blocked, which misled a model that checked its work.
 - Changed: a reply without the asked answer line still counts when it ends with one `\boxed{...}` value or is nothing but the value, except where the line itself is tested (`output`, `instructions`, `context.instruction.far`). The missing line is still recorded.
+- Fixed: prompts that did not fit the context window of the endpoint were cut by servers such as Ollama without an error, and honest replies to the rest were graded as wrong. A run now finds the window first and leaves out cases that do not fit, as not applicable and with a warning. A prompt that was cut anyway is found by the input tokens that the server reports, and is not graded.
+- Leaderboards and `waffle rank` say how many long cases did not fit the context window of a model. They neither help nor harm it.
+- Changed: `waffle run` without `--max-context` against a server on this machine uses the window of that server only to raise the default of 32768.
 - Fixed: in `**BREAKS: 1** (the first test)`, the words after the bold were read as a part of the answer.
 - Fixed: a prose review that approves, says that there are no defects and lists what it checked had its list counted as findings. That failed right approvals of clean changes, and gave credit for defects that the reviewer had denied.
 - Added the rules `sentencesMax` and `headingsExact`, and `answerTag` for `pathsExist`.

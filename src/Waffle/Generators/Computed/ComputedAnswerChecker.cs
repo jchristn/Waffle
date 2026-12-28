@@ -86,7 +86,8 @@ namespace Waffle.Generators.Computed
 
         private static string? Unlabeled(CheckerContext context, string tag, List<string> options)
         {
-            string? value = UnlabeledAnswer.Find(context.Response, context.Case, context.Check, tag, options.Append(Undetermined).ToList());
+            // The prompts ask for the words NOT DETERMINED.
+            string? value = UnlabeledAnswer.Find(context.Response, context.Case, context.Check, tag, options.Append(Undetermined).Append("NOT DETERMINED").ToList());
             return value == null ? null : AnswerReader.Clean(value);
         }
 

@@ -75,7 +75,7 @@ namespace HostApplication
 ```
 
 The same seed gives the same cases, so use one seed for all models that you want to compare. `PlanAsync` takes the same
-request and tells how many requests and tokens a run would need, without sending anything.
+request and tells how many requests and tokens a run would need, without sending a prompt.
 
 Check `report.Complete` before you use a score. A wrong model name, a used-up budget or a cancellation do not throw.
 They give a report with `Complete` set to false, the reason in `IncompleteReason`, and the results until then. Settings

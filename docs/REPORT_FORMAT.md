@@ -48,7 +48,7 @@ The JSON follows `schemas/waffle-report-1.1.schema.json` (JSON Schema draft 2020
 | `replay` | For a report of `waffle replay` or of judging again on a server: `runId` of the original, `judgeRequests`, `judgeInputTokens`, `judgeOutputTokens`, `tokensEstimated`, `estimatedCostUsd` (null unless the prices of the judge are known) and `casesWithoutReply`. Null in other reports. `usage` stays that of the original, because nothing was sent to the model, and `performance` and `packs` are null. Since 1.1. |
 | `repeatedTrials` | Trials that had ended with an error and ran again because the run was resumed with that choice, over every resume. Null when there were none. A warning says so too, and `usage` includes the first attempts. Since 1.1. |
 | `selection` | `requested`, `dimensions`, `subDimensions`. |
-| `settings` | `variants` (0 when the run used case targets), `minCasesPerDimension` and `minCasesPerSubDimension` (the case targets, or null for a fixed-variant run), `trials`, `seed`, `bootstrapResamples`, `maxErrorRate`, `maxContextTokens`, `maxToolIterations`, `concurrency`, `capacityThreshold`, `transcripts`, `label`, `streaming` (since 1.1). |
+| `settings` | `variants` (0 when the run used case targets), `minCasesPerDimension` and `minCasesPerSubDimension` (the case targets, or null for a fixed-variant run), `trials`, `seed`, `bootstrapResamples`, `maxErrorRate`, `maxContextTokens`, `maxToolIterations`, `concurrency`, `capacityThreshold`, `transcripts`, `label`, `streaming` (since 1.1), and `contextWindow` (since 1.1): the context window that decided which cases fit, with `tokens`, `kind` (`Served`, `Setting` or `ModelMaximum`) and `source`, or null when the subject could not tell. |
 | `suites` | `id`, `version`, `sha256`, `source` for each suite used. |
 | `configurationHash` | FNV-1a 64 hash of the settings and suite hashes. |
 | `overall` | `score`, `low`, `high`, `dimensions`. |
@@ -79,10 +79,12 @@ The JSON follows `schemas/waffle-report-1.1.schema.json` (JSON Schema draft 2020
 
 A case has `caseId`, `template`, `dimension`, `subDimension`, `kind` (`trap`, `control` or `standard`), `variant`,
 `paraphraseIndex`, `parameters`, `status` (`graded`, `notApplicable` or `notRun`), `reason`, `score`, `passAll`,
-`passAny` and `trials`.
+`passAny`, `trials` and `promptTooLong` (since 1.1): the case is not applicable because its prompt did not fit the
+context window of the endpoint, or was cut there.
 
 A trial has `trial` (one-based), `status`, `score`, `durationMs`, `usage`, `requests`, `retries`, `error`, `truncated` (whether a reply was cut off at a token limit), `checks`,
-`transcriptRef` and `timedOut` (the trial reached its time limit, since 1.1). A check has `id`, `status`, `evidence`, `gradedBy`, `judged`, `required`, `group`, and for
+`transcriptRef`, `timedOut` (the trial reached its time limit, since 1.1) and `promptCut` (the endpoint read only a part of
+the prompt, so the trial has the status `NotApplicable` and no grades, since 1.1). A check has `id`, `status`, `evidence`, `gradedBy`, `judged`, `required`, `group`, and for
 calibration checks `confidence` and `answered`. A check judged more than once has `votes` (`passed`, `evidence`,
 `error`) and `voteAgreement` (0 to 1, null when no vote gave a verdict), since 1.1.
 
@@ -146,6 +148,8 @@ reasons in the performance result; there the parameter `workload` names the work
 | `stepFailed` | Warning: a step failed. Parameters `step` and `error`. |
 | `stepIncomplete` | Warning: a step has results, but not all of them. Parameters `step` and `error`. |
 | `telemetryIncomplete` | Warning: telemetry was lost. Parameters `records` and `contents`, the records without their content. |
+| `casesAboveWindow` | Warning of a run and of a plan: cases were left out, because they do not fit the context window of the model with room for a reply. Parameters `cases`, `window` (tokens) and `source`. |
+| `promptsCut` | Warning: the endpoint read only a part of the prompt of some cases, so they are not graded. Parameter `cases`. |
 | `workloadAboveMaxContext` | Reason of a performance result: a workload was skipped, because it needs more context than the setting maxContextTokens. Parameters `needed` and `limit`. |
 | `workloadAboveEndpointContext` | Reason of a performance result: a workload was skipped, because it needs more context than the endpoint reports. Parameters `needed`, `limit` and `source`. |
 | `workloadAboveConcurrency` | Reason of a performance result: a workload was skipped, because it needs more simultaneous requests than are allowed. Parameters `needed` and `limit`. |

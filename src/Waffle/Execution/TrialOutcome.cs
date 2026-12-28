@@ -33,6 +33,11 @@ namespace Waffle.Execution
         public string? Error { get; set; } = null;
 
         /// <summary>
+        /// What shows that the endpoint read only a part of a prompt, or null. The conversation stopped there.
+        /// </summary>
+        public string? PromptCut { get; set; } = null;
+
+        /// <summary>
         /// True when the error was the subject saying the model does not support tool calling.
         /// </summary>
         public bool ToolsUnsupported { get; set; } = false;

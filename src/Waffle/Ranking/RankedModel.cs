@@ -23,6 +23,7 @@ namespace Waffle.Ranking
         private List<int> _Groups = new List<int>();
         private List<string> _Dimensions = new List<string>();
         private List<string> _NotMeasured = new List<string>();
+        private int _CasesTooLong = 0;
         private List<ReportMessage> _Reasons = new List<ReportMessage>();
 
         /// <summary>
@@ -150,6 +151,16 @@ namespace Waffle.Ranking
         {
             get { return _NotMeasured; }
             set { _NotMeasured = value ?? new List<string>(); }
+        }
+
+        /// <summary>
+        /// Cases of the dimensions that count that did not fit the context window which the endpoint gives the model. A dimension of
+        /// which other models had these cases is in <see cref="NotMeasured"/>. Minimum 0.
+        /// </summary>
+        public int CasesTooLong
+        {
+            get { return _CasesTooLong; }
+            set { _CasesTooLong = Guard.AtLeastZero(value); }
         }
 
         /// <summary>

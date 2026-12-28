@@ -322,7 +322,7 @@ namespace Test.Shared.Runner
                 offer.Settings.Concurrency = 2;
                 await f.SendAsync(offer).ConfigureAwait(false);
                 await f.EndAsync("whole").ConfigureAwait(false);
-                int whole = model.Requests.Count;
+                int whole = model.Requests.Count(q => q.Provider == "openai");
                 List<TelemetryRecord> telemetry = Telemetry(f, "whole");
                 Ended(telemetry);
                 CoreAssert.Equal("whole " + whole + " " + Report(f, "whole").Cases.Sum(c => c.Trials.Count), telemetry.OfType<RunTelemetry>().Last().Id + " " + telemetry.OfType<AttemptTelemetry>().Count() + " " + telemetry.OfType<TrialTelemetry>().Count(t => t.Status != TelemetryStatusEnum.Running), "run, attempts and trials in the telemetry");
@@ -339,7 +339,7 @@ namespace Test.Shared.Runner
                 List<string> trials = TrialKeys(f, "r1");
                 CoreAssert.Equal(Report(f, "r1").Cases.Sum(c => c.Trials.Count) + " " + trials.Count, trials.Distinct().Count() + " " + trials.Count, "one record for each trial");
                 // The copied folder is a little older than the end of the first process, which has two trials more at most.
-                int extra = model.Requests.Count - 2 * whole;
+                int extra = model.Requests.Count(q => q.Provider == "openai") - 2 * whole;
                 CoreAssert.True(extra >= 0 && extra <= 8, "requests made twice: " + extra + " of " + whole);
                 CoreAssert.True(f.Server.Messages.OfType<RunnerRunStateMessage>().Single(s => s.RunId == "r1" && s.Attempt == 2 && s.State == RunnerRunStateEnum.Running).Continues, "the server is told that it continues");
                 f.NoViolations();
