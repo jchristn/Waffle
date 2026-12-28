@@ -45,7 +45,7 @@ namespace Waffle.Server.Mcp
             { ErrorCodes.TenantNotFound, "Remove tenantId from the connection address or correct it." },
             { ErrorCodes.NotFound, "Check the id. The record may have been deleted or belong to another tenant. The matching waffle_enumerate_ tool lists the ids you can use." },
             { ErrorCodes.TenantRequired, "Name the tenant and try again." },
-            { ErrorCodes.Conflict, "Choose another name, or use the record that has it." },
+            { ErrorCodes.Conflict, "Choose another name, or use the record that has it. When a suite changed since you read it, read the test again and repeat your change." },
             { ErrorCodes.Protected, "This record cannot be changed. Use another one." },
             { ErrorCodes.BuiltIn, "Built-in records cannot be changed. Create a copy through the REST interface." },
             { ErrorCodes.InUse, "Another record uses this one. Remove that use first." },
