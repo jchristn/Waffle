@@ -6,6 +6,7 @@ namespace Waffle.Server.Routes
     using System.Threading.Tasks;
     using Waffle.Server.Core;
     using Waffle.Server.Core.Catalog;
+    using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
@@ -74,6 +75,21 @@ namespace Waffle.Server.Routes
             map.BindList<SuiteFileFilter, SuiteFile>("/api/v1/suites/{id}/files", (c, f) => catalog.ListSuiteFilesAsync(c.Caller, c.Id, f, c.Token));
             map.Bind("GET /api/v1/suites/{id}/files/{fileId}", c => catalog.ReadSuiteFileAsync(c.Caller, c.Id, c.Parameter("fileId"), c.Token));
 
+            PackService packs = services.Packs;
+            map.Bind("GET /api/v1/packs/{id}/detail", c => packs.ReadAsync(c.Caller, c.Id, c.Token));
+            map.Bind("PUT /api/v1/packs/{id}/detail", c => packs.UpdateAsync(c.Caller, c.Id, c.Read<PackChangeRequest>(), c.Token));
+            map.Bind("POST /api/v1/packs/check", c => packs.CheckAsync(c.Caller, c.Read<PackCheckRequest>(), c.Token));
+            map.Bind("POST /api/v1/packs/{id}/copy", c => packs.CopyAsync(c.Caller, c.Id, c.Read<PackCopyRequest>(), c.Token));
+            map.Bind("POST /api/v1/packs/{id}/tasks", c => packs.CreateTaskAsync(c.Caller, c.Id, c.Read<PackTaskRequest>(), c.Token));
+            map.Bind("GET /api/v1/packs/{id}/tasks/{taskId}", c => packs.ReadTaskAsync(c.Caller, c.Id, c.Parameter("taskId"), c.Token));
+            map.Bind("PUT /api/v1/packs/{id}/tasks/{taskId}", c => packs.UpdateTaskAsync(c.Caller, c.Id, c.Parameter("taskId"), c.Read<PackTaskRequest>(), c.Token));
+            map.BindEmpty("DELETE /api/v1/packs/{id}/tasks/{taskId}", c => packs.DeleteTaskAsync(c.Caller, c.Id, c.Parameter("taskId"), Query(c, "packHash"), Flag(c, "deleteFiles"), c.Token));
+            map.Bind("POST /api/v1/packs/{id}/tasks/{taskId}/copy", c => packs.CopyTaskAsync(c.Caller, c.Id, c.Parameter("taskId"), c.Read<PackTaskCopyRequest>(), c.Token));
+            map.Bind("GET /api/v1/packs/{id}/archive", async c =>
+            {
+                KeyValuePair<string, byte[]> archive = await packs.ArchiveAsync(c.Caller, c.Id, c.Token).ConfigureAwait(false);
+                return ApiContent.From(archive.Value, "application/zip").AsAttachment(archive.Key + ".zip");
+            });
             map.BindList<PackFilter, Pack>("/api/v1/packs", (c, f) => catalog.ListPacksAsync(c.Caller, f, c.Token));
             map.Bind("POST /api/v1/packs", c => catalog.CreatePackAsync(c.Caller, c.Read<PackRequest>(), c.Token));
             map.Bind("GET /api/v1/packs/{id}", c => catalog.ReadPackAsync(c.Caller, c.Id, c.Token));
@@ -86,7 +102,7 @@ namespace Waffle.Server.Routes
             map.Bind("GET /api/v1/packs/{id}/files/{fileId}", async c =>
             {
                 PackFile file = await catalog.ReadPackFileAsync(c.Caller, c.Id, c.Parameter("fileId"), c.Token).ConfigureAwait(false);
-                byte[] content = await services.Contents.ReadAllAsync(file.TenantId, file.PayloadId, c.Token).ConfigureAwait(false) ?? Array.Empty<byte>();
+                byte[] content = file.PayloadId == null ? await packs.BytesAsync(c.Caller, c.Id, file.Path, c.Token).ConfigureAwait(false) : await services.Contents.ReadAllAsync(file.TenantId, file.PayloadId, c.Token).ConfigureAwait(false) ?? Array.Empty<byte>();
                 return ApiContent.From(content, "application/octet-stream").AsAttachment(file.Path.Substring(file.Path.LastIndexOf('/') + 1));
             });
 
@@ -98,6 +114,12 @@ namespace Waffle.Server.Routes
             map.BindEmpty("DELETE /api/v1/profiles/{id}", c => profiles.DeleteAsync(c.Caller, c.Id, c.Token));
             map.Bind("POST /api/v1/profiles/validate", c => Task.FromResult(ProfileService.Validate(c.Read<ProfileRequest>())));
             map.Bind("POST /api/v1/profiles/resolve", c => profiles.ResolveAsync(c.Caller, c.Read<ProfileResolveRequest>(), c.Token));
+        }
+
+        private static bool Flag(ApiCall call, string name)
+        {
+            string? value = Query(call, name);
+            return !String.IsNullOrEmpty(value) && (Boolean.TryParse(value, out bool ret) ? ret : throw ServerException.Invalid(name, "invalid", "`" + name + "` must be true or false."));
         }
 
         private static string? Query(ApiCall call, string name)

@@ -269,15 +269,25 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | PUT | `/api/v1/suites/{id}/tests/{testId}` | tenantAdministrator | `TestRequest` | 200 `TestDetail` | `validationFailed`, `notFound`, `conflict`, `invalidState`, `builtIn` | Change a written test. The definition replaces the stored one, and only its place in its file changes. |
 | DELETE | `/api/v1/suites/{id}/tests/{testId}` | tenantAdministrator |  | 204 | `validationFailed`, `notFound`, `conflict`, `builtIn` | Delete a test. Query: `suiteHash`, the hash of the suite as you read it, required. The last test of a file takes the file with it. |
 | GET | `/api/v1/packs` | viewer | query `PackFilter` | 200 `EnumerationResult<Pack>` |  | List packs. |
-| POST | `/api/v1/packs` | tenantAdministrator | `PackRequest` | 201 `Pack` | `validationFailed`, `conflict`, `uploadInvalid` | Create a pack. |
+| POST | `/api/v1/packs` | tenantAdministrator | `PackRequest` | 201 `Pack` | `validationFailed`, `conflict`, `uploadInvalid` | Create a pack. An empty list of files makes a pack to fill in: it has starting files and no task. |
 | GET | `/api/v1/packs/{id}` | viewer |  | 200 `Pack` | `notFound` | Read a pack. |
 | PUT | `/api/v1/packs/{id}` | tenantAdministrator | `PackRequest` | 200 `Pack` | `validationFailed`, `notFound`, `conflict`, `uploadInvalid`, `builtIn` | Change a pack. Absent and null fields keep their value; an empty string clears optional text. |
-| DELETE | `/api/v1/packs/{id}` | tenantAdministrator |  | 204 | `notFound` | Delete a pack. |
+| DELETE | `/api/v1/packs/{id}` | tenantAdministrator |  | 204 | `notFound`, `builtIn` | Delete a pack. |
 | POST | `/api/v1/packs/upload` | tenantAdministrator | `application/zip` | 201 `Pack` | `validationFailed`, `uploadInvalid`, `conflict` | Create a pack from a zip file in the request body. Query: `name`, `description`. |
 | POST | `/api/v1/packs/validate` | viewer | `PackRequest` | 200 `ValidationResponse` | `uploadInvalid` | Validate files without storing them. |
 | POST | `/api/v1/packs/{id}/validate` | viewer |  | 200 `ValidationResponse` | `notFound` | Validate a stored pack. |
 | GET | `/api/v1/packs/{id}/files` | viewer | query `PackFileFilter` | 200 `EnumerationResult<PackFile>` | `notFound` | List files. |
 | GET | `/api/v1/packs/{id}/files/{fileId}` | viewer |  | 200 `application/octet-stream` | `notFound` | Read a file. |
+| GET | `/api/v1/packs/{id}/detail` | viewer |  | 200 `PackDetail` | `notFound` | Read a pack for people: its values, its tasks, its files, the commands a runner starts for it, and who approved it. |
+| PUT | `/api/v1/packs/{id}/detail` | tenantAdministrator | `PackChangeRequest` | 200 `PackDetail` | `validationFailed`, `uploadInvalid`, `notFound`, `conflict`, `invalidState`, `builtIn` | Change the values, the order of the tasks and the files of a pack. Only what changes is written. The pack gets another hash, so runners have to approve it again. |
+| POST | `/api/v1/packs/check` | viewer | `PackCheckRequest` | 200 `PackCheckResponse` | `notFound`, `validationFailed`, `invalidState` | Try a pack or a task: its problems and warnings, and how an answer compares with the expected findings. Stores nothing and starts no command. |
+| POST | `/api/v1/packs/{id}/copy` | tenantAdministrator | `PackCopyRequest` | 201 `Pack` | `validationFailed`, `notFound`, `conflict` | Copy a pack, also one that ships with Waffle, byte for byte. |
+| GET | `/api/v1/packs/{id}/archive` | viewer |  | 200 `application/zip` | `notFound` | Download a pack as a zip file, for the computer of a runner. |
+| POST | `/api/v1/packs/{id}/tasks` | tenantAdministrator | `PackTaskRequest` | 201 `PackTaskDetail` | `validationFailed`, `uploadInvalid`, `notFound`, `conflict`, `invalidState`, `builtIn` | Add a task to a pack. Without an id the server makes one from the title. |
+| GET | `/api/v1/packs/{id}/tasks/{taskId}` | viewer |  | 200 `PackTaskDetail` | `notFound` | Read a task of a pack. |
+| PUT | `/api/v1/packs/{id}/tasks/{taskId}` | tenantAdministrator | `PackTaskRequest` | 200 `PackTaskDetail` | `validationFailed`, `uploadInvalid`, `notFound`, `conflict`, `invalidState`, `builtIn` | Change a task and its files. The task replaces the stored one, and nothing else in the document changes but the version. |
+| DELETE | `/api/v1/packs/{id}/tasks/{taskId}` | tenantAdministrator |  | 204 | `validationFailed`, `notFound`, `conflict`, `invalidState`, `builtIn` | Delete a task. Query: `packHash`, the hash of the pack as you read it, required; `deleteFiles`, true to delete the files that only this task uses. |
+| POST | `/api/v1/packs/{id}/tasks/{taskId}/copy` | tenantAdministrator | `PackTaskCopyRequest` | 201 `PackTaskDetail` | `validationFailed`, `notFound`, `conflict`, `invalidState`, `builtIn` | Copy a task to the end of the same pack, with files of its own. |
 | GET | `/api/v1/profiles` | viewer | query `ProfileFilter` | 200 `EnumerationResult<Profile>` |  | List profiles. |
 | POST | `/api/v1/profiles` | tenantAdministrator | `ProfileRequest` | 201 `Profile` | `validationFailed`, `conflict`, `profileInvalid` | Create a profile. |
 | GET | `/api/v1/profiles/{id}` | viewer |  | 200 `Profile` | `notFound` | Read a profile. |
@@ -419,6 +429,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | `RunSource` | `server`, `import`, `replay` |
 | `JobState` | `queued`, `running`, `completed`, `failed`, `cancelled` |
 | `TestOrigin` | `all`, `builtIn`, `own` |
+| `PackOrigin` | `own`, `builtIn`, `all` |
 | `ExportFormat` | `json`, `markdown` |
 | `EnumerationOrder` | `createdAscending`, `createdDescending`, `nameAscending`, `nameDescending`, `positionAscending`, `positionDescending`, `scoreAscending`, `scoreDescending`, `durationAscending`, `durationDescending`, `tokensAscending`, `tokensDescending`, `costAscending`, `costDescending`, `startedAscending`, `startedDescending`, `activeAscending`, `activeDescending` |
 
@@ -463,6 +474,11 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `testWarning` | closed | `testParameterUnused`, `testNothingVaries`, `testPromptUnused`, `testReferenceUnused`, `testReferenceEmpty`, `testToolNotOffered`, `testJudgeNeeded` |
 | `testEditBlock` | closed | `builtIn`, `generated`, `unreadable` |
 | `testCopyBlock` | closed | `severalSessions`, `toolActions`, `toolCallsInTurns`, `toolIterations`, `tooLarge`, `selfTestFails`, `noCase`, `unreadable` |
+| `packCheckType` | closed | `command`, `mutation`, `byteComparison`, `seededSet`, `rubric` |
+| `packLineEnding` | closed | `noLines`, `lf`, `crlf`, `mixedLines` |
+| `packProblem` | closed | `packManifestMissing`, `packManifestTooLarge`, `packNotJson`, `packNotUnicode`, `packSchemaVersion`, `packRequired`, `packBlank`, `packNameEmpty`, `packFieldUnknown`, `packFieldTwice`, `packNotObject`, `packNotList`, `packNotText`, `packNotWholeNumber`, `packNotYesNo`, `packListEmpty`, `packListTooLong`, `packTextTooLong`, `packIdInvalid`, `packWordInvalid`, `packUsedTwice`, `packVariableInvalid`, `packToolUnknown`, `packVerdictUnknown`, `packCheckerUnknown`, `packProgramPath`, `packZeroCharacter`, `packPathUnsafe`, `packFileMissing`, `packFolderMissing`, `packFileNotText`, `packReferenceEmpty`, `packChangedFileMissing`, `packTextMissing`, `packSameText`, `packNoPhrases`, `packPassesAlways`, `packTooManyNeeded`, `packVerdictTagUnused`, `packAnswerFormTwice`, `packAnswerFormInvalid`, `packAnswerKeywordUnknown`, `packFileUnreadable`, `packLink`, `packReservedName`, `packTooDeep`, `packFileTooLarge`, `packPackTooLarge`, `packCaseConflict`, `packNotProven`, `packMore` |
+| `packWarning` | closed | `packNoReference`, `packReferenceFails`, `packShellText`, `packProgramSpace`, `packJudgeNeeded` |
+| `packEditBlock` | closed | `packBuiltIn`, `packUnreadable` |
 
 - `errorClass` is a field of `Trial`, `ModelRequest`, `RequestAttempt` and `ErrorGroup`, and a parameter of the events `requestRetried` and `trialFailed`.
 - `missingReason` lists the values in the map `missing` of `Trial`, `PerformanceSample`, `ModelRequest` and `RequestAttempt`. The names in that map are fields of the record.
@@ -484,6 +500,11 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 - `testResult` lists the values of `status` in `TestCheckResult`. `passed`: It passed. `failed`: It failed. `notGraded`: It could not be graded without a judge, or at all.
 - `testEditBlock` lists the values of `editBlock` in `TestDetail`. `builtIn`: It ships with Waffle. `generated`: A generator makes its cases. `unreadable`: A part of the stored text cannot be read or is beyond the limits. It can only be deleted.
 - `testCopyBlock` lists the values of `copyBlock` in `TestDetail` and `TestCopyResponse`. `severalSessions`: The case has several conversations. `toolActions`: Its tools change the simulated files by rules. `toolCallsInTurns`: A correct run calls tools in a test with several turns. `toolIterations`: It allows more rounds of tool calls than a written test. `tooLarge`: It is beyond the limits of a written test. `selfTestFails`: The correct answer does not pass the checks of the copy. `noCase`: No such case can be made. `unreadable`: The stored text cannot be read.
+- `packCheckType` lists the values of `type` of a `PackTaskCheck`. `command`: Commands must succeed. `mutation`: The tests of the agent must pass, and must find mistakes that are put into the code. `byteComparison`: Files must be equal byte for byte. `seededSet`: The answer must name findings or give a verdict. `rubric`: A judge answers questions.
+- `packLineEnding` lists the values of `lineEnding` of a `PackFileInfo`. `noLines`: The file has no line ending. `lf`: Every line ends with a line feed. `crlf`: Every line ends with a carriage return and a line feed. `mixedLines`: Lines end in different ways.
+- `packProblem` codes come from the reader of the library, so `waffle`, an import and the editor find the same. They are in `problems` of `PackDetail`, `PackTaskDetail` and `PackCheckResponse` and in `fields` of a refused change. `packManifestMissing`: There is no waffle-pack.json at the top of the pack. `packManifestTooLarge`: waffle-pack.json is larger than `limit` bytes. `packNotJson`: waffle-pack.json is not valid JSON. `packNotUnicode`: waffle-pack.json contains text that is not valid Unicode. `packSchemaVersion`: The format version is not one that this version of Waffle reads. `packRequired`: A value is missing. `packBlank`: A text is empty. `packNameEmpty`: An entry has an empty name. `packFieldUnknown`: The format has no field `value`. `packFieldTwice`: A field is given twice. `packNotObject`: The value must be a group of fields. `packNotList`: The value must be a list. `packNotText`: The value must be text. `packNotWholeNumber`: The value must be a whole number from `min` to `max`. `packNotYesNo`: The value must be yes or no. `packListEmpty`: A list needs at least one entry. `packListTooLong`: A list has more than `limit` entries. `packTextTooLong`: A text has more than `limit` characters. `packIdInvalid`: An id needs 1 to 64 lowercase letters, digits and dashes. `packWordInvalid`: A word may contain only letters, digits, dashes and underscores. `packUsedTwice`: `value` is used twice. `packVariableInvalid`: `value` is no valid environment variable. `packToolUnknown`: The task needs the program `value`, which the pack does not list. `packVerdictUnknown`: The verdict `value` is not among those of the pack. `packCheckerUnknown`: There is no such kind of check. `packProgramPath`: The program `value` is neither a name nor a path inside the workspace. `packZeroCharacter`: A value contains a zero character. `packPathUnsafe`: The path `value` is not a plain relative path inside the pack or workspace. `packFileMissing`: There is no file `value` in the pack. `packFolderMissing`: There is no folder `value` with files in the pack. `packFileNotText`: The file `value` is not UTF-8 text. `packReferenceEmpty`: The good solution has neither files nor an answer. `packChangedFileMissing`: The file `value`, which gets a mistake, is neither among the files of the task nor in the good solution. `packTextMissing`: The text that a mistake replaces is not in `file`. `packSameText`: A mistake replaces a text with the same text. `packNoPhrases`: A finding has no phrase that shows it. `packPassesAlways`: The check expects neither a finding nor a verdict, so every answer would pass. `packTooManyNeeded`: The answer must name more findings than the `max` that are listed. `packVerdictTagUnused`: The word before the verdict has no effect, because the host reads the verdict. `packAnswerFormTwice`: The form of the answer is given both in the pack and by name. `packAnswerFormInvalid`: The form of the answer has a value that the format does not allow. `packAnswerKeywordUnknown`: The form of the answer uses the rule `value`, which Waffle does not check. `packFileUnreadable`: A file or folder cannot be read. `packLink`: A pack may not contain links. `packReservedName`: The folder has a reserved name. `packTooDeep`: Folders are nested deeper than `limit`. `packFileTooLarge`: A file has more than `limit` bytes. `packPackTooLarge`: The pack has too many files or bytes. `packCaseConflict`: The path differs from `other` only in case. `packNotProven`: Running the pack showed that a task or a check does not work as it should. `packMore`: There are `count` more problems.
+- `packWarning` codes are in `warnings` of `PackCheckResponse`. `packNoReference`: Without a solution nothing proves that the task can be solved. `packReferenceFails`: The answer of the solution does not pass the check. Parameter: `reason`. `packShellText`: An argument looks like it is meant for a shell, which is not used. Parameter: `value`. `packProgramSpace`: The program name has a space, so arguments may have ended up in it. Parameter: `value`. `packJudgeNeeded`: Only a judge can check the task.
+- `packEditBlock` lists the values of `editBlock` in `PackDetail` and `PackTaskDetail`. `packBuiltIn`: The pack ships with Waffle. `packUnreadable`: The stored text cannot be read as a pack or task.
 
 ## Records
 
@@ -714,11 +735,12 @@ A task pack. The server stores packs and never runs their commands.
 | Field | Type | Null | Description |
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `pck_`. |
-| `tenantId` | string | no | Tenant. |
+| `tenantId` | string | no | Tenant. Empty for packs that ship with Waffle. |
 | `name` | string | no | Display name, unique within the tenant. Capital and small letters count as the same. |
 | `description` | string | yes | Description. |
 | `version` | string | yes | Version from the pack. |
-| `language` | string | yes | Toolchain or language from the pack. |
+| `language` | string | yes | What its tasks are about: the `domain` of the pack. |
+| `builtIn` | boolean | no | Whether it ships with Waffle. Such a pack can be read and copied, not changed or run. Its id starts with `pck_builtin_`. |
 | `hash` | string | no | Content hash of the pack, 64 hexadecimal digits: the one that `waffle pack validate` shows after `sha256:`. Runners approve packs by it. |
 | `fileCount` | integer | no | Files. |
 | `sizeBytes` | integer | no | Total size. |
@@ -728,7 +750,7 @@ A task pack. The server stores packs and never runs their commands.
 | `updatedUtc` | time | no | Last change. |
 | `createdUtc` | time | no | When the record was created. |
 
-`PackFilter`: `language`, `valid`. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`.
+`PackFilter`: `language`, `valid`, `origin` (`PackOrigin`, default `own`). With another origin the own packs come first, and then those of Waffle by name. Sorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`.
 
 ### PackFile
 
@@ -737,7 +759,7 @@ One file of a pack.
 | Field | Type | Null | Description |
 |---|---|---|---|
 | `id` | string | no | Record id, prefix `pfl_`. |
-| `tenantId` | string | no | Tenant. |
+| `tenantId` | string | no | Tenant. Empty for packs that ship with Waffle. |
 | `packId` | string | no | Pack. |
 | `path` | string | no | Relative path with forward slashes. |
 | `hash` | string | no | SHA-256 of the content. |
@@ -2308,6 +2330,309 @@ A case as a written test. Nothing is stored: send the definition in a `TestReque
 | `copyable` | boolean | no | Whether the case can be a written test. |
 | `copyBlock` | string | yes | A code of `testCopyBlock`. Null when it can be copied. |
 | `definition` | `TestDefinition` | yes | The test without an `id`. Null when it cannot be copied. |
+
+### PackDefinition
+
+What a task pack says about itself, without its tasks. The names are those of `waffle-pack.json`.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | yes | Id of the pack in reports and run profiles: 1 to 64 lowercase letters, digits and dashes. |
+| `name` | string | yes | Name of the pack in reports. At most 10,000 characters. |
+| `domain` | string | yes | What the tasks are about, such as `code`. At most 10,000 characters. |
+| `description` | string | yes | What the pack tests. At most 1,000,000 characters. |
+| `environment` | map of string | yes | Environment variables for every command, by name. At most 1,000. |
+| `fixture` | `PackStartFolder` | yes | Files that every task starts with. |
+| `toolchain` | `PackProgram[]` | yes | Programs that the computer of the runner needs. At most 1,000. |
+| `checks` | `PackCheckCommands` | yes | Commands that must succeed on the untouched starting files. |
+| `verdicts` | string[] | yes | Words that an answer may end with as its verdict. At most 1,000. |
+
+### PackStartFolder
+
+Folder with the files that every task starts with.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `path` | string | yes | Folder in the pack. At most 10,000 characters. |
+
+### PackProgram
+
+A program that a pack needs, and the command that shows whether it is there.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Name by which tasks refer to it. At most 256 characters. |
+| `executable` | string | yes | Program that is started. At most 10,000 characters. |
+| `arguments` | string[] | yes | Its arguments, one entry for each. At most 1,000. |
+| `hint` | string | yes | What to do when it is missing. At most 10,000 characters. |
+
+### PackCheckCommands
+
+Commands that must succeed before any work was done.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `build` | `PackCommandLine[]` | yes | Commands that build the starting files. At most 1,000. |
+| `test` | `PackCommandLine[]` | yes | Commands that test the starting files. At most 1,000. |
+
+### PackCommandLine
+
+A command that a runner starts without a shell.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `executable` | string | yes | Program name, or a path inside the workspace. At most 10,000 characters. |
+| `arguments` | string[] | yes | Its arguments, one entry for each. At most 1,000. |
+| `expectedExitCode` | integer | yes | Exit code that counts as success, -255 to 255. Default 0. |
+| `timeoutSeconds` | integer | yes | Longest time in seconds, 1 to 7,200. Default 600. |
+
+### PackTaskDefinition
+
+A task of a pack. The names are those of `waffle-pack.json`.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | yes | Task id: 1 to 64 lowercase letters, digits and dashes. Without one the server makes it from the title. It cannot change later. |
+| `title` | string | yes | Title. At most 10,000 characters. |
+| `labels` | map of string | yes | Labels by name. At most 1,000. |
+| `difficulty` | string | yes | How hard the task is, in own words. At most 10,000 characters. |
+| `system` | string | yes | System prompt. At most 1,000,000 characters. |
+| `prompt` | string | yes | What the agent is asked. At most 1,000,000 characters. |
+| `attachments` | string[] | yes | Text files of the pack whose content is added to the prompt. At most 1,000. |
+| `setup` | string | yes | Folder in the pack with files that this task adds to the starting files. At most 10,000 characters. |
+| `toolchain` | string[] | yes | Names of the programs that the task needs. Null means every program of the pack, and an empty list none. |
+| `timeoutSeconds` | integer | yes | Longest time for the agent in seconds, 1 to 86,400. Null takes the limit of the run. |
+| `grader` | `PackTaskCheck` | yes | How the work is checked. |
+| `reference` | `PackSolution` | yes | A solution that passes the check. |
+
+### PackTaskCheck
+
+How the work of a task is checked. Which fields count depends on `type`, as in `docs/PACKS.md`. The others are null.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `type` | string | yes | A code of `packCheckType`. |
+| `overlay` | string | yes | Folder in the pack with files that replace those of the agent before the check. At most 10,000 characters. |
+| `commands` | `PackCommandLine[]` | yes | Commands that must succeed. At most 1,000. |
+| `mutants` | `PackMistake[]` | yes | Mistakes that the tests of the agent must find. At most 1,000. |
+| `files` | `PackFilePair[]` | yes | Files that must be equal byte for byte. At most 1,000. |
+| `seeded` | `PackFinding[]` | yes | Findings that the answer must name. At most 1,000. |
+| `minMatched` | integer | yes | How many findings it must name, 0 to 1,000. Null means all. |
+| `maxFalsePositives` | integer | yes | Wrong findings that are allowed, 0 to 1,000. Default 0. |
+| `matchAnywhere` | boolean | yes | Whether a finding counts anywhere in the answer, not only in an entry of a list. Default false. |
+| `findingSections` | string[] | yes | Headings under which findings are looked for. Without any, the whole answer counts. At most 1,000. |
+| `expectedVerdicts` | string[] | yes | Verdicts that count as right. At most 1,000. |
+| `verdictTag` | string | yes | Word before the verdict. Default `VERDICT`. At most 256 characters. |
+| `verdictReader` | string | yes | Name of a reader of the host that finds the verdict instead. At most 256 characters. |
+| `rubric` | string | yes | Text file of the pack with the questions for the judge. At most 10,000 characters. |
+| `outputSchemaJson` | string | yes | Form that the answer must have, as text of a JSON Schema. At most 1,000,000 characters. |
+| `outputSchemaName` | string | yes | Name of a form that the host knows, instead of `outputSchemaJson`. At most 256 characters. |
+
+### PackMistake
+
+A mistake that is put into a file, to see whether the tests of the agent find it.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | yes | Name of the mistake, unique in the task. At most 10,000 characters. |
+| `file` | string | yes | File in the workspace. At most 10,000 characters. |
+| `find` | string | yes | Text that is replaced. At most 1,000,000 characters. |
+| `replace` | string | yes | Text that takes its place. At most 1,000,000 characters. |
+
+### PackFilePair
+
+A file of the workspace and what it must be.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `path` | string | yes | File in the workspace. At most 10,000 characters. |
+| `expected` | string | yes | File in the pack with the right content. At most 10,000 characters. |
+
+### PackFinding
+
+Something that the answer must name.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | yes | Name of the finding, unique in the task. At most 10,000 characters. |
+| `description` | string | yes | What it is about. At most 1,000,000 characters. |
+| `keywords` | string[] | yes | Phrases of which one must appear. At most 1,000. |
+
+### PackSolution
+
+A solution of a task that passes its check.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `overlay` | string | yes | Folder in the pack with the changed files. At most 10,000 characters. |
+| `output` | string | yes | Text file of the pack with the final answer. At most 10,000 characters. |
+
+### PackFileEdit
+
+A change to one file of a pack. Without `delete` the file is written, from `content` or from another file.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `path` | string | yes | Relative path with forward slashes. Required. |
+| `content` | string | yes | New content. |
+| `encoding` | string | yes | `text` for UTF-8 or `base64`. Default `text`. |
+| `from` | string | yes | File of the pack whose content is taken, as it is before the changes of this request. |
+| `delete` | boolean | no | Whether the file is deleted. Default false. |
+
+### PackChangeRequest
+
+Change to a pack, but not to its tasks. What is null stays as it is.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `packHash` | string | yes | `packHash` of the pack as you read it. Required. A pack that changed since answers `conflict`. |
+| `name` | string | yes | Display name of the record. At most 128 characters. |
+| `description` | string | yes | Description of the record. An empty text clears it. At most 1,024 characters. |
+| `pack` | `PackDefinition` | yes | What the pack says about itself, whole. A null field in it is left out. |
+| `taskOrder` | string[] | yes | Every task id in the new order. |
+| `files` | `PackFileEdit[]` | yes | Files to write, copy and delete. `waffle-pack.json` cannot be among them. |
+| `removeUnknown` | boolean | no | Whether fields that Waffle does not know are removed from what is changed. Default false: they stay. |
+
+### PackTaskRequest
+
+Task to add or change.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `packHash` | string | yes | `packHash` of the pack as you read it. Required to change a task. A pack that changed since answers `conflict`. |
+| `task` | `PackTaskDefinition` | yes | The whole task. A null field is left out of it. Required. |
+| `files` | `PackFileEdit[]` | yes | Files to write, copy and delete with it. `waffle-pack.json` cannot be among them. |
+| `removeUnknown` | boolean | no | Whether fields that Waffle does not know are removed from the task. Default false: they stay. |
+
+### PackTaskCopyRequest
+
+Copy of a task in the same pack.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `packHash` | string | yes | `packHash` of the pack as you read it. When it is given, a pack that changed since answers `conflict`. |
+| `title` | string | yes | Title of the copy, from which the server makes the id. Default: the title of the task. |
+
+### PackCopyRequest
+
+Copy of a pack.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Name of the copy. Default: the name of the pack. |
+
+### PackCheckRequest
+
+Pack or task to try without storing it.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `packId` | string | yes | Stored pack that the draft belongs to. Null tries it alone. |
+| `taskId` | string | yes | Task that `task` replaces. Null for a new one. |
+| `pack` | `PackDefinition` | yes | What the pack says about itself. Null takes the stored values. |
+| `task` | `PackTaskDefinition` | yes | The whole task. Null tries the pack alone. |
+| `files` | `PackFileEdit[]` | yes | Files to write, copy and delete, as in a change. |
+| `reply` | string | yes | An answer to compare with the expected findings and verdicts. Only for a check of the type `seededSet`. At most 1,000,000 characters. |
+
+### PackFileInfo
+
+A file of a pack, described for people.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id of the file. |
+| `path` | string | no | Relative path with forward slashes. |
+| `sizeBytes` | integer | no | Size in bytes. |
+| `hash` | string | no | SHA-256 of the content. |
+| `text` | boolean | no | Whether it is UTF-8 text. Other files are shown by name only. |
+| `byteOrderMark` | boolean | no | Whether the text starts with a byte order mark. |
+| `lineEnding` | string | no | A code of `packLineEnding`. |
+
+### PackApproval
+
+A connected runner that approved a pack as it is now.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `runnerId` | string | no | Runner. |
+| `runnerName` | string | no | Name of the runner. |
+| `packName` | string | no | Name that the pack has in the policy of the runner. |
+
+### PackTaskDetail
+
+A task with its place and what can be done with it.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `packId` | string | no | Record id of the pack. |
+| `packHash` | string | no | Hash of the pack now. Send it back with a change. |
+| `packVersion` | integer | no | Version of the pack. Each change raises it by 1. |
+| `id` | string | no | Task id. Empty when the task has none. |
+| `index` | integer | no | Place in the pack, from 0. |
+| `task` | `PackTaskDefinition` | no | The task. With `editBlock` `packUnreadable` it has only its id and title. |
+| `editable` | boolean | no | Whether the task can be changed by a role that may. |
+| `editBlock` | string | yes | A code of `packEditBlock`. Null when it can be changed. |
+| `hasComments` | boolean | no | Whether the stored text of the task has comments. A change drops them. Comments elsewhere stay. |
+| `files` | string[] | no | Files of the pack that the task uses besides the common starting files. |
+| `ownFiles` | string[] | no | Those of them that nothing else in the pack uses. |
+| `problems` | `FieldError[]` | no | What is wrong with the stored task, at most 100. `field` starts with `task`, and `code` is a code of `packProblem`. |
+
+### PackDetail
+
+A pack for people: what it says about itself, its tasks, its files and what a runner would start.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Record id. |
+| `name` | string | no | Display name. |
+| `description` | string | yes | Description of the record. |
+| `packHash` | string | no | Hash of the pack now. Send it back with a change. Runners approve packs by it. |
+| `version` | integer | no | Version of the pack. Each change raises it by 1. 0 when it has none. |
+| `builtIn` | boolean | no | Whether it ships with Waffle. |
+| `valid` | boolean | no | Whether a run can use it. |
+| `editable` | boolean | no | Whether the pack can be changed by a role that may. |
+| `editBlock` | string | yes | A code of `packEditBlock`. Null when it can be changed. |
+| `hasComments` | boolean | no | Whether the stored values of the pack have comments in them. A change to such a value drops them. |
+| `pack` | `PackDefinition` | no | What the pack says about itself. |
+| `tasks` | `PackTaskDetail[]` | no | Its tasks, in order. |
+| `files` | `PackFileInfo[]` | no | Its files, by path. |
+| `commands` | string[] | no | Every command that a runner starts for the pack, as `waffle runner allow pack` shows it. The server starts none of them. |
+| `approvals` | `PackApproval[]` | no | Connected runners that approved exactly these files. |
+| `problems` | `FieldError[]` | no | What is wrong with the pack besides its tasks, at most 100. `field` starts with `pack`, or is `files` with the parameter `path`. |
+
+### PackCheckResponse
+
+What a trial of a pack or task found. No command is started and no model is called.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `valid` | boolean | no | Whether the draft can be stored: there are no `problems`. |
+| `problems` | `FieldError[]` | no | Problems, at most 100. `field` is the place in the request, such as `task.grader.commands[0].executable`, and `code` a code of `packProblem`. |
+| `warnings` | `FieldError[]` | no | What is allowed but probably not meant, at most 100. `code` is a code of `packWarning`. |
+| `reply` | `PackReplyResult` | yes | How the reply of the request does. Null without one, or when only commands or a judge can check it. |
+
+### PackReplyResult
+
+How an answer compares with the expected findings and verdicts.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `passed` | boolean | no | Whether it passes. |
+| `matched` | string[] | no | Ids of the findings that it names. |
+| `missed` | string[] | no | Ids of the findings that it does not name. |
+| `wrongFindings` | string[] | no | Findings of the answer that are not expected. |
+| `verdict` | string | yes | Verdict of the answer. Null when it has none or none is expected. |
+| `reason` | string | no | Why it passes or not, in English. |
+
+### PackFileContent
+
+A file of a pack with its content.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `path` | string | no | Relative path with forward slashes. |
+| `sizeBytes` | integer | no | Size in bytes. |
+| `text` | string | yes | The content, or null when it is no UTF-8 text or longer than 1,000,000 bytes. A byte order mark is left out. |
 
 ### TemplatePreviewSession
 

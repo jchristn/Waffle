@@ -35,6 +35,11 @@ namespace Waffle.Server.Core.Services
         private const int _KeptLists = 500;
         private static readonly IReadOnlyCollection<string> _Texts = new HashSet<string> { "name", "description" };
         private static readonly IReadOnlyCollection<string> _Contents = new HashSet<string> { "hash", "file_count", "size_bytes", "suite_count", "template_count", "dimensions", "valid", "errors" };
+        private static readonly IReadOnlyCollection<string> _PackContents = new HashSet<string> { "hash", "file_count", "size_bytes", "task_count", "version", "language", "valid", "errors" };
+        private const int _KeptPacks = 8;
+        private const long _KeptPackBytes = 16L * 1024 * 1024;
+        private readonly ConcurrentDictionary<string, PackContent> _Packs = new ConcurrentDictionary<string, PackContent>();
+        private readonly ShippedPacks _Shipped;
         private readonly IDatabase _Database;
         private readonly ContentStore _Content;
         private readonly ConcurrentDictionary<string, PackOutline> _Outlines = new ConcurrentDictionary<string, PackOutline>();
@@ -66,8 +71,10 @@ namespace Waffle.Server.Core.Services
         /// <param name="content">Content store.</param>
         /// <param name="settings">Settings with the upload limit.</param>
         /// <param name="changes">Change log.</param>
-        public CatalogService(IDatabase database, ContentStore content, RestSettings settings, ChangeLog changes)
+        /// <param name="shipped">Packs that ship with Waffle.</param>
+        public CatalogService(IDatabase database, ContentStore content, RestSettings settings, ChangeLog changes, ShippedPacks shipped)
         {
+            _Shipped = Require.NotNull(shipped, nameof(shipped));
             _Database = Require.NotNull(database, nameof(database));
             _Content = Require.NotNull(content, nameof(content));
             _Settings = Require.NotNull(settings, nameof(settings));
@@ -416,22 +423,7 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(pack, nameof(pack));
             string key = pack.Id + ":" + pack.Hash;
             if (_Outlines.TryGetValue(key, out PackOutline? known)) return known;
-            Dictionary<string, byte[]> files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-            PackFileFilter filter = new PackFileFilter { ParentId = pack.Id, MaxResults = EnumerationQuery.MaxPageSize };
-            do
-            {
-                EnumerationResult<PackFile> page = await _Database.PackFiles.EnumerateAsync(TenantScope.For(pack.TenantId), filter, true, token).ConfigureAwait(false);
-                foreach (PackFile file in page.Objects)
-                {
-                    using Stream content = _Content.Open(pack.TenantId, file.Hash) ?? throw new ServerException(ErrorCodes.ContentExpired, "The file " + file.Path + " of the pack " + pack.Name + " is missing.");
-                    using MemoryStream copy = new MemoryStream();
-                    await content.CopyToAsync(copy, token).ConfigureAwait(false);
-                    files[file.Path] = copy.ToArray();
-                }
-                filter.ContinuationToken = page.ContinuationToken;
-            }
-            while (filter.ContinuationToken != null);
-            TaskPack loaded = TaskPackLoader.FromFiles(files);
+            TaskPack loaded = (await PackContentAsync(TenantScope.For(pack.TenantId), pack, token).ConfigureAwait(false)).Loaded;
             PackOutline ret = new PackOutline(loaded, RunnerPackFiles.Sha256(loaded));
             _Outlines[key] = ret;
             return ret;
@@ -442,11 +434,28 @@ namespace Waffle.Server.Core.Services
         /// <param name="filter">Filter.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Page.</returns>
-        public Task<EnumerationResult<Pack>> ListPacksAsync(Caller caller, PackFilter filter, CancellationToken token = default)
+        public async Task<EnumerationResult<Pack>> ListPacksAsync(Caller caller, PackFilter filter, CancellationToken token = default)
         {
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(filter, nameof(filter));
-            return _Database.Packs.EnumerateAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, false, token);
+            PackOriginEnum origin = filter.Origin ?? PackOriginEnum.Own;
+            if (origin == PackOriginEnum.Own) return await _Database.Packs.EnumerateAsync(caller.Scope, filter, false, token).ConfigureAwait(false);
+            List<Pack> all = new List<Pack>();
+            if (origin == PackOriginEnum.All)
+            {
+                PackFilter own = new PackFilter { Language = filter.Language, Valid = filter.Valid, Search = filter.Search, Ordering = filter.Ordering, CreatedAfterUtc = filter.CreatedAfterUtc, CreatedBeforeUtc = filter.CreatedBeforeUtc, MaxResults = EnumerationQuery.MaxPageSize };
+                do
+                {
+                    EnumerationResult<Pack> page = await _Database.Packs.EnumerateAsync(caller.Scope, own, false, token).ConfigureAwait(false);
+                    all.AddRange(page.Objects);
+                    own.ContinuationToken = page.ContinuationToken;
+                }
+                while (own.ContinuationToken != null);
+            }
+            // They came with the program, so the time when they were stored says nothing. They follow by name.
+            IEnumerable<Pack> shipped = (await _Shipped.ListAsync(token).ConfigureAwait(false)).Where(p => (filter.Language == null || p.Language == filter.Language) && (filter.Valid == null || p.Valid == filter.Valid) && (filter.Search == null || (p.Name + "\n" + p.Description).Contains(filter.Search, StringComparison.OrdinalIgnoreCase)));
+            all.AddRange(filter.Ordering == EnumerationOrderEnum.NameDescending ? shipped.OrderByDescending(p => p.Name, StringComparer.OrdinalIgnoreCase) : shipped.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase));
+            return EnumerationResult<Pack>.FromList(all, filter);
         }
 
         /// <summary>Read a pack.</summary>
@@ -458,7 +467,115 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
-            return await _Database.Packs.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("pack", id);
+            return (await _Shipped.FindAsync(id, token).ConfigureAwait(false))?.Pack ?? await _Database.Packs.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("pack", id);
+        }
+
+        /// <summary>
+        /// Read a pack that the caller may change.
+        /// </summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Pack.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Pack.</returns>
+        /// <exception cref="ServerException"><c>accessDenied</c>, <c>notFound</c> or <c>builtIn</c>.</exception>
+        internal async Task<Pack> OwnPackAsync(Caller caller, string id, CancellationToken token)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Pack ret = await ReadPackAsync(caller, id, token).ConfigureAwait(false);
+            return ret.BuiltIn ? throw new ServerException(ErrorCodes.BuiltIn, "Packs that ship with Waffle cannot be changed. Make a copy and change that.") : ret;
+        }
+
+        /// <summary>
+        /// A pack with its files, also a shipped one.
+        /// </summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="id">Pack.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Pack.</returns>
+        internal async Task<PackContent> PackContentAsync(Caller caller, string id, CancellationToken token)
+        {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(id, nameof(id));
+            return await _Shipped.FindAsync(id, token).ConfigureAwait(false) ?? await PackContentAsync(caller.Scope, await ReadPackAsync(caller, id, token).ConfigureAwait(false), token).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// A stored pack with its files. The record and the files belong together, also when somebody changes the pack at the same time.
+        /// </summary>
+        /// <param name="scope">Tenants to look in.</param>
+        /// <param name="pack">Record.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Pack.</returns>
+        internal async Task<PackContent> PackContentAsync(TenantScope scope, Pack pack, CancellationToken token)
+        {
+            Require.NotNull(scope, nameof(scope));
+            Require.NotNull(pack, nameof(pack));
+            for (int attempt = 1; ; attempt++)
+            {
+                string key = pack.Id + ":" + pack.Hash;
+                if (_Packs.TryGetValue(key, out PackContent? known) && known.Pack.UpdatedUtc == pack.UpdatedUtc) return known;
+                List<PackFile> rows = new List<PackFile>();
+                PackFileFilter filter = new PackFileFilter { ParentId = pack.Id, MaxResults = EnumerationQuery.MaxPageSize };
+                do
+                {
+                    EnumerationResult<PackFile> page = await _Database.PackFiles.EnumerateAsync(scope, filter, true, token).ConfigureAwait(false);
+                    rows.AddRange(page.Objects);
+                    filter.ContinuationToken = page.ContinuationToken;
+                }
+                while (filter.ContinuationToken != null);
+                PackContent ret = new PackContent(pack, FileSet.Stored(await BytesAsync(pack, rows, token).ConfigureAwait(false), _Settings.MaxUploadBytes), rows.ToDictionary(f => f.Path, f => f.Id, StringComparer.Ordinal));
+                bool same = RunnerPackFiles.Sha256(ret.Loaded) == pack.Hash;
+                if (!same)
+                {
+                    Pack now = await _Database.Packs.ReadAsync(scope, pack.Id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("pack", pack.Id);
+                    bool changed = now.Hash != pack.Hash;
+                    if (attempt > 20) throw new ServerException(ErrorCodes.Conflict, "The pack changes all the time. Try again.");
+                    pack = now;
+                    // The same record twice with other files is a record of an earlier version, which made the hash in another way.
+                    if (changed || attempt < 2) continue;
+                }
+                if (ret.Files.SizeBytes > _KeptPackBytes) return ret;
+                if (_Packs.Count >= _KeptPacks) _Packs.Clear();
+                _Packs[key] = ret;
+                return ret;
+            }
+        }
+
+        private async Task<List<KeyValuePair<string, byte[]>>> BytesAsync(Pack pack, List<PackFile> rows, CancellationToken token)
+        {
+            List<KeyValuePair<string, byte[]>> ret = new List<KeyValuePair<string, byte[]>>();
+            foreach (PackFile file in rows)
+            {
+                using Stream content = _Content.Open(pack.TenantId, file.Hash) ?? throw new ServerException(ErrorCodes.ContentExpired, "The file " + file.Path + " of the pack " + pack.Name + " is missing.");
+                using MemoryStream copy = new MemoryStream();
+                await content.CopyToAsync(copy, token).ConfigureAwait(false);
+                ret.Add(new KeyValuePair<string, byte[]>(file.Path, copy.ToArray()));
+            }
+            return ret;
+        }
+
+        /// <summary>
+        /// Store a changed pack.
+        /// </summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="old">Pack as it was read.</param>
+        /// <param name="changed">Pack with other files.</param>
+        /// <param name="name">Display name.</param>
+        /// <param name="description">Description, or null.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>The pack as it is stored.</returns>
+        /// <exception cref="ServerException"><c>conflict</c> when the pack changed since it was read.</exception>
+        internal async Task<PackContent> StoreAsync(Caller caller, PackContent old, PackContent changed, string name, string? description, CancellationToken token)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Require.NotNull(old, nameof(old));
+            Require.NotNull(changed, nameof(changed));
+            // Another object, because the old one can still be in use.
+            Pack pack = new Pack { Id = old.Pack.Id, TenantId = old.Pack.TenantId, Name = Require.NotBlank(name, nameof(name)), Description = description, CreatedUtc = old.Pack.CreatedUtc, UpdatedUtc = Require.Now() };
+            Describe(pack, changed.Files, PackInspector.Inspect(changed.Loaded));
+            await StoreAsync(pack, changed.Files, false, old, token).ConfigureAwait(false);
+            await _Changes.RecordAsync(caller, "pack", "updated", pack.Id, pack.Name, pack.TenantId, token).ConfigureAwait(false);
+            return await PackContentAsync(TenantScope.For(pack.TenantId), pack, token).ConfigureAwait(false);
         }
 
         /// <summary>Store a pack sent as a list of files.</summary>
@@ -470,7 +587,10 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(request, nameof(request));
-            return CreatePackAsync(caller, request.Name, request.Description, FileSet.FromUpload(Required(request.Files), _Settings.MaxUploadBytes), token);
+            // A pack without files is one to fill in the editor.
+            List<UploadFile> sent = Required(request.Files);
+            FileSet files = sent.Count < 1 ? PackService.Empty(Name(request.Name, null), _Settings.MaxUploadBytes) : FileSet.FromUpload(sent, _Settings.MaxUploadBytes);
+            return CreatePackAsync(caller, request.Name, request.Description, files, token);
         }
 
         /// <summary>Store a pack.</summary>
@@ -480,14 +600,31 @@ namespace Waffle.Server.Core.Services
         /// <param name="files">Files.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Pack. A pack with errors is stored too, with <c>valid</c> false.</returns>
-        public async Task<Pack> CreatePackAsync(Caller caller, string? name, string? description, FileSet files, CancellationToken token = default)
+        public Task<Pack> CreatePackAsync(Caller caller, string? name, string? description, FileSet files, CancellationToken token = default)
+        {
+            Require.NotNull(files, nameof(files));
+            Require.NotNull(caller, nameof(caller));
+            return CreatePackAsync(caller, name, description, files, null, token);
+        }
+
+        /// <summary>
+        /// Store a pack.
+        /// </summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="name">Name, or null for the name in the pack.</param>
+        /// <param name="description">Description, or null.</param>
+        /// <param name="files">Files.</param>
+        /// <param name="tenantId">Tenant that a caller of every tenant did not have to name, or null.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Pack.</returns>
+        internal async Task<Pack> CreatePackAsync(Caller caller, string? name, string? description, FileSet files, string? tenantId, CancellationToken token)
         {
             Require.NotNull(files, nameof(files));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             SuiteInspection found = PackInspector.Inspect(files);
-            Pack ret = new Pack { TenantId = await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false), Name = Name(name, found.Name), Description = Input.KeepOptional(description, null) };
+            Pack ret = new Pack { TenantId = caller.Scope.TenantId ?? tenantId ?? await WriteTenant.FindAsync(_Database, caller, token).ConfigureAwait(false), Name = Name(name, found.Name), Description = Input.KeepOptional(description, null) };
             Describe(ret, files, found);
-            await StoreAsync(ret, files, true, token).ConfigureAwait(false);
+            await StoreAsync(ret, files, true, null, token).ConfigureAwait(false);
             await _Changes.RecordAsync(caller, "pack", "created", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
@@ -503,13 +640,13 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(id, nameof(id));
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
-            Pack ret = await ReadPackAsync(caller, id, token).ConfigureAwait(false);
+            Pack ret = await OwnPackAsync(caller, id, token).ConfigureAwait(false);
             ret.Name = Input.Keep(request.Name, ret.Name, "name");
             ret.Description = Input.KeepOptional(request.Description, ret.Description);
             FileSet? files = request.Files == null ? null : FileSet.FromUpload(request.Files, _Settings.MaxUploadBytes);
             if (files != null) Describe(ret, files, PackInspector.Inspect(files));
             ret.UpdatedUtc = Require.Now();
-            await StoreAsync(ret, files, false, token).ConfigureAwait(false);
+            await StoreAsync(ret, files, false, null, token).ConfigureAwait(false);
             await _Changes.RecordAsync(caller, "pack", "updated", ret.Id, ret.Name, ret.TenantId, token).ConfigureAwait(false);
             return ret;
         }
@@ -523,7 +660,7 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
-            Pack pack = await ReadPackAsync(caller, id, token).ConfigureAwait(false);
+            Pack pack = await OwnPackAsync(caller, id, token).ConfigureAwait(false);
             await _Database.Packs.DeleteAsync(caller.Scope, id, token).ConfigureAwait(false);
             await _Database.Payloads.ReleaseOwnerAsync("pack", id, token).ConfigureAwait(false);
             await _Changes.RecordAsync(caller, "pack", "deleted", id, pack.Name, pack.TenantId, token).ConfigureAwait(false);
@@ -562,6 +699,8 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(id, nameof(id));
             Require.NotNull(filter, nameof(filter));
+            PackContent? shipped = await _Shipped.FindAsync(id, token).ConfigureAwait(false);
+            if (shipped != null) return Page(ShippedPacks.FilesOf(shipped), filter, f => f.Path);
             await ReadPackAsync(caller, id, token).ConfigureAwait(false);
             filter.ParentId = id;
             return await _Database.PackFiles.EnumerateAsync(caller.Scope, filter, false, token).ConfigureAwait(false);
@@ -578,6 +717,8 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(id, nameof(id));
             Require.NotNull(fileId, nameof(fileId));
+            PackContent? shipped = await _Shipped.FindAsync(id, token).ConfigureAwait(false);
+            if (shipped != null) return ShippedPacks.FilesOf(shipped).FirstOrDefault(f => f.Id == fileId) ?? throw ServerException.NotFound("file", fileId);
             await ReadPackAsync(caller, id, token).ConfigureAwait(false);
             PackFile? ret = await _Database.PackFiles.ReadAsync(caller.Scope, fileId, token).ConfigureAwait(false);
             return ret != null && ret.PackId == id ? ret : throw ServerException.NotFound("file", fileId);
@@ -626,8 +767,17 @@ namespace Waffle.Server.Core.Services
             suite.Valid = found.Errors.Count < 1;
         }
 
-        private static void Describe(Pack pack, FileSet files, SuiteInspection found)
+        /// <summary>
+        /// Write into a record what its files say.
+        /// </summary>
+        /// <param name="pack">Record.</param>
+        /// <param name="files">Files.</param>
+        /// <param name="found">What the validation found.</param>
+        internal static void Describe(Pack pack, FileSet files, SuiteInspection found)
         {
+            Require.NotNull(pack, nameof(pack));
+            Require.NotNull(files, nameof(files));
+            Require.NotNull(found, nameof(found));
             // The hash that waffle pack and a runner show for the same files, because people approve a pack by it.
             pack.Hash = found.Hash ?? files.Hash;
             pack.FileCount = files.Files.Count;
@@ -693,11 +843,23 @@ namespace Waffle.Server.Core.Services
             await _Database.ApplyAsync(batch, token).ConfigureAwait(false);
         }
 
-        private async Task StoreAsync(Pack pack, FileSet? files, bool create, CancellationToken token)
+        private async Task StoreAsync(Pack pack, FileSet? files, bool create, PackContent? old, CancellationToken token)
         {
             WriteBatch batch = new WriteBatch();
             if (create) batch.Add(new List<Pack> { pack });
-            else batch.Update(pack);
+            // Without files only the name changes. What an editor stored since the pack was read stays.
+            else if (files == null) batch.Step(sql => TableSql.UpdateAsync(sql, TableRegistry.For<Pack>(), pack, _PackContents));
+            else if (old == null) batch.Update(pack);
+            else
+            {
+                batch.Step(async sql =>
+                {
+                    // The first write of the transaction, so nobody can change the pack after this comparison.
+                    int same = await sql.ExecuteAsync("UPDATE packs SET hash = @p0 WHERE id = @p1 AND hash = @p2", pack.Hash, pack.Id, old.Pack.Hash).ConfigureAwait(false);
+                    if (same < 1) throw PackService.Changed();
+                });
+                batch.Update(pack);
+            }
             if (files != null)
             {
                 PayloadBatch payloads = new PayloadBatch(_Content, pack.TenantId, null);
@@ -705,7 +867,10 @@ namespace Waffle.Server.Core.Services
                 foreach (KeyValuePair<string, byte[]> file in files.Files)
                 {
                     string payload = await payloads.AddAsync(file.Value, "application/octet-stream", "content", "pack", pack.Id, file.Key.Length > 128 ? file.Key.Substring(0, 128) : file.Key, token).ConfigureAwait(false);
-                    rows.Add(new PackFile { TenantId = pack.TenantId, PackId = pack.Id, Path = file.Key, Hash = FileSet.HashOf(file.Value), SizeBytes = file.Value.LongLength, PayloadId = payload });
+                    PackFile row = new PackFile { TenantId = pack.TenantId, PackId = pack.Id, Path = file.Key, Hash = FileSet.HashOf(file.Value), SizeBytes = file.Value.LongLength, PayloadId = payload };
+                    // A link to a file stays right while other parts of the pack change.
+                    if (old != null && old.Ids.TryGetValue(file.Key, out string? id)) row.Id = id;
+                    rows.Add(row);
                 }
                 if (!create)
                 {

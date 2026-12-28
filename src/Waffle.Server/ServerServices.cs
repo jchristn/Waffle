@@ -34,6 +34,7 @@ namespace Waffle.Server
         private readonly List<ModelRequestLimiter> _Limiters;
         private readonly CancellationTokenSource _Stop = new CancellationTokenSource();
         private readonly GuardedTransport _Transport;
+        private readonly ShippedPacks _Shipped;
         private Task _Sweeping = Task.CompletedTask;
         private volatile bool _Stopping = false;
 
@@ -89,6 +90,11 @@ namespace Waffle.Server
         /// Written tests of suites.
         /// </summary>
         public TestService Tests { get; }
+
+        /// <summary>
+        /// Reading, changing, trying and copying task packs.
+        /// </summary>
+        public PackService Packs { get; }
 
         /// <summary>Profiles.</summary>
         public ProfileService Profiles { get; }
@@ -166,8 +172,10 @@ namespace Waffle.Server
             _Transport = new GuardedTransport(Guard);
             RunnerHub = new RunnerHub(Database, new RunnerLeaseStore(Database, Events), Events, Logging, options.RunnerLink);
             Subjects = new SubjectService(Database, Protector, Guard, _Transport, changes, RunnerHub);
-            Catalog = new CatalogService(Database, Content, current.Rest, changes);
+            _Shipped = new ShippedPacks(options.PacksFolder);
+            Catalog = new CatalogService(Database, Content, current.Rest, changes, _Shipped);
             Tests = new TestService(Catalog);
+            Packs = new PackService(Catalog, RunnerHub);
             Profiles = new ProfileService(Database, changes);
             Contents = new ContentService(Database, Content, Audit);
             Reports = new ReportStore(Database, Content, Contents);
@@ -235,6 +243,7 @@ namespace Waffle.Server
         public async ValueTask DisposeAsync()
         {
             _Transport.Dispose();
+            _Shipped.Dispose();
             await Database.DisposeAsync().ConfigureAwait(false);
             _Stop.Dispose();
             Metrics.Dispose();

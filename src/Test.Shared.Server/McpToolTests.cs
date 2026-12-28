@@ -23,6 +23,8 @@ namespace Test.Shared.Server
     {
         private const string _Definition = "{\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.clear\",\"prompt\":\"What is 6 times 7?\",\"reference\":\"42\",\"graders\":[{\"type\":\"constraints\",\"checks\":[{\"id\":\"number\",\"rule\":\"requiredPhrase\",\"value\":\"42\"}]}]}";
 
+        private const string _Task = "{\"title\":\"Made by a tool\",\"prompt\":\"Do it.\",\"grader\":{\"type\":\"command\",\"commands\":[{\"executable\":\"true\"}]}}";
+
         /// <summary>
         /// Role and working arguments of every tool. A new tool needs an entry here.
         /// </summary>
@@ -45,6 +47,18 @@ namespace Test.Shared.Server
             // Nobody can know the hash after the tools before it. TestEditorApiTests changes and deletes with the right one.
             { "waffle_update_test", Row(RoleEnum.TenantAdministrator, "{\"suiteId\":\"@suites\",\"testId\":\"ambiguity.mine\",\"suiteHash\":\"old\",\"definition\":" + _Definition + "}") },
             { "waffle_delete_test", Row(RoleEnum.TenantAdministrator, "{\"suiteId\":\"@suites\",\"testId\":\"ambiguity.mine\",\"suiteHash\":\"old\"}") },
+            { "waffle_get_pack", Row(RoleEnum.Viewer, "{\"packId\":\"@packs\"}") },
+            { "waffle_get_pack_task", Row(RoleEnum.Viewer, "{\"packId\":\"@packs\",\"taskId\":\"t1\"}") },
+            { "waffle_get_pack_file", Row(RoleEnum.Viewer, "{\"packId\":\"@packs\",\"path\":\"t1/task.md\"}") },
+            { "waffle_check_pack", Row(RoleEnum.Viewer, "{\"packId\":\"@packs\",\"task\":" + _Task + "}") },
+            { "waffle_copy_pack", Row(RoleEnum.TenantAdministrator, "{\"packId\":\"@packs\",\"name\":\"Copy #\"}") },
+            { "waffle_create_pack", Row(RoleEnum.TenantAdministrator, "{\"name\":\"Made by a tool #\"}") },
+            { "waffle_create_pack_task", Row(RoleEnum.TenantAdministrator, "{\"packId\":\"@packs\",\"task\":" + _Task + "}") },
+            { "waffle_copy_pack_task", Row(RoleEnum.TenantAdministrator, "{\"packId\":\"@packs\",\"taskId\":\"t1\"}") },
+            // As above. PackEditorApiTests changes and deletes with the right hash.
+            { "waffle_update_pack", Row(RoleEnum.TenantAdministrator, "{\"packId\":\"@packs\",\"packHash\":\"old\"}") },
+            { "waffle_update_pack_task", Row(RoleEnum.TenantAdministrator, "{\"packId\":\"@packs\",\"taskId\":\"t1\",\"packHash\":\"old\",\"task\":" + _Task + "}") },
+            { "waffle_delete_pack_task", Row(RoleEnum.TenantAdministrator, "{\"packId\":\"@packs\",\"taskId\":\"t1\",\"packHash\":\"old\"}") },
             { "waffle_enumerate_subjects", Row(RoleEnum.Viewer, "{}") },
             { "waffle_get_subject", Row(RoleEnum.Viewer, "{\"subjectId\":\"@subjects\"}") },
             { "waffle_test_subject", Row(RoleEnum.TenantAdministrator, "{\"subjectId\":\"@subjects\"}") },
@@ -85,7 +99,8 @@ namespace Test.Shared.Server
         /// </summary>
         private static readonly Dictionary<string, string> _Values = new Dictionary<string, string>
         {
-            { "settings", "{\"trials\":1}" }, { "selection", "[\"agency\"]" }, { "steps", "[\"behavior\",\"performance\"]" }, { "runnerLabels", "[\"gpu\"]" }, { "labels", "{\"team\":\"x\"}" }, { "subDimension", "\"ambiguity.clear\"" }, { "template", "\"ambiguity.clear.basic\"" }
+            { "settings", "{\"trials\":1}" }, { "selection", "[\"agency\"]" }, { "steps", "[\"behavior\",\"performance\"]" }, { "runnerLabels", "[\"gpu\"]" }, { "labels", "{\"team\":\"x\"}" }, { "subDimension", "\"ambiguity.clear\"" }, { "template", "\"ambiguity.clear.basic\"" },
+            { "task", _Task }, { "pack", "{\"id\":\"p\",\"name\":\"Pack\",\"fixture\":{\"path\":\"t1\"}}" }, { "files", "{\"notes/a.md\":\"x\"}" }, { "removeFiles", "[\"t1/task.md\"]" }, { "taskOrder", "[\"t1\"]" }
         };
 
         /// <summary>
@@ -94,6 +109,7 @@ namespace Test.Shared.Server
         private static readonly Dictionary<string, string> _Expected = new Dictionary<string, string>
         {
             { "waffle_update_test", ErrorCodes.Conflict }, { "waffle_delete_test", ErrorCodes.Conflict },
+            { "waffle_update_pack", ErrorCodes.Conflict }, { "waffle_update_pack_task", ErrorCodes.Conflict }, { "waffle_delete_pack_task", ErrorCodes.Conflict },
             { "waffle_pause_run", ErrorCodes.InvalidState }, { "waffle_resume_run", ErrorCodes.InvalidState }, { "waffle_cancel_run", ErrorCodes.InvalidState },
             // The run of the sample world is an import. McpApiTests reads the request of runs that started here.
             { "waffle_get_run_request", ErrorCodes.InvalidState }
@@ -133,7 +149,8 @@ namespace Test.Shared.Server
 
         private static JsonObject Arguments(string tool, SampleWorld world)
         {
-            string text = _Matrix[tool].Value;
+            // Names of packs are unique in a tenant, and the tests call the tool more than once.
+            string text = _Matrix[tool].Value.Replace(" #\"", " " + Guid.NewGuid().ToString("N") + "\"", StringComparison.Ordinal);
             foreach (KeyValuePair<string, string> id in world.Ids) text = text.Replace("\"@" + id.Key + "\"", "\"" + id.Value + "\"", StringComparison.Ordinal);
             CoreAssert.True(!text.Contains('@', StringComparison.Ordinal), "The sample world lacks an id for " + text);
             return (JsonObject)JsonNode.Parse(text)!;
@@ -150,7 +167,7 @@ namespace Test.Shared.Server
             SortedSet<string> table = new SortedSet<string>(McpToolTable.All.Select(t => t.Name + " " + t.Role), StringComparer.Ordinal);
             SortedSet<string> matrix = new SortedSet<string>(_Matrix.Select(m => m.Key + " " + m.Value.Key), StringComparer.Ordinal);
             CoreAssert.Equal(String.Join("\n", table), String.Join("\n", matrix), "tools and roles");
-            CoreAssert.Equal(49, table.Count, "tools of the plan");
+            CoreAssert.Equal(60, table.Count, "tools of the plan");
             foreach (McpTool tool in McpToolTable.All)
             {
                 foreach (string word in new string[] { "secret", "tenant", "user", "credential", "setting", "policy" }) CoreAssert.True(!tool.Name.Contains(word, StringComparison.Ordinal), tool.Name + " must not exist as a tool");
@@ -218,8 +235,8 @@ namespace Test.Shared.Server
                 {
                     Check(entry.Key, low);
                 }
-                Check(entry.Key, await admin.CallAsync(entry.Key, arguments, ct).ConfigureAwait(false));
-                Check(entry.Key, await system.CallAsync(entry.Key, arguments, ct).ConfigureAwait(false));
+                Check(entry.Key, await admin.CallAsync(entry.Key, Arguments(entry.Key, world), ct).ConfigureAwait(false));
+                Check(entry.Key, await system.CallAsync(entry.Key, Arguments(entry.Key, world), ct).ConfigureAwait(false));
             }
         }
 
@@ -231,7 +248,7 @@ namespace Test.Shared.Server
             {
                 JsonObject arguments = Arguments(tool, world);
                 McpToolReply result = await other.CallAsync(tool, arguments, ct).ConfigureAwait(false);
-                if (arguments.Count < 1 || tool == "waffle_check_test" || tool == "waffle_explain_patterns") result.Good();
+                if (arguments.Count < 1 || tool == "waffle_check_test" || tool == "waffle_explain_patterns" || tool == "waffle_create_pack") result.Good();
                 else if (tool == "waffle_plan_run" || tool == "waffle_start_run") result.Fails(ErrorCodes.ValidationFailed, "subjectId");
                 else if (tool == "waffle_compare_runs") result.Fails(ErrorCodes.ValidationFailed, "baselineRunId");
                 else result.Fails(ErrorCodes.NotFound);
@@ -259,7 +276,7 @@ namespace Test.Shared.Server
         {
             using McpTestClient admin = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
             int count = 0;
-            foreach (McpTool tool in McpToolTable.All.Where(t => t.Parameters.Any(p => p.Required) && t.Name != "waffle_check_test" && t.Name != "waffle_explain_patterns"))
+            foreach (McpTool tool in McpToolTable.All.Where(t => t.Parameters.Any(p => p.Required) && t.Name != "waffle_check_test" && t.Name != "waffle_explain_patterns" && t.Name != "waffle_create_pack"))
             {
                 JsonObject arguments = new JsonObject();
                 foreach (McpParameter parameter in tool.Parameters.Where(p => p.Required)) arguments[parameter.Name] = parameter.Type == McpParameterTypeEnum.Json ? new JsonObject() : JsonValue.Create("nothing_here");
@@ -332,7 +349,7 @@ namespace Test.Shared.Server
         private static async Task ParametersAsync(ServerHost host, SampleWorld world, CancellationToken ct)
         {
             using McpTestClient admin = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
-            HashSet<string> allowed = new HashSet<string> { ErrorCodes.ValidationFailed, ErrorCodes.NotFound, ErrorCodes.InvalidState, ErrorCodes.NoExecutor };
+            HashSet<string> allowed = new HashSet<string> { ErrorCodes.ValidationFailed, ErrorCodes.NotFound, ErrorCodes.InvalidState, ErrorCodes.NoExecutor, ErrorCodes.Conflict };
             int read = 0;
             foreach (McpTool tool in McpToolTable.All)
             {

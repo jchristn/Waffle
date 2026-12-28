@@ -474,7 +474,7 @@ namespace Test.Shared.Server
             (await host.Admin.PostAsync("/api/v1/packs/upload?name=none", Encoding.UTF8.GetBytes("not a zip"), ct).ConfigureAwait(false)).Fails(400, "uploadInvalid");
             (await host.Admin.PostAsync("/api/v1/packs", new { name = "p", files = new object[] { new { path = "a", content = "%%%", encoding = "base64" } } }, ct).ConfigureAwait(false)).Fails(400, "uploadInvalid");
             (await host.Admin.PostAsync("/api/v1/packs", new { name = "p", files = new object[] { new { path = "a", content = "x" }, new { path = "A", content = "x" } } }, ct).ConfigureAwait(false)).Fails(400, "uploadInvalid");
-            (await host.Admin.PostAsync("/api/v1/packs", new { name = "p", files = Array.Empty<object>() }, ct).ConfigureAwait(false)).Fails(400, "uploadInvalid");
+            (await host.Viewer.PostAsync("/api/v1/packs/validate", new { files = Array.Empty<object>() }, ct).ConfigureAwait(false)).Fails(400, "uploadInvalid");
             byte[] bomb = Zip("big", new string('x', 30000000));
             CoreAssert.True(bomb.Length < 2000000, "packed size " + bomb.Length);
             ApiReply big = await host.Admin.PostAsync("/api/v1/packs/upload?name=bomb", bomb, ct).ConfigureAwait(false);
@@ -490,7 +490,7 @@ namespace Test.Shared.Server
             ApiReply content = (await host.Viewer.GetAsync("/api/v1/packs/" + pack.Id + "/files/" + data.Id, ct).ConfigureAwait(false)).Expect(200);
             CoreAssert.True(content.Bytes.SequenceEqual(new byte[] { 1, 2 }) && content.Headers["content-disposition"].StartsWith("attachment", StringComparison.Ordinal) && content.Headers["x-content-type-options"] == "nosniff", "file content");
             ValidationResponse bad = (await host.Viewer.PostAsync("/api/v1/packs/validate", new { files = new object[] { new { path = "waffle-pack.json", content = "{\"name\":\"x\",\"tasks\":[{\"id\":\"a\"},{\"id\":\"a\"},{}]}" } } }, ct).ConfigureAwait(false)).Expect(200).As<ValidationResponse>();
-            CoreAssert.True(!bad.Valid && bad.Errors.Count == 2, "pack problems: " + String.Join(" ", bad.Errors));
+            CoreAssert.True(!bad.Valid && bad.Errors.Any(e => e.StartsWith("$.tasks[2].id:", StringComparison.Ordinal)) && bad.Errors.Any(e => e.Contains("'a' is used twice", StringComparison.Ordinal)), "pack problems: " + String.Join(" ", bad.Errors));
             Pack changed = (await host.Admin.PutAsync("/api/v1/packs/" + pack.Id, new { description = "new" }, ct).ConfigureAwait(false)).Expect(200).As<Pack>();
             CoreAssert.True(changed.Description == "new" && changed.Hash == pack.Hash, "a new description keeps the files");
             (await host.Admin.DeleteAsync("/api/v1/packs/" + pack.Id, ct).ConfigureAwait(false)).Expect(204);

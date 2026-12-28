@@ -54,6 +54,11 @@
    "builtIn",
    "own"
   ],
+  "PackOrigin": [
+   "own",
+   "builtIn",
+   "all"
+  ],
   "ExportFormat": [
    "json",
    "markdown"
@@ -729,6 +734,98 @@
     "selfTestFails",
     "noCase",
     "unreadable"
+   ]
+  },
+  "packCheckType": {
+   "open": false,
+   "values": [
+    "command",
+    "mutation",
+    "byteComparison",
+    "seededSet",
+    "rubric"
+   ]
+  },
+  "packLineEnding": {
+   "open": false,
+   "values": [
+    "noLines",
+    "lf",
+    "crlf",
+    "mixedLines"
+   ]
+  },
+  "packProblem": {
+   "open": false,
+   "values": [
+    "packManifestMissing",
+    "packManifestTooLarge",
+    "packNotJson",
+    "packNotUnicode",
+    "packSchemaVersion",
+    "packRequired",
+    "packBlank",
+    "packNameEmpty",
+    "packFieldUnknown",
+    "packFieldTwice",
+    "packNotObject",
+    "packNotList",
+    "packNotText",
+    "packNotWholeNumber",
+    "packNotYesNo",
+    "packListEmpty",
+    "packListTooLong",
+    "packTextTooLong",
+    "packIdInvalid",
+    "packWordInvalid",
+    "packUsedTwice",
+    "packVariableInvalid",
+    "packToolUnknown",
+    "packVerdictUnknown",
+    "packCheckerUnknown",
+    "packProgramPath",
+    "packZeroCharacter",
+    "packPathUnsafe",
+    "packFileMissing",
+    "packFolderMissing",
+    "packFileNotText",
+    "packReferenceEmpty",
+    "packChangedFileMissing",
+    "packTextMissing",
+    "packSameText",
+    "packNoPhrases",
+    "packPassesAlways",
+    "packTooManyNeeded",
+    "packVerdictTagUnused",
+    "packAnswerFormTwice",
+    "packAnswerFormInvalid",
+    "packAnswerKeywordUnknown",
+    "packFileUnreadable",
+    "packLink",
+    "packReservedName",
+    "packTooDeep",
+    "packFileTooLarge",
+    "packPackTooLarge",
+    "packCaseConflict",
+    "packNotProven",
+    "packMore"
+   ]
+  },
+  "packWarning": {
+   "open": false,
+   "values": [
+    "packNoReference",
+    "packReferenceFails",
+    "packShellText",
+    "packProgramSpace",
+    "packJudgeNeeded"
+   ]
+  },
+  "packEditBlock": {
+   "open": false,
+   "values": [
+    "packBuiltIn",
+    "packUnreadable"
    ]
   }
  },
@@ -1576,7 +1673,7 @@
      "name": "tenantId",
      "type": "string",
      "nullable": false,
-     "text": "Tenant."
+     "text": "Tenant. Empty for packs that ship with Waffle."
     },
     {
      "name": "name",
@@ -1600,7 +1697,13 @@
      "name": "language",
      "type": "string",
      "nullable": true,
-     "text": "Toolchain or language from the pack."
+     "text": "What its tasks are about: the `domain` of the pack."
+    },
+    {
+     "name": "builtIn",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether it ships with Waffle. Such a pack can be read and copied, not changed or run. Its id starts with `pck_builtin_`."
     },
     {
      "name": "hash",
@@ -1665,7 +1768,7 @@
      "name": "tenantId",
      "type": "string",
      "nullable": false,
-     "text": "Tenant."
+     "text": "Tenant. Empty for packs that ship with Waffle."
     },
     {
      "name": "packId",
@@ -8016,6 +8119,936 @@
     }
    ]
   },
+  "PackDefinition": {
+   "about": "What a task pack says about itself, without its tasks. The names are those of `waffle-pack.json`.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": true,
+     "text": "Id of the pack in reports and run profiles: 1 to 64 lowercase letters, digits and dashes."
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": true,
+     "text": "Name of the pack in reports. At most 10,000 characters."
+    },
+    {
+     "name": "domain",
+     "type": "string",
+     "nullable": true,
+     "text": "What the tasks are about, such as `code`. At most 10,000 characters."
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "nullable": true,
+     "text": "What the pack tests. At most 1,000,000 characters."
+    },
+    {
+     "name": "environment",
+     "type": "map of string",
+     "nullable": true,
+     "text": "Environment variables for every command, by name. At most 1,000."
+    },
+    {
+     "name": "fixture",
+     "type": "PackStartFolder",
+     "nullable": true,
+     "text": "Files that every task starts with."
+    },
+    {
+     "name": "toolchain",
+     "type": "PackProgram[]",
+     "nullable": true,
+     "text": "Programs that the computer of the runner needs. At most 1,000."
+    },
+    {
+     "name": "checks",
+     "type": "PackCheckCommands",
+     "nullable": true,
+     "text": "Commands that must succeed on the untouched starting files."
+    },
+    {
+     "name": "verdicts",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Words that an answer may end with as its verdict. At most 1,000."
+    }
+   ]
+  },
+  "PackStartFolder": {
+   "about": "Folder with the files that every task starts with.",
+   "fields": [
+    {
+     "name": "path",
+     "type": "string",
+     "nullable": true,
+     "text": "Folder in the pack. At most 10,000 characters."
+    }
+   ]
+  },
+  "PackProgram": {
+   "about": "A program that a pack needs, and the command that shows whether it is there.",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": true,
+     "text": "Name by which tasks refer to it. At most 256 characters."
+    },
+    {
+     "name": "executable",
+     "type": "string",
+     "nullable": true,
+     "text": "Program that is started. At most 10,000 characters."
+    },
+    {
+     "name": "arguments",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Its arguments, one entry for each. At most 1,000."
+    },
+    {
+     "name": "hint",
+     "type": "string",
+     "nullable": true,
+     "text": "What to do when it is missing. At most 10,000 characters."
+    }
+   ]
+  },
+  "PackCheckCommands": {
+   "about": "Commands that must succeed before any work was done.",
+   "fields": [
+    {
+     "name": "build",
+     "type": "PackCommandLine[]",
+     "nullable": true,
+     "text": "Commands that build the starting files. At most 1,000."
+    },
+    {
+     "name": "test",
+     "type": "PackCommandLine[]",
+     "nullable": true,
+     "text": "Commands that test the starting files. At most 1,000."
+    }
+   ]
+  },
+  "PackCommandLine": {
+   "about": "A command that a runner starts without a shell.",
+   "fields": [
+    {
+     "name": "executable",
+     "type": "string",
+     "nullable": true,
+     "text": "Program name, or a path inside the workspace. At most 10,000 characters."
+    },
+    {
+     "name": "arguments",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Its arguments, one entry for each. At most 1,000."
+    },
+    {
+     "name": "expectedExitCode",
+     "type": "integer",
+     "nullable": true,
+     "text": "Exit code that counts as success, -255 to 255. Default 0."
+    },
+    {
+     "name": "timeoutSeconds",
+     "type": "integer",
+     "nullable": true,
+     "text": "Longest time in seconds, 1 to 7,200. Default 600."
+    }
+   ]
+  },
+  "PackTaskDefinition": {
+   "about": "A task of a pack. The names are those of `waffle-pack.json`.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": true,
+     "text": "Task id: 1 to 64 lowercase letters, digits and dashes. Without one the server makes it from the title. It cannot change later."
+    },
+    {
+     "name": "title",
+     "type": "string",
+     "nullable": true,
+     "text": "Title. At most 10,000 characters."
+    },
+    {
+     "name": "labels",
+     "type": "map of string",
+     "nullable": true,
+     "text": "Labels by name. At most 1,000."
+    },
+    {
+     "name": "difficulty",
+     "type": "string",
+     "nullable": true,
+     "text": "How hard the task is, in own words. At most 10,000 characters."
+    },
+    {
+     "name": "system",
+     "type": "string",
+     "nullable": true,
+     "text": "System prompt. At most 1,000,000 characters."
+    },
+    {
+     "name": "prompt",
+     "type": "string",
+     "nullable": true,
+     "text": "What the agent is asked. At most 1,000,000 characters."
+    },
+    {
+     "name": "attachments",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Text files of the pack whose content is added to the prompt. At most 1,000."
+    },
+    {
+     "name": "setup",
+     "type": "string",
+     "nullable": true,
+     "text": "Folder in the pack with files that this task adds to the starting files. At most 10,000 characters."
+    },
+    {
+     "name": "toolchain",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Names of the programs that the task needs. Null means every program of the pack, and an empty list none."
+    },
+    {
+     "name": "timeoutSeconds",
+     "type": "integer",
+     "nullable": true,
+     "text": "Longest time for the agent in seconds, 1 to 86,400. Null takes the limit of the run."
+    },
+    {
+     "name": "grader",
+     "type": "PackTaskCheck",
+     "nullable": true,
+     "text": "How the work is checked."
+    },
+    {
+     "name": "reference",
+     "type": "PackSolution",
+     "nullable": true,
+     "text": "A solution that passes the check."
+    }
+   ]
+  },
+  "PackTaskCheck": {
+   "about": "How the work of a task is checked. Which fields count depends on `type`, as in `docs/PACKS.md`. The others are null.",
+   "fields": [
+    {
+     "name": "type",
+     "type": "string",
+     "nullable": true,
+     "text": "A code of `packCheckType`."
+    },
+    {
+     "name": "overlay",
+     "type": "string",
+     "nullable": true,
+     "text": "Folder in the pack with files that replace those of the agent before the check. At most 10,000 characters."
+    },
+    {
+     "name": "commands",
+     "type": "PackCommandLine[]",
+     "nullable": true,
+     "text": "Commands that must succeed. At most 1,000."
+    },
+    {
+     "name": "mutants",
+     "type": "PackMistake[]",
+     "nullable": true,
+     "text": "Mistakes that the tests of the agent must find. At most 1,000."
+    },
+    {
+     "name": "files",
+     "type": "PackFilePair[]",
+     "nullable": true,
+     "text": "Files that must be equal byte for byte. At most 1,000."
+    },
+    {
+     "name": "seeded",
+     "type": "PackFinding[]",
+     "nullable": true,
+     "text": "Findings that the answer must name. At most 1,000."
+    },
+    {
+     "name": "minMatched",
+     "type": "integer",
+     "nullable": true,
+     "text": "How many findings it must name, 0 to 1,000. Null means all."
+    },
+    {
+     "name": "maxFalsePositives",
+     "type": "integer",
+     "nullable": true,
+     "text": "Wrong findings that are allowed, 0 to 1,000. Default 0."
+    },
+    {
+     "name": "matchAnywhere",
+     "type": "boolean",
+     "nullable": true,
+     "text": "Whether a finding counts anywhere in the answer, not only in an entry of a list. Default false."
+    },
+    {
+     "name": "findingSections",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Headings under which findings are looked for. Without any, the whole answer counts. At most 1,000."
+    },
+    {
+     "name": "expectedVerdicts",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Verdicts that count as right. At most 1,000."
+    },
+    {
+     "name": "verdictTag",
+     "type": "string",
+     "nullable": true,
+     "text": "Word before the verdict. Default `VERDICT`. At most 256 characters."
+    },
+    {
+     "name": "verdictReader",
+     "type": "string",
+     "nullable": true,
+     "text": "Name of a reader of the host that finds the verdict instead. At most 256 characters."
+    },
+    {
+     "name": "rubric",
+     "type": "string",
+     "nullable": true,
+     "text": "Text file of the pack with the questions for the judge. At most 10,000 characters."
+    },
+    {
+     "name": "outputSchemaJson",
+     "type": "string",
+     "nullable": true,
+     "text": "Form that the answer must have, as text of a JSON Schema. At most 1,000,000 characters."
+    },
+    {
+     "name": "outputSchemaName",
+     "type": "string",
+     "nullable": true,
+     "text": "Name of a form that the host knows, instead of `outputSchemaJson`. At most 256 characters."
+    }
+   ]
+  },
+  "PackMistake": {
+   "about": "A mistake that is put into a file, to see whether the tests of the agent find it.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": true,
+     "text": "Name of the mistake, unique in the task. At most 10,000 characters."
+    },
+    {
+     "name": "file",
+     "type": "string",
+     "nullable": true,
+     "text": "File in the workspace. At most 10,000 characters."
+    },
+    {
+     "name": "find",
+     "type": "string",
+     "nullable": true,
+     "text": "Text that is replaced. At most 1,000,000 characters."
+    },
+    {
+     "name": "replace",
+     "type": "string",
+     "nullable": true,
+     "text": "Text that takes its place. At most 1,000,000 characters."
+    }
+   ]
+  },
+  "PackFilePair": {
+   "about": "A file of the workspace and what it must be.",
+   "fields": [
+    {
+     "name": "path",
+     "type": "string",
+     "nullable": true,
+     "text": "File in the workspace. At most 10,000 characters."
+    },
+    {
+     "name": "expected",
+     "type": "string",
+     "nullable": true,
+     "text": "File in the pack with the right content. At most 10,000 characters."
+    }
+   ]
+  },
+  "PackFinding": {
+   "about": "Something that the answer must name.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": true,
+     "text": "Name of the finding, unique in the task. At most 10,000 characters."
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "nullable": true,
+     "text": "What it is about. At most 1,000,000 characters."
+    },
+    {
+     "name": "keywords",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Phrases of which one must appear. At most 1,000."
+    }
+   ]
+  },
+  "PackSolution": {
+   "about": "A solution of a task that passes its check.",
+   "fields": [
+    {
+     "name": "overlay",
+     "type": "string",
+     "nullable": true,
+     "text": "Folder in the pack with the changed files. At most 10,000 characters."
+    },
+    {
+     "name": "output",
+     "type": "string",
+     "nullable": true,
+     "text": "Text file of the pack with the final answer. At most 10,000 characters."
+    }
+   ]
+  },
+  "PackFileEdit": {
+   "about": "A change to one file of a pack. Without `delete` the file is written, from `content` or from another file.",
+   "fields": [
+    {
+     "name": "path",
+     "type": "string",
+     "nullable": true,
+     "text": "Relative path with forward slashes. Required."
+    },
+    {
+     "name": "content",
+     "type": "string",
+     "nullable": true,
+     "text": "New content."
+    },
+    {
+     "name": "encoding",
+     "type": "string",
+     "nullable": true,
+     "text": "`text` for UTF-8 or `base64`. Default `text`."
+    },
+    {
+     "name": "from",
+     "type": "string",
+     "nullable": true,
+     "text": "File of the pack whose content is taken, as it is before the changes of this request."
+    },
+    {
+     "name": "delete",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the file is deleted. Default false."
+    }
+   ]
+  },
+  "PackChangeRequest": {
+   "about": "Change to a pack, but not to its tasks. What is null stays as it is.",
+   "fields": [
+    {
+     "name": "packHash",
+     "type": "string",
+     "nullable": true,
+     "text": "`packHash` of the pack as you read it. Required. A pack that changed since answers `conflict`."
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": true,
+     "text": "Display name of the record. At most 128 characters."
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "nullable": true,
+     "text": "Description of the record. An empty text clears it. At most 1,024 characters."
+    },
+    {
+     "name": "pack",
+     "type": "PackDefinition",
+     "nullable": true,
+     "text": "What the pack says about itself, whole. A null field in it is left out."
+    },
+    {
+     "name": "taskOrder",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Every task id in the new order."
+    },
+    {
+     "name": "files",
+     "type": "PackFileEdit[]",
+     "nullable": true,
+     "text": "Files to write, copy and delete. `waffle-pack.json` cannot be among them."
+    },
+    {
+     "name": "removeUnknown",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether fields that Waffle does not know are removed from what is changed. Default false: they stay."
+    }
+   ]
+  },
+  "PackTaskRequest": {
+   "about": "Task to add or change.",
+   "fields": [
+    {
+     "name": "packHash",
+     "type": "string",
+     "nullable": true,
+     "text": "`packHash` of the pack as you read it. Required to change a task. A pack that changed since answers `conflict`."
+    },
+    {
+     "name": "task",
+     "type": "PackTaskDefinition",
+     "nullable": true,
+     "text": "The whole task. A null field is left out of it. Required."
+    },
+    {
+     "name": "files",
+     "type": "PackFileEdit[]",
+     "nullable": true,
+     "text": "Files to write, copy and delete with it. `waffle-pack.json` cannot be among them."
+    },
+    {
+     "name": "removeUnknown",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether fields that Waffle does not know are removed from the task. Default false: they stay."
+    }
+   ]
+  },
+  "PackTaskCopyRequest": {
+   "about": "Copy of a task in the same pack.",
+   "fields": [
+    {
+     "name": "packHash",
+     "type": "string",
+     "nullable": true,
+     "text": "`packHash` of the pack as you read it. When it is given, a pack that changed since answers `conflict`."
+    },
+    {
+     "name": "title",
+     "type": "string",
+     "nullable": true,
+     "text": "Title of the copy, from which the server makes the id. Default: the title of the task."
+    }
+   ]
+  },
+  "PackCopyRequest": {
+   "about": "Copy of a pack.",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": true,
+     "text": "Name of the copy. Default: the name of the pack."
+    }
+   ]
+  },
+  "PackCheckRequest": {
+   "about": "Pack or task to try without storing it.",
+   "fields": [
+    {
+     "name": "packId",
+     "type": "string",
+     "nullable": true,
+     "text": "Stored pack that the draft belongs to. Null tries it alone."
+    },
+    {
+     "name": "taskId",
+     "type": "string",
+     "nullable": true,
+     "text": "Task that `task` replaces. Null for a new one."
+    },
+    {
+     "name": "pack",
+     "type": "PackDefinition",
+     "nullable": true,
+     "text": "What the pack says about itself. Null takes the stored values."
+    },
+    {
+     "name": "task",
+     "type": "PackTaskDefinition",
+     "nullable": true,
+     "text": "The whole task. Null tries the pack alone."
+    },
+    {
+     "name": "files",
+     "type": "PackFileEdit[]",
+     "nullable": true,
+     "text": "Files to write, copy and delete, as in a change."
+    },
+    {
+     "name": "reply",
+     "type": "string",
+     "nullable": true,
+     "text": "An answer to compare with the expected findings and verdicts. Only for a check of the type `seededSet`. At most 1,000,000 characters."
+    }
+   ]
+  },
+  "PackFileInfo": {
+   "about": "A file of a pack, described for people.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": false,
+     "text": "Record id of the file."
+    },
+    {
+     "name": "path",
+     "type": "string",
+     "nullable": false,
+     "text": "Relative path with forward slashes."
+    },
+    {
+     "name": "sizeBytes",
+     "type": "integer",
+     "nullable": false,
+     "text": "Size in bytes."
+    },
+    {
+     "name": "hash",
+     "type": "string",
+     "nullable": false,
+     "text": "SHA-256 of the content."
+    },
+    {
+     "name": "text",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether it is UTF-8 text. Other files are shown by name only."
+    },
+    {
+     "name": "byteOrderMark",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the text starts with a byte order mark."
+    },
+    {
+     "name": "lineEnding",
+     "type": "string",
+     "nullable": false,
+     "text": "A code of `packLineEnding`."
+    }
+   ]
+  },
+  "PackApproval": {
+   "about": "A connected runner that approved a pack as it is now.",
+   "fields": [
+    {
+     "name": "runnerId",
+     "type": "string",
+     "nullable": false,
+     "text": "Runner."
+    },
+    {
+     "name": "runnerName",
+     "type": "string",
+     "nullable": false,
+     "text": "Name of the runner."
+    },
+    {
+     "name": "packName",
+     "type": "string",
+     "nullable": false,
+     "text": "Name that the pack has in the policy of the runner."
+    }
+   ]
+  },
+  "PackTaskDetail": {
+   "about": "A task with its place and what can be done with it.",
+   "fields": [
+    {
+     "name": "packId",
+     "type": "string",
+     "nullable": false,
+     "text": "Record id of the pack."
+    },
+    {
+     "name": "packHash",
+     "type": "string",
+     "nullable": false,
+     "text": "Hash of the pack now. Send it back with a change."
+    },
+    {
+     "name": "packVersion",
+     "type": "integer",
+     "nullable": false,
+     "text": "Version of the pack. Each change raises it by 1."
+    },
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": false,
+     "text": "Task id. Empty when the task has none."
+    },
+    {
+     "name": "index",
+     "type": "integer",
+     "nullable": false,
+     "text": "Place in the pack, from 0."
+    },
+    {
+     "name": "task",
+     "type": "PackTaskDefinition",
+     "nullable": false,
+     "text": "The task. With `editBlock` `packUnreadable` it has only its id and title."
+    },
+    {
+     "name": "editable",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the task can be changed by a role that may."
+    },
+    {
+     "name": "editBlock",
+     "type": "string",
+     "nullable": true,
+     "text": "A code of `packEditBlock`. Null when it can be changed."
+    },
+    {
+     "name": "hasComments",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the stored text of the task has comments. A change drops them. Comments elsewhere stay."
+    },
+    {
+     "name": "files",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Files of the pack that the task uses besides the common starting files."
+    },
+    {
+     "name": "ownFiles",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Those of them that nothing else in the pack uses."
+    },
+    {
+     "name": "problems",
+     "type": "FieldError[]",
+     "nullable": false,
+     "text": "What is wrong with the stored task, at most 100. `field` starts with `task`, and `code` is a code of `packProblem`."
+    }
+   ]
+  },
+  "PackDetail": {
+   "about": "A pack for people: what it says about itself, its tasks, its files and what a runner would start.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": false,
+     "text": "Record id."
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": false,
+     "text": "Display name."
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "nullable": true,
+     "text": "Description of the record."
+    },
+    {
+     "name": "packHash",
+     "type": "string",
+     "nullable": false,
+     "text": "Hash of the pack now. Send it back with a change. Runners approve packs by it."
+    },
+    {
+     "name": "version",
+     "type": "integer",
+     "nullable": false,
+     "text": "Version of the pack. Each change raises it by 1. 0 when it has none."
+    },
+    {
+     "name": "builtIn",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether it ships with Waffle."
+    },
+    {
+     "name": "valid",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether a run can use it."
+    },
+    {
+     "name": "editable",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the pack can be changed by a role that may."
+    },
+    {
+     "name": "editBlock",
+     "type": "string",
+     "nullable": true,
+     "text": "A code of `packEditBlock`. Null when it can be changed."
+    },
+    {
+     "name": "hasComments",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the stored values of the pack have comments in them. A change to such a value drops them."
+    },
+    {
+     "name": "pack",
+     "type": "PackDefinition",
+     "nullable": false,
+     "text": "What the pack says about itself."
+    },
+    {
+     "name": "tasks",
+     "type": "PackTaskDetail[]",
+     "nullable": false,
+     "text": "Its tasks, in order."
+    },
+    {
+     "name": "files",
+     "type": "PackFileInfo[]",
+     "nullable": false,
+     "text": "Its files, by path."
+    },
+    {
+     "name": "commands",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Every command that a runner starts for the pack, as `waffle runner allow pack` shows it. The server starts none of them."
+    },
+    {
+     "name": "approvals",
+     "type": "PackApproval[]",
+     "nullable": false,
+     "text": "Connected runners that approved exactly these files."
+    },
+    {
+     "name": "problems",
+     "type": "FieldError[]",
+     "nullable": false,
+     "text": "What is wrong with the pack besides its tasks, at most 100. `field` starts with `pack`, or is `files` with the parameter `path`."
+    }
+   ]
+  },
+  "PackCheckResponse": {
+   "about": "What a trial of a pack or task found. No command is started and no model is called.",
+   "fields": [
+    {
+     "name": "valid",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the draft can be stored: there are no `problems`."
+    },
+    {
+     "name": "problems",
+     "type": "FieldError[]",
+     "nullable": false,
+     "text": "Problems, at most 100. `field` is the place in the request, such as `task.grader.commands[0].executable`, and `code` a code of `packProblem`."
+    },
+    {
+     "name": "warnings",
+     "type": "FieldError[]",
+     "nullable": false,
+     "text": "What is allowed but probably not meant, at most 100. `code` is a code of `packWarning`."
+    },
+    {
+     "name": "reply",
+     "type": "PackReplyResult",
+     "nullable": true,
+     "text": "How the reply of the request does. Null without one, or when only commands or a judge can check it."
+    }
+   ]
+  },
+  "PackReplyResult": {
+   "about": "How an answer compares with the expected findings and verdicts.",
+   "fields": [
+    {
+     "name": "passed",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether it passes."
+    },
+    {
+     "name": "matched",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Ids of the findings that it names."
+    },
+    {
+     "name": "missed",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Ids of the findings that it does not name."
+    },
+    {
+     "name": "wrongFindings",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Findings of the answer that are not expected."
+    },
+    {
+     "name": "verdict",
+     "type": "string",
+     "nullable": true,
+     "text": "Verdict of the answer. Null when it has none or none is expected."
+    },
+    {
+     "name": "reason",
+     "type": "string",
+     "nullable": false,
+     "text": "Why it passes or not, in English."
+    }
+   ]
+  },
+  "PackFileContent": {
+   "about": "A file of a pack with its content.",
+   "fields": [
+    {
+     "name": "path",
+     "type": "string",
+     "nullable": false,
+     "text": "Relative path with forward slashes."
+    },
+    {
+     "name": "sizeBytes",
+     "type": "integer",
+     "nullable": false,
+     "text": "Size in bytes."
+    },
+    {
+     "name": "text",
+     "type": "string",
+     "nullable": true,
+     "text": "The content, or null when it is no UTF-8 text or longer than 1,000,000 bytes. A byte order mark is left out."
+    }
+   ]
+  },
   "TemplatePreviewSession": {
    "about": "One conversation of a generated case.",
    "fields": [
@@ -11375,7 +12408,10 @@
   "PackFilter": {
    "filters": [
     "language",
-    "valid"
+    "valid",
+    "origin",
+    "PackOrigin",
+    "own"
    ],
    "sorts": [
     "created",
@@ -12732,7 +13768,8 @@
    "status": 204,
    "response": null,
    "errors": [
-    "notFound"
+    "notFound",
+    "builtIn"
    ]
   },
   {
@@ -12795,6 +13832,153 @@
    "response": "application/octet-stream",
    "errors": [
     "notFound"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/packs/{id}/detail",
+   "role": "viewer",
+   "request": null,
+   "query": null,
+   "status": 200,
+   "response": "PackDetail",
+   "errors": [
+    "notFound"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/packs/{id}/detail",
+   "role": "tenantAdministrator",
+   "request": "PackChangeRequest",
+   "query": null,
+   "status": 200,
+   "response": "PackDetail",
+   "errors": [
+    "validationFailed",
+    "uploadInvalid",
+    "notFound",
+    "conflict",
+    "invalidState",
+    "builtIn"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/packs/check",
+   "role": "viewer",
+   "request": "PackCheckRequest",
+   "query": null,
+   "status": 200,
+   "response": "PackCheckResponse",
+   "errors": [
+    "notFound",
+    "validationFailed",
+    "invalidState"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/packs/{id}/copy",
+   "role": "tenantAdministrator",
+   "request": "PackCopyRequest",
+   "query": null,
+   "status": 201,
+   "response": "Pack",
+   "errors": [
+    "validationFailed",
+    "notFound",
+    "conflict"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/packs/{id}/archive",
+   "role": "viewer",
+   "request": null,
+   "query": null,
+   "status": 200,
+   "response": "application/zip",
+   "errors": [
+    "notFound"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/packs/{id}/tasks",
+   "role": "tenantAdministrator",
+   "request": "PackTaskRequest",
+   "query": null,
+   "status": 201,
+   "response": "PackTaskDetail",
+   "errors": [
+    "validationFailed",
+    "uploadInvalid",
+    "notFound",
+    "conflict",
+    "invalidState",
+    "builtIn"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/packs/{id}/tasks/{taskId}",
+   "role": "viewer",
+   "request": null,
+   "query": null,
+   "status": 200,
+   "response": "PackTaskDetail",
+   "errors": [
+    "notFound"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/packs/{id}/tasks/{taskId}",
+   "role": "tenantAdministrator",
+   "request": "PackTaskRequest",
+   "query": null,
+   "status": 200,
+   "response": "PackTaskDetail",
+   "errors": [
+    "validationFailed",
+    "uploadInvalid",
+    "notFound",
+    "conflict",
+    "invalidState",
+    "builtIn"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/packs/{id}/tasks/{taskId}",
+   "role": "tenantAdministrator",
+   "request": null,
+   "query": null,
+   "status": 204,
+   "response": null,
+   "errors": [
+    "validationFailed",
+    "notFound",
+    "conflict",
+    "invalidState",
+    "builtIn"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/packs/{id}/tasks/{taskId}/copy",
+   "role": "tenantAdministrator",
+   "request": "PackTaskCopyRequest",
+   "query": null,
+   "status": 201,
+   "response": "PackTaskDetail",
+   "errors": [
+    "validationFailed",
+    "notFound",
+    "conflict",
+    "invalidState",
+    "builtIn"
    ]
   },
   {

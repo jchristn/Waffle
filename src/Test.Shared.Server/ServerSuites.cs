@@ -19,7 +19,7 @@ namespace Test.Shared.Server
         {
             get
             {
-                List<TestSuiteDescriptor> ret = new List<TestSuiteDescriptor> { SecurityTests.Suite(), SettingsTests.Suite(), PartsTests.Suite(), ServerGuardTests.Suite(), CodeListTests.Suite(), TelemetryTests.Suite(), GrafanaTests.Suite(), DeploymentTests.Suite(), DocumentTests.Suite(), SettingsDocumentTests.Suite(), DefaultsTests.Suite(), StartTests.Suite(), RequestTests.Suite(), TestEditorTests.Suite(), LogTests.Files() };
+                List<TestSuiteDescriptor> ret = new List<TestSuiteDescriptor> { SecurityTests.Suite(), SettingsTests.Suite(), PartsTests.Suite(), ServerGuardTests.Suite(), CodeListTests.Suite(), TelemetryTests.Suite(), GrafanaTests.Suite(), DeploymentTests.Suite(), DocumentTests.Suite(), SettingsDocumentTests.Suite(), DefaultsTests.Suite(), StartTests.Suite(), RequestTests.Suite(), TestEditorTests.Suite(), PackEditorTests.Suite(), LogTests.Files() };
                 foreach (TestDatabaseEnum kind in new TestDatabaseEnum[] { TestDatabaseEnum.Sqlite, TestDatabaseEnum.Postgresql })
                 {
                     ret.Add(DatabaseTests.Suite(kind));
@@ -31,6 +31,7 @@ namespace Test.Shared.Server
                     ret.Add(SecretKeyTests.Suite(kind));
                     ret.Add(ResourceApiTests.Suite(kind));
                     ret.Add(TestEditorApiTests.Suite(kind));
+                    ret.Add(PackEditorApiTests.Suite(kind));
                     ret.Add(RunApiTests.Suite(kind));
                     ret.Add(ExecutorApiTests.Suite(kind));
                     ret.Add(LiveScoreApiTests.Suite(kind));

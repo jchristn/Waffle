@@ -3,6 +3,7 @@
 !src
 !suites
 !run-profiles
+!packs
 !schemas
 !README.md
 !LICENSE.md

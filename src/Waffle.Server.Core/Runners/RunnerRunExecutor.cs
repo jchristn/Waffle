@@ -14,6 +14,7 @@ namespace Waffle.Server.Core.Runners
     using Waffle.Runner.Execution;
     using Waffle.Runner.Policy;
     using Waffle.Runner.Protocol;
+    using Waffle.Server.Core.Catalog;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Errors;
@@ -376,7 +377,11 @@ namespace Waffle.Server.Core.Runners
             foreach (string id in execution.Request?.PackIds ?? new List<string>())
             {
                 Pack? pack = await _Database.Packs.ReadAsync(TenantScope.For(run.TenantId), id).ConfigureAwait(false);
-                if (pack != null) ids["sha256:" + await _Catalog.RunnerHashAsync(pack).ConfigureAwait(false)] = pack.Id;
+                if (pack == null) continue;
+                PackOutline outline = await _Catalog.OutlineAsync(pack).ConfigureAwait(false);
+                ids["sha256:" + outline.Hash] = pack.Id;
+                // Somebody changed the pack while the run used the files from before. The results keep the hash of those files.
+                foreach (PackResult result in packs.Packs.Where(p => p.Id == outline.Id && !String.IsNullOrWhiteSpace(p.ContentHash))) ids.TryAdd(result.ContentHash, pack.Id);
             }
             HashSet<string> trials = new HashSet<string>(StringComparer.Ordinal);
             TrialFilter filter = new TrialFilter { ParentId = run.Id, MaxResults = EnumerationQuery.MaxPageSize };

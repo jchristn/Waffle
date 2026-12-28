@@ -356,7 +356,7 @@ namespace Waffle.Server.Http
             {
                 BodyType = typeof(PackFilter), ResponseType = typeof(EnumerationResult<Pack>)
             },
-            new ApiRoute("Catalog", "POST", "/api/v1/packs", RoleEnum.TenantAdministrator, 201, "Create a pack.", new List<string> { "validationFailed", "conflict", "uploadInvalid" })
+            new ApiRoute("Catalog", "POST", "/api/v1/packs", RoleEnum.TenantAdministrator, 201, "Create a pack. An empty list of files makes a pack to fill in: it has starting files and no task.", new List<string> { "validationFailed", "conflict", "uploadInvalid" })
             {
                 BodyType = typeof(PackRequest), ResponseType = typeof(Pack)
             },
@@ -368,7 +368,7 @@ namespace Waffle.Server.Http
             {
                 BodyType = typeof(PackRequest), ResponseType = typeof(Pack)
             },
-            new ApiRoute("Catalog", "DELETE", "/api/v1/packs/{id}", RoleEnum.TenantAdministrator, 204, "Delete a pack.", new List<string> { "notFound" })
+            new ApiRoute("Catalog", "DELETE", "/api/v1/packs/{id}", RoleEnum.TenantAdministrator, 204, "Delete a pack.", new List<string> { "notFound", "builtIn" })
             {
                 // No body.
             },
@@ -395,6 +395,46 @@ namespace Waffle.Server.Http
             new ApiRoute("Catalog", "GET", "/api/v1/packs/{id}/files/{fileId}", RoleEnum.Viewer, 200, "Read a file.", new List<string> { "notFound" })
             {
                 ResponseMediaType = "application/octet-stream"
+            },
+            new ApiRoute("Catalog", "GET", "/api/v1/packs/{id}/detail", RoleEnum.Viewer, 200, "Read a pack for people: its values, its tasks, its files, the commands a runner starts for it, and who approved it.", new List<string> { "notFound" })
+            {
+                ResponseType = typeof(PackDetail)
+            },
+            new ApiRoute("Catalog", "PUT", "/api/v1/packs/{id}/detail", RoleEnum.TenantAdministrator, 200, "Change the values, the order of the tasks and the files of a pack. Only what changes is written. The pack gets another hash, so runners have to approve it again.", new List<string> { "validationFailed", "uploadInvalid", "notFound", "conflict", "invalidState", "builtIn" })
+            {
+                BodyType = typeof(PackChangeRequest), ResponseType = typeof(PackDetail)
+            },
+            new ApiRoute("Catalog", "POST", "/api/v1/packs/check", RoleEnum.Viewer, 200, "Try a pack or a task: its problems and warnings, and how an answer compares with the expected findings. Stores nothing and starts no command.", new List<string> { "notFound", "validationFailed", "invalidState" })
+            {
+                BodyType = typeof(PackCheckRequest), ResponseType = typeof(PackCheckResponse)
+            },
+            new ApiRoute("Catalog", "POST", "/api/v1/packs/{id}/copy", RoleEnum.TenantAdministrator, 201, "Copy a pack, also one that ships with Waffle, byte for byte.", new List<string> { "validationFailed", "notFound", "conflict" })
+            {
+                BodyType = typeof(PackCopyRequest), ResponseType = typeof(Pack)
+            },
+            new ApiRoute("Catalog", "GET", "/api/v1/packs/{id}/archive", RoleEnum.Viewer, 200, "Download a pack as a zip file, for the computer of a runner.", new List<string> { "notFound" })
+            {
+                ResponseMediaType = "application/zip"
+            },
+            new ApiRoute("Catalog", "POST", "/api/v1/packs/{id}/tasks", RoleEnum.TenantAdministrator, 201, "Add a task to a pack. Without an id the server makes one from the title.", new List<string> { "validationFailed", "uploadInvalid", "notFound", "conflict", "invalidState", "builtIn" })
+            {
+                BodyType = typeof(PackTaskRequest), ResponseType = typeof(PackTaskDetail)
+            },
+            new ApiRoute("Catalog", "GET", "/api/v1/packs/{id}/tasks/{taskId}", RoleEnum.Viewer, 200, "Read a task of a pack.", new List<string> { "notFound" })
+            {
+                ResponseType = typeof(PackTaskDetail)
+            },
+            new ApiRoute("Catalog", "PUT", "/api/v1/packs/{id}/tasks/{taskId}", RoleEnum.TenantAdministrator, 200, "Change a task and its files. The task replaces the stored one, and nothing else in the document changes but the version.", new List<string> { "validationFailed", "uploadInvalid", "notFound", "conflict", "invalidState", "builtIn" })
+            {
+                BodyType = typeof(PackTaskRequest), ResponseType = typeof(PackTaskDetail)
+            },
+            new ApiRoute("Catalog", "DELETE", "/api/v1/packs/{id}/tasks/{taskId}", RoleEnum.TenantAdministrator, 204, "Delete a task. Query: packHash, the hash of the pack as you read it, required; deleteFiles, true to delete the files that only this task uses.", new List<string> { "validationFailed", "notFound", "conflict", "invalidState", "builtIn" })
+            {
+                // No body.
+            },
+            new ApiRoute("Catalog", "POST", "/api/v1/packs/{id}/tasks/{taskId}/copy", RoleEnum.TenantAdministrator, 201, "Copy a task to the end of the same pack, with files of its own.", new List<string> { "validationFailed", "notFound", "conflict", "invalidState", "builtIn" })
+            {
+                BodyType = typeof(PackTaskCopyRequest), ResponseType = typeof(PackTaskDetail)
             },
             new ApiRoute("Catalog", "GET", "/api/v1/profiles", RoleEnum.Viewer, 200, "List profiles.", new List<string> {  })
             {

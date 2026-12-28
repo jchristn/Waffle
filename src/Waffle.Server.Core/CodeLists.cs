@@ -5,6 +5,7 @@ namespace Waffle.Server.Core
     using System.Linq;
     using Waffle.Cases;
     using Waffle.Graders;
+    using Waffle.Packs;
     using Waffle.Ranking;
     using Waffle.Reporting;
     using Waffle.Runner.Execution;
@@ -152,7 +153,12 @@ namespace Waffle.Server.Core
             { "testProblem", TestProblems.All },
             { "testWarning", TestWarnings.All },
             { "testEditBlock", TestEditBlocks.All },
-            { "testCopyBlock", TestCopyBlocks.All }
+            { "testCopyBlock", TestCopyBlocks.All },
+            { "packCheckType", Names<PackGraderTypeEnum>() },
+            { "packLineEnding", PackLineEndings.All },
+            { "packProblem", PackProblemCodes.All },
+            { "packWarning", PackWarnings.All },
+            { "packEditBlock", PackEditBlocks.All }
         };
 
         private static List<string> GraderTypes()

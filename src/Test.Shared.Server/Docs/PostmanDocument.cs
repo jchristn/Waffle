@@ -62,6 +62,9 @@ namespace Test.Shared.Server.Docs
             new string[] { "testSuiteId", "", "A stored suite for the requests that change tests." },
             new string[] { "testId", "", "A test in that suite." },
             new string[] { "suiteHash", "", "Hash of that suite, as it was last read." },
+            new string[] { "packHash", "", "Hash of the pack, as it was last read." },
+            new string[] { "packTaskId", "", "Task that was added to the pack." },
+            new string[] { "packCopyId", "", "Copy of that task." },
             new string[] { "packId", "", "A stored pack." },
             new string[] { "fileId", "", "A file of the suite or pack read last." },
             new string[] { "profileId", "", "A run profile." },
@@ -87,6 +90,9 @@ namespace Test.Shared.Server.Docs
             new string[] { "mcpSessionId", "", "MCP session, saved by Open a session." },
             new string[] { "mcpRunId", "", "Run started through MCP." },
             new string[] { "mcpTestId", "", "Test made through MCP." },
+            new string[] { "mcpPackId", "", "Pack made through MCP." },
+            new string[] { "mcpPackHash", "", "Hash of that pack, as it was last read." },
+            new string[] { "mcpTaskId", "", "Task made through MCP." },
             new string[] { "mcpSuiteHash", "", "Hash of the suite of that test, as it was last read." },
             new string[] { "mcpComparisonId", "", "Comparison made through MCP." }
         };

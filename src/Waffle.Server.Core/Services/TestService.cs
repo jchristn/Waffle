@@ -28,7 +28,6 @@ namespace Waffle.Server.Core.Services
     public sealed class TestService
     {
         private const int _Kept = 2000;
-        private const int _MaxSlug = 60;
         private const int _Attempts = 10;
         private readonly CatalogService _Catalog;
         private readonly TestChecker _Checker;
@@ -261,32 +260,11 @@ namespace Waffle.Server.Core.Services
             return ret;
         }
 
-        // Latin letters without their marks, digits and hyphens. A name without any gives "test".
-        private static string Slug(string name)
-        {
-            StringBuilder ret = new StringBuilder();
-            foreach (char c in name.Normalize(NormalizationForm.FormKD))
-            {
-                if (ret.Length >= _MaxSlug) break;
-                if (Char.IsAsciiLetterOrDigit(c)) ret.Append(Char.ToLowerInvariant(c));
-                else if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark && c != '\'' && c != '\u2019' && ret.Length > 0 && ret[ret.Length - 1] != '-') ret.Append('-');
-            }
-            string slug = ret.ToString().Trim('-');
-            return slug.Length < 1 ? "test" : slug;
-        }
-
-        private static string Free(string wanted, string end, Func<string, bool> taken)
-        {
-            string ret = wanted + end;
-            for (int i = 2; taken(ret); i++) ret = wanted + "-" + i.ToString(CultureInfo.InvariantCulture) + end;
-            return ret;
-        }
-
         // One document for each dimension. A file of that name that is something else stays as it is.
         private static string NewPath(SuiteContent content, string dimension)
         {
             string wanted = DimensionCatalog.Get(dimension) == null ? "suite" : dimension;
-            return Free(wanted, ".json", path =>
+            return NewIds.Free(wanted, ".json", path =>
             {
                 SuiteText? document = content.Documents.FirstOrDefault(d => d.Path == path);
                 if (document != null) return document.Dimension != dimension || document.SuiteId.Length < 1;
@@ -298,7 +276,7 @@ namespace Waffle.Server.Core.Services
         private static string NewSuiteId(SuiteContent content, string dimension)
         {
             string wanted = content.Suite.Id + "-" + (DimensionCatalog.Get(dimension) == null ? "suite" : dimension);
-            return Free(wanted, "", id => content.Documents.Any(d => String.Equals(d.SuiteId, id, StringComparison.OrdinalIgnoreCase)));
+            return NewIds.Free(wanted, "", id => content.Documents.Any(d => String.Equals(d.SuiteId, id, StringComparison.OrdinalIgnoreCase)));
         }
 
         private async Task<string> NewIdAsync(SuiteContent content, string dimension, string name, CancellationToken token)
@@ -308,7 +286,7 @@ namespace Waffle.Server.Core.Services
             TenantScope scope = content.Suite.TenantId == null ? TenantScope.All : TenantScope.For(content.Suite.TenantId);
             foreach (Suite suite in await _Catalog.OwnSuitesAsync(scope, token).ConfigureAwait(false)) taken.UnionWith((await _Catalog.TemplatesAsync(suite, token).ConfigureAwait(false)).Select(t => t.Id));
             taken.UnionWith(content.Documents.SelectMany(d => d.Tests).Select(t => t.Id));
-            return Free((dimension.Length < 1 ? "none" : dimension) + "." + Slug(name), "", taken.Contains);
+            return NewIds.Free((dimension.Length < 1 ? "none" : dimension) + "." + NewIds.Slug(name, "test"), "", taken.Contains);
         }
 
         private async Task<TestPlace> PlaceAsync(SuiteContent content, SuiteText document, CancellationToken token)

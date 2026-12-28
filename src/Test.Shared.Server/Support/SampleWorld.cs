@@ -17,8 +17,8 @@ namespace Test.Shared.Server.Support
     /// </summary>
     public sealed class SampleWorld
     {
-        /// <summary>Pack document.</summary>
-        public const string PackDocument = "{\"id\":\"p\",\"name\":\"Pack\",\"version\":\"1\",\"language\":\"python\",\"tasks\":[{\"id\":\"t1\"},{\"id\":\"t2\"}]}";
+        /// <summary>Pack document that needs a file in the folder t1.</summary>
+        public const string PackDocument = "{\"schemaVersion\":\"1.0\",\"id\":\"p\",\"name\":\"Pack\",\"version\":1,\"domain\":\"python\",\"fixture\":{\"path\":\"t1\"},\"tasks\":[{\"id\":\"t1\",\"title\":\"One\",\"prompt\":\"Do it.\",\"grader\":{\"type\":\"command\",\"commands\":[{\"executable\":\"true\"}]}},{\"id\":\"t2\",\"title\":\"Two\",\"prompt\":\"Do it again.\",\"grader\":{\"type\":\"command\",\"commands\":[{\"executable\":\"true\"}]}}]}";
 
         /// <summary>Suite document with a template of its own.</summary>
         public const string SuiteDocument = "{\"schemaVersion\":1,\"id\":\"mine\",\"version\":1,\"dimension\":\"ambiguity\",\"description\":\"Mine.\",\"templates\":[{\"id\":\"ambiguity.mine\",\"subDimension\":\"ambiguity.clear\",\"kind\":\"control\",\"description\":\"A clear request.\",\"requires\":[],\"generator\":\"ambiguity.clear\"}]}";
