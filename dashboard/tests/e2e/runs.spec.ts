@@ -47,7 +47,7 @@ test('the overview leads with the packs of a run without cases, and shows them b
   await signIn(page);
   await go(page, '/runs/run_packs');
   await expect(page.locator('#main .tiles .tile').first()).toHaveText('Task trials passed3 / 6');
-  await expect(page.getByRole('region', { name: 'Results of the task packs' }).locator('tbody tr')).toHaveText('Shop service363111');
+  await expect(page.getByRole('region', { name: 'Results of the task packs' }).locator('tbody tr')).toHaveText('Shop service36As they are now3111');
   await expect(page.getByText('Overall score')).toHaveCount(0);
   expect(await accessibility(page)).toEqual([]);
   await go(page, '/runs/run_1007');
