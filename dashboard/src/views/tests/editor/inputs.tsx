@@ -8,11 +8,11 @@ import { row, type TextRow } from '../../../testcases/draft.ts';
 import { LIMITS } from '../../../testcases/fields.ts';
 import { markOf } from '../../../testcases/values.ts';
 import { hasCode } from '../../../testcases/textBlocks.ts';
-import { useEditor } from './EditorContext.ts';
+import { useFields } from './EditorContext.ts';
 
 /** The problem of a place, below its field. */
 export function ProblemText({ path, id }: { path: string; id?: string }) {
-  const { problem } = useEditor();
+  const { problem } = useFields();
   const found = problem(path);
   return found === null ? null : <p id={id} className={found.warning ? 'field-error field-warning' : 'field-error'}><Icon name={found.warning ? 'info' : 'alert'} size={12} /><span dir="auto">{found.text}</span></p>;
 }
@@ -20,8 +20,8 @@ export function ProblemText({ path, id }: { path: string; id?: string }) {
 /** Offers the changing values. The chosen one goes to where the person typed last inside the box. */
 function InsertValue({ box }: { box: RefObject<HTMLDivElement | null> }) {
   const { t } = useText();
-  const { draft, addValue } = useEditor();
-  const names = draft.parameters.map((p) => p.name).filter((n) => n !== '');
+  const { values, addValue } = useFields();
+  const names = (values ?? []).filter((n) => n !== '');
   const { open, trigger, menu, style, toggle, close, onKeyDown } = useMenu(230, names.length + 1);
   const insert = (name: string) => {
     close(false);
@@ -61,16 +61,16 @@ interface TextProps { path: string; value: string; onChange: (text: string) => v
 
 /** A text that grows with its content. Changing values have a colored ground. */
 export function BareText({ path, value, onChange, label, about, long = false, compact = false, code = false, placeholder, required, length = LIMITS.text, id }: TextProps & { id?: string }) {
-  const { draft, problem, touch } = useEditor();
-  const known = new Set(draft.parameters.map((p) => p.name));
+  const { values, problem, touch } = useFields();
+  const known = new Set(values);
   const own = useId(), field = id ?? own, found = problem(path), bad = found !== null && !found.warning;
   return (
     <div className={`value-text${long && !compact ? ' value-long' : ''}${code || (long && !compact && hasCode(value)) ? ' value-code' : ''}`}>
-      <div className="value-mirror" aria-hidden="true" dir={code ? 'ltr' : 'auto'}>{value.split(PIECES).map((p, i) => (i % 2 === 1 ? <mark key={i} className={known.has(p.slice(2, -2).trim()) ? undefined : 'value-unknown'}><i>{'{{'}</i>{p.slice(2, -2)}<i>{'}}'}</i></mark> : p))}{'\n'}</div>
+      <div className="value-mirror" aria-hidden="true" dir={code ? 'ltr' : 'auto'}>{(values ? value.split(PIECES) : [value]).map((p, i) => (i % 2 === 1 ? <mark key={i} className={known.has(p.slice(2, -2).trim()) ? undefined : 'value-unknown'}><i>{'{{'}</i>{p.slice(2, -2)}<i>{'}}'}</i></mark> : p))}{'\n'}</div>
       <textarea
         id={field} data-path={path} dir={code ? 'ltr' : 'auto'} rows={1} spellCheck={!code} value={value} placeholder={placeholder} maxLength={length} aria-label={id ? undefined : label} aria-invalid={bad || undefined} aria-describedby={found ? `${field}-error` : undefined} aria-required={required || undefined} {...hint(about, label)}
         onFocus={(e) => { for (const other of e.target.closest('.field')?.querySelectorAll('textarea') ?? []) delete other.dataset.last; e.target.dataset.last = ''; }}
-        onBlur={() => touch(path)} onKeyDown={(e) => { if (!long && e.key === 'Enter') e.preventDefault(); else if (e.key === 'Backspace' || e.key === 'Delete') takeWhole(e.currentTarget, e.key === 'Backspace'); }}
+        onBlur={() => touch(path)} onKeyDown={(e) => { if (!long && e.key === 'Enter') e.preventDefault(); else if (values && (e.key === 'Backspace' || e.key === 'Delete')) takeWhole(e.currentTarget, e.key === 'Backspace'); }}
         onChange={(e) => onChange(long ? e.target.value : e.target.value.replace(/\r?\n/g, ' '))}
       />
     </div>
@@ -80,10 +80,11 @@ export function BareText({ path, value, onChange, label, about, long = false, co
 /** A labelled text field. `values` offers the changing values of the test. */
 export function TextField({ values = true, help, ...props }: TextProps & { values?: boolean; help?: string }) {
   const { t } = useText();
+  const offered = useFields().values !== null && values;
   const id = useId(), box = useRef<HTMLDivElement>(null);
   return (
     <div className="field" ref={box}>
-      <div className="field-top"><label htmlFor={id} {...hint(props.about, props.label)}>{props.label}{props.required && <span className="required" data-hint={t('form.required')} aria-hidden="true"> *</span>}</label>{values && <InsertValue box={box} />}</div>
+      <div className="field-top"><label htmlFor={id} {...hint(props.about, props.label)}>{props.label}{props.required && <span className="required" data-hint={t('form.required')} aria-hidden="true"> *</span>}</label>{offered && <InsertValue box={box} />}</div>
       <BareText {...props} id={id} />
       {help && <p className="field-help">{help}</p>}
       <ProblemText path={props.path} id={`${id}-error`} />
@@ -94,7 +95,7 @@ export function TextField({ values = true, help, ...props }: TextProps & { value
 /** A name, a word or another short text without changing values. */
 export function PlainField({ path, value, onChange, label, about, help, required, length = LIMITS.name, code = false, prefix, suggestions, readOnly }: { path: string; value: string; onChange: (text: string) => void; label: string; about: string; help?: string; required?: boolean; length?: number; code?: boolean; prefix?: string; suggestions?: readonly string[]; readOnly?: boolean }) {
   const { t } = useText();
-  const { problem, touch } = useEditor();
+  const { problem, touch } = useFields();
   const id = useId(), found = problem(path), bad = found !== null && !found.warning;
   const input = <input id={id} data-path={path} type="text" dir={code ? 'ltr' : 'auto'} autoComplete="off" spellCheck={!code} maxLength={length} readOnly={readOnly} value={value} list={suggestions ? `${id}-list` : undefined} aria-invalid={bad || undefined} aria-describedby={found ? `${id}-error` : undefined} aria-required={required || undefined} {...hint(about, label)} onBlur={() => touch(path)} onChange={(e) => onChange(e.target.value)} />;
   return (
@@ -111,7 +112,7 @@ export function PlainField({ path, value, onChange, label, about, help, required
 /** A number with its unit after the name. */
 export function NumberField({ path, value, onChange, label, unit, about, required, placeholder }: { path: string; value: string; onChange: (text: string) => void; label: string; unit?: string; about: string; required?: boolean; placeholder?: string }) {
   const { t } = useText();
-  const { problem, touch } = useEditor();
+  const { problem, touch } = useFields();
   const id = useId(), found = problem(path), bad = found !== null && !found.warning, named = unit ? `${label} (${unit})` : label;
   return (
     <div className="field">
@@ -127,7 +128,7 @@ export interface Choice { value: string; label: string; group?: string }
 /** One of several values. A stored value that is not offered stays and is shown. */
 export function SelectField({ path, value, onChange, label, about, choices, required, empty, help }: { path: string; value: string; onChange: (value: string) => void; label: string; about: string; choices: readonly Choice[]; required?: boolean; /** Name of the empty choice. */ empty?: string; help?: ReactNode }) {
   const { t } = useText();
-  const { problem, touch } = useEditor();
+  const { problem, touch } = useFields();
   const id = useId(), found = problem(path), bad = found !== null && !found.warning, groups = [...new Set(choices.map((c) => c.group ?? ''))];
   const option = (c: Choice) => <option key={c.value} value={c.value}>{c.label}</option>;
   return (
@@ -181,10 +182,11 @@ export function AddButton({ label, about, onClick, path }: { label: string; abou
 /** A list of texts, one row for each. */
 export function TextRows({ path, rows, onChange, label, about, add, long, code, values = true, ordered = false, help, required, length = LIMITS.line, none }: { path: string; rows: readonly TextRow[]; onChange: (rows: TextRow[]) => void; label: string; about: string; add: string; long?: boolean; code?: boolean; values?: boolean; ordered?: boolean; help?: string; required?: boolean; length?: number; /** Shown while the list is empty. */ none?: string }) {
   const { t } = useText();
+  const offered = useFields().values !== null && values;
   const box = useRef<HTMLDivElement>(null), id = useId();
   return (
     <div className="field" ref={box} role="group" aria-labelledby={id}>
-      <div className="field-top"><span id={id} className="field-title" {...hint(about, label)}>{label}{required && <span className="required" data-hint={t('form.required')} aria-hidden="true"> *</span>}</span>{values && rows.length > 0 && <InsertValue box={box} />}</div>
+      <div className="field-top"><span id={id} className="field-title" {...hint(about, label)}>{label}{required && <span className="required" data-hint={t('form.required')} aria-hidden="true"> *</span>}</span>{offered && rows.length > 0 && <InsertValue box={box} />}</div>
       {help && <p className="field-help">{help}</p>}
       {rows.length === 0 && none && <p className="muted small">{none}</p>}
       {rows.map((r, i) => {

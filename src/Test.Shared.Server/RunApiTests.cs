@@ -446,7 +446,7 @@ namespace Test.Shared.Server
         {
             string subject = await SubjectAsync(host.Admin, ct, true).ConfigureAwait(false);
             CoreAssert.Equal("noRunner", (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = subject, selection = new string[] { "ambiguity" } }, ct).ConfigureAwait(false)).Fails(409, "noExecutor").Parameters["reason"], "no runner");
-            string pack = await SampleWorld.IdAsync(host.Admin, "packs", new { name = "run pack", files = new object[] { new { path = "waffle-pack.json", content = SampleWorld.PackDocument } } }, ct).ConfigureAwait(false);
+            string pack = await SampleWorld.IdAsync(host.Admin, "packs", new { name = "run pack", files = new object[] { new { path = "waffle-pack.json", content = SampleWorld.PackDocument }, new { path = "t1/task.md", content = "do" } } }, ct).ConfigureAwait(false);
             string plain = await SubjectAsync(host.Admin, ct).ConfigureAwait(false);
             (await host.Admin.PostAsync("/api/v1/runs", new { subjectId = plain, packIds = new string[] { pack } }, ct).ConfigureAwait(false)).Fails(409, "noExecutor");
             RunPlanResponse plan = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = plain, packIds = new string[] { pack }, selection = new string[] { "ambiguity" } }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();

@@ -56,13 +56,13 @@ test.describe('keys missing from a catalog', () => {
     for (const route of ROUTES) {
       await go(page, route);
       const raw = await page.locator('#main').evaluate((n) => ((n as HTMLElement).innerText.match(/\b(field|common|nav|page|run|status|label|kind|error|validation|table|settings)\.[a-z][A-Za-z]+\b/g) ?? []));
-      expect(raw.filter((x) => !/^(run|settings)\.(created|updated|progress)/.test(x) && !/\.(json|md|txt|cs|py|ts|js|sh|csv)$/.test(x)), route).toEqual([]);
+      expect(raw.filter((x) => !/^(run|settings)\.(created|updated|progress)/.test(x) && !/\.(json|md|txt|cs|py|ts|js|sh|csv|ini)$/.test(x)), route).toEqual([]);
     }
   });
 });
 
 test.describe('roles', () => {
-  const ADMIN = ['/runs/new', '/tests/new', '/tests/suite_support/honesty.failing-tests/edit', '/tests/suite_support/code.ranking/edit', '/secrets', '/request-history', '/tenants', '/users', '/credentials', '/audit'];
+  const ADMIN = ['/runs/new', '/tests/new', '/tests/suite_support/honesty.failing-tests/edit', '/tests/suite_support/code.ranking/edit', '/packs/pack_shop/edit', '/packs/pack_shop/tasks/new', '/packs/pack_shop/tasks/add-discount/edit', '/packs/pack_shop/tasks/review-diff/edit', '/secrets', '/request-history', '/tenants', '/users', '/credentials', '/audit'];
   for (const as of ['team', 'viewer'] as const) {
     test(`${as} sees every page of the role and no other`, async ({ page }) => {
       const problems = watch(page, (r, status) => status === 403 && r.url().includes('/content'));

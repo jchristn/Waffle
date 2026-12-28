@@ -25,12 +25,12 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// Tenant.
+        /// Tenant. Empty for packs that ship with Waffle.
         /// </summary>
         public string TenantId
         {
             get { return _TenantId; }
-            set { _TenantId = Require.NotBlank(value); }
+            set { _TenantId = Require.NotNull(value); }
         }
 
         /// <summary>

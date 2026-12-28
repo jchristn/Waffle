@@ -26,7 +26,7 @@ beforeAll(() => startI18n('en'));
 afterEach(() => setActiveLocale('en'));
 
 describe('codes of the contract', () => {
-  it.each([['reportMessage', 'message'], ['planMessage', 'message'], ['testProblem', 'testCode'], ['testWarning', 'testCode'], ['testEditBlock', 'editBlock'], ['testCopyBlock', 'copyBlock'], ['eventCode', 'message'], ['resumeMessage', 'message'], ['rankingReason', 'message'], ['testFlag', 'testFlag'], ['testFlag', 'testFlagHelp'], ['errorClass', 'errorClass'], ['missingReason', 'missing'], ['stopReason', 'stopReason'], ['refusedBy', 'refusedBy'], ['settingOrigin', 'origin'], ['auditResourceType', 'resourceType'], ['healthStatus', 'status']])('%s: every code has a text', (list, group) => {
+  it.each([['reportMessage', 'message'], ['planMessage', 'message'], ['testProblem', 'testCode'], ['testWarning', 'testCode'], ['testEditBlock', 'editBlock'], ['testCopyBlock', 'copyBlock'], ['packProblem', 'packCode'], ['packWarning', 'packCode'], ['packEditBlock', 'editBlock'], ['packCheckType', 'packCheck'], ['packCheckType', 'packCheckAbout'], ['eventCode', 'message'], ['resumeMessage', 'message'], ['rankingReason', 'message'], ['testFlag', 'testFlag'], ['testFlag', 'testFlagHelp'], ['errorClass', 'errorClass'], ['missingReason', 'missing'], ['stopReason', 'stopReason'], ['refusedBy', 'refusedBy'], ['settingOrigin', 'origin'], ['auditResourceType', 'resourceType'], ['healthStatus', 'status']])('%s: every code has a text', (list, group) => {
     expect(CODES[list]!.values.length).toBeGreaterThan(1);
     expect(CODES[list]!.values.filter((v) => !(`${group}.${v}` in texts))).toEqual([]);
   });
@@ -36,6 +36,10 @@ describe('codes of the contract', () => {
   });
   it('names every audit event with words of the catalog', () => {
     for (const type of CODES.auditEventType!.values) expect(eventText(type) !== humanize(type) || `eventType.${type}` in texts, type).toBe(true);
+  });
+  it('explains the line endings that a person could stumble over', () => {
+    expect(CODES.packLineEnding!.values).toEqual(['noLines', 'lf', 'crlf', 'mixedLines']);
+    for (const v of ['crlf', 'mixedLines', 'byteOrderMark']) expect(texts, v).toHaveProperty([`lineEnding.${v}`]);
   });
   it('uses only parameters that the documents list', () => {
     for (const code of ['reportMessage', 'planMessage', 'eventCode', 'resumeMessage', 'rankingReason'].flatMap((l) => CODES[l]!.values)) {

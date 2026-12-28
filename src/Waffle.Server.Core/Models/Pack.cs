@@ -29,12 +29,12 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
-        /// Tenant.
+        /// Tenant. Empty for packs that ship with Waffle.
         /// </summary>
         public string TenantId
         {
             get { return _TenantId; }
-            set { _TenantId = Require.NotBlank(value); }
+            set { _TenantId = Require.NotNull(value); }
         }
 
         /// <summary>
@@ -57,9 +57,14 @@ namespace Waffle.Server.Core.Models
         public string? Version { get; set; }
 
         /// <summary>
-        /// Toolchain or language from the pack.
+        /// What its tasks are about: the <c>domain</c> of the pack.
         /// </summary>
         public string? Language { get; set; }
+
+        /// <summary>
+        /// Whether it ships with Waffle. Such a pack can be read and copied, not changed or run. Not stored. Default false.
+        /// </summary>
+        public bool BuiltIn { get; set; } = false;
 
         /// <summary>
         /// Content hash of the pack: the one that <c>waffle pack validate</c> and the policy of a runner show, without its prefix <c>sha256:</c>. Runners approve packs by it.

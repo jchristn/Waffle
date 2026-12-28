@@ -452,18 +452,18 @@ namespace Waffle.Packs
 
         private static void AddProblems(PackTask task, PackTaskValidation v, string path, List<PackProblem> problems)
         {
-            if (task.Reference == null) problems.Add(new PackProblem { Path = path + ".reference", Message = task.Id + " has no reference, so nothing proves that it can be solved" });
+            if (task.Reference == null) problems.Add(PackProblem.Of(path + ".reference", PackProblemCodes.NotProven, task.Id + " has no reference, so nothing proves that it can be solved"));
             if (v.Baseline != null && v.Baseline.Outcome != TaskOutcomeEnum.Failed && v.Baseline.Outcome != TaskOutcomeEnum.CouldNotRun)
-                problems.Add(new PackProblem { Path = path, Message = task.Id + " is " + Name(v.Baseline.Outcome) + " without any work; it must fail" });
+                problems.Add(PackProblem.Of(path, PackProblemCodes.NotProven, task.Id + " is " + Name(v.Baseline.Outcome) + " without any work; it must fail"));
             // A rubric without a judge is as far as validation can go.
             if (v.Reference != null && v.Reference.Outcome != TaskOutcomeEnum.Passed && v.Reference.Outcome != TaskOutcomeEnum.CouldNotRun && v.Reference.Outcome != TaskOutcomeEnum.NotGraded)
-                problems.Add(new PackProblem { Path = path + ".reference", Message = task.Id + " fails with its reference: " + v.Reference.Reason });
+                problems.Add(PackProblem.Of(path + ".reference", PackProblemCodes.NotProven, task.Id + " fails with its reference: " + v.Reference.Reason));
             foreach (TaskResult? r in new TaskResult?[] { v.Baseline, v.Reference })
             {
                 if (r == null || r.Outcome == TaskOutcomeEnum.CouldNotRun) continue;
                 // A file that this workspace cannot delete says nothing about the pack.
                 List<string> left = r.RestoreProblems.Where(p => !p.EndsWith(WorkspaceRestorer.CannotDelete, StringComparison.Ordinal)).ToList();
-                if (left.Count > 0) problems.Add(new PackProblem { Path = path, Message = task.Id + " left files changed: " + String.Join("; ", left) });
+                if (left.Count > 0) problems.Add(PackProblem.Of(path, PackProblemCodes.NotProven, task.Id + " left files changed: " + String.Join("; ", left)));
             }
         }
 
@@ -504,7 +504,7 @@ namespace Waffle.Packs
                     path = "$.checks.test";
                     stopped = await PackCommandRunner.RunAllAsync(pack, checks.Test, workspace, outcomes, token).ConfigureAwait(false);
                 }
-                return stopped == null ? null : new PackProblem { Path = path, Message = "fails on the untouched fixture, " + PackCommandRunner.Describe(stopped) + "\n" + stopped.Output };
+                return stopped == null ? null : PackProblem.Of(path, PackProblemCodes.NotProven, "fails on the untouched fixture, " + PackCommandRunner.Describe(stopped) + "\n" + stopped.Output);
             }
         }
 

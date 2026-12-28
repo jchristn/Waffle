@@ -72,7 +72,7 @@ namespace Waffle.Packs
                 copy[path] = content.ToArray();
             }
             if (copy.Count > PackLimits.Files || copy.Values.Sum(c => (long)c.Length) > PackLimits.TotalBytes)
-                problems.Add(new PackProblem { Path = ".", Message = "the pack has too many files or bytes" });
+                problems.Add(PackProblem.Of(".", PackProblemCodes.PackTooLarge, "the pack has too many files or bytes"));
             return Build(copy, "pack", null, problems);
         }
 
@@ -81,7 +81,7 @@ namespace Waffle.Packs
             PackFileReader.CheckNames(files.Keys, problems);
             byte[]? manifest;
             TaskPackManifest? parsed = null;
-            if (!files.TryGetValue(TaskPack.ManifestFileName, out manifest)) problems.Add(new PackProblem { Path = TaskPack.ManifestFileName, Message = "is missing" });
+            if (!files.TryGetValue(TaskPack.ManifestFileName, out manifest)) problems.Add(PackProblem.Of(TaskPack.ManifestFileName, PackProblemCodes.ManifestMissing, "is missing"));
             else parsed = new PackManifestReader(problems).Read(manifest);
             if (parsed != null) new PackManifestValidator(files, problems).Check(parsed);
             return new TaskPack(parsed ?? new TaskPackManifest(), fallbackId, directory, files, problems);

@@ -69,18 +69,7 @@ namespace Waffle.Server.Core.Catalog
             foreach (UploadFile file in files)
             {
                 if (file == null || file.Path == null) throw Invalid("Every file needs a `path`.", null);
-                if (file.Content == null) throw Invalid("The file has no `content`.", file.Path);
-                if (file.Encoding != null && file.Encoding != "text" && file.Encoding != "base64") throw Invalid("`encoding` must be text or base64.", file.Path);
-                byte[] content;
-                try
-                {
-                    content = file.Encoding == "base64" ? Convert.FromBase64String(file.Content) : Encoding.UTF8.GetBytes(file.Content);
-                }
-                catch (FormatException)
-                {
-                    throw Invalid("The content is not base64.", file.Path);
-                }
-                ret.Add(file.Path, content);
+                ret.Add(file.Path, Decode(file.Path, file.Content, file.Encoding));
             }
             return ret.Checked();
         }
@@ -157,6 +146,79 @@ namespace Waffle.Server.Core.Catalog
         }
 
         /// <summary>
+        /// The files of a stored pack, whose paths were checked when they were stored.
+        /// </summary>
+        /// <param name="files">Content by path.</param>
+        /// <param name="maxBytes">Largest total size after a change, 1 or more.</param>
+        /// <returns>Files.</returns>
+        internal static FileSet Stored(IEnumerable<KeyValuePair<string, byte[]>> files, long maxBytes)
+        {
+            FileSet ret = new FileSet(maxBytes);
+            foreach (KeyValuePair<string, byte[]> file in Require.NotNull(files, nameof(files)))
+            {
+                ret._Files[file.Key] = file.Value;
+                ret._Names.Add(file.Key);
+                ret.SizeBytes += file.Value.LongLength;
+            }
+            return ret;
+        }
+
+        /// <summary>
+        /// The same files with changes. These files stay as they are. New paths obey the rules of an upload.
+        /// </summary>
+        /// <param name="edits">Changes in order.</param>
+        /// <param name="pinned">Path that no change may touch.</param>
+        /// <returns>Files.</returns>
+        /// <exception cref="ServerException"><c>uploadInvalid</c>.</exception>
+        internal FileSet With(IReadOnlyList<PackFileEdit> edits, string pinned)
+        {
+            Require.NotNull(edits, nameof(edits));
+            Require.NotBlank(pinned, nameof(pinned));
+            FileSet ret = new FileSet(_MaxBytes);
+            Dictionary<string, byte[]> files = new Dictionary<string, byte[]>(_Files, StringComparer.Ordinal);
+            HashSet<string> written = new HashSet<string>(StringComparer.Ordinal);
+            foreach (PackFileEdit edit in edits)
+            {
+                if (edit == null || String.IsNullOrEmpty(edit.Path)) throw Invalid("Every file needs a `path`.", null);
+                if (String.Equals(edit.Path, pinned, StringComparison.OrdinalIgnoreCase)) throw Invalid("The file " + pinned + " changes only with the values of the pack.", edit.Path);
+                if (edit.Delete)
+                {
+                    if (!files.Remove(edit.Path)) throw Invalid("There is no such file.", edit.Path, "notFound");
+                    written.Remove(edit.Path);
+                    continue;
+                }
+                byte[]? content;
+                if (edit.From != null)
+                {
+                    if (!_Files.TryGetValue(edit.From, out content)) throw Invalid("There is no such file.", edit.From, "notFound");
+                }
+                else content = Decode(edit.Path, edit.Content, edit.Encoding);
+                files[edit.Path] = content;
+                written.Add(edit.Path);
+            }
+            // Stored files keep their names, also those that an earlier version let in.
+            foreach (KeyValuePair<string, byte[]> file in files.Where(f => !written.Contains(f.Key))) ret.Take(file.Key, file.Value);
+            foreach (string path in written.OrderBy(p => p, StringComparer.Ordinal)) ret.Add(path, files[path]);
+            return ret.Checked();
+        }
+
+        /// <summary>
+        /// The same files with another content for one of them.
+        /// </summary>
+        /// <param name="path">Path of a file, or of a new one.</param>
+        /// <param name="content">Content.</param>
+        /// <returns>Files.</returns>
+        internal FileSet With(string path, byte[] content)
+        {
+            Require.NotBlank(path, nameof(path));
+            Require.NotNull(content, nameof(content));
+            FileSet ret = new FileSet(_MaxBytes);
+            foreach (KeyValuePair<string, byte[]> file in _Files.Where(f => f.Key != path)) ret.Take(file.Key, file.Value);
+            ret.Take(path, content);
+            return ret;
+        }
+
+        /// <summary>
         /// Hash of a set of files whose hashes are known.
         /// </summary>
         /// <param name="files">Hash of each file by path, in ordinal order of the paths.</param>
@@ -174,6 +236,28 @@ namespace Waffle.Server.Core.Catalog
             if (path == null) return ret;
             string shown = path.Length > _MaxPath ? path.Substring(0, _MaxPath) : path;
             return ret.With("path", shown).Field("files", code, message, "path", shown);
+        }
+
+        private static byte[] Decode(string path, string? content, string? encoding)
+        {
+            if (content == null) throw Invalid("The file has no `content`.", path);
+            if (encoding != null && encoding != "text" && encoding != "base64") throw Invalid("`encoding` must be text or base64.", path);
+            try
+            {
+                return encoding == "base64" ? Convert.FromBase64String(content) : Encoding.UTF8.GetBytes(content);
+            }
+            catch (FormatException)
+            {
+                throw Invalid("The content is not base64.", path);
+            }
+        }
+
+        private void Take(string path, byte[] content)
+        {
+            SizeBytes += content.LongLength;
+            if (SizeBytes > _MaxBytes) throw Invalid("The files are larger than " + _MaxBytes + " bytes.", path);
+            _Names.Add(path);
+            _Files[path] = content;
         }
 
         private byte[] Unpack(ZipArchiveEntry entry)

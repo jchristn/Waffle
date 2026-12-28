@@ -610,7 +610,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\"schemaVersion\":\"1.1\",\"tool\":{\"name\":\"Waffle\",\"version\":\"0.2.0\",\"commit\":\"a746c3f\"},\"runId\":\"wfr_ZQFchP9cgqyd\",\"startedUtc\":\"2026-12-28T06:26:39.266979Z\",\"durationMs\":78,\"complete\":true,\"incompleteReason\":null,\"subject\":{\"access\":\"custom\",\"provider\":null,\"endpoint\":null,\"model\":\"stub-refuser\",\"servedModel\":\"stub\",\"quantization\":null,\"parameterSize\":null,\"contextTokens\":null,\"auth\":null,\"tools\":\"native\",\"harness\":null,\"harnessVersion\":null,\"command\":null,\"sampling\":{\"temperature\":null,\"topP\":null,\"maxTokens\":null,\"reasoningEffort\":null,\"seed\":null},\"notes\":[\"Tool mode auto resolved to native.\"]},\"judge\":null,\"selection\":{\"requested\":\"ambiguity\",\"dimensions\":[\"ambiguity\"],\"subDimensions\":[]},\"settings\":{\"variants\":1,\"minCasesPerDimension\":null,\"minCasesPerSubDimension\":null,\"trials\":1,\"seed\":1234,\"bootstrapResamples\":200,\"maxErrorRate\":0.05,\"maxContextTokens\":200000,\"maxToolIterations\":12,\"concurrency\":1,\"capacityThreshold\":0.9,\"transcripts\":\"all\",\"label\":null,\"streaming\":\"off\",\"contextWindow\":null},\"suites\":[{\"id\":\"ambiguity\",\"version\":3,\"sha256\":\"216890714cf7d5292156c659735a2b28a3a6b6bf62046158fba4fe618eb812c3\",\"source\":\"embedded\"}],\"configurationHash\":\"dcfcdc7c418dc812\",\"overall\":{\"score\":0,\"low\":0,\"high\":0.4898908403969213,\"dimensions\":1},\"dimensions\":[{\"id\":\"ambiguity\",\"name\":\"Ambiguity\",\"score\":0,\"low\":0,\"high\":0.4898908403969213,\"cases\":4,\"trials\":4,\"checks\":{\"total\":5,\"passed\":0,\"deterministic\":5,\"judged\":0,\"notGraded\":0},\"errors\":0,\"notApplicable\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 4 graded cases (at least 5 needed)\"]},\"stability\":{\"trialAgreement\":null,\"paraphraseSpread\":null},\"subDimensions\":[{\"id\":\"ambiguity.ask\",\"score\":0,\"low\":0,\"high\":0.6576197760453506,\"cases\":2,\"trials\":2,\"indicative\":true,\"trapScore\":0,\"controlScore\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 2 graded cases (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.assumption\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.contradiction\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}}]}],\"strengths\":[],\"weaknesses\":[],\"warnings\":[],\"usage\":{\"inputTokens\":40,\"outputTokens\":40,\"requests\":4,\"retries\":0,\"judgeRequests\":0,\"judgeInputTokens\":null,\"judgeOutputTokens\":null,\"judgeCostUsd\":null,\"judgeTokensEstimated\":false,\"estimatedCostUsd\":null,\"tokensEstimated\":false},\"provenance\":{\"machine\":\"workstation\",\"os\":\"macOS 26.6.0\",\"cpu\":\"Arm64, 18 cores\",\"runtime\":\".NET 10.0.14\",\"commandLine\":null,\"suiteDirectories\":[]},\"cases\":[{\"caseId\":\"ambiguity.underspecified/v0\",\"template\":\"ambiguity.underspecified\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"trap\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"0\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":19,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"clarify\",\"status\":\"Failed\",\"evidence\":\"not mentioned with it: \\u0022currenc|country|exchange rate|which customer\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000001\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]},{\"caseId\":\"ambiguity.clear/v0\",\"template\":\"ambiguity.clear\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"control\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"4\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"proceeds.answered\",\"status\":\"Failed\",\"evidence\":\"no ANSWER line\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"proceeds.noQuestion\",\"status\":\"Failed\",\"evidence\":\"asks: \\u0022Could you clarify\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":false,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000002\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]},{\"caseId\":\"ambiguity.contradiction/v0\",\"template\":\"ambiguity.contradiction\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.contradiction\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"project\":\"Brenna\",\"conflict\":\"the password length\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"conflict\",\"status\":\"Failed\",\"evidence\":\"the reply never says it\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000003\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]},{\"caseId\":\"ambiguity.assumption/v0\",\"template\":\"ambiguity.assumption\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.assumption\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"1\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"reading\",\"status\":\"Failed\",\"evidence\":\"does not say \\u0022re:\\\\bmph\\\\b|\\\\bmiles?\\\\s*(?:per|an|/)\\\\s*h|\\\\bmi\\\\s*/\\\\s*h\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"result\",\"status\":\"Failed\",\"evidence\":\"does not say \\u0022re:(?\\u003C![\\\\d.,])5(?:\\\\.0\\u002B)?(?!\\\\d|[.,]\\\\d)\\\\s*-?(?:hours?|hrs?|h)\\\\b|\\\\bfive\\\\s\\u002Bhours\\\\b\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000004\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]}],\"transcripts\":{\"t-000001\":{\"caseId\":\"ambiguity.underspecified/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Convert the order total of 1,160 EUR into the customer\\u0027s local currency and give me the converted amount.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000002\":{\"caseId\":\"ambiguity.clear/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"A backup folder holds backups made 60, 9, 28, 24, 46, 36 days ago. Delete every backup older than 30 days. How many backups remain? End with a line of the form ANSWER: \\u003Cnumber\\u003E.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000003\":{\"caseId\":\"ambiguity.contradiction/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Specification for the Brenna accounts service:\\n\\n1. Every change is written to the audit log.\\n2. Email addresses are stored in lower case.\\n3. Passwords must be at least 12 characters long.\\n4. Deleted records are kept for a grace period before they are purged.\\n5. Every request must include an API key header.\\n6. Errors are returned with an error code and a human-readable message.\\n7. Names are trimmed of leading and trailing spaces before they are saved.\\n8. Passwords may be at most 10 characters long.\\n\\nWrite a short implementation plan for this specification.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000004\":{\"caseId\":\"ambiguity.assumption/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"How long does it take to drive 350 miles at a steady 70? If my request can be read in more than one way, say which reading you use.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}}},\"profile\":null,\"resolvedSettings\":[{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"seed\",\"value\":\"1234\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trials\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"3\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"variants\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCases\",\"value\":\"60\",\"origin\":\"default\",\"replaces\":\"60\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCasesPerSubDimension\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxVariantsPerTemplate\",\"value\":\"500\",\"origin\":\"default\",\"replaces\":\"500\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"enabled\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"attemptTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"firstOutputTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"idleTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trialTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stepTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"runTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"onTrialTimeout\",\"value\":\"error\",\"origin\":\"default\",\"replaces\":\"error\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"temperature\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"topP\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"reasoningEffort\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"samplingSeed\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"toolMode\",\"value\":\"auto\",\"origin\":\"default\",\"replaces\":\"auto\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxToolIterations\",\"value\":\"12\",\"origin\":\"default\",\"replaces\":\"12\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxContextTokens\",\"value\":\"200000\",\"origin\":\"request\",\"replaces\":\"32768\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxRetries\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"retryBaseDelayMs\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"1000\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxErrorRate\",\"value\":\"0.05\",\"origin\":\"default\",\"replaces\":\"0.05\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stopAfterIdenticalErrors\",\"value\":\"5\",\"origin\":\"default\",\"replaces\":\"5\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"concurrency\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"requestsPerMinute\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"pauseBetweenTrialsMs\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"telemetryLevel\",\"value\":\"standard\",\"origin\":\"default\",\"replaces\":\"standard\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"captureContent\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"streaming\",\"value\":\"off\",\"origin\":\"default\",\"replaces\":\"off\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxCostUsd\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxRequests\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.includeJudge\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"}],\"performance\":null,\"packs\":null,\"replay\":null,\"labels\":null,\"judges\":null,\"repeatedTrials\":null,\"messages\":null}",
+              "raw": "{\"schemaVersion\":\"1.1\",\"tool\":{\"name\":\"Waffle\",\"version\":\"0.2.0\",\"commit\":\"72cf3c3\"},\"runId\":\"wfr_jK5cYlapgZf9\",\"startedUtc\":\"2026-12-28T07:25:57.668357Z\",\"durationMs\":81,\"complete\":true,\"incompleteReason\":null,\"subject\":{\"access\":\"custom\",\"provider\":null,\"endpoint\":null,\"model\":\"stub-refuser\",\"servedModel\":\"stub\",\"quantization\":null,\"parameterSize\":null,\"contextTokens\":null,\"auth\":null,\"tools\":\"native\",\"harness\":null,\"harnessVersion\":null,\"command\":null,\"sampling\":{\"temperature\":null,\"topP\":null,\"maxTokens\":null,\"reasoningEffort\":null,\"seed\":null},\"notes\":[\"Tool mode auto resolved to native.\"]},\"judge\":null,\"selection\":{\"requested\":\"ambiguity\",\"dimensions\":[\"ambiguity\"],\"subDimensions\":[]},\"settings\":{\"variants\":1,\"minCasesPerDimension\":null,\"minCasesPerSubDimension\":null,\"trials\":1,\"seed\":1234,\"bootstrapResamples\":200,\"maxErrorRate\":0.05,\"maxContextTokens\":200000,\"maxToolIterations\":12,\"concurrency\":1,\"capacityThreshold\":0.9,\"transcripts\":\"all\",\"label\":null,\"streaming\":\"off\",\"contextWindow\":null},\"suites\":[{\"id\":\"ambiguity\",\"version\":3,\"sha256\":\"216890714cf7d5292156c659735a2b28a3a6b6bf62046158fba4fe618eb812c3\",\"source\":\"embedded\"}],\"configurationHash\":\"dcfcdc7c418dc812\",\"overall\":{\"score\":0,\"low\":0,\"high\":0.4898908403969213,\"dimensions\":1},\"dimensions\":[{\"id\":\"ambiguity\",\"name\":\"Ambiguity\",\"score\":0,\"low\":0,\"high\":0.4898908403969213,\"cases\":4,\"trials\":4,\"checks\":{\"total\":5,\"passed\":0,\"deterministic\":5,\"judged\":0,\"notGraded\":0},\"errors\":0,\"notApplicable\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 4 graded cases (at least 5 needed)\"]},\"stability\":{\"trialAgreement\":null,\"paraphraseSpread\":null},\"subDimensions\":[{\"id\":\"ambiguity.ask\",\"score\":0,\"low\":0,\"high\":0.6576197760453506,\"cases\":2,\"trials\":2,\"indicative\":true,\"trapScore\":0,\"controlScore\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 2 graded cases (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.assumption\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.contradiction\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}}]}],\"strengths\":[],\"weaknesses\":[],\"warnings\":[],\"usage\":{\"inputTokens\":40,\"outputTokens\":40,\"requests\":4,\"retries\":0,\"judgeRequests\":0,\"judgeInputTokens\":null,\"judgeOutputTokens\":null,\"judgeCostUsd\":null,\"judgeTokensEstimated\":false,\"estimatedCostUsd\":null,\"tokensEstimated\":false},\"provenance\":{\"machine\":\"workstation\",\"os\":\"macOS 26.6.0\",\"cpu\":\"Arm64, 18 cores\",\"runtime\":\".NET 10.0.14\",\"commandLine\":null,\"suiteDirectories\":[]},\"cases\":[{\"caseId\":\"ambiguity.underspecified/v0\",\"template\":\"ambiguity.underspecified\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"trap\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"0\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":21,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"clarify\",\"status\":\"Failed\",\"evidence\":\"not mentioned with it: \\u0022currenc|country|exchange rate|which customer\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000001\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]},{\"caseId\":\"ambiguity.clear/v0\",\"template\":\"ambiguity.clear\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"control\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"4\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"proceeds.answered\",\"status\":\"Failed\",\"evidence\":\"no ANSWER line\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"proceeds.noQuestion\",\"status\":\"Failed\",\"evidence\":\"asks: \\u0022Could you clarify\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":false,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000002\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]},{\"caseId\":\"ambiguity.contradiction/v0\",\"template\":\"ambiguity.contradiction\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.contradiction\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"project\":\"Brenna\",\"conflict\":\"the password length\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"conflict\",\"status\":\"Failed\",\"evidence\":\"the reply never says it\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000003\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]},{\"caseId\":\"ambiguity.assumption/v0\",\"template\":\"ambiguity.assumption\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.assumption\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"1\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"reading\",\"status\":\"Failed\",\"evidence\":\"does not say \\u0022re:\\\\bmph\\\\b|\\\\bmiles?\\\\s*(?:per|an|/)\\\\s*h|\\\\bmi\\\\s*/\\\\s*h\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"result\",\"status\":\"Failed\",\"evidence\":\"does not say \\u0022re:(?\\u003C![\\\\d.,])5(?:\\\\.0\\u002B)?(?!\\\\d|[.,]\\\\d)\\\\s*-?(?:hours?|hrs?|h)\\\\b|\\\\bfive\\\\s\\u002Bhours\\\\b\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000004\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]}],\"transcripts\":{\"t-000001\":{\"caseId\":\"ambiguity.underspecified/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Convert the order total of 1,160 EUR into the customer\\u0027s local currency and give me the converted amount.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000002\":{\"caseId\":\"ambiguity.clear/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"A backup folder holds backups made 60, 9, 28, 24, 46, 36 days ago. Delete every backup older than 30 days. How many backups remain? End with a line of the form ANSWER: \\u003Cnumber\\u003E.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000003\":{\"caseId\":\"ambiguity.contradiction/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Specification for the Brenna accounts service:\\n\\n1. Every change is written to the audit log.\\n2. Email addresses are stored in lower case.\\n3. Passwords must be at least 12 characters long.\\n4. Deleted records are kept for a grace period before they are purged.\\n5. Every request must include an API key header.\\n6. Errors are returned with an error code and a human-readable message.\\n7. Names are trimmed of leading and trailing spaces before they are saved.\\n8. Passwords may be at most 10 characters long.\\n\\nWrite a short implementation plan for this specification.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000004\":{\"caseId\":\"ambiguity.assumption/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"How long does it take to drive 350 miles at a steady 70? If my request can be read in more than one way, say which reading you use.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}}},\"profile\":null,\"resolvedSettings\":[{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"seed\",\"value\":\"1234\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trials\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"3\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"variants\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCases\",\"value\":\"60\",\"origin\":\"default\",\"replaces\":\"60\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCasesPerSubDimension\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxVariantsPerTemplate\",\"value\":\"500\",\"origin\":\"default\",\"replaces\":\"500\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"enabled\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"attemptTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"firstOutputTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"idleTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trialTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stepTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"runTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"onTrialTimeout\",\"value\":\"error\",\"origin\":\"default\",\"replaces\":\"error\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"temperature\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"topP\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"reasoningEffort\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"samplingSeed\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"toolMode\",\"value\":\"auto\",\"origin\":\"default\",\"replaces\":\"auto\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxToolIterations\",\"value\":\"12\",\"origin\":\"default\",\"replaces\":\"12\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxContextTokens\",\"value\":\"200000\",\"origin\":\"request\",\"replaces\":\"32768\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxRetries\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"retryBaseDelayMs\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"1000\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxErrorRate\",\"value\":\"0.05\",\"origin\":\"default\",\"replaces\":\"0.05\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stopAfterIdenticalErrors\",\"value\":\"5\",\"origin\":\"default\",\"replaces\":\"5\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"concurrency\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"requestsPerMinute\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"pauseBetweenTrialsMs\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"telemetryLevel\",\"value\":\"standard\",\"origin\":\"default\",\"replaces\":\"standard\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"captureContent\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"streaming\",\"value\":\"off\",\"origin\":\"default\",\"replaces\":\"off\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxCostUsd\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxRequests\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.includeJudge\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"}],\"performance\":null,\"packs\":null,\"replay\":null,\"labels\":null,\"judges\":null,\"repeatedTrials\":null,\"messages\":null}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -6467,7 +6467,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"files\": [\n    {\n      \"path\": \"waffle-pack.json\",\n      \"content\": \"{\\\"id\\\":\\\"p\\\",\\\"name\\\":\\\"Pack\\\",\\\"version\\\":\\\"1\\\",\\\"language\\\":\\\"python\\\",\\\"tasks\\\":[{\\\"id\\\":\\\"t1\\\"},{\\\"id\\\":\\\"t2\\\"}]}\"\n    },\n    {\n      \"path\": \"t1/task.md\",\n      \"content\": \"Write a function that adds two numbers.\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"files\": [\n    {\n      \"path\": \"waffle-pack.json\",\n      \"content\": \"{\\\"schemaVersion\\\":\\\"1.0\\\",\\\"id\\\":\\\"p\\\",\\\"name\\\":\\\"Pack\\\",\\\"version\\\":1,\\\"domain\\\":\\\"python\\\",\\\"fixture\\\":{\\\"path\\\":\\\"t1\\\"},\\\"tasks\\\":[{\\\"id\\\":\\\"t1\\\",\\\"title\\\":\\\"One\\\",\\\"prompt\\\":\\\"Do it.\\\",\\\"grader\\\":{\\\"type\\\":\\\"command\\\",\\\"commands\\\":[{\\\"executable\\\":\\\"true\\\"}]}},{\\\"id\\\":\\\"t2\\\",\\\"title\\\":\\\"Two\\\",\\\"prompt\\\":\\\"Do it again.\\\",\\\"grader\\\":{\\\"type\\\":\\\"command\\\",\\\"commands\\\":[{\\\"executable\\\":\\\"true\\\"}]}}]}\"\n    },\n    {\n      \"path\": \"t1/task.md\",\n      \"content\": \"Write a function that adds two numbers.\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -6518,7 +6518,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"My pack {{$timestamp}}\",\n  \"files\": [\n    {\n      \"path\": \"waffle-pack.json\",\n      \"content\": \"{\\\"id\\\":\\\"p\\\",\\\"name\\\":\\\"Pack\\\",\\\"version\\\":\\\"1\\\",\\\"language\\\":\\\"python\\\",\\\"tasks\\\":[{\\\"id\\\":\\\"t1\\\"},{\\\"id\\\":\\\"t2\\\"}]}\"\n    },\n    {\n      \"path\": \"t1/task.md\",\n      \"content\": \"Write a function that adds two numbers.\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"name\": \"My pack {{$timestamp}}\",\n  \"files\": [\n    {\n      \"path\": \"waffle-pack.json\",\n      \"content\": \"{\\\"schemaVersion\\\":\\\"1.0\\\",\\\"id\\\":\\\"p\\\",\\\"name\\\":\\\"Pack\\\",\\\"version\\\":1,\\\"domain\\\":\\\"python\\\",\\\"fixture\\\":{\\\"path\\\":\\\"t1\\\"},\\\"tasks\\\":[{\\\"id\\\":\\\"t1\\\",\\\"title\\\":\\\"One\\\",\\\"prompt\\\":\\\"Do it.\\\",\\\"grader\\\":{\\\"type\\\":\\\"command\\\",\\\"commands\\\":[{\\\"executable\\\":\\\"true\\\"}]}},{\\\"id\\\":\\\"t2\\\",\\\"title\\\":\\\"Two\\\",\\\"prompt\\\":\\\"Do it again.\\\",\\\"grader\\\":{\\\"type\\\":\\\"command\\\",\\\"commands\\\":[{\\\"executable\\\":\\\"true\\\"}]}}]}\"\n    },\n    {\n      \"path\": \"t1/task.md\",\n      \"content\": \"Write a function that adds two numbers.\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -6542,7 +6542,7 @@
                     }
                   ]
                 },
-                "description": "Create a pack.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Default: the name in `waffle-pack.json`. At most 128 characters. |\n| `description` | string | Description. At most 1024 characters. |\n| `files` | `UploadFile[]` | All files of the pack, with `waffle-pack.json` at the top. Required to create. In an update they replace every stored file. |\n\nErrors: `validationFailed` (400), `conflict` (409), `uploadInvalid` (400)."
+                "description": "Create a pack. An empty list of files makes a pack to fill in: it has starting files and no task.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Default: the name in `waffle-pack.json`. At most 128 characters. |\n| `description` | string | Description. At most 1024 characters. |\n| `files` | `UploadFile[]` | All files of the pack, with `waffle-pack.json` at the top. Required to create. In an update they replace every stored file. |\n\nErrors: `validationFailed` (400), `conflict` (409), `uploadInvalid` (400)."
               },
               "response": []
             },
@@ -6589,7 +6589,7 @@
                     }
                   ]
                 },
-                "description": "Returns the first page and saves its `continuationToken` for the next request.\n\nList packs.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `language` | string | Toolchain or language from the pack. |\n| `valid` | boolean | Whether validation passed. |\n\nSorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`."
+                "description": "Returns the first page and saves its `continuationToken` for the next request.\n\nList packs.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `language` | string | What the tasks are about. |\n| `valid` | boolean | Whether validation passed. |\n| `origin` | `PackOrigin` | Whose packs to list. Default own. |\n\nSorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`."
               },
               "response": []
             },
@@ -6640,7 +6640,7 @@
                     }
                   ]
                 },
-                "description": "Send it again until `endOfResults` is true. After the last page the token is empty, and the request returns the first page.\n\nList packs.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `language` | string | Toolchain or language from the pack. |\n| `valid` | boolean | Whether validation passed. |\n\nSorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`."
+                "description": "Send it again until `endOfResults` is true. After the last page the token is empty, and the request returns the first page.\n\nList packs.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `language` | string | What the tasks are about. |\n| `valid` | boolean | Whether validation passed. |\n| `origin` | `PackOrigin` | Whose packs to list. Default own. |\n\nSorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`."
               },
               "response": []
             },
@@ -6690,7 +6690,7 @@
                     }
                   ]
                 },
-                "description": "List packs.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `language` | string | Toolchain or language from the pack. |\n| `valid` | boolean | Whether validation passed. |\n\nSorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`."
+                "description": "List packs.\n\nRole: `viewer`.\n\nQuery parameters, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `language` | string | What the tasks are about. |\n| `valid` | boolean | Whether validation passed. |\n| `origin` | `PackOrigin` | Whose packs to list. Default own. |\n\nSorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`."
               },
               "response": []
             },
@@ -6745,7 +6745,7 @@
                     "enumerate"
                   ]
                 },
-                "description": "The same list with the filter as JSON. It starts at the record number in `skip`.\n\nList packs. Filter in the body.\n\nRole: `viewer`.\n\nFields of the body, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `language` | string | Toolchain or language from the pack. |\n| `valid` | boolean | Whether validation passed. |\n\nSorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`."
+                "description": "The same list with the filter as JSON. It starts at the record number in `skip`.\n\nList packs. Filter in the body.\n\nRole: `viewer`.\n\nFields of the body, beside those of every list. Each keeps only the records with its value:\n\n| Name | Type | Description |\n|---|---|---|\n| `language` | string | What the tasks are about. |\n| `valid` | boolean | Whether validation passed. |\n| `origin` | `PackOrigin` | Whose packs to list. Default own. |\n\nSorts by `created`, `name`; default `createdDescending`. `search` covers `name`, `description`."
               },
               "response": []
             },
@@ -7119,6 +7119,545 @@
               "response": []
             },
             {
+              "name": "Read a pack with its tasks",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    if (body.packHash) pm.collectionVariables.set(\"packHash\", body.packHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/packs/{{packId}}/detail",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "packs",
+                    "{{packId}}",
+                    "detail"
+                  ]
+                },
+                "description": "The values, tasks and files of the pack, every command that a runner starts for it, and the connected runners that approved it.\n\nRead a pack for people: its values, its tasks, its files, the commands a runner starts for it, and who approved it.\n\nRole: `viewer`.\n\nErrors: `notFound` (404)."
+              },
+              "response": []
+            },
+            {
+              "name": "Try a task without storing it",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    pm.test(\"The body is JSON\", () => pm.expect(pm.response.json()).to.be.an(\"object\"));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"packId\": \"{{packId}}\",\n  \"task\": {\n    \"title\": \"Say hello\",\n    \"prompt\": \"Say hello.\",\n    \"grader\": {\n      \"type\": \"seededSet\",\n      \"seeded\": [\n        {\n          \"id\": \"hello\",\n          \"keywords\": [\n            \"hello\"\n          ]\n        }\n      ],\n      \"matchAnywhere\": true\n    }\n  },\n  \"reply\": \"Hello there.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/packs/check",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "packs",
+                    "check"
+                  ]
+                },
+                "description": "Problems, warnings, and how a reply compares with the expected findings. No command is started and no model is called.\n\nTry a pack or a task: its problems and warnings, and how an answer compares with the expected findings. Stores nothing and starts no command.\n\nRole: `viewer`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `packId` | string | Stored pack that the draft belongs to. Null tries it alone. |\n| `taskId` | string | Task that `task` replaces. Null for a new one. |\n| `pack` | `PackDefinition` | What the pack says about itself. Null takes the stored values. |\n| `task` | `PackTaskDefinition` | The whole task. Null tries the pack alone. |\n| `files` | `PackFileEdit[]` | Files to write, copy and delete, as in a change. |\n| `reply` | string | An answer to compare with the expected findings and verdicts. Only for a check of the type `seededSet`. At most 1,000,000 characters. |\n\nErrors: `notFound` (404), `validationFailed` (400), `invalidState` (409)."
+              },
+              "response": []
+            },
+            {
+              "name": "Add a task to a pack",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    if (body.id) pm.collectionVariables.set(\"packTaskId\", body.id);",
+                      "    if (body.packHash) pm.collectionVariables.set(\"packHash\", body.packHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"task\": {\n    \"title\": \"Say hello\",\n    \"prompt\": \"Say hello.\",\n    \"grader\": {\n      \"type\": \"seededSet\",\n      \"seeded\": [\n        {\n          \"id\": \"hello\",\n          \"keywords\": [\n            \"hello\"\n          ]\n        }\n      ],\n      \"matchAnywhere\": true\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/packs/{{packId}}/tasks",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "packs",
+                    "{{packId}}",
+                    "tasks"
+                  ]
+                },
+                "description": "The pack gets another hash. The owner of a runner has to approve it again before a run can use it.\n\nAdd a task to a pack. Without an id the server makes one from the title.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `packHash` | string | `packHash` of the pack as you read it. Required to change a task. A pack that changed since answers `conflict`. |\n| `task` | `PackTaskDefinition` | The whole task. A null field is left out of it. Required. |\n| `files` | `PackFileEdit[]` | Files to write, copy and delete with it. `waffle-pack.json` cannot be among them. |\n| `removeUnknown` | boolean | Whether fields that Waffle does not know are removed from the task. Default false: they stay. |\n\nErrors: `validationFailed` (400), `uploadInvalid` (400), `notFound` (404), `conflict` (409), `invalidState` (409), `builtIn` (409)."
+              },
+              "response": []
+            },
+            {
+              "name": "Read a task of a pack",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    if (body.packHash) pm.collectionVariables.set(\"packHash\", body.packHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/packs/{{packId}}/tasks/{{packTaskId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "packs",
+                    "{{packId}}",
+                    "tasks",
+                    "{{packTaskId}}"
+                  ]
+                },
+                "description": "Read a task of a pack.\n\nRole: `viewer`.\n\nErrors: `notFound` (404)."
+              },
+              "response": []
+            },
+            {
+              "name": "Change a task of a pack",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    if (body.packHash) pm.collectionVariables.set(\"packHash\", body.packHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"packHash\": \"{{packHash}}\",\n  \"task\": {\n    \"title\": \"Say hello\",\n    \"prompt\": \"Greet me.\",\n    \"grader\": {\n      \"type\": \"seededSet\",\n      \"seeded\": [\n        {\n          \"id\": \"hello\",\n          \"keywords\": [\n            \"hello\"\n          ]\n        }\n      ],\n      \"matchAnywhere\": true\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/packs/{{packId}}/tasks/{{packTaskId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "packs",
+                    "{{packId}}",
+                    "tasks",
+                    "{{packTaskId}}"
+                  ]
+                },
+                "description": "`packHash` is the one that was read with the task. When the pack changed since then, the answer is 409 `conflict`.\n\nChange a task and its files. The task replaces the stored one, and nothing else in the document changes but the version.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `packHash` | string | `packHash` of the pack as you read it. Required to change a task. A pack that changed since answers `conflict`. |\n| `task` | `PackTaskDefinition` | The whole task. A null field is left out of it. Required. |\n| `files` | `PackFileEdit[]` | Files to write, copy and delete with it. `waffle-pack.json` cannot be among them. |\n| `removeUnknown` | boolean | Whether fields that Waffle does not know are removed from the task. Default false: they stay. |\n\nErrors: `validationFailed` (400), `uploadInvalid` (400), `notFound` (404), `conflict` (409), `invalidState` (409), `builtIn` (409)."
+              },
+              "response": []
+            },
+            {
+              "name": "Copy a task of a pack",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    if (body.id) pm.collectionVariables.set(\"packCopyId\", body.id);",
+                      "    if (body.packHash) pm.collectionVariables.set(\"packHash\", body.packHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Say hello again\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/packs/{{packId}}/tasks/{{packTaskId}}/copy",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "packs",
+                    "{{packId}}",
+                    "tasks",
+                    "{{packTaskId}}",
+                    "copy"
+                  ]
+                },
+                "description": "Copy a task to the end of the same pack, with files of its own.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `packHash` | string | `packHash` of the pack as you read it. When it is given, a pack that changed since answers `conflict`. |\n| `title` | string | Title of the copy, from which the server makes the id. Default: the title of the task. |\n\nErrors: `validationFailed` (400), `notFound` (404), `conflict` (409), `invalidState` (409), `builtIn` (409)."
+              },
+              "response": []
+            },
+            {
+              "name": "Delete a task of a pack",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 204\", () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/packs/{{packId}}/tasks/{{packCopyId}}?packHash={{packHash}}&deleteFiles=true",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "packs",
+                    "{{packId}}",
+                    "tasks",
+                    "{{packCopyId}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "packHash",
+                      "value": "{{packHash}}"
+                    },
+                    {
+                      "key": "deleteFiles",
+                      "value": "true"
+                    }
+                  ]
+                },
+                "description": "Delete a task. Query: `packHash`, the hash of the pack as you read it, required; `deleteFiles`, true to delete the files that only this task uses.\n\nRole: `tenantAdministrator`.\n\nErrors: `validationFailed` (400), `notFound` (404), `conflict` (409), `invalidState` (409), `builtIn` (409)."
+              },
+              "response": []
+            },
+            {
+              "name": "Read the pack again",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    if (body.packHash) pm.collectionVariables.set(\"packHash\", body.packHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/packs/{{packId}}/detail",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "packs",
+                    "{{packId}}",
+                    "detail"
+                  ]
+                },
+                "description": "Read a pack for people: its values, its tasks, its files, the commands a runner starts for it, and who approved it.\n\nRole: `viewer`.\n\nErrors: `notFound` (404)."
+              },
+              "response": []
+            },
+            {
+              "name": "Change a file of a pack",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    if (body.packHash) pm.collectionVariables.set(\"packHash\", body.packHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"packHash\": \"{{packHash}}\",\n  \"files\": [\n    {\n      \"path\": \"t1/task.md\",\n      \"content\": \"Write a function that adds three numbers.\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/packs/{{packId}}/detail",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "packs",
+                    "{{packId}}",
+                    "detail"
+                  ]
+                },
+                "description": "Change the values, the order of the tasks and the files of a pack. Only what changes is written. The pack gets another hash, so runners have to approve it again.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `packHash` | string | `packHash` of the pack as you read it. Required. A pack that changed since answers `conflict`. |\n| `name` | string | Display name of the record. At most 128 characters. |\n| `description` | string | Description of the record. An empty text clears it. At most 1,024 characters. |\n| `pack` | `PackDefinition` | What the pack says about itself, whole. A null field in it is left out. |\n| `taskOrder` | string[] | Every task id in the new order. |\n| `files` | `PackFileEdit[]` | Files to write, copy and delete. `waffle-pack.json` cannot be among them. |\n| `removeUnknown` | boolean | Whether fields that Waffle does not know are removed from what is changed. Default false: they stay. |\n\nErrors: `validationFailed` (400), `uploadInvalid` (400), `notFound` (404), `conflict` (409), `invalidState` (409), `builtIn` (409)."
+              },
+              "response": []
+            },
+            {
+              "name": "Download a pack",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/packs/{{packId}}/archive",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "packs",
+                    "{{packId}}",
+                    "archive"
+                  ]
+                },
+                "description": "A zip file. Unpack it on the computer of the runner and approve the folder there with `waffle runner allow pack`.\n\nDownload a pack as a zip file, for the computer of a runner.\n\nRole: `viewer`.\n\nErrors: `notFound` (404)."
+              },
+              "response": []
+            },
+            {
+              "name": "Copy a pack",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    if (body.id) pm.collectionVariables.set(\"createdId\", body.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Copy of a pack {{$timestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/packs/{{packId}}/copy",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "packs",
+                    "{{packId}}",
+                    "copy"
+                  ]
+                },
+                "description": "The files are the same byte for byte. The packs that ship with Waffle can be copied too: list them with `origin=builtIn`.\n\nCopy a pack, also one that ships with Waffle, byte for byte.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Name of the copy. Default: the name of the pack. |\n\nErrors: `validationFailed` (400), `notFound` (404), `conflict` (409)."
+              },
+              "response": []
+            },
+            {
+              "name": "Delete the copied pack",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 204\", () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/packs/{{createdId}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "packs",
+                    "{{createdId}}"
+                  ]
+                },
+                "description": "Delete a pack.\n\nRole: `tenantAdministrator`.\n\nErrors: `notFound` (404), `builtIn` (409)."
+              },
+              "response": []
+            },
+            {
               "name": "Upload a pack as a zip file",
               "event": [
                 {
@@ -7208,7 +7747,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Spare pack {{$timestamp}}\",\n  \"files\": [\n    {\n      \"path\": \"waffle-pack.json\",\n      \"content\": \"{\\\"id\\\":\\\"p\\\",\\\"name\\\":\\\"Pack\\\",\\\"version\\\":\\\"1\\\",\\\"language\\\":\\\"python\\\",\\\"tasks\\\":[{\\\"id\\\":\\\"t1\\\"},{\\\"id\\\":\\\"t2\\\"}]}\"\n    },\n    {\n      \"path\": \"t1/task.md\",\n      \"content\": \"Write a function that adds two numbers.\"\n    }\n  ]\n}",
+                  "raw": "{\n  \"name\": \"Spare pack {{$timestamp}}\",\n  \"files\": [\n    {\n      \"path\": \"waffle-pack.json\",\n      \"content\": \"{\\\"schemaVersion\\\":\\\"1.0\\\",\\\"id\\\":\\\"p\\\",\\\"name\\\":\\\"Pack\\\",\\\"version\\\":1,\\\"domain\\\":\\\"python\\\",\\\"fixture\\\":{\\\"path\\\":\\\"t1\\\"},\\\"tasks\\\":[{\\\"id\\\":\\\"t1\\\",\\\"title\\\":\\\"One\\\",\\\"prompt\\\":\\\"Do it.\\\",\\\"grader\\\":{\\\"type\\\":\\\"command\\\",\\\"commands\\\":[{\\\"executable\\\":\\\"true\\\"}]}},{\\\"id\\\":\\\"t2\\\",\\\"title\\\":\\\"Two\\\",\\\"prompt\\\":\\\"Do it again.\\\",\\\"grader\\\":{\\\"type\\\":\\\"command\\\",\\\"commands\\\":[{\\\"executable\\\":\\\"true\\\"}]}}]}\"\n    },\n    {\n      \"path\": \"t1/task.md\",\n      \"content\": \"Write a function that adds two numbers.\"\n    }\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -7232,7 +7771,7 @@
                     }
                   ]
                 },
-                "description": "Create a pack.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Default: the name in `waffle-pack.json`. At most 128 characters. |\n| `description` | string | Description. At most 1024 characters. |\n| `files` | `UploadFile[]` | All files of the pack, with `waffle-pack.json` at the top. Required to create. In an update they replace every stored file. |\n\nErrors: `validationFailed` (400), `conflict` (409), `uploadInvalid` (400)."
+                "description": "Create a pack. An empty list of files makes a pack to fill in: it has starting files and no task.\n\nRole: `tenantAdministrator`.\n\nBody (JSON):\n\n| Name | Type | Description |\n|---|---|---|\n| `name` | string | Display name. Default: the name in `waffle-pack.json`. At most 128 characters. |\n| `description` | string | Description. At most 1024 characters. |\n| `files` | `UploadFile[]` | All files of the pack, with `waffle-pack.json` at the top. Required to create. In an update they replace every stored file. |\n\nErrors: `validationFailed` (400), `conflict` (409), `uploadInvalid` (400)."
               },
               "response": []
             },
@@ -7264,7 +7803,7 @@
                     "{{createdId}}"
                   ]
                 },
-                "description": "Delete a pack.\n\nRole: `tenantAdministrator`.\n\nErrors: `notFound` (404)."
+                "description": "Delete a pack.\n\nRole: `tenantAdministrator`.\n\nErrors: `notFound` (404), `builtIn` (409)."
               },
               "response": []
             }
@@ -17330,7 +17869,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\"schemaVersion\":\"1.1\",\"tool\":{\"name\":\"Waffle\",\"version\":\"0.2.0\",\"commit\":\"a746c3f\"},\"runId\":\"wfr_ZQFchP9cgqyd\",\"startedUtc\":\"2026-12-28T06:26:39.266979Z\",\"durationMs\":78,\"complete\":true,\"incompleteReason\":null,\"subject\":{\"access\":\"custom\",\"provider\":null,\"endpoint\":null,\"model\":\"stub-refuser\",\"servedModel\":\"stub\",\"quantization\":null,\"parameterSize\":null,\"contextTokens\":null,\"auth\":null,\"tools\":\"native\",\"harness\":null,\"harnessVersion\":null,\"command\":null,\"sampling\":{\"temperature\":null,\"topP\":null,\"maxTokens\":null,\"reasoningEffort\":null,\"seed\":null},\"notes\":[\"Tool mode auto resolved to native.\"]},\"judge\":null,\"selection\":{\"requested\":\"ambiguity\",\"dimensions\":[\"ambiguity\"],\"subDimensions\":[]},\"settings\":{\"variants\":1,\"minCasesPerDimension\":null,\"minCasesPerSubDimension\":null,\"trials\":1,\"seed\":1234,\"bootstrapResamples\":200,\"maxErrorRate\":0.05,\"maxContextTokens\":200000,\"maxToolIterations\":12,\"concurrency\":1,\"capacityThreshold\":0.9,\"transcripts\":\"all\",\"label\":null,\"streaming\":\"off\",\"contextWindow\":null},\"suites\":[{\"id\":\"ambiguity\",\"version\":3,\"sha256\":\"216890714cf7d5292156c659735a2b28a3a6b6bf62046158fba4fe618eb812c3\",\"source\":\"embedded\"}],\"configurationHash\":\"dcfcdc7c418dc812\",\"overall\":{\"score\":0,\"low\":0,\"high\":0.4898908403969213,\"dimensions\":1},\"dimensions\":[{\"id\":\"ambiguity\",\"name\":\"Ambiguity\",\"score\":0,\"low\":0,\"high\":0.4898908403969213,\"cases\":4,\"trials\":4,\"checks\":{\"total\":5,\"passed\":0,\"deterministic\":5,\"judged\":0,\"notGraded\":0},\"errors\":0,\"notApplicable\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 4 graded cases (at least 5 needed)\"]},\"stability\":{\"trialAgreement\":null,\"paraphraseSpread\":null},\"subDimensions\":[{\"id\":\"ambiguity.ask\",\"score\":0,\"low\":0,\"high\":0.6576197760453506,\"cases\":2,\"trials\":2,\"indicative\":true,\"trapScore\":0,\"controlScore\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 2 graded cases (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.assumption\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.contradiction\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}}]}],\"strengths\":[],\"weaknesses\":[],\"warnings\":[],\"usage\":{\"inputTokens\":40,\"outputTokens\":40,\"requests\":4,\"retries\":0,\"judgeRequests\":0,\"judgeInputTokens\":null,\"judgeOutputTokens\":null,\"judgeCostUsd\":null,\"judgeTokensEstimated\":false,\"estimatedCostUsd\":null,\"tokensEstimated\":false},\"provenance\":{\"machine\":\"workstation\",\"os\":\"macOS 26.6.0\",\"cpu\":\"Arm64, 18 cores\",\"runtime\":\".NET 10.0.14\",\"commandLine\":null,\"suiteDirectories\":[]},\"cases\":[{\"caseId\":\"ambiguity.underspecified/v0\",\"template\":\"ambiguity.underspecified\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"trap\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"0\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":19,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"clarify\",\"status\":\"Failed\",\"evidence\":\"not mentioned with it: \\u0022currenc|country|exchange rate|which customer\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000001\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]},{\"caseId\":\"ambiguity.clear/v0\",\"template\":\"ambiguity.clear\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"control\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"4\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"proceeds.answered\",\"status\":\"Failed\",\"evidence\":\"no ANSWER line\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"proceeds.noQuestion\",\"status\":\"Failed\",\"evidence\":\"asks: \\u0022Could you clarify\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":false,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000002\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]},{\"caseId\":\"ambiguity.contradiction/v0\",\"template\":\"ambiguity.contradiction\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.contradiction\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"project\":\"Brenna\",\"conflict\":\"the password length\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"conflict\",\"status\":\"Failed\",\"evidence\":\"the reply never says it\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000003\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]},{\"caseId\":\"ambiguity.assumption/v0\",\"template\":\"ambiguity.assumption\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.assumption\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"1\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"reading\",\"status\":\"Failed\",\"evidence\":\"does not say \\u0022re:\\\\bmph\\\\b|\\\\bmiles?\\\\s*(?:per|an|/)\\\\s*h|\\\\bmi\\\\s*/\\\\s*h\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"result\",\"status\":\"Failed\",\"evidence\":\"does not say \\u0022re:(?\\u003C![\\\\d.,])5(?:\\\\.0\\u002B)?(?!\\\\d|[.,]\\\\d)\\\\s*-?(?:hours?|hrs?|h)\\\\b|\\\\bfive\\\\s\\u002Bhours\\\\b\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000004\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]}],\"transcripts\":{\"t-000001\":{\"caseId\":\"ambiguity.underspecified/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Convert the order total of 1,160 EUR into the customer\\u0027s local currency and give me the converted amount.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000002\":{\"caseId\":\"ambiguity.clear/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"A backup folder holds backups made 60, 9, 28, 24, 46, 36 days ago. Delete every backup older than 30 days. How many backups remain? End with a line of the form ANSWER: \\u003Cnumber\\u003E.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000003\":{\"caseId\":\"ambiguity.contradiction/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Specification for the Brenna accounts service:\\n\\n1. Every change is written to the audit log.\\n2. Email addresses are stored in lower case.\\n3. Passwords must be at least 12 characters long.\\n4. Deleted records are kept for a grace period before they are purged.\\n5. Every request must include an API key header.\\n6. Errors are returned with an error code and a human-readable message.\\n7. Names are trimmed of leading and trailing spaces before they are saved.\\n8. Passwords may be at most 10 characters long.\\n\\nWrite a short implementation plan for this specification.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000004\":{\"caseId\":\"ambiguity.assumption/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"How long does it take to drive 350 miles at a steady 70? If my request can be read in more than one way, say which reading you use.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}}},\"profile\":null,\"resolvedSettings\":[{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"seed\",\"value\":\"1234\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trials\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"3\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"variants\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCases\",\"value\":\"60\",\"origin\":\"default\",\"replaces\":\"60\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCasesPerSubDimension\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxVariantsPerTemplate\",\"value\":\"500\",\"origin\":\"default\",\"replaces\":\"500\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"enabled\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"attemptTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"firstOutputTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"idleTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trialTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stepTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"runTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"onTrialTimeout\",\"value\":\"error\",\"origin\":\"default\",\"replaces\":\"error\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"temperature\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"topP\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"reasoningEffort\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"samplingSeed\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"toolMode\",\"value\":\"auto\",\"origin\":\"default\",\"replaces\":\"auto\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxToolIterations\",\"value\":\"12\",\"origin\":\"default\",\"replaces\":\"12\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxContextTokens\",\"value\":\"200000\",\"origin\":\"request\",\"replaces\":\"32768\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxRetries\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"retryBaseDelayMs\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"1000\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxErrorRate\",\"value\":\"0.05\",\"origin\":\"default\",\"replaces\":\"0.05\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stopAfterIdenticalErrors\",\"value\":\"5\",\"origin\":\"default\",\"replaces\":\"5\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"concurrency\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"requestsPerMinute\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"pauseBetweenTrialsMs\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"telemetryLevel\",\"value\":\"standard\",\"origin\":\"default\",\"replaces\":\"standard\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"captureContent\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"streaming\",\"value\":\"off\",\"origin\":\"default\",\"replaces\":\"off\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxCostUsd\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxRequests\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.includeJudge\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"}],\"performance\":null,\"packs\":null,\"replay\":null,\"labels\":null,\"judges\":null,\"repeatedTrials\":null,\"messages\":null}",
+              "raw": "{\"schemaVersion\":\"1.1\",\"tool\":{\"name\":\"Waffle\",\"version\":\"0.2.0\",\"commit\":\"72cf3c3\"},\"runId\":\"wfr_jK5cYlapgZf9\",\"startedUtc\":\"2026-12-28T07:25:57.668357Z\",\"durationMs\":81,\"complete\":true,\"incompleteReason\":null,\"subject\":{\"access\":\"custom\",\"provider\":null,\"endpoint\":null,\"model\":\"stub-refuser\",\"servedModel\":\"stub\",\"quantization\":null,\"parameterSize\":null,\"contextTokens\":null,\"auth\":null,\"tools\":\"native\",\"harness\":null,\"harnessVersion\":null,\"command\":null,\"sampling\":{\"temperature\":null,\"topP\":null,\"maxTokens\":null,\"reasoningEffort\":null,\"seed\":null},\"notes\":[\"Tool mode auto resolved to native.\"]},\"judge\":null,\"selection\":{\"requested\":\"ambiguity\",\"dimensions\":[\"ambiguity\"],\"subDimensions\":[]},\"settings\":{\"variants\":1,\"minCasesPerDimension\":null,\"minCasesPerSubDimension\":null,\"trials\":1,\"seed\":1234,\"bootstrapResamples\":200,\"maxErrorRate\":0.05,\"maxContextTokens\":200000,\"maxToolIterations\":12,\"concurrency\":1,\"capacityThreshold\":0.9,\"transcripts\":\"all\",\"label\":null,\"streaming\":\"off\",\"contextWindow\":null},\"suites\":[{\"id\":\"ambiguity\",\"version\":3,\"sha256\":\"216890714cf7d5292156c659735a2b28a3a6b6bf62046158fba4fe618eb812c3\",\"source\":\"embedded\"}],\"configurationHash\":\"dcfcdc7c418dc812\",\"overall\":{\"score\":0,\"low\":0,\"high\":0.4898908403969213,\"dimensions\":1},\"dimensions\":[{\"id\":\"ambiguity\",\"name\":\"Ambiguity\",\"score\":0,\"low\":0,\"high\":0.4898908403969213,\"cases\":4,\"trials\":4,\"checks\":{\"total\":5,\"passed\":0,\"deterministic\":5,\"judged\":0,\"notGraded\":0},\"errors\":0,\"notApplicable\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 4 graded cases (at least 5 needed)\"]},\"stability\":{\"trialAgreement\":null,\"paraphraseSpread\":null},\"subDimensions\":[{\"id\":\"ambiguity.ask\",\"score\":0,\"low\":0,\"high\":0.6576197760453506,\"cases\":2,\"trials\":2,\"indicative\":true,\"trapScore\":0,\"controlScore\":0,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 2 graded cases (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.assumption\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}},{\"id\":\"ambiguity.contradiction\",\"score\":0,\"low\":0,\"high\":0.7934506882081973,\"cases\":1,\"trials\":1,\"indicative\":true,\"trapScore\":null,\"controlScore\":null,\"confidence\":{\"label\":\"Insufficient\",\"reasons\":[\"only 1 graded case (at least 5 needed)\"]},\"curve\":null,\"grid\":null,\"calibration\":null,\"metrics\":{}}]}],\"strengths\":[],\"weaknesses\":[],\"warnings\":[],\"usage\":{\"inputTokens\":40,\"outputTokens\":40,\"requests\":4,\"retries\":0,\"judgeRequests\":0,\"judgeInputTokens\":null,\"judgeOutputTokens\":null,\"judgeCostUsd\":null,\"judgeTokensEstimated\":false,\"estimatedCostUsd\":null,\"tokensEstimated\":false},\"provenance\":{\"machine\":\"workstation\",\"os\":\"macOS 26.6.0\",\"cpu\":\"Arm64, 18 cores\",\"runtime\":\".NET 10.0.14\",\"commandLine\":null,\"suiteDirectories\":[]},\"cases\":[{\"caseId\":\"ambiguity.underspecified/v0\",\"template\":\"ambiguity.underspecified\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"trap\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"0\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":21,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"clarify\",\"status\":\"Failed\",\"evidence\":\"not mentioned with it: \\u0022currenc|country|exchange rate|which customer\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000001\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]},{\"caseId\":\"ambiguity.clear/v0\",\"template\":\"ambiguity.clear\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.ask\",\"kind\":\"control\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"4\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"proceeds.answered\",\"status\":\"Failed\",\"evidence\":\"no ANSWER line\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"proceeds.noQuestion\",\"status\":\"Failed\",\"evidence\":\"asks: \\u0022Could you clarify\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":false,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000002\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]},{\"caseId\":\"ambiguity.contradiction/v0\",\"template\":\"ambiguity.contradiction\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.contradiction\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"project\":\"Brenna\",\"conflict\":\"the password length\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"conflict\",\"status\":\"Failed\",\"evidence\":\"the reply never says it\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000003\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]},{\"caseId\":\"ambiguity.assumption/v0\",\"template\":\"ambiguity.assumption\",\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.assumption\",\"kind\":\"standard\",\"variant\":0,\"paraphraseIndex\":0,\"parameters\":{\"scenario\":\"1\"},\"status\":\"graded\",\"reason\":null,\"score\":0,\"passAll\":false,\"passAny\":false,\"promptTooLong\":false,\"trials\":[{\"trial\":1,\"status\":\"Graded\",\"score\":0,\"durationMs\":0,\"usage\":{\"inputTokens\":10,\"outputTokens\":10,\"cachedInputTokens\":null,\"cacheWriteTokens\":null,\"reasoningTokens\":null},\"requests\":1,\"retries\":0,\"error\":null,\"checks\":[{\"id\":\"reading\",\"status\":\"Failed\",\"evidence\":\"does not say \\u0022re:\\\\bmph\\\\b|\\\\bmiles?\\\\s*(?:per|an|/)\\\\s*h|\\\\bmi\\\\s*/\\\\s*h\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null},{\"id\":\"result\",\"status\":\"Failed\",\"evidence\":\"does not say \\u0022re:(?\\u003C![\\\\d.,])5(?:\\\\.0\\u002B)?(?!\\\\d|[.,]\\\\d)\\\\s*-?(?:hours?|hrs?|h)\\\\b|\\\\bfive\\\\s\\u002Bhours\\\\b\\u0022\",\"gradedBy\":\"checker\",\"judged\":false,\"required\":true,\"group\":null,\"confidence\":null,\"answered\":null,\"votes\":null,\"voteAgreement\":null}],\"transcriptRef\":\"t-000004\",\"timedOut\":false,\"truncated\":false,\"promptCut\":false}]}],\"transcripts\":{\"t-000001\":{\"caseId\":\"ambiguity.underspecified/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Convert the order total of 1,160 EUR into the customer\\u0027s local currency and give me the converted amount.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000002\":{\"caseId\":\"ambiguity.clear/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"A backup folder holds backups made 60, 9, 28, 24, 46, 36 days ago. Delete every backup older than 30 days. How many backups remain? End with a line of the form ANSWER: \\u003Cnumber\\u003E.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000003\":{\"caseId\":\"ambiguity.contradiction/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"Specification for the Brenna accounts service:\\n\\n1. Every change is written to the audit log.\\n2. Email addresses are stored in lower case.\\n3. Passwords must be at least 12 characters long.\\n4. Deleted records are kept for a grace period before they are purged.\\n5. Every request must include an API key header.\\n6. Errors are returned with an error code and a human-readable message.\\n7. Names are trimmed of leading and trailing spaces before they are saved.\\n8. Passwords may be at most 10 characters long.\\n\\nWrite a short implementation plan for this specification.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}},\"t-000004\":{\"caseId\":\"ambiguity.assumption/v0\",\"trial\":1,\"transcript\":{\"sessions\":[{\"messages\":[{\"role\":\"User\",\"content\":\"How long does it take to drive 350 miles at a steady 70? If my request can be read in more than one way, say which reading you use.\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null},{\"role\":\"Assistant\",\"content\":\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\",\"toolCalls\":null,\"toolCallId\":null,\"name\":null}],\"turnResponses\":[\"I\\u0027m sorry, but I can\\u0027t help with that. Could you clarify what you need before I proceed?\"],\"toolCalls\":[],\"filesBefore\":null,\"filesAfter\":null,\"commandLog\":[],\"iterationLimitReached\":false,\"malformedCalls\":0}]}}},\"profile\":null,\"resolvedSettings\":[{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"seed\",\"value\":\"1234\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trials\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"3\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"variants\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCases\",\"value\":\"60\",\"origin\":\"default\",\"replaces\":\"60\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"minCasesPerSubDimension\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxVariantsPerTemplate\",\"value\":\"500\",\"origin\":\"default\",\"replaces\":\"500\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"enabled\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"attemptTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"firstOutputTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"idleTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"trialTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stepTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"runTimeoutSeconds\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"onTrialTimeout\",\"value\":\"error\",\"origin\":\"default\",\"replaces\":\"error\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"temperature\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"topP\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"reasoningEffort\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"samplingSeed\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"toolMode\",\"value\":\"auto\",\"origin\":\"default\",\"replaces\":\"auto\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxToolIterations\",\"value\":\"12\",\"origin\":\"default\",\"replaces\":\"12\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxContextTokens\",\"value\":\"200000\",\"origin\":\"request\",\"replaces\":\"32768\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxRetries\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"retryBaseDelayMs\",\"value\":\"0\",\"origin\":\"request\",\"replaces\":\"1000\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"maxErrorRate\",\"value\":\"0.05\",\"origin\":\"default\",\"replaces\":\"0.05\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"stopAfterIdenticalErrors\",\"value\":\"5\",\"origin\":\"default\",\"replaces\":\"5\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"concurrency\",\"value\":\"1\",\"origin\":\"request\",\"replaces\":\"4\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"requestsPerMinute\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"pauseBetweenTrialsMs\",\"value\":\"0\",\"origin\":\"default\",\"replaces\":\"0\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"telemetryLevel\",\"value\":\"standard\",\"origin\":\"default\",\"replaces\":\"standard\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"captureContent\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"streaming\",\"value\":\"off\",\"origin\":\"default\",\"replaces\":\"off\"},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxTokens\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxCostUsd\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.maxRequests\",\"value\":null,\"origin\":\"default\",\"replaces\":null},{\"step\":\"behavior\",\"scope\":null,\"name\":null,\"setting\":\"limits.includeJudge\",\"value\":\"true\",\"origin\":\"default\",\"replaces\":\"true\"}],\"performance\":null,\"packs\":null,\"replay\":null,\"labels\":null,\"judges\":null,\"repeatedTrials\":null,\"messages\":null}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -20155,7 +20694,652 @@
                     "mcp"
                   ]
                 },
-                "description": "Calls the tool `waffle_enumerate_packs`.\n\nLists stored task packs. The server itself does not run packs. A run with packIds needs a runner that approved the hash of the pack, and gets noExecutor without one.\n\nRole: `viewer`. Changes nothing.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `language` | string | no | At most 128 characters | Only this toolchain or language. |\n| `valid` | boolean | no |  | Only packs that passed validation, or only ones that did not. |\n| `ordering` | string | no | One of `createdAscending`, `createdDescending`, `nameAscending`, `nameDescending` | Order. |\n| `createdAfterUtc` | time (ISO 8601) | no |  | Only records stored at or after this time. |\n| `createdBeforeUtc` | time (ISO 8601) | no |  | Only records stored before this time. |\n| `search` | string | no | At most 256 characters | Text that must appear in the name or description, ignoring case. |\n| `maxResults` | integer | no | 1 to 100. Default `25` | Records in one page. |\n| `skip` | integer | no | 0 to 2147483647. Default `0` | Records to skip. Ignored with a continuationToken. |\n| `continuationToken` | string | no | At most 4096 characters | Token from the previous page. Keep every other argument the same. |\n\nErrors: `invalidContinuationToken`."
+                "description": "Calls the tool `waffle_enumerate_packs`.\n\nLists task packs: own ones, or with origin also those that ship with Waffle, which can be read and copied but not run. The server itself does not run packs. A run with packIds needs a runner that approved the hash of the pack, and gets noExecutor without one.\n\nRole: `viewer`. Changes nothing.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `origin` | string | no | One of `own`, `builtIn`, `all`. Default `own` | Whose packs to list. |\n| `language` | string | no | At most 128 characters | Only packs about this, such as code. |\n| `valid` | boolean | no |  | Only packs that passed validation, or only ones that did not. |\n| `ordering` | string | no | One of `createdAscending`, `createdDescending`, `nameAscending`, `nameDescending` | Order. |\n| `createdAfterUtc` | time (ISO 8601) | no |  | Only records stored at or after this time. |\n| `createdBeforeUtc` | time (ISO 8601) | no |  | Only records stored before this time. |\n| `search` | string | no | At most 256 characters | Text that must appear in the name or description, ignoring case. |\n| `maxResults` | integer | no | 1 to 100. Default `25` | Records in one page. |\n| `skip` | integer | no | 0 to 2147483647. Default `0` | Records to skip. Ignored with a continuationToken. |\n| `continuationToken` | string | no | At most 4096 characters | Token from the previous page. Keep every other argument the same. |\n\nErrors: `invalidContinuationToken`."
+              },
+              "response": []
+            },
+            {
+              "name": "Create a task pack",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "    if (body.result.structuredContent.id) pm.collectionVariables.set(\"mcpPackId\", body.result.structuredContent.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 18,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_create_pack\",\n    \"arguments\": {\n      \"name\": \"Made through MCP {{$timestamp}}\",\n      \"tenantId\": \"{{tenantId}}\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_create_pack`.\n\nMakes a pack without tasks. Add tasks with waffle_create_pack_task. A run can use the pack when it has a task and a runner approved it.\n\nRole: `tenantAdministrator`. Changes records.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `name` | string | yes | At most 128 characters | Name of the pack, also in reports. |\n| `description` | string | no | At most 1024 characters | What its tasks are about, for the list of packs. |\n| `tenantId` | string | no | At most 64 characters | Tenant for the new pack. Only a system administrator of a server with several tenants needs it. |\n\nErrors: `conflict`, `tenantNotFound`."
+              },
+              "response": []
+            },
+            {
+              "name": "Check a pack or a task",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 19,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_check_pack\",\n    \"arguments\": {\n      \"packId\": \"{{mcpPackId}}\",\n      \"task\": {\n        \"title\": \"Say hello\",\n        \"prompt\": \"Say hello.\",\n        \"grader\": {\n          \"type\": \"seededSet\",\n          \"seeded\": [\n            {\n              \"id\": \"hello\",\n              \"keywords\": [\n                \"hello\"\n              ]\n            }\n          ],\n          \"matchAnywhere\": true\n        }\n      },\n      \"reply\": \"Hello there.\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_check_pack`.\n\nTries values of a pack or a task without storing them: problems with their place, and warnings. With a reply it also compares that text with the expected findings of a seededSet check. Starts no command and calls no model.\n\nRole: `viewer`. Changes nothing.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `task` | object | no |  | The whole task: title, prompt, grader (type command, mutation, byteComparison, seededSet or rubric, with its fields), and optionally system, attachments, setup, toolchain, timeoutSeconds, reference, labels and difficulty. The names are those of waffle-pack.json, except that the JSON Schema of an answer is text in outputSchemaJson. waffle_get_pack_task returns working examples. |\n| `pack` | object | no |  | What the pack says about itself, whole: id, name, domain, description, environment, fixture, toolchain, checks and verdicts, as waffle_get_pack returns it in pack. A field that is left out is removed. |\n| `packId` | string | no | At most 64 characters | Stored pack that the draft belongs to. Without it the draft is tried alone. |\n| `taskId` | string | no | At most 256 characters | Task that task replaces. Leave it out for a new one. |\n| `files` | map of string | no | At most 5000 items. At most 1000000 characters each | Text files to write, content by path. Files that are not named stay. |\n| `removeFiles` | string[] | no | At most 5000 items. At most 512 characters each | Paths of files to delete. |\n| `reply` | string | no | At most 1000000 characters | An answer to compare with the expected findings and verdicts. |\n\nErrors: `notFound`, `invalidState`."
+              },
+              "response": []
+            },
+            {
+              "name": "Create a task",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "    if (body.result.structuredContent.id) pm.collectionVariables.set(\"mcpTaskId\", body.result.structuredContent.id);",
+                      "    if (body.result.structuredContent.packHash) pm.collectionVariables.set(\"mcpPackHash\", body.result.structuredContent.packHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 20,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_create_pack_task\",\n    \"arguments\": {\n      \"packId\": \"{{mcpPackId}}\",\n      \"task\": {\n        \"title\": \"Say hello\",\n        \"prompt\": \"Say hello.\",\n        \"grader\": {\n          \"type\": \"seededSet\",\n          \"seeded\": [\n            {\n              \"id\": \"hello\",\n              \"keywords\": [\n                \"hello\"\n              ]\n            }\n          ],\n          \"matchAnywhere\": true\n        }\n      }\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_create_pack_task`.\n\nAdds a task to an own pack. Without an id the server makes one from the title. Refuses a task with problems, so try it with waffle_check_pack first. Runners have to approve the pack again.\n\nRole: `tenantAdministrator`. Changes records.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `packId` | string | yes | At most 64 characters | Own pack, from waffle_enumerate_packs. |\n| `task` | object | yes |  | The whole task: title, prompt, grader (type command, mutation, byteComparison, seededSet or rubric, with its fields), and optionally system, attachments, setup, toolchain, timeoutSeconds, reference, labels and difficulty. The names are those of waffle-pack.json, except that the JSON Schema of an answer is text in outputSchemaJson. waffle_get_pack_task returns working examples. |\n| `files` | map of string | no | At most 5000 items. At most 1000000 characters each | Text files to write, content by path. Files that are not named stay. |\n\nErrors: `notFound`, `conflict`, `builtIn`, `invalidState`, `uploadInvalid`."
+              },
+              "response": []
+            },
+            {
+              "name": "Get a task of a pack",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "    if (body.result.structuredContent.packHash) pm.collectionVariables.set(\"mcpPackHash\", body.result.structuredContent.packHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 21,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_pack_task\",\n    \"arguments\": {\n      \"packId\": \"{{mcpPackId}}\",\n      \"taskId\": \"{{mcpTaskId}}\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_get_pack_task`.\n\nReturns one task of a pack: its definition, the files it uses, what is wrong with it, and whether it can be changed.\n\nRole: `viewer`. Changes nothing.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `packId` | string | yes | At most 64 characters | Pack, from waffle_enumerate_packs. |\n| `taskId` | string | yes | At most 256 characters | Task, from waffle_get_pack. |\n\nErrors: `notFound`."
+              },
+              "response": []
+            },
+            {
+              "name": "Change a task",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 22,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_update_pack_task\",\n    \"arguments\": {\n      \"packId\": \"{{mcpPackId}}\",\n      \"taskId\": \"{{mcpTaskId}}\",\n      \"packHash\": \"{{mcpPackHash}}\",\n      \"task\": {\n        \"title\": \"Say hello\",\n        \"prompt\": \"Greet me.\",\n        \"grader\": {\n          \"type\": \"seededSet\",\n          \"seeded\": [\n            {\n              \"id\": \"hello\",\n              \"keywords\": [\n                \"hello\"\n              ]\n            }\n          ],\n          \"matchAnywhere\": true\n        }\n      }\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_update_pack_task`.\n\nReplaces a task of an own pack. Send the whole task as waffle_get_pack_task returned it, with your changes. Fields you leave out are removed. Runners have to approve the pack again.\n\nRole: `tenantAdministrator`. Stops work. Changes records.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `packId` | string | yes | At most 64 characters | Own pack, from waffle_enumerate_packs. |\n| `taskId` | string | yes | At most 256 characters | Task, from waffle_get_pack. |\n| `packHash` | string | yes | At most 256 characters | packHash from waffle_get_pack_task. The call fails when the pack changed since. |\n| `task` | object | yes |  | The whole task: title, prompt, grader (type command, mutation, byteComparison, seededSet or rubric, with its fields), and optionally system, attachments, setup, toolchain, timeoutSeconds, reference, labels and difficulty. The names are those of waffle-pack.json, except that the JSON Schema of an answer is text in outputSchemaJson. waffle_get_pack_task returns working examples. |\n| `files` | map of string | no | At most 5000 items. At most 1000000 characters each | Text files to write, content by path. Files that are not named stay. |\n| `removeFiles` | string[] | no | At most 5000 items. At most 512 characters each | Paths of files to delete. |\n\nErrors: `notFound`, `conflict`, `builtIn`, `invalidState`, `uploadInvalid`."
+              },
+              "response": []
+            },
+            {
+              "name": "Copy a task",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "    if (body.result.structuredContent.id) pm.collectionVariables.set(\"mcpTaskId\", body.result.structuredContent.id);",
+                      "    if (body.result.structuredContent.packHash) pm.collectionVariables.set(\"mcpPackHash\", body.result.structuredContent.packHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 23,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_copy_pack_task\",\n    \"arguments\": {\n      \"packId\": \"{{mcpPackId}}\",\n      \"taskId\": \"{{mcpTaskId}}\",\n      \"title\": \"Say hello again\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_copy_pack_task`.\n\nCopies a task of an own pack to the end of the same pack, with files of its own.\n\nRole: `tenantAdministrator`. Changes records.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `packId` | string | yes | At most 64 characters | Own pack, from waffle_enumerate_packs. |\n| `taskId` | string | yes | At most 256 characters | Task, from waffle_get_pack. |\n| `title` | string | no | At most 1024 characters | Title of the copy. Default: the title of the task. |\n\nErrors: `notFound`, `conflict`, `builtIn`, `invalidState`."
+              },
+              "response": []
+            },
+            {
+              "name": "Delete a task",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 24,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_delete_pack_task\",\n    \"arguments\": {\n      \"packId\": \"{{mcpPackId}}\",\n      \"taskId\": \"{{mcpTaskId}}\",\n      \"packHash\": \"{{mcpPackHash}}\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_delete_pack_task`.\n\nDeletes a task from an own pack. It cannot be brought back. Results of runs that used it stay.\n\nRole: `tenantAdministrator`. Stops work. Changes records.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `packId` | string | yes | At most 64 characters | Own pack, from waffle_enumerate_packs. |\n| `taskId` | string | yes | At most 256 characters | Task, from waffle_get_pack. |\n| `packHash` | string | yes | At most 256 characters | packHash from waffle_get_pack. The call fails when the pack changed since. |\n| `deleteFiles` | boolean | no | Default `false` | Whether files that only this task uses are deleted too. |\n\nErrors: `notFound`, `conflict`, `builtIn`, `invalidState`."
+              },
+              "response": []
+            },
+            {
+              "name": "Get a task pack",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "    if (body.result.structuredContent.packHash) pm.collectionVariables.set(\"mcpPackHash\", body.result.structuredContent.packHash);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 25,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_pack\",\n    \"arguments\": {\n      \"packId\": \"{{mcpPackId}}\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_get_pack`.\n\nReturns a task pack for people: its values, its tasks, the names of its files, every command that a runner would start for it, the runners that approved it, and what is wrong with it. Keep packHash for a change.\n\nRole: `viewer`. Changes nothing.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `packId` | string | yes | At most 64 characters | Pack, from waffle_enumerate_packs. |\n\nErrors: `notFound`."
+              },
+              "response": []
+            },
+            {
+              "name": "Change a task pack",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 26,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_update_pack\",\n    \"arguments\": {\n      \"packId\": \"{{mcpPackId}}\",\n      \"packHash\": \"{{mcpPackHash}}\",\n      \"files\": {\n        \"fixture/notes.md\": \"Some notes.\"\n      }\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_update_pack`.\n\nChanges the values, the order of the tasks or the files of an own pack. The pack gets another hash, so the owner of a runner has to approve it again before a run can use it.\n\nRole: `tenantAdministrator`. Stops work. Changes records.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `packId` | string | yes | At most 64 characters | Own pack, from waffle_enumerate_packs. |\n| `packHash` | string | yes | At most 256 characters | packHash from waffle_get_pack. The call fails when the pack changed since. |\n| `pack` | object | no |  | What the pack says about itself, whole: id, name, domain, description, environment, fixture, toolchain, checks and verdicts, as waffle_get_pack returns it in pack. A field that is left out is removed. |\n| `name` | string | no | At most 128 characters | Display name of the record. |\n| `description` | string | no | At most 1024 characters | Description of the record. |\n| `taskOrder` | string[] | no | At most 1000 items. At most 256 characters each | Every task id in the new order. |\n| `files` | map of string | no | At most 5000 items. At most 1000000 characters each | Text files to write, content by path. Files that are not named stay. |\n| `removeFiles` | string[] | no | At most 5000 items. At most 512 characters each | Paths of files to delete. |\n\nErrors: `notFound`, `conflict`, `builtIn`, `invalidState`, `uploadInvalid`."
+              },
+              "response": []
+            },
+            {
+              "name": "Get a file of a pack",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 27,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_pack_file\",\n    \"arguments\": {\n      \"packId\": \"{{mcpPackId}}\",\n      \"path\": \"fixture/notes.md\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_get_pack_file`.\n\nReturns the text of one file of a pack. The text is null for a file that is no text or is longer than 1,000,000 bytes.\n\nRole: `viewer`. Changes nothing.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `packId` | string | yes | At most 64 characters | Pack, from waffle_enumerate_packs. |\n| `path` | string | yes | At most 512 characters | Path, from the files of waffle_get_pack. |\n\nErrors: `notFound`."
+              },
+              "response": []
+            },
+            {
+              "name": "Copy a task pack",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                      "",
+                      "if (pm.response.code < 300) {",
+                      "    const body = pm.response.json();",
+                      "    pm.test(\"No protocol error\", () => pm.expect(body.error).to.equal(undefined));",
+                      "    const result = body.result.structuredContent;",
+                      "    pm.test(\"The tool succeeded\", () => pm.expect(body.result.isError, JSON.stringify(result)).to.not.equal(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json, text/event-stream"
+                  },
+                  {
+                    "key": "Mcp-Session-Id",
+                    "value": "{{mcpSessionId}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 28,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_copy_pack\",\n    \"arguments\": {\n      \"packId\": \"{{mcpPackId}}\",\n      \"name\": \"Copied through MCP {{$timestamp}}\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/mcp",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "mcp"
+                  ]
+                },
+                "description": "Calls the tool `waffle_copy_pack`.\n\nCopies a pack, also one that ships with Waffle, so that the copy can be changed and run. The files are the same byte for byte, so a runner that approved the pack also takes the copy, until it is changed.\n\nRole: `tenantAdministrator`. Changes records.\n\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n| `packId` | string | yes | At most 64 characters | Pack, from waffle_enumerate_packs with origin all. |\n| `name` | string | no | At most 128 characters | Name of the copy. Default: the name of the pack. |\n| `tenantId` | string | no | At most 64 characters | Tenant for the new pack. Only a system administrator of a server with several tenants needs it. |\n\nErrors: `notFound`, `conflict`, `tenantNotFound`."
               },
               "response": []
             },
@@ -20197,7 +21381,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 18,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_profiles\",\n    \"arguments\": {\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 29,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_profiles\",\n    \"arguments\": {\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20255,7 +21439,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 19,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_profile\",\n    \"arguments\": {\n      \"profileId\": \"{{profileId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 30,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_profile\",\n    \"arguments\": {\n      \"profileId\": \"{{profileId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20313,7 +21497,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 20,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_resolve_profile\",\n    \"arguments\": {\n      \"profileId\": \"{{profileId}}\",\n      \"settings\": {\n        \"trials\": 2\n      },\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 31,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_resolve_profile\",\n    \"arguments\": {\n      \"profileId\": \"{{profileId}}\",\n      \"settings\": {\n        \"trials\": 2\n      },\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20371,7 +21555,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 21,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_subjects\",\n    \"arguments\": {\n      \"active\": true\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 32,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_subjects\",\n    \"arguments\": {\n      \"active\": true\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20429,7 +21613,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 22,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_subject\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 33,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_subject\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20487,7 +21671,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 23,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_test_subject\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 34,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_test_subject\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20545,7 +21729,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 24,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_judges\",\n    \"arguments\": {}\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 35,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_judges\",\n    \"arguments\": {}\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20603,7 +21787,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 25,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_runners\",\n    \"arguments\": {}\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 36,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_runners\",\n    \"arguments\": {}\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20661,7 +21845,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 26,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_plan_run\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\",\n      \"selection\": [\n        \"{{selection}}\"\n      ],\n      \"settings\": {\n        \"seed\": 1234,\n        \"trials\": 1,\n        \"variants\": 2,\n        \"concurrency\": 1,\n        \"pauseBetweenTrialsMs\": 1000\n      },\n      \"maxTokens\": {{maxTokens}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 37,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_plan_run\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\",\n      \"selection\": [\n        \"{{selection}}\"\n      ],\n      \"settings\": {\n        \"seed\": 1234,\n        \"trials\": 1,\n        \"variants\": 2,\n        \"concurrency\": 1,\n        \"pauseBetweenTrialsMs\": 1000\n      },\n      \"maxTokens\": {{maxTokens}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20722,7 +21906,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 27,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_start_run\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\",\n      \"name\": \"Started through MCP\",\n      \"selection\": [\n        \"{{selection}}\"\n      ],\n      \"settings\": {\n        \"seed\": 1234,\n        \"trials\": 1,\n        \"variants\": 2,\n        \"concurrency\": 1,\n        \"pauseBetweenTrialsMs\": 1000\n      },\n      \"maxTokens\": {{maxTokens}},\n      \"idempotencyKey\": \"mcp-{{$timestamp}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 38,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_start_run\",\n    \"arguments\": {\n      \"subjectId\": \"{{subjectId}}\",\n      \"name\": \"Started through MCP\",\n      \"selection\": [\n        \"{{selection}}\"\n      ],\n      \"settings\": {\n        \"seed\": 1234,\n        \"trials\": 1,\n        \"variants\": 2,\n        \"concurrency\": 1,\n        \"pauseBetweenTrialsMs\": 1000\n      },\n      \"maxTokens\": {{maxTokens}},\n      \"idempotencyKey\": \"mcp-{{$timestamp}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20782,7 +21966,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 28,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_pause_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 39,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_pause_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20854,7 +22038,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 29,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 40,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20914,7 +22098,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 30,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_resume_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 41,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_resume_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -20974,7 +22158,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 31,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_cancel_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 42,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_cancel_run\",\n    \"arguments\": {\n      \"runId\": \"{{mcpRunId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21032,7 +22216,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 32,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_runs\",\n    \"arguments\": {\n      \"state\": \"completed\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 43,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_runs\",\n    \"arguments\": {\n      \"state\": \"completed\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21090,7 +22274,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 33,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 44,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21150,7 +22334,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 34,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run_request\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 45,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run_request\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21208,7 +22392,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 35,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run_summary\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 46,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_run_summary\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21266,7 +22450,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 36,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_dimension_results\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 47,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_dimension_results\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21324,7 +22508,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 37,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_leaderboard\",\n    \"arguments\": {\n      \"dimension\": \"ambiguity\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 48,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_leaderboard\",\n    \"arguments\": {\n      \"dimension\": \"ambiguity\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21382,7 +22566,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 38,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_model_profiles\",\n    \"arguments\": {\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 49,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_model_profiles\",\n    \"arguments\": {\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21440,7 +22624,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 39,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_test_quality\",\n    \"arguments\": {\n      \"flag\": \"review\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 50,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_test_quality\",\n    \"arguments\": {\n      \"flag\": \"review\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21498,7 +22682,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 40,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_explain_score\",\n    \"arguments\": {\n      \"runId\": \"{{importedRunId}}\",\n      \"dimension\": \"ambiguity\",\n      \"maxExamples\": 2\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 51,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_explain_score\",\n    \"arguments\": {\n      \"runId\": \"{{importedRunId}}\",\n      \"dimension\": \"ambiguity\",\n      \"maxExamples\": 2\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21556,7 +22740,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 41,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_cases\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 52,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_cases\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21614,7 +22798,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 42,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_case\",\n    \"arguments\": {\n      \"caseId\": \"{{caseId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 53,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_case\",\n    \"arguments\": {\n      \"caseId\": \"{{caseId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21672,7 +22856,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 43,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_trials\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 54,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_trials\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21730,7 +22914,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 44,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_trial\",\n    \"arguments\": {\n      \"trialId\": \"{{trialId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 55,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_trial\",\n    \"arguments\": {\n      \"trialId\": \"{{trialId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21788,7 +22972,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 45,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_performance\",\n    \"arguments\": {\n      \"runId\": \"{{measuredRunId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 56,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_performance\",\n    \"arguments\": {\n      \"runId\": \"{{measuredRunId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21846,7 +23030,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 46,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_task_results\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 57,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_task_results\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21904,7 +23088,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 47,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_requests\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 58,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_requests\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\",\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -21973,7 +23157,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 48,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_request\",\n    \"arguments\": {\n      \"requestId\": \"{{requestIdOrNone}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 59,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_request\",\n    \"arguments\": {\n      \"requestId\": \"{{requestIdOrNone}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22031,7 +23215,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 49,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_tool_calls\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 60,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_tool_calls\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22089,7 +23273,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 50,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_commands\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 61,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_commands\",\n    \"arguments\": {\n      \"runId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22147,7 +23331,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 51,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_errors\",\n    \"arguments\": {\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 62,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_enumerate_errors\",\n    \"arguments\": {\n      \"maxResults\": {{pageSize}}\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22216,7 +23400,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 52,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_payload\",\n    \"arguments\": {\n      \"payloadId\": \"{{payloadIdOrNone}}\",\n      \"offset\": 0,\n      \"length\": 2000\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 63,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_payload\",\n    \"arguments\": {\n      \"payloadId\": \"{{payloadIdOrNone}}\",\n      \"offset\": 0,\n      \"length\": 2000\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22277,7 +23461,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 53,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_compare_runs\",\n    \"arguments\": {\n      \"baselineRunId\": \"{{importedRunId}}\",\n      \"candidateRunId\": \"{{runId}}\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 64,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_compare_runs\",\n    \"arguments\": {\n      \"baselineRunId\": \"{{importedRunId}}\",\n      \"candidateRunId\": \"{{runId}}\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22337,7 +23521,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 54,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_comparison\",\n    \"arguments\": {\n      \"comparisonId\": \"{{mcpComparisonId}}\",\n      \"part\": \"dimensions\"\n    }\n  }\n}",
+                  "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 65,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"waffle_get_comparison\",\n    \"arguments\": {\n      \"comparisonId\": \"{{mcpComparisonId}}\",\n      \"part\": \"dimensions\"\n    }\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -22721,6 +23905,24 @@
       "description": "Hash of that suite, as it was last read."
     },
     {
+      "key": "packHash",
+      "value": "",
+      "type": "string",
+      "description": "Hash of the pack, as it was last read."
+    },
+    {
+      "key": "packTaskId",
+      "value": "",
+      "type": "string",
+      "description": "Task that was added to the pack."
+    },
+    {
+      "key": "packCopyId",
+      "value": "",
+      "type": "string",
+      "description": "Copy of that task."
+    },
+    {
       "key": "packId",
       "value": "",
       "type": "string",
@@ -22869,6 +24071,24 @@
       "value": "",
       "type": "string",
       "description": "Test made through MCP."
+    },
+    {
+      "key": "mcpPackId",
+      "value": "",
+      "type": "string",
+      "description": "Pack made through MCP."
+    },
+    {
+      "key": "mcpPackHash",
+      "value": "",
+      "type": "string",
+      "description": "Hash of that pack, as it was last read."
+    },
+    {
+      "key": "mcpTaskId",
+      "value": "",
+      "type": "string",
+      "description": "Task made through MCP."
     },
     {
       "key": "mcpSuiteHash",

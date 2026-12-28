@@ -7,7 +7,7 @@ import { LIMITS } from '../../../testcases/fields.ts';
 import { newNode, readData, readValue, writeLike, writeValue, type ValueNode } from '../../../testcases/jsonValue.ts';
 import { valueNodeProblems } from '../../../testcases/problems.ts';
 import { ToolField } from './ToolsSection.tsx';
-import { useEditor } from './EditorContext.ts';
+import { useFields } from './EditorContext.ts';
 import { AddButton, IconButton, PlainField, ProblemText, replaced, TextField, without } from './inputs.tsx';
 import Entries, { Cell, Value } from './ValueBuilder.tsx';
 
@@ -22,7 +22,7 @@ function useKept<T>(value: string, read: (text: string) => T, write: (next: T) =
 
 /** Tells the form about names that stand twice and numbers that are none, which the stored text cannot show. */
 function useNodeProblems(path: string, node: ValueNode | null): void {
-  const { flag } = useEditor();
+  const { flag } = useFields();
   const found = JSON.stringify(node ? valueNodeProblems(path, node) : []);
   useEffect(() => { flag(path, JSON.parse(found) as ReturnType<typeof valueNodeProblems>); return () => flag(path, []); }, [flag, path, found]);
 }

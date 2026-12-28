@@ -102,6 +102,21 @@ namespace Waffle.Server.Core.Runners
         }
 
         /// <summary>
+        /// Connected runners that approved a pack, as they said when they connected.
+        /// </summary>
+        /// <param name="scope">Tenants to look in.</param>
+        /// <param name="sha256">Content hash of the pack, 64 hexadecimal digits.</param>
+        /// <returns>Approvals, by name of the runner.</returns>
+        public List<PackApproval> Approvals(TenantScope scope, string sha256)
+        {
+            Require.NotNull(scope, nameof(scope));
+            Require.NotNull(sha256, nameof(sha256));
+            return _Sessions.Values.Where(s => scope.TenantId == null || s.Runner.TenantId == scope.TenantId)
+                .SelectMany(s => s.Handshake.Packs.Where(p => String.Equals(p.Sha256, sha256, StringComparison.Ordinal)).Select(p => new PackApproval { RunnerId = s.Runner.Id, RunnerName = s.Runner.Name, PackName = p.Name }))
+                .OrderBy(a => a.RunnerName, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        /// <summary>
         /// Check a handshake and open the link. The answer is sent before anything else.
         /// </summary>
         /// <param name="connection">Link.</param>

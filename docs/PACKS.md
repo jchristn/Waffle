@@ -177,6 +177,18 @@ the test. A fix must therefore be in other files than those in `setup`.
 A missing tool is reported and is not an error, unless you add `--require-complete`. Rubric tasks are proven up to the
 judge. `scripts/validate-packs.sh --docker` proves all shipped packs, with Java, PHP and Rust in containers.
 
+## In the server and the dashboard
+
+The [dashboard](DASHBOARD.md#task-packs) shows packs and has forms for all of the above, and [REST](../REST_API.md) and [MCP](../MCP_API.md) have the same operations. The
+server checks a pack with the code of `waffle pack validate`. Each problem has a code from `PackProblemCodes`, so that it can be shown in other languages, and leads to its field.
+
+- The packs that ship with Waffle can be read and copied there, not changed. Runs use your own packs.
+- The server stores packs and never starts a command of one. It does not send them to runners either.
+- A change is written into the stored `waffle-pack.json` without touching anything else in it, and raises `version`. Every change gives another content hash.
+- A runner runs only what its owner approved, by the hash. After a change, download the pack on that computer and enter
+  `waffle runner allow pack <folder>` again. A copy with the same bytes needs no new approval.
+- `PUT` and `DELETE` need the `packHash` that you read, so nobody overwrites the change of somebody else.
+
 ## Converting a pack
 
 `waffle pack convert <folder> <target>` reads a similar format with one manifest named `*pack.json`. It copies the files

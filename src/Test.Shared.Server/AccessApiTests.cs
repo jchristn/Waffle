@@ -51,7 +51,7 @@ namespace Test.Shared.Server
         {
             if (!path.Contains("{id}", StringComparison.Ordinal)) return path;
             string kind = path.Split('/')[3];
-            path = path.Replace("{testId}", "ambiguity.mine", StringComparison.Ordinal);
+            path = path.Replace("{testId}", "ambiguity.mine", StringComparison.Ordinal).Replace("{taskId}", "t1", StringComparison.Ordinal);
             return path.Replace("{id}", kind == "templates" ? "agency.efficient" : world.Ids.GetValueOrDefault(kind) ?? throw new InvalidOperationException("The sample world has no " + kind + "."), StringComparison.Ordinal).Replace("{fileId}", world.FileIds.GetValueOrDefault(kind) ?? "", StringComparison.Ordinal);
         }
 

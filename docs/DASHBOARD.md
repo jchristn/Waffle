@@ -219,6 +219,49 @@ test in the suite needs no question. Leaving with unsaved changes asks first.
 `/suites` holds the suites. "New suite" makes an empty one, and "Upload" stores suite files. A suite at `/suites/<suite>` lists its tests.
 [Case format](CASE_FORMAT.md) describes the files behind all of this, and [Server](SERVER.md#tests-of-your-own) the requests.
 
+### Task packs
+
+`/packs` lists the [task packs](PACKS.md): those that come with Waffle and your own. Here too nobody has to read or type JSON. A pack at `/packs/<pack>` shows its
+tasks, every command that Waffle would start for it on the computer of a runner, who has approved it as it is now, and its files. A task at
+`/packs/<pack>/tasks/<task>` shows what the agent is asked, the files it starts with, the check in sentences, such as "Passes when every command below succeeds", and
+a good solution. Files open in place. One that is not text is named as such and can be downloaded.
+
+| Who | Can |
+|---|---|
+| Viewer | Read and download every pack |
+| Tenant administrator | Also make, copy, change, upload and delete packs of the tenant |
+
+A pack that comes with Waffle cannot be changed or run from the server. "Make my own copy" makes one that can. "New pack" makes an empty one, and "Upload" takes a zip
+file. In the list of tasks, tasks can be added, copied, moved and deleted. A deleted task takes along only the files that nothing else uses.
+
+The form of a task has six parts:
+
+| Part | Content |
+|---|---|
+| Basics | Title, short name, difficulty and labels. The short name of a stored task stays, because results are compared by it. |
+| Task | What the agent is asked, and texts that are sent along |
+| Starting files | Files for this task besides the common ones |
+| Check | Run commands, test the tests, compare files, look for findings, or ask a judge. Each kind has a form of its own. |
+| Good solution | Files or an answer that pass the check |
+| Limits | Time, and the programs that the task needs |
+
+"Edit pack" has the common files, the programs, the variables, the commands that prove the starting files, the verdicts and all other files. A command is typed as one
+line. Only double quotation marks have a meaning in it, because no shell reads it, and the form shows the pieces when there could be a doubt. Files can be added, renamed,
+uploaded and removed, up to 8 MB each. Larger ones come with a zip file. Text up to 1,000,000 bytes can be changed in place, and keeps its line endings.
+
+The server checks a pack while you write, with the code that `waffle pack validate` uses, and starts nothing. It cannot tell whether the commands succeed. Run
+`waffle pack validate <folder> --allow-commands` on your own computer for that.
+
+Every change gives the pack a new version and another [content hash](PACKS.md#content-hash). For a runner that is a new pack: its owner has to download it, look at it and
+approve it again. A copy without a change has the same files, so its approval stays. The server never sends files to a runner. Results of
+earlier runs stay as they are, and "Files used" in the results of a run says whether the pack still has the files of that run. The old files themselves are not kept, so download a
+pack before you change it when you need them.
+
+When somebody else changed another task in the meantime, saving goes on. When it was the same task or file, the form asks whose version to keep.
+
+These things have no form: a pack whose waffle-pack.json cannot be read, fields that Waffle does not know, which stay unless you choose to remove them, and
+comments. Those of a part that you change are lost, and the form asks first.
+
 ### Choose a model from a list
 
 The setup wizard and the form of a model have a **List models** button beside the name of the model. It works for OpenAI,
@@ -301,7 +344,7 @@ pause, resume and cancel a run.
 
 `test:real` takes about two minutes. It starts a new server, an example model and a runner on free ports, keeps all their
 data in a temporary folder, and stops them at the end. Its tests sign in, add a model, follow a run on the server and one on the
-runner, write, copy and run tests, open every built-in test on its page and in the form and fail when a line is no plain language, compare the pages with the answers of the server, and delete the runs. Change them when the mock API and the real server could differ.
+runner, write, copy and run tests, open every built-in test and every task of the shipped packs on its page and in the form and fail when a line is no plain language, compare the pages with the answers of the server, and delete the runs. Change them when the mock API and the real server could differ.
 
 Pictures to look at:
 

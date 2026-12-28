@@ -527,6 +527,7 @@ namespace Waffle.Server.Core.Runs
             foreach (string id in Input.Texts(request.PackIds, new List<string>(), "packIds"))
             {
                 Pack pack = await _Catalog.ReadPackAsync(caller, id, token).ConfigureAwait(false);
+                if (pack.BuiltIn) throw ServerException.Invalid("packIds", "invalid", "The pack " + pack.Name + " ships with Waffle. Copy it, and run the copy.");
                 names[pack.Id] = pack.Name;
                 packs.Add(pack.Valid ? pack : throw ServerException.Invalid("packIds", "invalid", "The pack " + pack.Name + " did not pass validation."));
             }

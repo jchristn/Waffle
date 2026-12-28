@@ -1,11 +1,10 @@
 namespace Waffle.Server.Core.Catalog
 {
     using System;
-    using System.Collections.Generic;
-    using System.Text.Json;
+    using System.Globalization;
+    using System.Linq;
     using Waffle.Packs;
     using Waffle.Runner.Policy;
-    using Waffle.Server.Core.Errors;
 
     /// <summary>
     /// Checks the structure of a pack without running anything in it. A runner proves that its tasks work.
@@ -15,65 +14,37 @@ namespace Waffle.Server.Core.Catalog
         /// <summary>
         /// Name of the pack document.
         /// </summary>
-        public const string DocumentName = "waffle-pack.json";
+        public const string DocumentName = TaskPack.ManifestFileName;
 
         /// <summary>
-        /// Check a pack.
+        /// Check a pack with the reader that <c>waffle</c> and runners use.
         /// </summary>
         /// <param name="files">Files.</param>
         /// <returns>What was found.</returns>
-        /// <exception cref="ServerException"><c>uploadInvalid</c>: the pack document is not text.</exception>
         public static SuiteInspection Inspect(FileSet files)
         {
-            Require.NotNull(files, nameof(files));
-            SuiteInspection ret = new SuiteInspection();
-            if (!files.Files.ContainsKey(DocumentName))
-            {
-                ret.Errors.Add("There is no " + DocumentName + " at the top.");
-                return ret;
-            }
-            try
-            {
-                using JsonDocument document = JsonDocument.Parse(files.Text(DocumentName), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-                JsonElement root = document.RootElement;
-                if (root.ValueKind != JsonValueKind.Object)
-                {
-                    ret.Errors.Add(DocumentName + " must be a JSON object.");
-                    return ret;
-                }
-                ret.Name = Text(root, "name") ?? Text(root, "id");
-                ret.Version = Text(root, "version");
-                ret.Language = Text(root, "language") ?? Text(root, "toolchain");
-                if (ret.Name == null) ret.Errors.Add("The pack has no `name` or `id`.");
-                if (!root.TryGetProperty("tasks", out JsonElement tasks) || tasks.ValueKind != JsonValueKind.Array)
-                {
-                    ret.Errors.Add("The pack has no `tasks` list.");
-                    return ret;
-                }
-                HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
-                foreach (JsonElement task in tasks.EnumerateArray())
-                {
-                    ret.ItemCount++;
-                    string? id = task.ValueKind == JsonValueKind.Object ? Text(task, "id") : null;
-                    if (id == null) ret.Errors.Add("Task " + ret.ItemCount + " has no `id`.");
-                    else if (!ids.Add(id)) ret.Errors.Add("The task id " + id + " appears twice.");
-                }
-                if (ret.ItemCount < 1) ret.Errors.Add("The pack has no tasks.");
-                // The same as `waffle pack show` prints and as runners compare with their policy.
-                ret.Hash = RunnerPackFiles.Sha256(TaskPackLoader.FromFiles(files.Files));
-            }
-            catch (JsonException e)
-            {
-                ret.Errors.Add(DocumentName + " is not valid JSON: " + e.Message);
-            }
+            return Inspect(TaskPackLoader.FromFiles(Require.NotNull(files, nameof(files)).Files));
+        }
+
+        /// <summary>
+        /// Describe a pack that was read.
+        /// </summary>
+        /// <param name="pack">Pack.</param>
+        /// <returns>What was found.</returns>
+        internal static SuiteInspection Inspect(TaskPack pack)
+        {
+            Require.NotNull(pack, nameof(pack));
+            TaskPackManifest manifest = pack.Manifest;
+            SuiteInspection ret = new SuiteInspection { ItemCount = manifest.Tasks.Count, Name = Text(manifest.Name) ?? Text(manifest.Id), Language = Text(manifest.Domain), Hash = RunnerPackFiles.Sha256(pack) };
+            // Without an id nothing of the document was read, and the version is only a default.
+            if (ret.Name != null) ret.Version = manifest.Version.ToString(CultureInfo.InvariantCulture);
+            ret.Errors.AddRange(pack.Problems.Select(p => p.ToString()));
             return ret;
         }
 
-        private static string? Text(JsonElement element, string name)
+        private static string? Text(string? value)
         {
-            if (!element.TryGetProperty(name, out JsonElement value)) return null;
-            string? ret = value.ValueKind == JsonValueKind.String ? value.GetString() : value.ValueKind == JsonValueKind.Number ? value.GetRawText() : null;
-            return String.IsNullOrWhiteSpace(ret) ? null : ret.Length > 256 ? ret.Substring(0, 256) : ret;
+            return String.IsNullOrWhiteSpace(value) ? null : value.Length > 256 ? value.Substring(0, 256) : value;
         }
     }
 }

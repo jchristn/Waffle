@@ -59,6 +59,11 @@ namespace Waffle.Server
         public Func<string, CancellationToken, Task<IPAddress[]>>? Resolve { get; set; }
 
         /// <summary>
+        /// Folder with the packs that ship with Waffle. Null takes <c>packs</c> beside the program.
+        /// </summary>
+        public string? PacksFolder { get; set; }
+
+        /// <summary>
         /// Seconds an event client has to sign in. Minimum 0.1. Maximum 300. Default 10.
         /// </summary>
         public double AuthenticationSeconds

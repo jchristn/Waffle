@@ -11,7 +11,7 @@ export const RECORDS = {
   Judge: 'id:string tenantId:string name:string description?:string subjectId:string family?:string kappa?:number maxTokens:integer maxRetries:integer active:boolean updatedUtc:time createdUtc:time',
   Profile: 'id:string tenantId?:string builtIn:boolean name:string description?:string hash:string document?:JSON updatedUtc:time createdUtc:time',
   Suite: 'id:string tenantId?:string builtIn:boolean name:string description?:string hash:string fileCount:integer sizeBytes:integer suiteCount:integer templateCount:integer dimensions:string[] valid:boolean errors:string[] updatedUtc:time createdUtc:time',
-  Pack: 'id:string tenantId:string name:string description?:string version?:string language?:string hash:string fileCount:integer sizeBytes:integer taskCount:integer valid:boolean errors:string[] updatedUtc:time createdUtc:time',
+  Pack: 'id:string tenantId:string name:string description?:string version?:string language?:string builtIn:boolean hash:string fileCount:integer sizeBytes:integer taskCount:integer valid:boolean errors:string[] updatedUtc:time createdUtc:time',
   Runner: 'id:string tenantId:string name:string labels:string[] state:RunnerState version?:string platform?:string capabilities:string[] maxRuns:integer activeRuns:integer connectedUtc?:time lastSeenUtc?:time revokedUtc?:time updatedUtc:time createdUtc:time',
   RunnerEvent: 'id:string tenantId:string runnerId:string eventType:string message?:string createdUtc:time',
   RunnerEnrollment: 'id:string tenantId:string name:string labels:string[] expiresUtc:time usedUtc?:time runnerId?:string createdUtc:time',

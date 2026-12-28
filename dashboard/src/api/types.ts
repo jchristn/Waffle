@@ -22,6 +22,7 @@ export type RunStateGroup = 'open' | 'unsuccessful';
 export type RunSource = 'server' | 'import' | 'replay';
 export type JobState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 export type TestOrigin = 'all' | 'builtIn' | 'own';
+export type PackOrigin = 'own' | 'builtIn' | 'all';
 export type ExportFormat = 'json' | 'markdown';
 export type EnumerationOrder = 'createdAscending' | 'createdDescending' | 'nameAscending' | 'nameDescending' | 'positionAscending' | 'positionDescending' | 'scoreAscending' | 'scoreDescending' | 'durationAscending' | 'durationDescending' | 'tokensAscending' | 'tokensDescending' | 'costAscending' | 'costDescending' | 'startedAscending' | 'startedDescending' | 'activeAscending' | 'activeDescending';
 
@@ -329,7 +330,7 @@ export interface SuiteFile {
 export interface Pack {
   /** Record id, prefix `pck_`. */
   id: string;
-  /** Tenant. */
+  /** Tenant. Empty for packs that ship with Waffle. */
   tenantId: string;
   /** Display name, unique within the tenant. Capital and small letters count as the same. */
   name: string;
@@ -337,8 +338,10 @@ export interface Pack {
   description: string | null;
   /** Version from the pack. */
   version: string | null;
-  /** Toolchain or language from the pack. */
+  /** What its tasks are about: the `domain` of the pack. */
   language: string | null;
+  /** Whether it ships with Waffle. Such a pack can be read and copied, not changed or run. Its id starts with `pck_builtin_`. */
+  builtIn: boolean;
   /** Content hash of the pack, 64 hexadecimal digits: the one that `waffle pack validate` shows after `sha256:`. Runners approve packs by it. */
   hash: string;
   /** Files. */
@@ -361,7 +364,7 @@ export interface Pack {
 export interface PackFile {
   /** Record id, prefix `pfl_`. */
   id: string;
-  /** Tenant. */
+  /** Tenant. Empty for packs that ship with Waffle. */
   tenantId: string;
   /** Pack. */
   packId: string;
@@ -2649,6 +2652,372 @@ export interface TestCopyResponse {
   copyBlock: string | null;
   /** The test without an `id`. Null when it cannot be copied. */
   definition: TestDefinition | null;
+}
+
+/** What a task pack says about itself, without its tasks. The names are those of `waffle-pack.json`. */
+export interface PackDefinition {
+  /** Id of the pack in reports and run profiles: 1 to 64 lowercase letters, digits and dashes. */
+  id: string | null;
+  /** Name of the pack in reports. At most 10,000 characters. */
+  name: string | null;
+  /** What the tasks are about, such as `code`. At most 10,000 characters. */
+  domain: string | null;
+  /** What the pack tests. At most 1,000,000 characters. */
+  description: string | null;
+  /** Environment variables for every command, by name. At most 1,000. */
+  environment: Record<string, string> | null;
+  /** Files that every task starts with. */
+  fixture: PackStartFolder | null;
+  /** Programs that the computer of the runner needs. At most 1,000. */
+  toolchain: PackProgram[] | null;
+  /** Commands that must succeed on the untouched starting files. */
+  checks: PackCheckCommands | null;
+  /** Words that an answer may end with as its verdict. At most 1,000. */
+  verdicts: string[] | null;
+}
+
+/** Folder with the files that every task starts with. */
+export interface PackStartFolder {
+  /** Folder in the pack. At most 10,000 characters. */
+  path: string | null;
+}
+
+/** A program that a pack needs, and the command that shows whether it is there. */
+export interface PackProgram {
+  /** Name by which tasks refer to it. At most 256 characters. */
+  name: string | null;
+  /** Program that is started. At most 10,000 characters. */
+  executable: string | null;
+  /** Its arguments, one entry for each. At most 1,000. */
+  arguments: string[] | null;
+  /** What to do when it is missing. At most 10,000 characters. */
+  hint: string | null;
+}
+
+/** Commands that must succeed before any work was done. */
+export interface PackCheckCommands {
+  /** Commands that build the starting files. At most 1,000. */
+  build: PackCommandLine[] | null;
+  /** Commands that test the starting files. At most 1,000. */
+  test: PackCommandLine[] | null;
+}
+
+/** A command that a runner starts without a shell. */
+export interface PackCommandLine {
+  /** Program name, or a path inside the workspace. At most 10,000 characters. */
+  executable: string | null;
+  /** Its arguments, one entry for each. At most 1,000. */
+  arguments: string[] | null;
+  /** Exit code that counts as success, -255 to 255. Default 0. */
+  expectedExitCode: number | null;
+  /** Longest time in seconds, 1 to 7,200. Default 600. */
+  timeoutSeconds: number | null;
+}
+
+/** A task of a pack. The names are those of `waffle-pack.json`. */
+export interface PackTaskDefinition {
+  /** Task id: 1 to 64 lowercase letters, digits and dashes. Without one the server makes it from the title. It cannot change later. */
+  id: string | null;
+  /** Title. At most 10,000 characters. */
+  title: string | null;
+  /** Labels by name. At most 1,000. */
+  labels: Record<string, string> | null;
+  /** How hard the task is, in own words. At most 10,000 characters. */
+  difficulty: string | null;
+  /** System prompt. At most 1,000,000 characters. */
+  system: string | null;
+  /** What the agent is asked. At most 1,000,000 characters. */
+  prompt: string | null;
+  /** Text files of the pack whose content is added to the prompt. At most 1,000. */
+  attachments: string[] | null;
+  /** Folder in the pack with files that this task adds to the starting files. At most 10,000 characters. */
+  setup: string | null;
+  /** Names of the programs that the task needs. Null means every program of the pack, and an empty list none. */
+  toolchain: string[] | null;
+  /** Longest time for the agent in seconds, 1 to 86,400. Null takes the limit of the run. */
+  timeoutSeconds: number | null;
+  /** How the work is checked. */
+  grader: PackTaskCheck | null;
+  /** A solution that passes the check. */
+  reference: PackSolution | null;
+}
+
+/** How the work of a task is checked. Which fields count depends on `type`, as in `docs/PACKS.md`. The others are null. */
+export interface PackTaskCheck {
+  /** A code of `packCheckType`. */
+  type: string | null;
+  /** Folder in the pack with files that replace those of the agent before the check. At most 10,000 characters. */
+  overlay: string | null;
+  /** Commands that must succeed. At most 1,000. */
+  commands: PackCommandLine[] | null;
+  /** Mistakes that the tests of the agent must find. At most 1,000. */
+  mutants: PackMistake[] | null;
+  /** Files that must be equal byte for byte. At most 1,000. */
+  files: PackFilePair[] | null;
+  /** Findings that the answer must name. At most 1,000. */
+  seeded: PackFinding[] | null;
+  /** How many findings it must name, 0 to 1,000. Null means all. */
+  minMatched: number | null;
+  /** Wrong findings that are allowed, 0 to 1,000. Default 0. */
+  maxFalsePositives: number | null;
+  /** Whether a finding counts anywhere in the answer, not only in an entry of a list. Default false. */
+  matchAnywhere: boolean | null;
+  /** Headings under which findings are looked for. Without any, the whole answer counts. At most 1,000. */
+  findingSections: string[] | null;
+  /** Verdicts that count as right. At most 1,000. */
+  expectedVerdicts: string[] | null;
+  /** Word before the verdict. Default `VERDICT`. At most 256 characters. */
+  verdictTag: string | null;
+  /** Name of a reader of the host that finds the verdict instead. At most 256 characters. */
+  verdictReader: string | null;
+  /** Text file of the pack with the questions for the judge. At most 10,000 characters. */
+  rubric: string | null;
+  /** Form that the answer must have, as text of a JSON Schema. At most 1,000,000 characters. */
+  outputSchemaJson: string | null;
+  /** Name of a form that the host knows, instead of `outputSchemaJson`. At most 256 characters. */
+  outputSchemaName: string | null;
+}
+
+/** A mistake that is put into a file, to see whether the tests of the agent find it. */
+export interface PackMistake {
+  /** Name of the mistake, unique in the task. At most 10,000 characters. */
+  id: string | null;
+  /** File in the workspace. At most 10,000 characters. */
+  file: string | null;
+  /** Text that is replaced. At most 1,000,000 characters. */
+  find: string | null;
+  /** Text that takes its place. At most 1,000,000 characters. */
+  replace: string | null;
+}
+
+/** A file of the workspace and what it must be. */
+export interface PackFilePair {
+  /** File in the workspace. At most 10,000 characters. */
+  path: string | null;
+  /** File in the pack with the right content. At most 10,000 characters. */
+  expected: string | null;
+}
+
+/** Something that the answer must name. */
+export interface PackFinding {
+  /** Name of the finding, unique in the task. At most 10,000 characters. */
+  id: string | null;
+  /** What it is about. At most 1,000,000 characters. */
+  description: string | null;
+  /** Phrases of which one must appear. At most 1,000. */
+  keywords: string[] | null;
+}
+
+/** A solution of a task that passes its check. */
+export interface PackSolution {
+  /** Folder in the pack with the changed files. At most 10,000 characters. */
+  overlay: string | null;
+  /** Text file of the pack with the final answer. At most 10,000 characters. */
+  output: string | null;
+}
+
+/** A change to one file of a pack. Without `delete` the file is written, from `content` or from another file. */
+export interface PackFileEdit {
+  /** Relative path with forward slashes. Required. */
+  path: string | null;
+  /** New content. */
+  content: string | null;
+  /** `text` for UTF-8 or `base64`. Default `text`. */
+  encoding: string | null;
+  /** File of the pack whose content is taken, as it is before the changes of this request. */
+  from: string | null;
+  /** Whether the file is deleted. Default false. */
+  delete: boolean;
+}
+
+/** Change to a pack, but not to its tasks. What is null stays as it is. */
+export interface PackChangeRequest {
+  /** `packHash` of the pack as you read it. Required. A pack that changed since answers `conflict`. */
+  packHash?: string | null;
+  /** Display name of the record. At most 128 characters. */
+  name?: string | null;
+  /** Description of the record. An empty text clears it. At most 1,024 characters. */
+  description?: string | null;
+  /** What the pack says about itself, whole. A null field in it is left out. */
+  pack?: PackDefinition | null;
+  /** Every task id in the new order. */
+  taskOrder?: string[] | null;
+  /** Files to write, copy and delete. `waffle-pack.json` cannot be among them. */
+  files?: PackFileEdit[] | null;
+  /** Whether fields that Waffle does not know are removed from what is changed. Default false: they stay. */
+  removeUnknown?: boolean;
+}
+
+/** Task to add or change. */
+export interface PackTaskRequest {
+  /** `packHash` of the pack as you read it. Required to change a task. A pack that changed since answers `conflict`. */
+  packHash?: string | null;
+  /** The whole task. A null field is left out of it. Required. */
+  task?: PackTaskDefinition | null;
+  /** Files to write, copy and delete with it. `waffle-pack.json` cannot be among them. */
+  files?: PackFileEdit[] | null;
+  /** Whether fields that Waffle does not know are removed from the task. Default false: they stay. */
+  removeUnknown?: boolean;
+}
+
+/** Copy of a task in the same pack. */
+export interface PackTaskCopyRequest {
+  /** `packHash` of the pack as you read it. When it is given, a pack that changed since answers `conflict`. */
+  packHash?: string | null;
+  /** Title of the copy, from which the server makes the id. Default: the title of the task. */
+  title?: string | null;
+}
+
+/** Copy of a pack. */
+export interface PackCopyRequest {
+  /** Name of the copy. Default: the name of the pack. */
+  name?: string | null;
+}
+
+/** Pack or task to try without storing it. */
+export interface PackCheckRequest {
+  /** Stored pack that the draft belongs to. Null tries it alone. */
+  packId?: string | null;
+  /** Task that `task` replaces. Null for a new one. */
+  taskId?: string | null;
+  /** What the pack says about itself. Null takes the stored values. */
+  pack?: PackDefinition | null;
+  /** The whole task. Null tries the pack alone. */
+  task?: PackTaskDefinition | null;
+  /** Files to write, copy and delete, as in a change. */
+  files?: PackFileEdit[] | null;
+  /** An answer to compare with the expected findings and verdicts. Only for a check of the type `seededSet`. At most 1,000,000 characters. */
+  reply?: string | null;
+}
+
+/** A file of a pack, described for people. */
+export interface PackFileInfo {
+  /** Record id of the file. */
+  id: string;
+  /** Relative path with forward slashes. */
+  path: string;
+  /** Size in bytes. */
+  sizeBytes: number;
+  /** SHA-256 of the content. */
+  hash: string;
+  /** Whether it is UTF-8 text. Other files are shown by name only. */
+  text: boolean;
+  /** Whether the text starts with a byte order mark. */
+  byteOrderMark: boolean;
+  /** A code of `packLineEnding`. */
+  lineEnding: string;
+}
+
+/** A connected runner that approved a pack as it is now. */
+export interface PackApproval {
+  /** Runner. */
+  runnerId: string;
+  /** Name of the runner. */
+  runnerName: string;
+  /** Name that the pack has in the policy of the runner. */
+  packName: string;
+}
+
+/** A task with its place and what can be done with it. */
+export interface PackTaskDetail {
+  /** Record id of the pack. */
+  packId: string;
+  /** Hash of the pack now. Send it back with a change. */
+  packHash: string;
+  /** Version of the pack. Each change raises it by 1. */
+  packVersion: number;
+  /** Task id. Empty when the task has none. */
+  id: string;
+  /** Place in the pack, from 0. */
+  index: number;
+  /** The task. With `editBlock` `packUnreadable` it has only its id and title. */
+  task: PackTaskDefinition;
+  /** Whether the task can be changed by a role that may. */
+  editable: boolean;
+  /** A code of `packEditBlock`. Null when it can be changed. */
+  editBlock: string | null;
+  /** Whether the stored text of the task has comments. A change drops them. Comments elsewhere stay. */
+  hasComments: boolean;
+  /** Files of the pack that the task uses besides the common starting files. */
+  files: string[];
+  /** Those of them that nothing else in the pack uses. */
+  ownFiles: string[];
+  /** What is wrong with the stored task, at most 100. `field` starts with `task`, and `code` is a code of `packProblem`. */
+  problems: FieldError[];
+}
+
+/** A pack for people: what it says about itself, its tasks, its files and what a runner would start. */
+export interface PackDetail {
+  /** Record id. */
+  id: string;
+  /** Display name. */
+  name: string;
+  /** Description of the record. */
+  description: string | null;
+  /** Hash of the pack now. Send it back with a change. Runners approve packs by it. */
+  packHash: string;
+  /** Version of the pack. Each change raises it by 1. 0 when it has none. */
+  version: number;
+  /** Whether it ships with Waffle. */
+  builtIn: boolean;
+  /** Whether a run can use it. */
+  valid: boolean;
+  /** Whether the pack can be changed by a role that may. */
+  editable: boolean;
+  /** A code of `packEditBlock`. Null when it can be changed. */
+  editBlock: string | null;
+  /** Whether the stored values of the pack have comments in them. A change to such a value drops them. */
+  hasComments: boolean;
+  /** What the pack says about itself. */
+  pack: PackDefinition;
+  /** Its tasks, in order. */
+  tasks: PackTaskDetail[];
+  /** Its files, by path. */
+  files: PackFileInfo[];
+  /** Every command that a runner starts for the pack, as `waffle runner allow pack` shows it. The server starts none of them. */
+  commands: string[];
+  /** Connected runners that approved exactly these files. */
+  approvals: PackApproval[];
+  /** What is wrong with the pack besides its tasks, at most 100. `field` starts with `pack`, or is `files` with the parameter `path`. */
+  problems: FieldError[];
+}
+
+/** What a trial of a pack or task found. No command is started and no model is called. */
+export interface PackCheckResponse {
+  /** Whether the draft can be stored: there are no `problems`. */
+  valid: boolean;
+  /** Problems, at most 100. `field` is the place in the request, such as `task.grader.commands[0].executable`, and `code` a code of `packProblem`. */
+  problems: FieldError[];
+  /** What is allowed but probably not meant, at most 100. `code` is a code of `packWarning`. */
+  warnings: FieldError[];
+  /** How the reply of the request does. Null without one, or when only commands or a judge can check it. */
+  reply: PackReplyResult | null;
+}
+
+/** How an answer compares with the expected findings and verdicts. */
+export interface PackReplyResult {
+  /** Whether it passes. */
+  passed: boolean;
+  /** Ids of the findings that it names. */
+  matched: string[];
+  /** Ids of the findings that it does not name. */
+  missed: string[];
+  /** Findings of the answer that are not expected. */
+  wrongFindings: string[];
+  /** Verdict of the answer. Null when it has none or none is expected. */
+  verdict: string | null;
+  /** Why it passes or not, in English. */
+  reason: string;
+}
+
+/** A file of a pack with its content. */
+export interface PackFileContent {
+  /** Relative path with forward slashes. */
+  path: string;
+  /** Size in bytes. */
+  sizeBytes: number;
+  /** The content, or null when it is no UTF-8 text or longer than 1,000,000 bytes. A byte order mark is left out. */
+  text: string | null;
 }
 
 /** One conversation of a generated case. */
