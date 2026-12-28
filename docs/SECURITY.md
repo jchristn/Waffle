@@ -163,6 +163,9 @@ with the rights of the account and without its environment variables. They can r
 the network. A runner accepts a pack only by the hash of its content, so a pack that somebody changes on the server is
 refused until it is allowed again. [PACKS.md](PACKS.md) shows how to look at the commands first.
 
+The same holds for the forms of the dashboard and the tools of MCP that change packs. Trying a pack there reads it and starts nothing. File names
+are refused when they leave the pack, also with `..`, a drive, a backslash, a colon or a name that Windows changes, and packs hold no links.
+
 ## Requests from web pages
 
 The server uses no cookies. A web page cannot act for a signed-in user unless it has the token. `rest.corsOrigins` lists
