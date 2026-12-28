@@ -60,6 +60,17 @@ trials: none of the right answers needed more, and one needed more than 24,576.
 **Models without tools.** A dimension that needs tools is "not measured" for them, never 0. They are ranked in a pool of their own, among models
 whose scores cover the same dimensions. Ranks of two pools cannot be compared.
 
+**Prompts that do not fit.** An endpoint can give a model a smaller context window than the tests need. Cases that do not fit are left out for that
+model and are never failures ([how this is found](SUBJECTS.md#prompts-that-do-not-fit-the-context-window)). So that the model neither gains nor loses by it:
+
+- A dimension of which only this model misses cases is "not measured" for it, also when enough cases are left. The long cases may be the hard ones, and
+  a score without them would be the score of an easier test. The model is ranked in the pool of models whose scores cover the same dimensions.
+- Models that miss the same cases are compared on the cases that they share, if at least 40 are left in the dimension.
+- The leaderboard and `waffle rank` say how many long cases did not fit (`casesTooLong`). A model that has no rank for this reason also has the
+  code `rankLongPrompts`.
+
+To rank such a model with the others, give it a window of at least 40,960 tokens on its server and run it again.
+
 ## The statistics
 
 1. **Same cases.** Two models are compared by the difference of their scores on the cases that both have, paired by case id. The difficulty of a case falls out.
@@ -78,18 +89,19 @@ The resamples have a fixed seed, so the same reports always give the same rankin
 ### How many cases, and what they can find
 
 The size of the profile comes from a power calculation. The variances are those of 11 local models that ran 250 cases of the suites of that time, once each. For the difference
-of two models in one template, the variance between templates was 0.024 and that between cases of a template 0.053. With the ten dimensions, 78 templates and 60 cases for each
-dimension, the standard error of a difference is 2.2 points of 100, with 29 degrees of freedom. The smallest true difference that is found with 80% power:
+of two models in one template, the variance between templates was 0.024 and that between cases of a template 0.053. With the ten dimensions, 100 templates and 60 cases for each
+dimension, and the factor J / (J - 1) from above, the standard error of a difference is 2.0 points of 100, with 74 degrees of freedom. The smallest true difference that is found with 80% power:
 
 | Models on the leaderboard | All ten dimensions | Seven dimensions, without tools |
 |---|---|---|
-| 2 | 6.4 points | 7.2 points |
-| 5 | 8.6 points | 9.6 points |
-| 11 | 10.0 points | 11.2 points |
+| 2 | 5.6 points | 6.6 points |
+| 5 | 7.3 points | 8.8 points |
+| 11 | 8.4 points | 10.1 points |
 
-For more than two models this is the first and strictest step of the correction. With the larger of the variances that were seen in single dimensions, a pair needs 8.1 points instead of 6.4.
-More cases help little: 40 for each dimension give 6.7 points for a pair, 120 give 6.1, and 200 give 6.0. The number of templates is the limit, above all in
-`policy` with 3 and `context` with 4. The calculation leaves out that three trials make a score steadier, so it is on the careful side. Each leaderboard states the difference that its own runs can find.
+For more than two models this is the first and strictest step of the correction. The variances are those of the earlier
+tests; the harder ones of today can differ more from model to model.
+More cases help little: 40 for each dimension give 5.9 points for a pair, 120 give 5.2, and 200 give 5.0. The number of templates is the limit, above all in
+`grounding` and `agency` with 7 each. The calculation leaves out that three trials make a score steadier, so it is on the careful side. Each leaderboard states the difference that its own runs can find.
 
 ### How the method was checked
 
@@ -139,10 +151,10 @@ With five models a correlation is very uncertain. Among hundreds of cases some g
 
 ## Known limits
 
-- **Few templates.** 78 templates stand for ten broad abilities. A dimension with three templates says how a model does in those three.
+- **Few templates.** 100 templates stand for ten broad abilities. A dimension with seven templates says how a model does in those seven.
 - **Generated tests.** The generators, the prompts and the seed are public. A model can have been trained on them, and nothing here would show it. Use another seed, the same for all models, to check a suspicion.
 - **One seed.** All models get the same cases, so a comparison is fair, but another seed gives other cases and somewhat other scores.
-- **Checks can be wrong.** Versions of `grounding`, `instructions` and `reasoning` up to 3 graded correct replies as wrong, which was found by reading replies. There may be more such faults.
+- **Checks can be wrong.** Older versions of 14 suites graded some correct replies as wrong or gave credit where none was due, which was found by reading replies. Reports with them get no rank (`rankKnownFaults`). There may be more such faults.
 - **Assumptions.** The method takes the templates of a dimension for a random sample of possible ones. They were chosen by people. The t distribution is an approximation for scores between 0 and 1. The correction covers one leaderboard, not every
   filter that somebody tries on it: whoever looks at 22 single dimensions will find differences by chance.
 - **The variances behind the power calculation** come from 11 models, one trial and suites that still had the faults above. The difference stated on a leaderboard comes from its own runs and is the better number.

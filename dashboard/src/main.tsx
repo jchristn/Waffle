@@ -8,6 +8,7 @@ import './styles/base.css';
 import './styles/shell.css';
 import './styles/components.css';
 import './styles/views.css';
+import './styles/tests.css';
 
 applyTheme(initialTheme());
 

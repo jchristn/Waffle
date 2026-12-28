@@ -167,7 +167,8 @@ used still counts toward the limits. The `packs` step always runs from its start
 
 ## Planning
 
-`PlanAsync` loads the suites, generates the cases and checks each one against the subject, without sending anything.
+`PlanAsync` loads the suites, generates the cases and checks each one against the subject, without sending a prompt.
+A subject that is an `IContextWindowSource` is asked for its context window, but does not load the model for it.
 It is what `waffle run --dry-run` prints. `Subject` may be null, in which case every case counts as applicable.
 
 | `EvaluationPlan` member | Meaning |
@@ -177,6 +178,7 @@ It is what `waffle run --dry-run` prints. `Subject` may be null, in which case e
 | `Cases` | Every `PlannedCase`: the `CaseInstance`, `Applicable`, the `Reason` when not applicable, and `EstimatedInputTokens`. |
 | `ApplicableCases`, `Trials` | Counts. |
 | `EstimatedRequests`, `EstimatedInputTokens`, `EstimatedOutputTokens` | Estimates from the reference responses, at four characters per token. |
+| `ContextWindow` | The context window that the subject reports (`Tokens`, `Kind`, `Source`), or null. Cases that do not fit it are not applicable. |
 | `EstimatedCostUsd` | Set when `Pricing` is set. |
 | `JudgedChecks` | Checks of the selected cases that only a judge can decide, also those of cases left out because no judge is set. |
 | `Warnings` | A line for each dimension or sub-dimension whose templates cannot reach the case target, and for settings that will not do what they say. |

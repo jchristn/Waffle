@@ -318,10 +318,45 @@ The reasons a case is not applicable, in the order they are checked:
 | `needs simulated tools with exact tool calls, which only API subjects with tool calling provide` | A case that requires `simulatedTools` on a harness or command subject. |
 | `needs tool calling, which this subject does not support` | A tool case on a command subject. |
 | `needs a judge (rubric checks are not graded without --judge-model)` | A case graded only by rubric checks, with no judge configured. |
-| `needs about N tokens of context, above the limit of M` | A long-context case larger than `--max-context` (default 32768, estimated at four characters per token; for an Ollama or OpenAI-compatible endpoint on this machine, a real run without `--max-context` uses the model's context window reported by the server, see [CLI.md](CLI.md#run)). |
+| `needs about N tokens of context, above the limit of M` | A long-context case larger than `--max-context` (default 32768, estimated at four characters per token; for an Ollama or OpenAI-compatible endpoint on this machine, a real run without `--max-context` uses the model's context window reported by the server when that is larger, see [CLI.md](CLI.md#run)). |
+| `does not fit the context window of N tokens (source): the prompt has about P tokens, and the reply needs room for R` | The endpoint gives the model a smaller window than the case needs. See below. |
+| `the endpoint read N tokens of a prompt of about P, so a part of the prompt was cut` | The reply came, but the endpoint had read only a part of the prompt. See below. |
 
 When a case has both mechanical checks and rubric checks and no judge is configured, the case runs and the rubric
 checks are reported as not graded. See [JUDGING.md](JUDGING.md).
+
+### Prompts that do not fit the context window
+
+Some servers drop text without an error when a prompt is too long. Ollama does. A model that says "the text has no such code" is then right
+about what it was given, and grading that reply would measure the server. Waffle prevents this in two steps, the same for every model.
+
+**Before the first prompt** a run asks an Ollama or OpenAI-compatible endpoint for the window, in the places that
+[Performance](PERFORMANCE.md#context-window) lists. The size of the loaded model counts first, then a configured `num_ctx`, then the model's own
+maximum, which is also the upper bound of the others. Ollama chooses the size when it loads a model, and on a computer with little memory it
+can be far below the maximum. When the model is not loaded, a run therefore lets Ollama load it, with a request without a prompt, and asks
+again. `--dry-run` never loads a model, so it may show the maximum; it says so.
+
+- A case fits when its prompt and the room for a reply are at most the window. The room is an eighth of the window, at least 1,024 and at most 4,096
+  tokens, and never more than `--max-tokens`. The prompt includes all user turns, reference replies between them, tools, and every file and
+  tool result of the case.
+- Tokens are estimated from the words, numbers and signs of the text, because each model counts in its own way.
+- A case that does not fit is `NotApplicable`. The run warns with the number of cases, the window and its source, and the report has the
+  window in `settings.contextWindow`. `waffle resume` uses the recorded window and does not ask again.
+- `--max-context` and `maxContextTokens` stay the upper limit of the cases, whatever the window is.
+- Not every endpoint tells its window. Then all cases are sent, and the second step still applies.
+
+**After each reply** Waffle compares the input tokens that the server reports, cached ones included, with the estimate. The trial is not
+graded, and its case is `NotApplicable` with a warning, in two situations:
+
+| Situation | Rule | Why this value |
+|---|---|---|
+| The whole conversation | Fewer than 60% of the estimate, for prompts of 1,000 tokens or more | In 1,187 requests of three models, whole prompts were counted at 76% to 139% of the estimate, and prompts that were cut at 33% to 38% |
+| A later request in a tool conversation | The count grew by less than 25% of the text that was added, or fell | Without a cut it grew by at least 56% and never fell |
+
+Reports below 512 tokens, and those that match only the new part of a conversation, are ignored, because some servers do not count text that they kept
+from an earlier request. Harness and command subjects are not checked: they add their own prompts, so their counts cannot be compared.
+
+When one trial of a case was cut, the whole case is left out, also when another trial passed. A right answer to a cut prompt is luck.
 
 ## Retries, timeouts and errors
 

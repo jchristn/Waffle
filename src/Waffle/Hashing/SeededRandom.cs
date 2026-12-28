@@ -67,8 +67,8 @@ namespace Waffle.Hashing
         public int Range(int minInclusive, int maxInclusive)
         {
             if (maxInclusive < minInclusive) throw new ArgumentOutOfRangeException(nameof(maxInclusive), "Upper bound must not be below the lower bound.");
-            if ((long)maxInclusive - minInclusive >= Int32.MaxValue) throw new ArgumentOutOfRangeException(nameof(maxInclusive), "The range must have fewer than " + Int32.MaxValue + " values.");
-            return minInclusive + Next(maxInclusive - minInclusive + 1);
+            ulong values = (ulong)((long)maxInclusive - minInclusive) + 1;
+            return (int)(minInclusive + (long)(NextUInt64() % values));
         }
 
         /// <summary>

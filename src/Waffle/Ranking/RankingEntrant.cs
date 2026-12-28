@@ -30,6 +30,11 @@ namespace Waffle.Ranking
         /// </summary>
         internal List<string> NotMeasured { get; } = new List<string>();
 
+        /// <summary>
+        /// Cases that did not fit the context window of the endpoint.
+        /// </summary>
+        internal int CasesTooLong { get; }
+
         internal List<ReportMessage> Reasons { get; } = new List<ReportMessage>();
 
         /// <summary>
@@ -49,7 +54,8 @@ namespace Waffle.Ranking
                 List<RankingCase> cases = counted.Where(c => c.Dimension == dimension).ToList();
                 // Contexts above the limit of the run apply to no model. What only this model could not be given is found by CompareCases.
                 if (cases.Count < 1) missing.Add(dimension);
-                else if (cases.TrueForAll(c => c.NotApplicable)) NotMeasured.Add(dimension);
+                // With too few cases left because prompts did not fit, the model could not be given the dimension. It did not run too few cases.
+                else if (cases.TrueForAll(c => c.NotApplicable) || (cases.Any(c => c.PromptTooLong) && cases.Count(c => c.Score != null) < options.MinCasesPerDimension)) NotMeasured.Add(dimension);
                 else
                 {
                     Measured.Add(dimension);
@@ -58,6 +64,7 @@ namespace Waffle.Ranking
                     _CaseSets[dimension] = String.Join('\n', cases.Where(c => !c.NotApplicable).Select(c => c.CaseId).Order(StringComparer.Ordinal));
                 }
             }
+            CasesTooLong = counted.Count(c => c.PromptTooLong);
             foreach (KeyValuePair<string, string> suite in SuitesOf(run, dimensions)) _Suites[suite.Key] = suite.Value;
             Setup = SetupOf(run, dimensions);
 
@@ -150,6 +157,16 @@ namespace Waffle.Ranking
         {
             if (Measured.Count < 1 && Reasons.Count < 1) Add(RankingReasonCodes.MissingDimensions, "Dimensions that count were not measured: " + String.Join(", ", NotMeasured) + ".", "dimensions", String.Join(",", NotMeasured));
             if (_OtherCases.Count > 0) Add(RankingReasonCodes.CasesDiffer, "These dimensions have other cases than in the other runs: " + String.Join(", ", _OtherCases) + ".", "dimensions", String.Join(",", _OtherCases));
+        }
+
+        /// <summary>
+        /// The reasons for a model without a rank, with what kept long cases from it.
+        /// </summary>
+        internal List<ReportMessage> Explained()
+        {
+            if (CasesTooLong > 0 && NotMeasured.Count > 0 && !Reasons.Any(r => r.Code == RankingReasonCodes.LongPrompts))
+                Add(RankingReasonCodes.LongPrompts, Text(CasesTooLong) + " case(s) did not fit the context window that the endpoint gives the model, so they say nothing about it.", "cases", Text(CasesTooLong));
+            return Reasons;
         }
 
         // Sampling is part of what every model is asked under. Reasoning effort and the token limit belong to the model that is measured.

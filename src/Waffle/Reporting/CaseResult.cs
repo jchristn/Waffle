@@ -125,6 +125,11 @@ namespace Waffle.Reporting
         public bool PassAny { get; set; } = false;
 
         /// <summary>
+        /// Whether the case is not applicable because its prompt did not fit the context window of the endpoint, or was cut there.
+        /// </summary>
+        public bool PromptTooLong { get; set; } = false;
+
+        /// <summary>
         /// Trials.
         /// </summary>
         public List<TrialResult> Trials

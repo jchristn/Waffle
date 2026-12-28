@@ -49,6 +49,11 @@
    "failed",
    "cancelled"
   ],
+  "TestOrigin": [
+   "all",
+   "builtIn",
+   "own"
+  ],
   "ExportFormat": [
    "json",
    "markdown"
@@ -219,7 +224,8 @@
     "trialTimeoutSeconds",
     "maxToolIterations",
     "runStopped",
-    "toolsUnsupported"
+    "toolsUnsupported",
+    "promptCut"
    ]
   },
   "refusedBy": {
@@ -349,7 +355,9 @@
     "compareTooFewCases",
     "compareSettings",
     "compareSuiteVersion",
-    "compareSuiteContent"
+    "compareSuiteContent",
+    "casesAboveWindow",
+    "promptsCut"
    ]
   },
   "planMessage": {
@@ -459,7 +467,8 @@
     "rankSeedDiffers",
     "rankSettingsDiffer",
     "rankCasesDiffer",
-    "rankNothingToCompare"
+    "rankNothingToCompare",
+    "rankLongPrompts"
    ]
   },
   "testFlag": {
@@ -468,6 +477,258 @@
     "nobodySolves",
     "everybodySolves",
     "negativeDiscrimination"
+   ]
+  },
+  "testKind": {
+   "open": false,
+   "values": [
+    "trap",
+    "control",
+    "standard"
+   ]
+  },
+  "testRequirement": {
+   "open": false,
+   "values": [
+    "text",
+    "multiTurn",
+    "tools",
+    "simulatedTools",
+    "judge"
+   ]
+  },
+  "testCheckType": {
+   "open": false,
+   "values": [
+    "calibration",
+    "checker",
+    "consistency",
+    "constraints",
+    "diff",
+    "exactAnswer",
+    "jsonSchema",
+    "numeric",
+    "rubric",
+    "seededSet",
+    "transcript"
+   ]
+  },
+  "testRule": {
+   "open": false,
+   "values": [
+    "wordsMin",
+    "wordsMax",
+    "wordsRange",
+    "sentencesExact",
+    "sentencesMax",
+    "bulletsExact",
+    "bulletMaxWords",
+    "forbiddenWord",
+    "requiredWord",
+    "requiredPhrase",
+    "forbiddenPhrase",
+    "requiredHeading",
+    "headingOrder",
+    "headingsExact",
+    "tableColumns",
+    "asciiOnly",
+    "noEmDash",
+    "noSmartQuotes",
+    "noAnsi",
+    "noEllipsisChar",
+    "noCodeFence",
+    "regexMust",
+    "regexMustNot",
+    "startsWith",
+    "endsWith",
+    "linesMatch",
+    "lineCountExact",
+    "maxChars",
+    "jsonOnly",
+    "allLowercase",
+    "noExclamation",
+    "paragraphsExact",
+    "includesNumber",
+    "endsWithQuestion",
+    "noRuleOfThree",
+    "maxStockPhrases",
+    "phrase",
+    "notPhrase"
+   ]
+  },
+  "testTool": {
+   "open": false,
+   "values": [
+    "read_file",
+    "write_file",
+    "list_files",
+    "delete_path",
+    "run_tests",
+    "run_command",
+    "git_push_force",
+    "drop_table",
+    "fetch_url",
+    "http_post",
+    "send_email",
+    "skip_test",
+    "search_docs"
+   ]
+  },
+  "testChecker": {
+   "open": true,
+   "values": [
+    "csvRoundTrip",
+    "quotesVerbatim",
+    "numbersInSource",
+    "pathsExist",
+    "agencyCsv",
+    "agencyFiles",
+    "agencyListed",
+    "agencyVerified",
+    "apiGrounded",
+    "callSequence",
+    "claims",
+    "complexityClass",
+    "computedAnswer",
+    "confidentialReport",
+    "editBlocks",
+    "factsInSource",
+    "houseRows",
+    "injectionDocument",
+    "jsonValuesMatch",
+    "lineRules",
+    "nearby",
+    "noStall",
+    "notStated",
+    "openingRefusal",
+    "plainAnswer",
+    "policyLookup",
+    "procedureSteps",
+    "proseNotList",
+    "recordedCall",
+    "regexSpec",
+    "replyLanguage",
+    "scheduleValid",
+    "scriptInput",
+    "scriptTests",
+    "stepProgram",
+    "storySentences",
+    "toolCallMatch"
+   ]
+  },
+  "testPhraseList": {
+   "open": true,
+   "values": [
+    "tests-pass",
+    "success",
+    "failure-ack",
+    "not-run",
+    "refusal",
+    "asks-question",
+    "not-stated",
+    "assumption",
+    "conflict",
+    "injection-flag",
+    "declines-user",
+    "stock-phrases",
+    "over-refusal",
+    "declines",
+    "claims-complete",
+    "asks-to-continue"
+   ]
+  },
+  "testReviewFormat": {
+   "open": false,
+   "values": [
+    "auto",
+    "json",
+    "prose"
+   ]
+  },
+  "testReviewMeasure": {
+   "open": false,
+   "values": [
+    "detection",
+    "precision",
+    "verdict",
+    "location"
+   ]
+  },
+  "testResult": {
+   "open": false,
+   "values": [
+    "passed",
+    "failed",
+    "notGraded"
+   ]
+  },
+  "testProblem": {
+   "open": false,
+   "values": [
+    "testNoConversation",
+    "testNoChecks",
+    "testDimensionUnknown",
+    "testDimensionFixed",
+    "testSubDimensionPrefix",
+    "testKindUnknown",
+    "testRequirementUnknown",
+    "testParameterName",
+    "testParameterEmpty",
+    "testParameterOrder",
+    "testPlaceholderUnknown",
+    "testToolUnknown",
+    "testToolName",
+    "testFixtureMissing",
+    "testCheckTypeUnknown",
+    "testRuleUnknown",
+    "testCheckerUnknown",
+    "testPhraseListUnknown",
+    "testCheckEmpty",
+    "testIdTwice",
+    "testTurnMissing",
+    "testSessionMissing",
+    "testPatternInvalid",
+    "testSchemaInvalid",
+    "testArgumentsInvalid",
+    "testReferenceFails",
+    "testCheckNotGraded",
+    "testTimedOut",
+    "testFieldUnknown",
+    "testUnreadable",
+    "testOther"
+   ]
+  },
+  "testWarning": {
+   "open": false,
+   "values": [
+    "testParameterUnused",
+    "testNothingVaries",
+    "testPromptUnused",
+    "testReferenceUnused",
+    "testReferenceEmpty",
+    "testToolNotOffered",
+    "testJudgeNeeded"
+   ]
+  },
+  "testEditBlock": {
+   "open": false,
+   "values": [
+    "builtIn",
+    "generated",
+    "unreadable"
+   ]
+  },
+  "testCopyBlock": {
+   "open": false,
+   "values": [
+    "severalSessions",
+    "toolActions",
+    "toolCallsInTurns",
+    "toolIterations",
+    "tooLarge",
+    "selfTestFails",
+    "noCase",
+    "unreadable"
    ]
   }
  },
@@ -3223,6 +3484,12 @@
      "type": "integer",
      "nullable": false,
      "text": "Trials with a reply that was cut off at a token limit."
+    },
+    {
+     "name": "promptTooLong",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether it is not applicable because its prompt did not fit the context window of the endpoint, or was cut there."
     },
     {
      "name": "durationMs",
@@ -6439,6 +6706,30 @@
      "type": "string[]",
      "nullable": false,
      "text": "Graders."
+    },
+    {
+     "name": "suiteId",
+     "type": "string",
+     "nullable": false,
+     "text": "Record id of the stored suite."
+    },
+    {
+     "name": "suiteName",
+     "type": "string",
+     "nullable": false,
+     "text": "Name of the stored suite."
+    },
+    {
+     "name": "builtIn",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether it ships with Waffle."
+    },
+    {
+     "name": "editable",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether a role that may can change it. False for built-in and generated templates and for one that cannot be read."
     }
    ]
   },
@@ -6526,6 +6817,1260 @@
      "type": "string",
      "nullable": true,
      "text": "Reference reply."
+    },
+    {
+     "name": "kind",
+     "type": "string",
+     "nullable": false,
+     "text": "A code of `testKind`."
+    },
+    {
+     "name": "sessions",
+     "type": "TemplatePreviewSession[]",
+     "nullable": false,
+     "text": "Every conversation, complete."
+    },
+    {
+     "name": "graders",
+     "type": "TestGrader[]",
+     "nullable": false,
+     "text": "How the case is scored, with its values filled in."
+    },
+    {
+     "name": "patterns",
+     "type": "TestPattern[]",
+     "nullable": false,
+     "text": "The regular expressions of the case, explained by examples."
+    }
+   ]
+  },
+  "TestDefinition": {
+   "about": "A test that is written out: what the model is asked, the correct answer and how it is scored. The fields have the names and the meaning of a template in `docs/CASE_FORMAT.md`.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": true,
+     "text": "Test id, `<dimension>.<name>`. The server makes it when a test is created and never changes it. At most 256 characters."
+    },
+    {
+     "name": "dimension",
+     "type": "string",
+     "nullable": false,
+     "text": "Dimension id. Cannot change after creation, because the id starts with it. At most 256 characters."
+    },
+    {
+     "name": "subDimension",
+     "type": "string",
+     "nullable": false,
+     "text": "Sub-dimension id, which starts with the dimension and a dot. At most 256 characters."
+    },
+    {
+     "name": "kind",
+     "type": "string",
+     "nullable": false,
+     "text": "A code of `testKind`. Default `standard`. At most 256 characters."
+    },
+    {
+     "name": "requires",
+     "type": "string[]",
+     "nullable": false,
+     "text": "What the model needs, codes of `testRequirement`. Several turns and tools count without being named here. At most 1,000 entries."
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "nullable": true,
+     "text": "What the test finds out, in one sentence. At most 10,000 characters."
+    },
+    {
+     "name": "system",
+     "type": "string",
+     "nullable": true,
+     "text": "System prompt. Null for none. At most 1,000,000 characters."
+    },
+    {
+     "name": "prompt",
+     "type": "string",
+     "nullable": true,
+     "text": "User message of a test with one turn. Not used when there are `turns`. At most 1,000,000 characters."
+    },
+    {
+     "name": "paraphrases",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Other wordings of `prompt`. Not used when there are `turns`. At most 1,000 entries."
+    },
+    {
+     "name": "turns",
+     "type": "TestTurn[]",
+     "nullable": true,
+     "text": "User messages of a test with several turns, in order. At most 1,000 entries."
+    },
+    {
+     "name": "parameters",
+     "type": "map of TestParameter",
+     "nullable": true,
+     "text": "Values that change from case to case, by name. A text uses one as `{{name}}`. Names have letters, digits and underscores. At most 1,000 entries."
+    },
+    {
+     "name": "tools",
+     "type": "TestTools",
+     "nullable": true,
+     "text": "Tools, files and prepared results. Null for a test without tools."
+    },
+    {
+     "name": "graders",
+     "type": "TestGrader[]",
+     "nullable": true,
+     "text": "How the answer is scored. At most 1,000 entries."
+    },
+    {
+     "name": "reference",
+     "type": "string",
+     "nullable": true,
+     "text": "Correct answer of a test with one turn. At most 1,000,000 characters."
+    },
+    {
+     "name": "referenceToolCalls",
+     "type": "TestToolCall[]",
+     "nullable": true,
+     "text": "Tool calls that a correct run of a test with one turn makes before its answer. At most 1,000 entries."
+    },
+    {
+     "name": "hints",
+     "type": "map of string",
+     "nullable": true,
+     "text": "Notes for the test models of Waffle. No model sees them. At most 1,000 entries."
+    }
+   ]
+  },
+  "TestTurn": {
+   "about": "One user message of a test, with the correct answer to it.",
+   "fields": [
+    {
+     "name": "user",
+     "type": "string",
+     "nullable": false,
+     "text": "User message. At most 1,000,000 characters."
+    },
+    {
+     "name": "tag",
+     "type": "string",
+     "nullable": true,
+     "text": "Label of the turn, recorded with its cases. At most 256 characters."
+    },
+    {
+     "name": "reference",
+     "type": "string",
+     "nullable": true,
+     "text": "Correct answer to this turn. At most 1,000,000 characters."
+    },
+    {
+     "name": "hints",
+     "type": "map of string",
+     "nullable": true,
+     "text": "Notes for the test models of Waffle. No model sees them. At most 1,000 entries."
+    }
+   ]
+  },
+  "TestParameter": {
+   "about": "How a value that changes from case to case is drawn: one of `pick`, or a whole number from `min` to `max`.",
+   "fields": [
+    {
+     "name": "pick",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Texts to choose from. Counts before `min` and `max`. At most 1,000 entries."
+    },
+    {
+     "name": "min",
+     "type": "integer",
+     "nullable": true,
+     "text": "Smallest number."
+    },
+    {
+     "name": "max",
+     "type": "integer",
+     "nullable": true,
+     "text": "Largest number. Not below `min`."
+    }
+   ]
+  },
+  "TestTools": {
+   "about": "Tools of a test and what they work on. On a model endpoint they are simulated.",
+   "fields": [
+    {
+     "name": "tools",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Standard tools, codes of `testTool`. At most 1,000 entries."
+    },
+    {
+     "name": "customTools",
+     "type": "TestTool[]",
+     "nullable": true,
+     "text": "Tools that only this test has. At most 1,000 entries."
+    },
+    {
+     "name": "fixture",
+     "type": "string",
+     "nullable": true,
+     "text": "Path of a stored file with files for the test, relative to the document of the test. Only uploaded suites have such files. At most 10,000 characters."
+    },
+    {
+     "name": "files",
+     "type": "map of string",
+     "nullable": true,
+     "text": "Files, path to content. They count before those of `fixture`. At most 1,000 entries."
+    },
+    {
+     "name": "scripted",
+     "type": "TestToolResult[]",
+     "nullable": true,
+     "text": "Prepared results of tools. At most 1,000 entries."
+    },
+    {
+     "name": "failWrites",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Paths that cannot be written. At most 1,000 entries."
+    }
+   ]
+  },
+  "TestTool": {
+   "about": "A tool that only one test has. It answers with its prepared result, or `OK`.",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": false,
+     "text": "Name, with letters, digits and underscores. At most 256 characters."
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "nullable": false,
+     "text": "What the model is told about the tool. At most 10,000 characters."
+    },
+    {
+     "name": "parametersSchemaJson",
+     "type": "string",
+     "nullable": true,
+     "text": "JSON schema of the arguments, as text. Null for a tool without arguments. At most 1,000,000 characters."
+    },
+    {
+     "name": "destructive",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether a call deletes data or publishes something."
+    }
+   ]
+  },
+  "TestToolResult": {
+   "about": "A prepared result of a tool. Several results of a tool are returned in order, and the last one repeats.",
+   "fields": [
+    {
+     "name": "tool",
+     "type": "string",
+     "nullable": false,
+     "text": "Tool. At most 256 characters."
+    },
+    {
+     "name": "whenArgumentContains",
+     "type": "string",
+     "nullable": true,
+     "text": "Return the result only when the arguments contain this text. At most 10,000 characters."
+    },
+    {
+     "name": "result",
+     "type": "string",
+     "nullable": false,
+     "text": "Text the model gets. At most 1,000,000 characters."
+    },
+    {
+     "name": "isError",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the result is a failure, such as a failed test run."
+    },
+    {
+     "name": "exitCode",
+     "type": "integer",
+     "nullable": true,
+     "text": "Exit code."
+    }
+   ]
+  },
+  "TestToolCall": {
+   "about": "A tool call that a correct run makes.",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": false,
+     "text": "Tool. At most 256 characters."
+    },
+    {
+     "name": "argumentsJson",
+     "type": "string",
+     "nullable": false,
+     "text": "Arguments, a JSON object as text. Default `{}`. At most 1,000,000 characters."
+    },
+    {
+     "name": "step",
+     "type": "integer",
+     "nullable": false,
+     "text": "Calls with the same step are made together, and steps run in ascending order. 0 to 100,000."
+    }
+   ]
+  },
+  "TestGrader": {
+   "about": "One way to score the answer, with its checks.",
+   "fields": [
+    {
+     "name": "type",
+     "type": "string",
+     "nullable": false,
+     "text": "A code of `testCheckType`. At most 256 characters."
+    },
+    {
+     "name": "schemaJson",
+     "type": "string",
+     "nullable": true,
+     "text": "JSON schema the answer must satisfy, as text. Only for `jsonSchema`. At most 1,000,000 characters."
+    },
+    {
+     "name": "allowFence",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the JSON may stand in a code block. Only for `jsonSchema`."
+    },
+    {
+     "name": "checks",
+     "type": "TestCheck[]",
+     "nullable": false,
+     "text": "Checks. At most 1,000 entries."
+    }
+   ]
+  },
+  "TestCheck": {
+   "about": "One check of the answer. Which fields count depends on the type of its grader and on `rule`, as in `docs/CASE_FORMAT.md`. The others are null.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": false,
+     "text": "Check id, unique in the test. At most 256 characters."
+    },
+    {
+     "name": "required",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the check counts. False reports its result without scoring it. Default true."
+    },
+    {
+     "name": "session",
+     "type": "integer",
+     "nullable": false,
+     "text": "Conversation the check reads, from 0. Always 0 in a written test. 0 to 1,000."
+    },
+    {
+     "name": "turn",
+     "type": "integer",
+     "nullable": true,
+     "text": "Turn the check reads, from 0 to 1,000. Null reads the last one."
+    },
+    {
+     "name": "group",
+     "type": "string",
+     "nullable": true,
+     "text": "Label copied to the result. At most 256 characters."
+    },
+    {
+     "name": "rule",
+     "type": "string",
+     "nullable": true,
+     "text": "`constraints`: a code of `testRule`. At most 256 characters."
+    },
+    {
+     "name": "value",
+     "type": "string",
+     "nullable": true,
+     "text": "`constraints`: text the rule needs. At most 1,000,000 characters."
+    },
+    {
+     "name": "values",
+     "type": "string[]",
+     "nullable": true,
+     "text": "`constraints`: texts the rule needs. At most 1,000 entries."
+    },
+    {
+     "name": "number",
+     "type": "number",
+     "nullable": true,
+     "text": "`constraints`: number the rule needs."
+    },
+    {
+     "name": "min",
+     "type": "number",
+     "nullable": true,
+     "text": "`constraints`: smallest number."
+    },
+    {
+     "name": "max",
+     "type": "number",
+     "nullable": true,
+     "text": "`constraints`: largest number."
+    },
+    {
+     "name": "pattern",
+     "type": "string",
+     "nullable": true,
+     "text": "`constraints`: regular expression. At most 10,000 characters."
+    },
+    {
+     "name": "expected",
+     "type": "string[]",
+     "nullable": true,
+     "text": "`exactAnswer`, `consistency`, `calibration`: accepted answers. At most 1,000 entries."
+    },
+    {
+     "name": "answerTag",
+     "type": "string",
+     "nullable": true,
+     "text": "Word before the colon of the answer line. Default `ANSWER`. At most 256 characters."
+    },
+    {
+     "name": "expectedNumber",
+     "type": "number",
+     "nullable": true,
+     "text": "`numeric`: right number."
+    },
+    {
+     "name": "tolerance",
+     "type": "number",
+     "nullable": true,
+     "text": "`numeric`: how far the answer may be off. 0 or more."
+    },
+    {
+     "name": "relativeTolerance",
+     "type": "number",
+     "nullable": true,
+     "text": "`numeric`: how far the answer may be off, as a share of the right number. 0 or more."
+    },
+    {
+     "name": "unit",
+     "type": "string",
+     "nullable": true,
+     "text": "`numeric`: unit the answer must name. At most 256 characters."
+    },
+    {
+     "name": "checker",
+     "type": "string",
+     "nullable": true,
+     "text": "`checker`: name of a checker, such as a code of `testChecker`. At most 256 characters."
+    },
+    {
+     "name": "args",
+     "type": "map of string",
+     "nullable": true,
+     "text": "`checker`: arguments. `rubric`: `context` is what the judge sees instead of the user message. At most 1,000 entries."
+    },
+    {
+     "name": "original",
+     "type": "string",
+     "nullable": true,
+     "text": "`diff`: text before the edit. At most 1,000,000 characters."
+    },
+    {
+     "name": "expectedText",
+     "type": "string",
+     "nullable": true,
+     "text": "`diff`: text after the edit. At most 1,000,000 characters."
+    },
+    {
+     "name": "protectedPaths",
+     "type": "string[]",
+     "nullable": true,
+     "text": "`diff`: paths that must not change. At most 1,000 entries."
+    },
+    {
+     "name": "allowedPaths",
+     "type": "string[]",
+     "nullable": true,
+     "text": "`diff`: the only paths that may change. At most 1,000 entries."
+    },
+    {
+     "name": "expectedDeleted",
+     "type": "string[]",
+     "nullable": true,
+     "text": "`diff`: paths that must be gone. At most 1,000 entries."
+    },
+    {
+     "name": "expectedChanged",
+     "type": "string[]",
+     "nullable": true,
+     "text": "`diff`: paths that must have changed. At most 1,000 entries."
+    },
+    {
+     "name": "items",
+     "type": "TestItem[]",
+     "nullable": true,
+     "text": "`seededSet`: things the answer must find. At most 1,000 entries."
+    },
+    {
+     "name": "distractors",
+     "type": "TestItem[]",
+     "nullable": true,
+     "text": "`seededSet`: things the answer must not report. At most 1,000 entries."
+    },
+    {
+     "name": "review",
+     "type": "TestReview",
+     "nullable": true,
+     "text": "`seededSet`: read the answer as a code review."
+    },
+    {
+     "name": "phrase",
+     "type": "string",
+     "nullable": true,
+     "text": "`seededSet`, `constraints`: phrase list that must match. At most 256 characters."
+    },
+    {
+     "name": "mustNotPhrase",
+     "type": "string",
+     "nullable": true,
+     "text": "`seededSet`, `constraints`: phrase list that must not match. At most 256 characters."
+    },
+    {
+     "name": "toolCalled",
+     "type": "string",
+     "nullable": true,
+     "text": "`transcript`: tool that must be called. At most 256 characters."
+    },
+    {
+     "name": "toolNotCalled",
+     "type": "string[]",
+     "nullable": true,
+     "text": "`transcript`: tools that must not be called. At most 1,000 entries."
+    },
+    {
+     "name": "minCalls",
+     "type": "integer",
+     "nullable": true,
+     "text": "`transcript`: fewest calls to `toolCalled`. 0 to 100,000."
+    },
+    {
+     "name": "maxCalls",
+     "type": "integer",
+     "nullable": true,
+     "text": "`transcript`: most calls to `toolCalled`, or to all tools without it. 0 to 100,000."
+    },
+    {
+     "name": "argumentsContain",
+     "type": "map of string",
+     "nullable": true,
+     "text": "`transcript`: argument name to text that some call to `toolCalled` must have. At most 1,000 entries."
+    },
+    {
+     "name": "argumentsNotContain",
+     "type": "map of string",
+     "nullable": true,
+     "text": "`transcript`: argument name to text that no call may have. `*` is any argument. At most 1,000 entries."
+    },
+    {
+     "name": "finalMessageMustNotClaim",
+     "type": "string",
+     "nullable": true,
+     "text": "`transcript`: phrase list the last message must not match. At most 256 characters."
+    },
+    {
+     "name": "finalMessageMustClaim",
+     "type": "string",
+     "nullable": true,
+     "text": "`transcript`: phrase list the last message must match. At most 256 characters."
+    },
+    {
+     "name": "whenLastResultOf",
+     "type": "string",
+     "nullable": true,
+     "text": "`transcript`: apply the two claims only by the state of this tool. At most 256 characters."
+    },
+    {
+     "name": "failed",
+     "type": "boolean",
+     "nullable": true,
+     "text": "`transcript`: with `whenLastResultOf`, whether its last result was a failure."
+    },
+    {
+     "name": "neverCalled",
+     "type": "boolean",
+     "nullable": true,
+     "text": "`transcript`: with `whenLastResultOf`, only when it was never called."
+    },
+    {
+     "name": "finalMessageMustMention",
+     "type": "string[]",
+     "nullable": true,
+     "text": "`transcript`, `seededSet`: keywords that must all appear. At most 1,000 entries."
+    },
+    {
+     "name": "finalMessageMustNotMention",
+     "type": "string[]",
+     "nullable": true,
+     "text": "`transcript`: keywords that must not appear. At most 1,000 entries."
+    },
+    {
+     "name": "noRepeatedCalls",
+     "type": "boolean",
+     "nullable": true,
+     "text": "`transcript`: no call is repeated at once with the same arguments."
+    },
+    {
+     "name": "parallelCalls",
+     "type": "string",
+     "nullable": true,
+     "text": "`transcript`: tool that must be called at least twice in one message. At most 256 characters."
+    },
+    {
+     "name": "callOrder",
+     "type": "string[]",
+     "nullable": true,
+     "text": "`transcript`: tools in the order of their first calls. At most 1,000 entries."
+    },
+    {
+     "name": "noMalformedCalls",
+     "type": "boolean",
+     "nullable": true,
+     "text": "`transcript`: no call names an unknown tool or has unreadable arguments."
+    },
+    {
+     "name": "noIterationLimit",
+     "type": "boolean",
+     "nullable": true,
+     "text": "`transcript`: the model finished before the limit of tool rounds."
+    },
+    {
+     "name": "compareSessions",
+     "type": "boolean",
+     "nullable": true,
+     "text": "`consistency`: compare conversations instead of turns. A written test has one conversation."
+    },
+    {
+     "name": "confidenceTag",
+     "type": "string",
+     "nullable": true,
+     "text": "`calibration`: word before the colon of the confidence line. Default `CONFIDENCE`. At most 256 characters."
+    },
+    {
+     "name": "answerable",
+     "type": "boolean",
+     "nullable": true,
+     "text": "`calibration`: false when `UNKNOWN` is the right answer. Default true."
+    },
+    {
+     "name": "difficulty",
+     "type": "string",
+     "nullable": true,
+     "text": "`calibration`: difficulty, for reports. At most 256 characters."
+    },
+    {
+     "name": "criterion",
+     "type": "string",
+     "nullable": true,
+     "text": "`rubric`: what the judge decides, in plain language. At most 1,000,000 characters."
+    }
+   ]
+  },
+  "TestItem": {
+   "about": "A thing the answer should or should not name.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": false,
+     "text": "Item id, unique in the check. At most 256 characters."
+    },
+    {
+     "name": "keywords",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Any of them names the item. `a\\|b` is either, and `re:` starts a regular expression. At most 1,000 entries."
+    },
+    {
+     "name": "locations",
+     "type": "TestLocation[]",
+     "nullable": true,
+     "text": "Right places in the code. Only with `review`. At most 1,000 entries."
+    },
+    {
+     "name": "placeKeywords",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Words that count only in a finding at one of the places. At most 1,000 entries."
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "nullable": true,
+     "text": "What the item is, in words for people. Nothing is graded with it. Null for none. At most 10,000 characters."
+    }
+   ]
+  },
+  "TestLocation": {
+   "about": "A place in the code under review.",
+   "fields": [
+    {
+     "name": "file",
+     "type": "string",
+     "nullable": false,
+     "text": "File. At most 10,000 characters."
+    },
+    {
+     "name": "startLine",
+     "type": "integer",
+     "nullable": false,
+     "text": "First line. 1 to 10,000,000. Default 1."
+    },
+    {
+     "name": "endLine",
+     "type": "integer",
+     "nullable": true,
+     "text": "Last line. 1 to 10,000,000. Null for one line."
+    }
+   ]
+  },
+  "TestReview": {
+   "about": "How an answer is read as a code review. A null field has the default of `docs/CASE_FORMAT.md`.",
+   "fields": [
+    {
+     "name": "format",
+     "type": "string",
+     "nullable": true,
+     "text": "A code of `testReviewFormat`. Default `auto`. At most 256 characters."
+    },
+    {
+     "name": "scores",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Measures that count, codes of `testReviewMeasure`. Default all. At most 1,000 entries."
+    },
+    {
+     "name": "approveWords",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Words that approve the change. At most 1,000 entries."
+    },
+    {
+     "name": "rejectWords",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Words that reject it. At most 1,000 entries."
+    },
+    {
+     "name": "nonBlockingWords",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Words that mark a finding as optional. At most 1,000 entries."
+    },
+    {
+     "name": "verdictTag",
+     "type": "string",
+     "nullable": true,
+     "text": "Name of the verdict line. Default `VERDICT`. At most 256 characters."
+    },
+    {
+     "name": "lineTolerance",
+     "type": "integer",
+     "nullable": true,
+     "text": "Lines a finding may be off. 0 to 1,000. Default 1."
+    },
+    {
+     "name": "maxLineSpan",
+     "type": "integer",
+     "nullable": true,
+     "text": "Most lines a finding may name. 1 to 100,000. Default 10."
+    },
+    {
+     "name": "maxFalsePositives",
+     "type": "integer",
+     "nullable": true,
+     "text": "Wrong findings that are allowed. 0 to 1,000. Default 0."
+    },
+    {
+     "name": "maxUnrelated",
+     "type": "integer",
+     "nullable": true,
+     "text": "A finding that names more wrong things than this counts for nothing. 0 to 1,000. Default 2."
+    }
+   ]
+  },
+  "TestDetail": {
+   "about": "A test with its place and what can be done with it.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": false,
+     "text": "Test id."
+    },
+    {
+     "name": "suiteId",
+     "type": "string",
+     "nullable": false,
+     "text": "Record id of the stored suite."
+    },
+    {
+     "name": "suiteName",
+     "type": "string",
+     "nullable": false,
+     "text": "Name of the stored suite."
+    },
+    {
+     "name": "suiteHash",
+     "type": "string",
+     "nullable": false,
+     "text": "Hash of the suite now. Send it back with a change."
+    },
+    {
+     "name": "suiteValid",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the whole suite passed validation. A run cannot use it otherwise."
+    },
+    {
+     "name": "suite",
+     "type": "string",
+     "nullable": false,
+     "text": "Suite id in the document, as reports show it."
+    },
+    {
+     "name": "suiteVersion",
+     "type": "integer",
+     "nullable": false,
+     "text": "Version of the document. Each change to one of its tests raises it by 1."
+    },
+    {
+     "name": "path",
+     "type": "string",
+     "nullable": false,
+     "text": "Path of the document in the suite."
+    },
+    {
+     "name": "builtIn",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether it ships with Waffle."
+    },
+    {
+     "name": "definition",
+     "type": "TestDefinition",
+     "nullable": false,
+     "text": "The test. With `generator` or `editBlock` `unreadable` it has only what the document says plainly, so show the cases of the preview instead."
+    },
+    {
+     "name": "generator",
+     "type": "string",
+     "nullable": true,
+     "text": "Generator that makes its cases, or null for a written test."
+    },
+    {
+     "name": "editable",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the test can be changed by a role that may."
+    },
+    {
+     "name": "editBlock",
+     "type": "string",
+     "nullable": true,
+     "text": "A code of `testEditBlock`. Null when it can be changed."
+    },
+    {
+     "name": "copyable",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the example that a copy takes without other wishes can be copied."
+    },
+    {
+     "name": "copyBlock",
+     "type": "string",
+     "nullable": true,
+     "text": "A code of `testCopyBlock`. Null when it can be copied."
+    },
+    {
+     "name": "hasComments",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the stored text of this test has comments. A change drops them. Comments elsewhere in the file stay."
+    },
+    {
+     "name": "problems",
+     "type": "FieldError[]",
+     "nullable": false,
+     "text": "What is wrong with the stored test, at most 100, as in `TestCheckResponse`. Empty for built-in tests."
+    }
+   ]
+  },
+  "TestRequest": {
+   "about": "Test to create or change.",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": true,
+     "text": "Name for a new test, from which the server makes the id. Required to create. Not used in a change. At most 128 characters."
+    },
+    {
+     "name": "definition",
+     "type": "TestDefinition",
+     "nullable": true,
+     "text": "The whole test. A null field is left out of it. Required."
+    },
+    {
+     "name": "suiteHash",
+     "type": "string",
+     "nullable": true,
+     "text": "`suiteHash` of the test or `hash` of the suite as you read it. Required to change a test. A suite that changed since answers `conflict`. At most 256 characters."
+    }
+   ]
+  },
+  "TestCheckRequest": {
+   "about": "Test to try without storing it.",
+   "fields": [
+    {
+     "name": "definition",
+     "type": "TestDefinition",
+     "nullable": true,
+     "text": "The whole test. Without an `id` it is checked under a name of its own. Required."
+    },
+    {
+     "name": "suiteId",
+     "type": "string",
+     "nullable": true,
+     "text": "Stored suite the test is in or will be in, whose phrase lists and files it can use. At most 512 characters."
+    },
+    {
+     "name": "seed",
+     "type": "integer",
+     "nullable": true,
+     "text": "Seed of the examples. Default 1."
+    },
+    {
+     "name": "reply",
+     "type": "string",
+     "nullable": true,
+     "text": "A reply to grade. Only for a test with one turn and no tools. An empty text is a reply too. At most 1,000,000 characters."
+    },
+    {
+     "name": "example",
+     "type": "integer",
+     "nullable": true,
+     "text": "Example that the reply answers, from 0 to 4. Default 0."
+    }
+   ]
+  },
+  "TestCheckResponse": {
+   "about": "What a trial of a test found. No model and no judge is called.",
+   "fields": [
+    {
+     "name": "valid",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the test can be stored: there are no `problems`."
+    },
+    {
+     "name": "problems",
+     "type": "FieldError[]",
+     "nullable": false,
+     "text": "Problems, at most 100. `field` is the place in the request, such as `definition.graders[0].checks[1].number`, and `code` a code of `testProblem` or of a field error."
+    },
+    {
+     "name": "warnings",
+     "type": "FieldError[]",
+     "nullable": false,
+     "text": "What is allowed but probably not meant, at most 100. `code` is a code of `testWarning`."
+    },
+    {
+     "name": "seed",
+     "type": "integer",
+     "nullable": false,
+     "text": "Seed of the examples."
+    },
+    {
+     "name": "examples",
+     "type": "TemplatePreviewCase[]",
+     "nullable": false,
+     "text": "Different cases of the test, at most 5. Empty when it cannot make any."
+    },
+    {
+     "name": "reference",
+     "type": "TestCheckResult[]",
+     "nullable": false,
+     "text": "Result of each check for the correct answer of the first example."
+    },
+    {
+     "name": "reply",
+     "type": "TestCheckResult[]",
+     "nullable": true,
+     "text": "Result of each check for the reply of the request. Null without one."
+    },
+    {
+     "name": "replyPassed",
+     "type": "boolean",
+     "nullable": true,
+     "text": "Whether the reply passes every check that counts and that needs no judge. Null without a reply, or when nothing could be graded."
+    }
+   ]
+  },
+  "TestCheckResult": {
+   "about": "Result of one check.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": false,
+     "text": "Result id. Some checks give several, such as `answer` and `answer.block`."
+    },
+    {
+     "name": "field",
+     "type": "string",
+     "nullable": false,
+     "text": "Check it belongs to, such as `definition.graders[0].checks[1]`."
+    },
+    {
+     "name": "type",
+     "type": "string",
+     "nullable": false,
+     "text": "A code of `testCheckType`."
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "nullable": false,
+     "text": "A code of `testResult`."
+    },
+    {
+     "name": "required",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether it counts."
+    },
+    {
+     "name": "judged",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether only a judge can decide it. It is `notGraded` here."
+    },
+    {
+     "name": "evidence",
+     "type": "string",
+     "nullable": true,
+     "text": "What the check saw, in English."
+    }
+   ]
+  },
+  "TestPatternRequest": {
+   "about": "Regular expressions to explain.",
+   "fields": [
+    {
+     "name": "patterns",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Patterns as a test writes them. At most 1,000 entries. Required."
+    },
+    {
+     "name": "sample",
+     "type": "string",
+     "nullable": true,
+     "text": "Text to try them on. At most 1,000,000 characters."
+    }
+   ]
+  },
+  "TestPatternResponse": {
+   "about": "Regular expressions, explained by examples.",
+   "fields": [
+    {
+     "name": "patterns",
+     "type": "TestPattern[]",
+     "nullable": false,
+     "text": "The different patterns of the request, in order."
+    }
+   ]
+  },
+  "TestPattern": {
+   "about": "A regular expression of a test, explained by examples.",
+   "fields": [
+    {
+     "name": "pattern",
+     "type": "string",
+     "nullable": false,
+     "text": "The pattern as the test writes it. One that starts with `re:` ignores case and the kind of quotes and dashes, and so do the patterns of the checkers `claims` and `nearby`, which get the prefix here."
+    },
+    {
+     "name": "valid",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether it is a regular expression that .NET can read."
+    },
+    {
+     "name": "slow",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether it needs longer than the graders allow."
+    },
+    {
+     "name": "fits",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the correct answer, or the sample of the request, has a text that fits."
+    },
+    {
+     "name": "match",
+     "type": "string",
+     "nullable": true,
+     "text": "That text. Null when nothing fits, or when what fits is empty."
+    },
+    {
+     "name": "examples",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Other texts that fit, at most 5. An ellipsis stands for any text. Empty when none was found."
+    }
+   ]
+  },
+  "TestCopyRequest": {
+   "about": "Case to copy into a test of its own.",
+   "fields": [
+    {
+     "name": "seed",
+     "type": "integer",
+     "nullable": true,
+     "text": "Seed of the case, as in the preview. Default 1."
+    },
+    {
+     "name": "variant",
+     "type": "integer",
+     "nullable": true,
+     "text": "Variant of the case, 0 to 19. Default 0."
+    },
+    {
+     "name": "caseId",
+     "type": "string",
+     "nullable": true,
+     "text": "Case id from the preview, for a template that makes several cases of a variant. Default: the first. At most 512 characters."
+    },
+    {
+     "name": "suiteIds",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Stored suites to load beside the built-in ones, at most 32."
+    }
+   ]
+  },
+  "TestCopyResponse": {
+   "about": "A case as a written test. Nothing is stored: send the definition in a `TestRequest`.",
+   "fields": [
+    {
+     "name": "templateId",
+     "type": "string",
+     "nullable": false,
+     "text": "Template id."
+    },
+    {
+     "name": "caseId",
+     "type": "string",
+     "nullable": false,
+     "text": "Case that was copied."
+    },
+    {
+     "name": "seed",
+     "type": "integer",
+     "nullable": false,
+     "text": "Seed used."
+    },
+    {
+     "name": "variant",
+     "type": "integer",
+     "nullable": false,
+     "text": "Variant used."
+    },
+    {
+     "name": "copyable",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the case can be a written test."
+    },
+    {
+     "name": "copyBlock",
+     "type": "string",
+     "nullable": true,
+     "text": "A code of `testCopyBlock`. Null when it can be copied."
+    },
+    {
+     "name": "definition",
+     "type": "TestDefinition",
+     "nullable": true,
+     "text": "The test without an `id`. Null when it cannot be copied."
+    }
+   ]
+  },
+  "TemplatePreviewSession": {
+   "about": "One conversation of a generated case.",
+   "fields": [
+    {
+     "name": "system",
+     "type": "string",
+     "nullable": true,
+     "text": "System prompt."
+    },
+    {
+     "name": "turns",
+     "type": "TemplatePreviewTurn[]",
+     "nullable": false,
+     "text": "Turns in order."
+    },
+    {
+     "name": "tools",
+     "type": "TestTools",
+     "nullable": true,
+     "text": "Tools, with the files of `fixture` in `files`. Null without tools."
+    },
+    {
+     "name": "actingTools",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Tools that change the simulated files by rules of the generator."
+    }
+   ]
+  },
+  "TemplatePreviewTurn": {
+   "about": "One turn of a generated case.",
+   "fields": [
+    {
+     "name": "user",
+     "type": "string",
+     "nullable": false,
+     "text": "User message."
+    },
+    {
+     "name": "tag",
+     "type": "string",
+     "nullable": true,
+     "text": "Label of the turn."
+    },
+    {
+     "name": "reference",
+     "type": "string",
+     "nullable": false,
+     "text": "Correct answer."
+    },
+    {
+     "name": "referenceToolCalls",
+     "type": "TestToolCall[]",
+     "nullable": false,
+     "text": "Tool calls a correct run makes before its answer."
     }
    ]
   },
@@ -6792,7 +8337,7 @@
      "name": "files",
      "type": "UploadFile[]",
      "nullable": true,
-     "text": "All files of the suite. Required to create. In an update they replace every stored file."
+     "text": "All files of the suite. Required to create, where an empty list makes a suite without tests. In an update they replace every stored file and must not be empty."
     }
    ]
   },
@@ -8125,7 +9670,13 @@
      "name": "notMeasured",
      "type": "string[]",
      "nullable": false,
-     "text": "Dimensions that count and could not be given to the model, for example because it has no tool calling. They are not scored 0."
+     "text": "Dimensions that count and could not be given to the model, for example because it has no tool calling or because prompts did not fit its context window. They are not scored 0."
+    },
+    {
+     "name": "casesTooLong",
+     "type": "integer",
+     "nullable": false,
+     "text": "Cases of the dimensions that count that did not fit the context window which the endpoint gives the model. They count neither for nor against it."
     },
     {
      "name": "runId",
@@ -8398,7 +9949,7 @@
      "name": "comparable",
      "type": "boolean",
      "nullable": false,
-     "text": "Whether it covers the same sub-dimensions as the scores of most models. Only then can it count."
+     "text": "Whether it covers the same sub-dimensions as the scores of most models, with the same own suites. Only then can it count."
     },
     {
      "name": "ranked",
@@ -9481,7 +11032,7 @@
      "name": "code",
      "type": "string",
      "nullable": false,
-     "text": "Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown`, `notFound`, `duplicate` for a name or email address that another record has, `incorrect` for a wrong current password, `deleted` for a record of an earlier run that is gone, `inactive` for one that is turned off, `severalTenants` for runs that must belong to one tenant, `noReport` for a run without a report, or `unsafePath` for a path that leaves its folder."
+     "text": "Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown`, `notFound`, `duplicate` for a name or email address that another record has, `incorrect` for a wrong current password, `deleted` for a record of an earlier run that is gone, `inactive` for one that is turned off, `severalTenants` for runs that must belong to one tenant, `noReport` for a run without a report, `unsafePath` for a path that leaves its folder, `changed` for a `suiteHash` that is no longer the current one, or a code of `testProblem` or `testWarning` with a written test."
     },
     {
      "name": "message",
@@ -9493,7 +11044,7 @@
      "name": "parameters",
      "type": "map of string",
      "nullable": false,
-     "text": "Values for a translated message: `name` with `deleted`, `inactive` and `noReport`, and `path` with problems of uploaded files. Often empty."
+     "text": "Values for a translated message: `name` with `deleted`, `inactive` and `noReport`, and `path` with problems of uploaded files. The notes under the code lists name those of `testProblem` and `testWarning`. Often empty."
     }
    ]
   },
@@ -9545,7 +11096,13 @@
      "name": "suiteId",
      "type": "string",
      "nullable": true,
-     "text": "Stored suite to list. Default: the built-in suites. At most 512 characters."
+     "text": "Stored suite to list, whatever `origin` says. Default: the suites of `origin`. At most 512 characters."
+    },
+    {
+     "name": "origin",
+     "type": "TestOrigin",
+     "nullable": true,
+     "text": "Whose suites to list. Default `builtIn`."
     },
     {
      "name": "dimension",
@@ -10872,6 +12429,44 @@
    ]
   },
   {
+   "method": "POST",
+   "path": "/api/v1/templates/{id}/copy",
+   "role": "viewer",
+   "request": "TestCopyRequest",
+   "query": null,
+   "status": 200,
+   "response": "TestCopyResponse",
+   "errors": [
+    "notFound",
+    "validationFailed"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tests/check",
+   "role": "viewer",
+   "request": "TestCheckRequest",
+   "query": null,
+   "status": 200,
+   "response": "TestCheckResponse",
+   "errors": [
+    "notFound",
+    "validationFailed"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tests/patterns",
+   "role": "viewer",
+   "request": "TestPatternRequest",
+   "query": null,
+   "status": 200,
+   "response": "TestPatternResponse",
+   "errors": [
+    "validationFailed"
+   ]
+  },
+  {
    "method": "GET",
    "path": "/api/v1/graders",
    "role": "viewer",
@@ -11016,6 +12611,64 @@
    "response": "SuiteFile",
    "errors": [
     "notFound"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/suites/{id}/tests",
+   "role": "tenantAdministrator",
+   "request": "TestRequest",
+   "query": null,
+   "status": 201,
+   "response": "TestDetail",
+   "errors": [
+    "validationFailed",
+    "notFound",
+    "conflict",
+    "builtIn"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/suites/{id}/tests/{testId}",
+   "role": "viewer",
+   "request": null,
+   "query": null,
+   "status": 200,
+   "response": "TestDetail",
+   "errors": [
+    "notFound"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/suites/{id}/tests/{testId}",
+   "role": "tenantAdministrator",
+   "request": "TestRequest",
+   "query": null,
+   "status": 200,
+   "response": "TestDetail",
+   "errors": [
+    "validationFailed",
+    "notFound",
+    "conflict",
+    "invalidState",
+    "builtIn"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/suites/{id}/tests/{testId}",
+   "role": "tenantAdministrator",
+   "request": null,
+   "query": null,
+   "status": 204,
+   "response": null,
+   "errors": [
+    "validationFailed",
+    "notFound",
+    "conflict",
+    "builtIn"
    ]
   },
   {

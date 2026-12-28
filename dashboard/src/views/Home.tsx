@@ -71,11 +71,12 @@ export default function Home() {
         <RunCard title={t('home.recent')} about={t('hint.homeRecent')} state={recent} rows={recent.data?.objects} empty={t('home.noRecent')} />
       </div>
       <div className="grid-2">
-        <ColumnChart
+        {/* An empty chart would say that there was no use, and the numbers above get their notes at the same time. */}
+        {!usage.data && !usage.error ? <section className="panel"><h2 {...hint(t('hint.homeUsage'), t('home.usage'))}>{t('home.usage')}</h2><Loading /></section> : <ColumnChart
           title={t('home.usage')} help={t('hint.homeUsage')} note={t('home.usageNote')} xName={t('chart.day')} format={(v) => formatCompact(v)} formatFull={(v) => formatCount(v, 'tokens')}
           parts={tokens.parts}
           data={days.map((d) => { const g = byDay.get(d); return { key: d, label: formatDate(`${d}T12:00:00Z`), axis: formatAxisDay(`${d}T12:00:00Z`), values: tokens.values(g ? [g] : []) }; })}
-        />
+        />}
         <RunCard title={t('home.failures')} about={t('hint.homeFailures')} state={problems} rows={problems.data?.objects} empty={t('home.noFailures')} />
       </div>
       {errors.data && errors.data.objects.length > 0 && <BarList title={t('home.errors')} help={t('hint.homeErrors')} nameHead={label('field', 'errorClass')} valueHead={label('field', 'trials')} format={(v) => formatNumber(v)} rows={errors.data.objects.map((e) => ({ key: `${e.errorClass} ${e.model ?? ''}`, name: `${label('errorClass', e.errorClass)}${e.model ? ` (${e.model})` : ''}`, value: e.count, details: [{ name: label('field', 'runs'), value: formatNumber(e.runs) }, { name: label('field', 'lastUtc'), value: formatDateTime(e.lastUtc) }], hint: e.example ?? undefined }))} />}

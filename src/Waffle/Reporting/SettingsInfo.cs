@@ -1,5 +1,7 @@
 namespace Waffle.Reporting
 {
+    using Waffle.Performance;
+
     /// <summary>
     /// Run settings recorded in a report.
     /// </summary>
@@ -144,5 +146,10 @@ namespace Waffle.Reporting
         /// Streaming mode of the subject: off, auto or on. Null in reports from before 0.2.0, which never streamed.
         /// </summary>
         public string? Streaming { get; set; }
+
+        /// <summary>
+        /// The context window that decided which cases fit, or null when the subject did not say one.
+        /// </summary>
+        public ContextWindowFinding? ContextWindow { get; set; }
     }
 }

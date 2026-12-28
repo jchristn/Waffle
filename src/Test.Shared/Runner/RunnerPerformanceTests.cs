@@ -218,7 +218,8 @@ namespace Test.Shared.Runner
                 await f.SendAsync(Offer("plain", model, null)).ConfigureAwait(false);
                 await f.EndAsync("plain").ConfigureAwait(false);
                 RunnerRunOffer offer = Offer("r1", model, Profile(5));
-                offer.Settings.MaxRequests = model.Requests.Count + 2;
+                // Questions about the context window are no requests of the run.
+                offer.Settings.MaxRequests = model.Requests.Count(q => q.Provider == "openai") + 2;
                 await f.SendAsync(offer).ConfigureAwait(false);
                 RunnerRunCompleted end = await f.EndAsync("r1").ConfigureAwait(false);
                 EvaluationReport report = Report(f, "r1");

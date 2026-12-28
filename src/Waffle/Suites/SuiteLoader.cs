@@ -79,11 +79,15 @@ namespace Waffle.Suites
 
             Dictionary<string, string> fixtures = new Dictionary<string, string>(StringComparer.Ordinal);
             List<SuiteDocument> suiteDocs = new List<SuiteDocument>();
+            string? ownPhrases = null;
             foreach (SuiteDocument doc in docs)
             {
                 string path = doc.Path.Replace('\\', '/');
                 if (String.Equals(path, PhrasesFile, StringComparison.Ordinal))
                 {
+                    // The phrase lists of an own suite decide how its tests are scored, so a change of them is a change of its suites.
+                    // The built-in ones raise the versions of the suites that use them.
+                    if (!String.Equals(sourceName, "embedded", StringComparison.Ordinal)) ownPhrases = doc.Content;
                     try
                     {
                         Dictionary<string, List<string>>? lists = JsonSerializer.Deserialize(doc.Content, WaffleJsonContext.Default.DictionaryStringListString);
@@ -151,6 +155,7 @@ namespace Waffle.Suites
                 ls.Source = sourceName;
                 ls.Fixtures = fixtures;
                 ls.Sha256 = Hash(path, doc.Content, fixtures);
+                if (ownPhrases != null) ls.Sha256 = Digest(ls.Sha256 + "\n" + PhrasesFile + "\n" + Normalize(ownPhrases));
                 loaded.Suites.Add(ls);
             }
         }
@@ -175,8 +180,12 @@ namespace Waffle.Suites
             {
                 sb.Append('\n').Append(key).Append('\n').Append(Normalize(fixtures[key]));
             }
-            byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()));
-            return Convert.ToHexString(hash).ToLowerInvariant();
+            return Digest(sb.ToString());
+        }
+
+        private static string Digest(string text)
+        {
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
         }
 
         /// <summary>

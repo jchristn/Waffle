@@ -3,6 +3,7 @@ namespace Waffle.Reporting
     using System;
     using System.Collections.Generic;
     using System.Globalization;
+    using Waffle.Performance;
 
     /// <summary>
     /// The sentences a report or plan can hold, each written next to its code and values.
@@ -61,6 +62,20 @@ namespace Waffle.Reporting
         {
             return new ReportMessage(ReportMessageCodes.ToolsUnsupported, 
                 "The model does not support tool calling, so " + N(cases) + " case(s) that need tools were reported as not applicable. Use a model with tool support to evaluate the agent dimensions.").With("cases", cases);
+        }
+
+        internal static ReportMessage CasesAboveWindow(int cases, ContextWindowFinding window)
+        {
+            ArgumentNullException.ThrowIfNull(window);
+            return new ReportMessage(ReportMessageCodes.CasesAboveWindow,
+                N(cases) + " case(s) do not fit the context window of " + N(window.Tokens) + " tokens (" + window.Source + ") with room for a reply, so they were left out and do not count as failures. To run them, give the model a larger context window on its server.")
+                .With("cases", cases).With("window", window.Tokens).With("source", window.Source);
+        }
+
+        internal static ReportMessage PromptsCut(int cases)
+        {
+            return new ReportMessage(ReportMessageCodes.PromptsCut,
+                "The endpoint read only a part of the prompt of " + N(cases) + " case(s), so they are not graded and do not count as failures. Its context window is probably smaller than the prompts. Give the model a larger one on its server, or lower the largest context of the run.").With("cases", cases);
         }
 
         internal static ReportMessage NothingApplicable()

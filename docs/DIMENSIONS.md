@@ -116,7 +116,7 @@ knee is 20.
 Using a long context, not only accepting it. Filler is generated from the seed (meeting-note sentences built from
 word pools), never stored, and contains no digits and none of the words the needles use, so each needle is the only
 match. Lengths are sized at four characters per token, as the applicability check estimates them; cases above
-`--max-context` are reported as `NotApplicable`. All templates are `standard`, `text`.
+`--max-context` or above the context window of the endpoint are reported as `NotApplicable`. All templates are `standard`, `text`.
 
 | Template | Sub-dimension | Prompt | Parameters | Checks |
 |---|---|---|---|---|

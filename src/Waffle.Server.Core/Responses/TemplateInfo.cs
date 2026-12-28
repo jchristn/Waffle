@@ -16,6 +16,8 @@ namespace Waffle.Server.Core.Responses
         private string _Source = "";
         private List<string> _Requires = new List<string>();
         private List<string> _Graders = new List<string>();
+        private string _SuiteId = "";
+        private string _SuiteName = "";
 
         /// <summary>
         /// Template id.
@@ -107,5 +109,33 @@ namespace Waffle.Server.Core.Responses
             get { return _Graders; }
             set { _Graders = Require.NoNulls(value); }
         }
+
+        /// <summary>
+        /// Record id of the stored suite.
+        /// </summary>
+        public string SuiteId
+        {
+            get { return _SuiteId; }
+            set { _SuiteId = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Name of the stored suite.
+        /// </summary>
+        public string SuiteName
+        {
+            get { return _SuiteName; }
+            set { _SuiteName = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Whether it ships with Waffle.
+        /// </summary>
+        public bool BuiltIn { get; set; } = false;
+
+        /// <summary>
+        /// Whether a role that may can change it. False for built-in and generated templates and for one that cannot be read.
+        /// </summary>
+        public bool Editable { get; set; } = false;
     }
 }

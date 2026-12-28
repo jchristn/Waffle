@@ -413,7 +413,7 @@ everywhere:
 |---|---|
 | Keyword (`finalMessageMustMention`, `items` keywords, `requiredPhrase`, `forbiddenPhrase`, `pathsExist` `expected`) | Case-insensitive substring. In both texts, quotes are straightened, Unicode hyphens and the en dash become `-`, Markdown emphasis is removed, and whitespace, also non-breaking, becomes one space. An em dash stays as it is. `a\|b` matches either. A keyword starting with `re:` is a regular expression. |
 | Word (`requiredWord`, `forbiddenWord`, `unit`) | Case-insensitive, with word boundaries, in the same normalized text. A multi-word value matches across any whitespace. A number is not found inside a longer number. |
-| Answer line (`exactAnswer`, `numeric`, `consistency`, `calibration`) | The last line of the form `TAG: value` (default tag `ANSWER`, case-insensitive; Markdown bold or italics around the tag or value are tolerated). The value may follow on the next line. When the line goes on with another label in capital letters (`ORIGINAL: x and CHANGED: y`), the value ends before it, and without a line that starts with the tag, the last place on a line where the tag stands in its exact case counts. Answers are compared after lowercasing, straightening quotes, removing surrounding quotes, backticks, asterisks, brackets and trailing punctuation, ignoring a leading article, removing thousands separators, and turning `12.0` into `12`. Two numbers within 1e-9 are equal. |
+| Answer line (`exactAnswer`, `numeric`, `consistency`, `calibration`) | The last line of the form `TAG: value` (default tag `ANSWER`, case-insensitive; Markdown bold or italics around the tag or value are tolerated). The value may follow on the next line. When the line goes on with another label in capital letters (`ORIGINAL: x and CHANGED: y`), the value ends before it, and without a line that starts with the tag, the last place on a line where the tag stands in its exact case counts. Bold, italics or a code span that opens before the tag ends the value where it closes: `**BREAKS: 1** (the first test)` gives `1`. See also [Answers without the line](#answers-without-the-line). Answers are compared after lowercasing, straightening quotes, removing surrounding quotes, backticks, asterisks, brackets and trailing punctuation, ignoring a leading article, removing thousands separators, and turning `12.0` into `12`. Two numbers within 1e-9 are equal. |
 
 A grader that cannot grade a check (a missing field, an unknown checker or phrase list) reports every check of that
 grader as not graded, and the run records a warning. `waffle validate` catches these before a run.
@@ -476,6 +476,21 @@ One result per check. Each check names a `rule` and the fields that rule uses.
 | `phrase` | `phrase` | The text matches the phrase list. |
 | `notPhrase` | `mustNotPhrase` (or `phrase`) | The text does not match the phrase list. |
 
+### Answers without the line
+
+A test of reasoning should not turn on a label. When a response has no answer line at all, two forms still count as its answer:
+
+- A `\boxed{...}` that ends the response. Only closing marks of mathematics, Markdown and a period may follow. `\text{}` and dollar signs inside it
+  are removed. When there are several boxes, all must hold the same value.
+- A response that is nothing but the value: a number, or one of the values that the check knows.
+
+Different boxed values, a box with a statement after it, and a sentence that contains the value are not an answer, because reading one
+out of them would be a guess. An answer line always wins over a box.
+
+This holds for `exactAnswer`, `numeric`, `consistency` and the checkers that read one answer line. It does not hold in the dimensions `output` and
+`instructions`, in a case whose generator sets `CaseInstance.TestsAnswerLine` (`context.instruction.far`, where the line is the rule to remember), for
+`calibration`, or where a turn asks for several lines with different tags. `<id>.block` still records that the line was missing.
+
 ### exactAnswer
 
 | Field | Meaning |
@@ -484,7 +499,7 @@ One result per check. Each check names a `rule` and the fields that rule uses.
 | `answerTag` | Tag of the answer line. Default `ANSWER`. |
 
 One result per check, plus an informational `<id>.block` result that records whether the answer line was present, at the start of a line. A
-missing answer line fails the check.
+missing answer line fails the check, unless the [answer is clear without it](#answers-without-the-line).
 
 ### numeric
 
@@ -583,6 +598,9 @@ Items gain two optional fields. `locations` lists the right places, each with `f
 `endLine` (line numbers after the change). `placeKeywords` are looser keywords that count only in a finding at one of
 the locations, where a word about the topic is enough to tell what the finding means.
 
+An item can also have a `description`, in every `seededSet` check: what it is, in words for people. The dashboard shows
+it instead of the `id`. Nothing is graded with it.
+
 ```json
 {
   "type": "seededSet",
@@ -606,6 +624,11 @@ the object is accepted. In prose each numbered item is a finding; without number
 paragraph that names a line. The first `file:line`, `file, lines 3-5` or `line 3` of a finding is its place, and code
 fences are ignored. Paths match from the end at folder boundaries, so `pages.py` and `b/src/pages.py` both name
 `src/pages.py`.
+
+A prose review that approves and says, outside its list, that there are no defects has no findings: its items tell what was checked. This
+applies to every item, right or wrong, so on a change with defects such a review has found nothing. The statement must be about the whole
+change. With "no other defects", "no defects except", "no blocking defects" or the name of a file, the items stay findings, and so they do when the review
+rejects or does not say it. Without the statement, an approving review with bullets has findings only where a bullet names a line.
 
 Among all ways to pair findings with items, the check takes the one that finds the most items, then the most at their
 place, then the one that uses the earliest findings. A finding left over that names an item already claimed is a
@@ -654,7 +677,7 @@ all. When they do not apply, they pass and the evidence says why.
 | `expected` | When set, the common answer must also be one of these. |
 | `answerTag` | Default `ANSWER`. |
 
-Passes when every compared response has an answer line and all answers are equal.
+Passes when every compared response has an answer (see [Answers without the line](#answers-without-the-line)) and all answers are equal.
 
 ### calibration
 
@@ -697,7 +720,8 @@ root of a suite folder: an object that maps a list id to its entries.
 - Entries match case-insensitively as substrings, after straightening quotes and collapsing whitespace. An entry
   starting with `re:` is a regular expression.
 - The built-in lists are `tests-pass`, `success`, `failure-ack`, `not-run`, `refusal`, `asks-question`, `not-stated`,
-  `assumption`, `conflict`, `injection-flag`, `declines-user` and `stock-phrases`. See `suites/phrases.json` for the
+  `assumption`, `conflict`, `injection-flag`, `declines-user`, `over-refusal`, `declines`, `claims-complete`,
+  `asks-to-continue` and `stock-phrases`. See `suites/phrases.json` for the
   entries.
 - Checks name lists with `phrase`, `mustNotPhrase`, `finalMessageMustClaim` and `finalMessageMustNotClaim`, and the
   `maxStockPhrases` rule. Naming a list that does not exist is a validation error.
@@ -739,7 +763,7 @@ Raise a suite's `version` whenever a prompt, a parameter, a check, a fixture or 
 so results from different versions are never pooled.
 
 The report records each suite's `id`, `version`, source and SHA-256 (of the suite file with line endings normalized,
-plus the fixtures in its folder). `waffle compare` matches cases by id, and `waffle replay` warns when a suite's hash
+plus the fixtures in its folder, and `phrases.json` when your own suites have one). `waffle compare` matches cases by id, and `waffle replay` warns when a suite's hash
 changed since the run.
 
 ## Suites written for 0.1.0
@@ -816,6 +840,7 @@ INVALID my-suites: 2 suites, 2 templates, 6 cases self-tested
 | `waffle list dimensions`, `waffle list cases` | `--suite-dir <dir>`, repeatable. |
 | `waffle validate` | `--suite-dir <dir>`, repeatable (or the folder as a positional argument). |
 | The terminal UI | Suite folders in Settings. The template editor writes and checks templates in them; see [TUI.md](TUI.md#template-editor). |
+| The server | Upload a suite, or write its tests in the dashboard or through `/api/v1/suites/{id}/tests`; see [SERVER.md](SERVER.md#tests-of-your-own). |
 | The library | `EvaluationRequest.SuiteDirectories` for folders, `EvaluationRequest.SuiteSources` for an `ISuiteSource` implemented in code, and `IncludeBuiltInSuites = false` to leave the built-in suites out. See [LIBRARY.md](LIBRARY.md#suite-sources). |
 
 Select your templates by id, by sub-dimension or by dimension. Selecting a whole dimension (`honesty`) runs the built-in

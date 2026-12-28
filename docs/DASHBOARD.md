@@ -24,7 +24,7 @@ never required: it is the first step of the setup wizard and can be skipped like
 | Group | Pages |
 |---|---|
 | Evaluate | `/home`, `/runs/new`, `/runs`, `/compare`, `/baselines` |
-| Configure | `/subjects`, `/judges`, `/secrets`, `/profiles`, `/suites`, `/packs`, `/runners` |
+| Configure | `/subjects`, `/judges`, `/secrets`, `/profiles`, `/tests`, `/suites`, `/packs`, `/runners` |
 | Analyze | `/analytics/leaderboard`, `/analytics/quality`, `/analytics/tests`, `/analytics/performance`, `/analytics/usage`, `/analytics/errors`, `/telemetry` |
 | System | `/request-history`, `/api-explorer`, `/mcp-explorer`, `/jobs`, `/settings`, `/server`, `/tenants`, `/users`, `/credentials`, `/audit` |
 
@@ -176,6 +176,49 @@ Things that hold on every page:
 monitoring. Only `http` and `https` addresses are used. Replace the file
 in a deployment, no build is needed.
 
+### Tests
+
+`/tests` lists every test that a run can use: those that come with Waffle and those of your own suites. The filters choose the origin, suite,
+dimension, sub-dimension and kind. Nobody has to read or type JSON on any of these pages.
+
+A test opens at `/tests/<suite>/<test>`. The page shows one example as a conversation, with the message to the model, the correct answer, tool calls and
+files, and says every check in a sentence, such as "The line ANSWER must give the number 41". "Another example" makes one with other values.
+Data in files, tool results and checks is drawn as names with values and as tables. Only what the model itself reads or writes stays as text, with code in letters of one
+width. A pattern is said by a text that fits it, such as "text like 1. FALCON (6)", and the regular expression stands behind the closed line "Exact pattern". Five or more
+checks of one kind are one entry with a list behind it.
+"Run this test" opens a new run with only this test.
+
+| Who | Can |
+|---|---|
+| Viewer | Read every test |
+| Tenant administrator | Also write, change, copy, run and delete tests in the suites of the tenant |
+
+A test that comes with Waffle cannot be changed. "Make my own copy" turns the example you see into a test of your own. A few cannot be copied, for example those with
+several sessions, and the page says why. A test in an uploaded suite whose cases come from a generator has no form either.
+
+"New test" at `/tests/new` and "Edit" open the editor, a page with six parts:
+
+| Part | Content |
+|---|---|
+| Basics | Suite, name, dimension and sub-dimension, kind, and what the test is about. A new suite can be made here. |
+| Conversation | The messages to the model, instructions before them, and other wordings |
+| Changing values | Values that differ from case to case, as a list or a range of numbers. "Insert value" puts one into a text, where it looks like a label. |
+| Tools | Standard tools and tools of your own, the files the model sees, and what each tool answers |
+| Correct answer | A reply that must pass every check, with its tool calls |
+| Scoring | The checks. "Add check" opens a catalog, sorted by what a check looks at and with a search. Each check has a form of its own, also those that come with Waffle in code. |
+
+Text to look for is chosen in words first: contains, starts with, has the word and so on. A regular expression is the last choice. Below the field you can try a text and
+see at once whether it fits.
+
+Beside the form, or below it on a narrow screen, are the things to correct, an example of what the model gets, and "Try a reply", which grades a reply that you type. The
+server checks the test while you write, and calls no model. Each problem leads to its field. A test with problems cannot be saved; hints do not stop you.
+
+When somebody else changed the same test in the meantime, the editor asks whether to load their version or to save yours. A change of another
+test in the suite needs no question. Leaving with unsaved changes asks first.
+
+`/suites` holds the suites. "New suite" makes an empty one, and "Upload" stores suite files. A suite at `/suites/<suite>` lists its tests.
+[Case format](CASE_FORMAT.md) describes the files behind all of this, and [Server](SERVER.md#tests-of-your-own) the requests.
+
 ### Choose a model from a list
 
 The setup wizard and the form of a model have a **List models** button beside the name of the model. It works for OpenAI,
@@ -193,7 +236,8 @@ If nothing answers at `127.0.0.1` and the server runs in Docker, the address mea
 | `src/api` | `client.ts` is the only place that calls `fetch`. `waffle.ts` names every call, `events.ts` holds the event socket, `mcp.ts` a small MCP client. `types.ts` and `records.ts` are generated from the contract. |
 | `src/components` | Shared parts: tables, forms, dialogs, inspectors, code and diff viewers. |
 | `src/charts` | Charts, drawn as SVG by hand. Each has a table with the same values. |
-| `src/views` | One file for each page. |
+| `src/views` | One file for each page. `views/tests` has the pages of a test and its editor. |
+| `src/testcases` | A test as a form and back, the catalog of checks, their sentences and the problems the form finds. No React, so unit tests reach all of it. |
 | `src/config` | Navigation, run settings, kinds of records. |
 | `src/i18n` | Languages, formatters and catalogs. See [I18N.md](I18N.md). |
 | `mock` | The mock API. Development and tests only. |
@@ -255,14 +299,15 @@ breaks a WCAG 2.2 A or AA rule that axe can check, logs an error, or calls anoth
 Japanese, Arabic and both pseudo-locales. The flows sign in, finish the wizard without changing the password, and plan, start,
 pause, resume and cancel a run.
 
-`test:real` takes about half a minute. It starts a new server, an example model and a runner on free ports, keeps all their
+`test:real` takes about two minutes. It starts a new server, an example model and a runner on free ports, keeps all their
 data in a temporary folder, and stops them at the end. Its tests sign in, add a model, follow a run on the server and one on the
-runner, compare the pages with the answers of the server, and delete the runs. Change them when the mock API and the real server could differ.
+runner, write, copy and run tests, open every built-in test on its page and in the form and fail when a line is no plain language, compare the pages with the answers of the server, and delete the runs. Change them when the mock API and the real server could differ.
 
 Pictures to look at:
 
 ```sh
 WIDTH=390 THEME=dark LANGUAGE=ar node scripts/shots.mjs <folder> http://127.0.0.1:8841 /home /runs
+HEIGHT=3000 node scripts/shots.mjs <folder> http://127.0.0.1:8841 /tests/new   # a long page in one picture
 ```
 
 ## Deploy it

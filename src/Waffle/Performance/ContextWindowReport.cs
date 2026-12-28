@@ -40,5 +40,17 @@ namespace Waffle.Performance
         {
             return Findings.OrderBy(f => f.Kind).ThenBy(f => f.Tokens).FirstOrDefault();
         }
+
+        /// <summary>
+        /// The most tokens that a prompt and its reply can have: the finding to rely on, or the most the model supports when that is
+        /// less. Of a model that is not loaded it can be more than the server will give.
+        /// </summary>
+        /// <returns>Finding, or null when there is none.</returns>
+        public ContextWindowFinding? Limit()
+        {
+            ContextWindowFinding? effective = Effective();
+            ContextWindowFinding? most = Findings.Where(f => f.Kind == ContextWindowKindEnum.ModelMaximum).OrderBy(f => f.Tokens).FirstOrDefault();
+            return effective != null && most != null && most.Tokens < effective.Tokens ? most : effective;
+        }
     }
 }

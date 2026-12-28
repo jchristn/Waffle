@@ -107,5 +107,10 @@ namespace Waffle.Reporting
         /// versions do not say it. Default false.
         /// </summary>
         public bool Truncated { get; set; } = false;
+
+        /// <summary>
+        /// Whether the endpoint read only a part of the prompt. The trial then has the status NotApplicable and no grade.
+        /// </summary>
+        public bool PromptCut { get; set; } = false;
     }
 }

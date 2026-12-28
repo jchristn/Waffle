@@ -397,6 +397,25 @@ namespace Test.Shared.Server
             CoreAssert.True(last.TotalRecords == 2 && last.Skip == 1 && last.EndOfResults && last.Objects.Single().RankFrom == 2 && last.Objects[0].RunIds.SequenceEqual(new string[] { worse.Id }), "a page of profiles");
             (await host.Viewer.GetAsync("/api/v1/analytics/models?continuationToken=nonsense", ct).ConfigureAwait(false)).Fails(400, "invalidContinuationToken");
 
+            // A model whose endpoint gave it a small window is not ranked with the others, and the leaderboard says why.
+            Run small = await RankedRuns.AddAsync(host.Server.Services.Database, tenant, "the small one", start.AddYears(1), 1, null, ct, null, cases =>
+            {
+                foreach (RunCase c in cases.Where(c => c.Template == "context.t0"))
+                {
+                    c.Status = "notApplicable";
+                    c.PromptTooLong = true;
+                    c.Score = null;
+                    c.PassAll = c.PassAny = false;
+                }
+            }).ConfigureAwait(false);
+            List<RunCase> stored = await ListAsync<RunCase>(host.Viewer, small.Id, "cases", ct).ConfigureAwait(false);
+            CoreAssert.True(stored.Count(c => c.PromptTooLong) == RankedRuns.CasesPerTemplate && stored.Where(c => c.PromptTooLong).All(c => c.Template == "context.t0"), "in the database");
+            List<LeaderboardEntry> limited = (await ListAsync<LeaderboardEntry>(host.Viewer, "analytics/leaderboard?createdAfterUtc=2097-01-01T00:00:00Z", ct).ConfigureAwait(false)).Objects;
+            LeaderboardEntry entry = limited.Single(e => e.Model == "the small one");
+            CoreAssert.True(entry.RankFrom == null && entry.CasesTooLong == RankedRuns.CasesPerTemplate && entry.NotMeasured.SequenceEqual(new string[] { "context" }) && entry.Reasons.Any(r => r.Code == "rankLongPrompts"), "long prompts: " + String.Join(",", entry.Reasons.Select(r => r.Code)));
+            CoreAssert.True(limited.Count(e => e.RankFrom != null && e.CasesTooLong == 0) == 2, "the others keep their ranks");
+            await host.Server.Services.Database.Runs.DeleteAsync(TenantScope.All, small.Id, ct).ConfigureAwait(false);
+
             // The tests of five models, and what is wrong with them.
             for (int i = 0; i < 3; i++) await RankedRuns.AddAsync(host.Server.Services.Database, tenant, "another " + i, start, 0.5, null, ct).ConfigureAwait(false);
             EnumerationResult<TestQualityEntry> tests = await ListAsync<TestQualityEntry>(host.Viewer, "analytics/test-quality?createdAfterUtc=2097-01-01T00:00:00Z&dimension=code", ct).ConfigureAwait(false);

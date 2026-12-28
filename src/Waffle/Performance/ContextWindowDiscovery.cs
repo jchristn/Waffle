@@ -21,6 +21,7 @@ namespace Waffle.Performance
     public sealed class ContextWindowDiscovery
     {
         private const int _LookupTimeoutSeconds = 10;
+        private const int _LoadTimeoutSeconds = 600;
 
         private readonly string _BaseUrl;
         private readonly string _Root;
@@ -59,20 +60,44 @@ namespace Waffle.Performance
         /// <param name="token">Cancellation token.</param>
         /// <returns>Report. Without findings it carries a reason.</returns>
         /// <exception cref="OperationCanceledException">Canceled.</exception>
-        public async Task<ContextWindowReport> RunAsync(CancellationToken token)
+        public Task<ContextWindowReport> RunAsync(CancellationToken token)
+        {
+            return RunAsync(false, token);
+        }
+
+        /// <summary>
+        /// Ask the endpoint, and let Ollama load the model first when it has not. Ollama chooses the window when it loads a model, from its
+        /// settings and the memory of the computer, so before that it can only tell the most the model supports. Loading uses no
+        /// tokens and may take 10 minutes. Other servers are asked as in <see cref="RunAsync(CancellationToken)"/>.
+        /// </summary>
+        /// <param name="load">Whether the model may be loaded.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Report. Without findings it carries a reason.</returns>
+        /// <exception cref="OperationCanceledException">Canceled.</exception>
+        public async Task<ContextWindowReport> RunAsync(bool load, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             ContextWindowReport report = new ContextWindowReport();
-            await LookAsync(report, _BaseUrl + "/models", null, r => ContextWindowParser.Models(r, _Model, new Uri(_BaseUrl).AbsolutePath.TrimEnd('/') + "/models"), token).ConfigureAwait(false);
+            await LookAsync(report, _BaseUrl + "/models", null, r => ContextWindowParser.Models(r, _Model, new Uri(_BaseUrl).AbsolutePath.TrimEnd('/') + "/models"), _LookupTimeoutSeconds, token).ConfigureAwait(false);
             if (!Done(report))
             {
                 JsonObject show = new JsonObject();
                 show["model"] = _Model;
-                bool ollama = await LookAsync(report, _Root + "/api/show", show.ToJsonString(), ContextWindowParser.OllamaShow, token).ConfigureAwait(false);
-                if (ollama) await LookAsync(report, _Root + "/api/ps", null, r => ContextWindowParser.OllamaLoaded(r, _Model), token).ConfigureAwait(false);
-                if (!ollama && !Done(report)) await LookAsync(report, _Root + "/props", null, ContextWindowParser.LlamaProps, token).ConfigureAwait(false);
-                if (!ollama && !Done(report)) await LookAsync(report, _Root + "/api/v0/models/" + Uri.EscapeDataString(_Model), null, r => ContextWindowParser.Model(r, "/api/v0/models"), token).ConfigureAwait(false);
-                if (!ollama && !Done(report)) await LookAsync(report, _Root + "/info", null, ContextWindowParser.TextGenerationInfo, token).ConfigureAwait(false);
+                bool ollama = await LookAsync(report, _Root + "/api/show", show.ToJsonString(), ContextWindowParser.OllamaShow, _LookupTimeoutSeconds, token).ConfigureAwait(false);
+                if (ollama) await LookAsync(report, _Root + "/api/ps", null, r => ContextWindowParser.OllamaLoaded(r, _Model), _LookupTimeoutSeconds, token).ConfigureAwait(false);
+                if (ollama && load && !Done(report))
+                {
+                    // Without a prompt, this route loads the model and writes nothing. What goes wrong here will go wrong in the run too.
+                    JsonObject generate = new JsonObject();
+                    generate["model"] = _Model;
+                    generate["stream"] = false;
+                    ContextWindowReport loading = new ContextWindowReport();
+                    await LookAsync(loading, _Root + "/api/generate", generate.ToJsonString(), r => new List<ContextWindowFinding>(), _LoadTimeoutSeconds, token).ConfigureAwait(false);
+                    if (loading.Reason == null) await LookAsync(report, _Root + "/api/ps", null, r => ContextWindowParser.OllamaLoaded(r, _Model), _LookupTimeoutSeconds, token).ConfigureAwait(false);
+                }
+                if (!ollama && !Done(report)) await LookAsync(report, _Root + "/props", null, ContextWindowParser.LlamaProps, _LookupTimeoutSeconds, token).ConfigureAwait(false);
+                if (!ollama && !Done(report)) await LookAsync(report, _Root + "/api/v0/models/" + Uri.EscapeDataString(_Model), null, r => ContextWindowParser.Model(r, "/api/v0/models"), _LookupTimeoutSeconds, token).ConfigureAwait(false);
+                if (!ollama && !Done(report)) await LookAsync(report, _Root + "/info", null, ContextWindowParser.TextGenerationInfo, _LookupTimeoutSeconds, token).ConfigureAwait(false);
             }
             if (report.Findings.Count > 0) Explain(report, null);
             else if (report.Reason == null) Explain(report, PerformanceMessages.ContextNotReported(_Model));
@@ -90,11 +115,11 @@ namespace Waffle.Performance
             return report.Reason != null || report.Findings.Any(f => f.Kind == ContextWindowKindEnum.Served);
         }
 
-        private async Task<bool> LookAsync(ContextWindowReport report, string url, string? body, Func<JsonElement, List<ContextWindowFinding>> parse, CancellationToken token)
+        private async Task<bool> LookAsync(ContextWindowReport report, string url, string? body, Func<JsonElement, List<ContextWindowFinding>> parse, int seconds, CancellationToken token)
         {
             using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
             {
-                timeout.CancelAfter(TimeSpan.FromSeconds(_LookupTimeoutSeconds));
+                timeout.CancelAfter(TimeSpan.FromSeconds(seconds));
                 try
                 {
                     using (JsonDocument? doc = await _Fetch(new Uri(url), body, timeout.Token).ConfigureAwait(false))
@@ -122,7 +147,7 @@ namespace Waffle.Performance
                 }
                 catch (OperationCanceledException) when (!token.IsCancellationRequested)
                 {
-                    Explain(report, PerformanceMessages.ContextNoAnswer(_LookupTimeoutSeconds));
+                    Explain(report, PerformanceMessages.ContextNoAnswer(seconds));
                     return false;
                 }
             }

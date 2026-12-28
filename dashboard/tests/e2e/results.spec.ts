@@ -197,16 +197,12 @@ test('a pinned run says why it cannot be deleted, and the audit list names the s
   await expect(page.locator('table.data tbody tr', { hasText: 'retention.runDays' })).not.toHaveCount(0);
 });
 
-test('a suite with errors lists them once and loads no templates', async ({ page }) => {
+test('a suite with errors lists them once', async ({ page }) => {
   await signIn(page);
-  const asked: string[] = [];
-  page.on('request', (r) => { if (new URL(r.url()).pathname.endsWith('/templates')) asked.push(r.url()); });
   await go(page, '/suites/suite_broken');
-  await expect(page.locator('#main')).toContainText('The templates appear here when the suite has no errors.');
   await expect(page.locator('#main .notice-danger')).toHaveCount(1);
-  expect(asked).toEqual([]);
+  await expect(page.locator('#main')).toContainText('This suite has no tests yet.');
 });
-
 const RUN = '/runs/run_1008';
 
 /** Holds the lists and events of a run still, so a run that goes on in the mock can be compared with what the page shows. */

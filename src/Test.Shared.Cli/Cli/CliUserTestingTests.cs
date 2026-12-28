@@ -110,13 +110,13 @@ namespace Test.Shared.Cli
                     }
                     return Task.CompletedTask;
                 }),
-                Case("UT008-DryRunSendsNothing", "UT-008: a dry run against a loopback endpoint sends no request and states the context limit", async ct =>
+                Case("UT008-DryRunSendsNothing", "UT-008: a dry run against a loopback endpoint sends no prompt and states the context limit", async ct =>
                 {
                     using (StubModelServer server = new StubModelServer(null))
                     {
                         CliRunResult r = await CliHarness.RunAsync(new[] { "run", "--model", "fake", "--endpoint", server.OpenAiEndpoint.ToString(), "--dimensions", "context", "--dry-run" }, null, ct).ConfigureAwait(false);
                         CliHarness.ExpectExit(r, 0);
-                        CliHarness.Assert(server.Requests.Count == 0, "The dry run sent " + server.Requests.Count + " request(s).");
+                        CliHarness.Assert(server.Requests.All(q => q.Provider == "models"), "The dry run sent more than a question about the context window.");
                         CliHarness.Assert(r.Stdout.Contains("Context limit:     32768 tokens", StringComparison.Ordinal), "Expected the context limit line.");
                     }
                 }),

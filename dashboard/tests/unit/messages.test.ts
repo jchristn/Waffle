@@ -7,6 +7,7 @@ import i18next, { setActiveLocale, startI18n } from '../../src/i18n/index.ts';
 import { LOCALES } from '../../src/i18n/localeRegistry.ts';
 import { ENGLISH } from '../../src/i18n/resources.ts';
 import { eventText, humanize } from '../../src/i18n/useText.ts';
+import { formProblemText, problemText } from '../../src/views/tests/problemText.ts';
 import { codeText, runEventText, sentenceText } from '../../src/utils/messages.ts';
 
 const CODES = contract.codes as unknown as Record<string, { open: boolean; values: string[] }>;
@@ -25,7 +26,7 @@ beforeAll(() => startI18n('en'));
 afterEach(() => setActiveLocale('en'));
 
 describe('codes of the contract', () => {
-  it.each([['reportMessage', 'message'], ['planMessage', 'message'], ['eventCode', 'message'], ['resumeMessage', 'message'], ['rankingReason', 'message'], ['testFlag', 'testFlag'], ['testFlag', 'testFlagHelp'], ['errorClass', 'errorClass'], ['missingReason', 'missing'], ['stopReason', 'stopReason'], ['refusedBy', 'refusedBy'], ['settingOrigin', 'origin'], ['auditResourceType', 'resourceType'], ['healthStatus', 'status']])('%s: every code has a text', (list, group) => {
+  it.each([['reportMessage', 'message'], ['planMessage', 'message'], ['testProblem', 'testCode'], ['testWarning', 'testCode'], ['testEditBlock', 'editBlock'], ['testCopyBlock', 'copyBlock'], ['eventCode', 'message'], ['resumeMessage', 'message'], ['rankingReason', 'message'], ['testFlag', 'testFlag'], ['testFlag', 'testFlagHelp'], ['errorClass', 'errorClass'], ['missingReason', 'missing'], ['stopReason', 'stopReason'], ['refusedBy', 'refusedBy'], ['settingOrigin', 'origin'], ['auditResourceType', 'resourceType'], ['healthStatus', 'status']])('%s: every code has a text', (list, group) => {
     expect(CODES[list]!.values.length).toBeGreaterThan(1);
     expect(CODES[list]!.values.filter((v) => !(`${group}.${v}` in texts))).toEqual([]);
   });
@@ -119,4 +120,27 @@ describe('coded messages', () => {
       expect(codeText('inputSizeDiffers', { workload: 'latency', target: '4000', counted: '2512' })!.startsWith('\u200f'), locale.code).toBe(locale.dir === 'rtl');
     }
   });
+});
+
+describe('problems of a test', () => {
+  const problem = (code: string, parameters: Record<string, string> = {}) => problemText({ field: 'definition.graders[0]', code, message: '', parameters });
+  it('counts messages and conversations from one', () => {
+    expect(problem('testTurnMissing', { turn: '2', turns: '2' })).toBe('The check reads reply 3, but the conversation has only 2.');
+    expect(problem('testSessionMissing', { session: '1' })).toContain('conversation 2');
+  });
+  it('uses only the values that the contract names', () => {
+    const notes = fs.readFileSync(path.resolve(import.meta.dirname, '../../../docs/contracts/rest-contracts.md'), 'utf8').split('\n').filter((l) => /^- `test(Problem|Warning)` codes/.test(l)).join(' ');
+    for (const code of [...CODES.testProblem!.values, ...CODES.testWarning!.values]) {
+      const note = notes.split(`\`${code}\`: `)[1] ?? '';
+      expect(note, code).not.toBe('');
+      const named = /^[^`]*?Parameters?: (.*?)\.(?: `|$)/.exec(note)?.[1] ?? '';
+      for (const name of placeholders(texts[`testCode.${code}`]!)) expect([...named.matchAll(/`(\w+)`/g)].map((m) => m[1]), code).toContain(name);
+    }
+  });
+  it('keeps a value that is no number', () => expect(problem('testReferenceEmpty', { turn: 'x' })).toContain('Message x'));
+  it('has words for an error of a field that has no text of its own', () => {
+    expect(problem('required')).not.toMatch(/testCode|\{\{/);
+    expect(problem('somethingNew')).not.toMatch(/testCode|\{\{/);
+  });
+  it('speaks the language of the person', () => expect(formProblemText({ key: 'testProblem.unknownValue', params: { name: 'city' } })).toContain('city'));
 });

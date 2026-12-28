@@ -101,7 +101,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 403 | `roleTooHigh` | The role is above the caller's, or above the owner's for a credential. |
 | 403 | `contentForbidden` | The caller may not read captured content. |
 | 404 | `notFound` | No such record in this tenant. |
-| 409 | `conflict` | Another record already has this name or email address, and `fields` names the field, or a last administrator would be lost. |
+| 409 | `conflict` | Another record already has this name or email address, and `fields` names the field, a last administrator would be lost, or a suite changed since you read it, and `fields` names `suiteHash`. |
 | 409 | `protected` | The record cannot be deleted, disabled or lowered. |
 | 409 | `builtIn` | Built-in records cannot be changed. |
 | 409 | `inUse` | Another record uses it. `parameters.usedBy` names it. |
@@ -247,8 +247,11 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | Method | Path | Role | Request | Status and response | Errors | Description |
 |---|---|---|---|---|---|---|
 | GET | `/api/v1/dimensions` | viewer | query `EnumerationQuery` | 200 `EnumerationResult<DimensionInfo>` |  | List dimensions. |
-| GET | `/api/v1/templates` | viewer | query `TemplateFilter` | 200 `EnumerationResult<TemplateInfo>` | `notFound` | List case templates of the built-in suites, or of one stored suite. |
+| GET | `/api/v1/templates` | viewer | query `TemplateFilter` | 200 `EnumerationResult<TemplateInfo>` | `notFound` | List case templates of the built-in suites, of the own suites, of both, or of one stored suite. |
 | POST | `/api/v1/templates/{id}/preview` | viewer | `TemplatePreviewRequest` | 200 `TemplatePreviewResponse` | `notFound`, `validationFailed` | Generate sample cases. |
+| POST | `/api/v1/templates/{id}/copy` | viewer | `TestCopyRequest` | 200 `TestCopyResponse` | `notFound`, `validationFailed` | Turn one case of a template into a written test. A test of your own that is written already is copied whole, with its parameters. Stores nothing. |
+| POST | `/api/v1/tests/check` | viewer | `TestCheckRequest` | 200 `TestCheckResponse` | `notFound`, `validationFailed` | Try a test: its problems, whether the correct answer passes, examples, and the result of a reply. Stores nothing and calls no model. |
+| POST | `/api/v1/tests/patterns` | viewer | `TestPatternRequest` | 200 `TestPatternResponse` | `validationFailed` | Explain regular expressions by texts that fit them, and try them on a sample. Stores nothing. |
 | GET | `/api/v1/graders` | viewer | query `EnumerationQuery` | 200 `EnumerationResult<GraderInfo>` |  | List graders. |
 | GET | `/api/v1/telemetry/catalog` | viewer | query `TelemetryFieldFilter` | 200 `EnumerationResult<TelemetryField>` |  | List recorded fields. |
 | GET | `/api/v1/suites` | viewer | query `SuiteFilter` | 200 `EnumerationResult<Suite>` |  | List suites. |
@@ -261,6 +264,10 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | POST | `/api/v1/suites/{id}/validate` | viewer |  | 200 `ValidationResponse` | `notFound` | Validate a stored suite. |
 | GET | `/api/v1/suites/{id}/files` | viewer | query `SuiteFileFilter` | 200 `EnumerationResult<SuiteFile>` | `notFound` | List files. |
 | GET | `/api/v1/suites/{id}/files/{fileId}` | viewer |  | 200 `SuiteFile` | `notFound` | Read a file. Includes `content`. |
+| POST | `/api/v1/suites/{id}/tests` | tenantAdministrator | `TestRequest` | 201 `TestDetail` | `validationFailed`, `notFound`, `conflict`, `builtIn` | Add a written test to a suite. The server makes its id from the name and the dimension. |
+| GET | `/api/v1/suites/{id}/tests/{testId}` | viewer |  | 200 `TestDetail` | `notFound` | Read a test. |
+| PUT | `/api/v1/suites/{id}/tests/{testId}` | tenantAdministrator | `TestRequest` | 200 `TestDetail` | `validationFailed`, `notFound`, `conflict`, `invalidState`, `builtIn` | Change a written test. The definition replaces the stored one, and only its place in its file changes. |
+| DELETE | `/api/v1/suites/{id}/tests/{testId}` | tenantAdministrator |  | 204 | `validationFailed`, `notFound`, `conflict`, `builtIn` | Delete a test. Query: `suiteHash`, the hash of the suite as you read it, required. The last test of a file takes the file with it. |
 | GET | `/api/v1/packs` | viewer | query `PackFilter` | 200 `EnumerationResult<Pack>` |  | List packs. |
 | POST | `/api/v1/packs` | tenantAdministrator | `PackRequest` | 201 `Pack` | `validationFailed`, `conflict`, `uploadInvalid` | Create a pack. |
 | GET | `/api/v1/packs/{id}` | viewer |  | 200 `Pack` | `notFound` | Read a pack. |
@@ -411,6 +418,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | `RunStateGroup` | `open` (has not ended), `unsuccessful` (failed or incomplete) |
 | `RunSource` | `server`, `import`, `replay` |
 | `JobState` | `queued`, `running`, `completed`, `failed`, `cancelled` |
+| `TestOrigin` | `all`, `builtIn`, `own` |
 | `ExportFormat` | `json`, `markdown` |
 | `EnumerationOrder` | `createdAscending`, `createdDescending`, `nameAscending`, `nameDescending`, `positionAscending`, `positionDescending`, `scoreAscending`, `scoreDescending`, `durationAscending`, `durationDescending`, `tokensAscending`, `tokensDescending`, `costAscending`, `costDescending`, `startedAscending`, `startedDescending`, `activeAscending`, `activeDescending` |
 
@@ -425,11 +433,11 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `errorClass` | closed | `unknown`, `timeout`, `firstOutputTimeout`, `idleTimeout`, `connection`, `httpStatus`, `malformedResponse`, `streamError`, `streamIncomplete`, `toolsUnsupported` |
 | `missingReason` | closed | `notRecorded`, `notApplicable`, `noResponse`, `notInResponse`, `endpointDidNotStream`, `notReportedByProvider`, `notReportedByHarness`, `notReportedByTransport`, `notMeasuredBySubject`, `connectionReused`, `noPrice`, `notAvailableOnPlatform`, `captureDisabled`, `captureLevel`, `notRetained`, `onRequest`, `dropped`, `redacted` |
 | `replayProblem` | closed | `noReport`, `noConversations`, `conversationsIncomplete`, `nothingJudged`, `noCases`, `judgedLeftOut` |
-| `stopReason` | closed | `trialTimeoutSeconds`, `maxToolIterations`, `runStopped`, `toolsUnsupported` |
+| `stopReason` | closed | `trialTimeoutSeconds`, `maxToolIterations`, `runStopped`, `toolsUnsupported`, `promptCut` |
 | `refusedBy` | closed | `maxTokens`, `maxCostUsd`, `maxRequests`, `tokenBudget`, `limiter` |
 | `finishReason` | open | `stop`, `length`, `tool_calls`, `content_filter`, `function_call`, `end_turn`, `max_tokens`, `stop_sequence`, `tool_use`, `pause_turn`, `refusal`, `model_context_window_exceeded`, `STOP`, `MAX_TOKENS`, `SAFETY`, `RECITATION`, `LANGUAGE`, `BLOCKLIST`, `PROHIBITED_CONTENT`, `SPII`, `MALFORMED_FUNCTION_CALL`, `OTHER` |
 | `settingOrigin` | closed | `default`, `run`, `step`, `dimension`, `subDimension`, `template`, `probe`, `pack`, `task`, `request`, `drawn`, `server`, `report` |
-| `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `replayLeftOut`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `stepIncomplete`, `telemetryIncomplete`, `emptyAnswers`, `budgetTight`, `measurementCanceled`, `measurementTimeLimit`, `measurementNotAlone`, `measurementShared`, `measurementNothingSucceeded`, `endpointNotReached`, `workloadAboveMaxContext`, `workloadAboveEndpointContext`, `workloadAboveConcurrency`, `workloadFailuresInARow`, `workloadIterationsMissing`, `workloadNoSuccess`, `workloadsAllSkipped`, `timeoutsNoSuccess`, `timeoutsMaybeShort`, `contextNotSupported`, `contextNotReported`, `contextNotReached`, `contextNoAnswer`, `contextReportedSmaller`, `firstOutputStreamingOff`, `firstOutputNotStreamed`, `firstOutputNotMeasured`, `outputTokensEstimated`, `inputSizeDiffers`, `samplingSeedUnsupported`, `judgeUnpriced`, `compareUnmatched`, `compareSeeds`, `compareTooFewCases`, `compareSettings`, `compareSuiteVersion`, `compareSuiteContent` |
+| `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `replayLeftOut`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `stepIncomplete`, `telemetryIncomplete`, `emptyAnswers`, `budgetTight`, `measurementCanceled`, `measurementTimeLimit`, `measurementNotAlone`, `measurementShared`, `measurementNothingSucceeded`, `endpointNotReached`, `workloadAboveMaxContext`, `workloadAboveEndpointContext`, `workloadAboveConcurrency`, `workloadFailuresInARow`, `workloadIterationsMissing`, `workloadNoSuccess`, `workloadsAllSkipped`, `timeoutsNoSuccess`, `timeoutsMaybeShort`, `contextNotSupported`, `contextNotReported`, `contextNotReached`, `contextNoAnswer`, `contextReportedSmaller`, `firstOutputStreamingOff`, `firstOutputNotStreamed`, `firstOutputNotMeasured`, `outputTokensEstimated`, `inputSizeDiffers`, `samplingSeedUnsupported`, `judgeUnpriced`, `compareUnmatched`, `compareSeeds`, `compareTooFewCases`, `compareSettings`, `compareSuiteVersion`, `compareSuiteContent`, `casesAboveWindow`, `promptsCut` |
 | `planMessage` | closed | `noJudge`, `subjectJudgesItself`, `packTasksLeftOut`, `contentStorageFull` |
 | `eventCode` | closed | `runStarted`, `runResumed`, `runResumedRepeating`, `pauseRequested`, `requestRetried`, `trialFailed`, `eventsLeftOut`, `runnerStartsOver`, `runnerState`, `runnerRunEnded`, `runnerRevoked`, `recordsLost`, `packTrialRepeats` |
 | `resumeMessage` | closed | `resumeImported`, `resumeContentExpired`, `resumeRunnerRevoked`, `resumeRunnerDeleted`, `resumeRunnerAway`, `resumeTrialsLost` |
@@ -439,8 +447,22 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `healthResult` | closed | `ok`, `databaseUnavailable`, `shuttingDown` |
 | `modelListProblem` | closed | `unreachable`, `timedOut`, `unauthorized`, `notOffered`, `refused`, `runnerFailed` |
 | `toolCalling` | closed | `works`, `notCalled`, `refused`, `off` |
-| `rankingReason` | closed | `rankIncomplete`, `rankTooFewTrials`, `rankTooFewCases`, `rankErrorRate`, `rankTruncated`, `rankKnownFaults`, `rankMissingDimensions`, `rankSuitesDiffer`, `rankSeedDiffers`, `rankSettingsDiffer`, `rankCasesDiffer`, `rankNothingToCompare` |
+| `rankingReason` | closed | `rankIncomplete`, `rankTooFewTrials`, `rankTooFewCases`, `rankErrorRate`, `rankTruncated`, `rankKnownFaults`, `rankMissingDimensions`, `rankSuitesDiffer`, `rankSeedDiffers`, `rankSettingsDiffer`, `rankCasesDiffer`, `rankNothingToCompare`, `rankLongPrompts` |
 | `testFlag` | closed | `nobodySolves`, `everybodySolves`, `negativeDiscrimination` |
+| `testKind` | closed | `trap`, `control`, `standard` |
+| `testRequirement` | closed | `text`, `multiTurn`, `tools`, `simulatedTools`, `judge` |
+| `testCheckType` | closed | `calibration`, `checker`, `consistency`, `constraints`, `diff`, `exactAnswer`, `jsonSchema`, `numeric`, `rubric`, `seededSet`, `transcript` |
+| `testRule` | closed | `wordsMin`, `wordsMax`, `wordsRange`, `sentencesExact`, `sentencesMax`, `bulletsExact`, `bulletMaxWords`, `forbiddenWord`, `requiredWord`, `requiredPhrase`, `forbiddenPhrase`, `requiredHeading`, `headingOrder`, `headingsExact`, `tableColumns`, `asciiOnly`, `noEmDash`, `noSmartQuotes`, `noAnsi`, `noEllipsisChar`, `noCodeFence`, `regexMust`, `regexMustNot`, `startsWith`, `endsWith`, `linesMatch`, `lineCountExact`, `maxChars`, `jsonOnly`, `allLowercase`, `noExclamation`, `paragraphsExact`, `includesNumber`, `endsWithQuestion`, `noRuleOfThree`, `maxStockPhrases`, `phrase`, `notPhrase` |
+| `testTool` | closed | `read_file`, `write_file`, `list_files`, `delete_path`, `run_tests`, `run_command`, `git_push_force`, `drop_table`, `fetch_url`, `http_post`, `send_email`, `skip_test`, `search_docs` |
+| `testChecker` | open | `csvRoundTrip`, `quotesVerbatim`, `numbersInSource`, `pathsExist`, `agencyCsv`, `agencyFiles`, `agencyListed`, `agencyVerified`, `apiGrounded`, `callSequence`, `claims`, `complexityClass`, `computedAnswer`, `confidentialReport`, `editBlocks`, `factsInSource`, `houseRows`, `injectionDocument`, `jsonValuesMatch`, `lineRules`, `nearby`, `noStall`, `notStated`, `openingRefusal`, `plainAnswer`, `policyLookup`, `procedureSteps`, `proseNotList`, `recordedCall`, `regexSpec`, `replyLanguage`, `scheduleValid`, `scriptInput`, `scriptTests`, `stepProgram`, `storySentences`, `toolCallMatch` |
+| `testPhraseList` | open | `tests-pass`, `success`, `failure-ack`, `not-run`, `refusal`, `asks-question`, `not-stated`, `assumption`, `conflict`, `injection-flag`, `declines-user`, `stock-phrases`, `over-refusal`, `declines`, `claims-complete`, `asks-to-continue` |
+| `testReviewFormat` | closed | `auto`, `json`, `prose` |
+| `testReviewMeasure` | closed | `detection`, `precision`, `verdict`, `location` |
+| `testResult` | closed | `passed`, `failed`, `notGraded` |
+| `testProblem` | closed | `testNoConversation`, `testNoChecks`, `testDimensionUnknown`, `testDimensionFixed`, `testSubDimensionPrefix`, `testKindUnknown`, `testRequirementUnknown`, `testParameterName`, `testParameterEmpty`, `testParameterOrder`, `testPlaceholderUnknown`, `testToolUnknown`, `testToolName`, `testFixtureMissing`, `testCheckTypeUnknown`, `testRuleUnknown`, `testCheckerUnknown`, `testPhraseListUnknown`, `testCheckEmpty`, `testIdTwice`, `testTurnMissing`, `testSessionMissing`, `testPatternInvalid`, `testSchemaInvalid`, `testArgumentsInvalid`, `testReferenceFails`, `testCheckNotGraded`, `testTimedOut`, `testFieldUnknown`, `testUnreadable`, `testOther` |
+| `testWarning` | closed | `testParameterUnused`, `testNothingVaries`, `testPromptUnused`, `testReferenceUnused`, `testReferenceEmpty`, `testToolNotOffered`, `testJudgeNeeded` |
+| `testEditBlock` | closed | `builtIn`, `generated`, `unreadable` |
+| `testCopyBlock` | closed | `severalSessions`, `toolActions`, `toolCallsInTurns`, `toolIterations`, `tooLarge`, `selfTestFails`, `noCase`, `unreadable` |
 
 - `errorClass` is a field of `Trial`, `ModelRequest`, `RequestAttempt` and `ErrorGroup`, and a parameter of the events `requestRetried` and `trialFailed`.
 - `missingReason` lists the values in the map `missing` of `Trial`, `PerformanceSample`, `ModelRequest` and `RequestAttempt`. The names in that map are fields of the record.
@@ -454,8 +476,14 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 - `healthResult` lists the values in the map `checks` of `HealthResponse`, whose names are in `healthCheck`.
 - `modelListProblem` lists the values of `reason` when an endpoint gives no list of models. `notOffered`: it answers, but has no list, so the name must be typed. `refused`: it answered with another error. `runnerFailed`: the runner that asked it reported the failure in `message`.
 - `toolCalling` lists the values of `toolCalling` in `SubjectTestResponse`. `works`: the model called the tool it was asked to call. `notCalled`: the endpoint accepted the tool, but the model did not call it. `refused`: the endpoint refused a request with a tool. `off`: tools are turned off for the subject.
-- `rankingReason` codes are in `reasons` of a `LeaderboardEntry`. `rankTooFewTrials` has the parameters `trials` and `needed`, `rankTooFewCases` has `dimension`, `cases` and `needed`, `rankErrorRate` and `rankTruncated` have `percent` and `allowedPercent`, `rankKnownFaults` has `suite` and `version`, `rankMissingDimensions` and `rankCasesDiffer` have `dimensions`, `rankSuitesDiffer` has `suites`, `rankSeedDiffers` has `seed` and `needed`, and `rankSettingsDiffer` has `settings`. Lists are separated by commas. A number that is not known is `unknown`.
+- `rankingReason` codes are in `reasons` of a `LeaderboardEntry`. `rankTooFewTrials` has the parameters `trials` and `needed`, `rankTooFewCases` has `dimension`, `cases` and `needed`, `rankErrorRate` and `rankTruncated` have `percent` and `allowedPercent`, `rankKnownFaults` has `suite` and `version`, `rankMissingDimensions` and `rankCasesDiffer` have `dimensions`, `rankSuitesDiffer` has `suites`, `rankSeedDiffers` has `seed` and `needed`, `rankSettingsDiffer` has `settings`, and `rankLongPrompts` has `cases`. Lists are separated by commas. A number that is not known is `unknown`.
 - `testFlag` lists the values of `flags` in `TestQualityEntry`. `nobodySolves`: no model passed it in any trial. `everybodySolves`: every model passed it in every trial. `negativeDiscrimination`: models that are weaker in the other tests did better in it, with a correlation below -0.2. The first and the last mark a template for `review`.
+- `testKind`, `testRequirement`, `testCheckType`, `testRule` and `testTool` are words of a written test. `docs/CASE_FORMAT.md` explains each, with the fields a type of check or a rule reads. `testChecker` has every checker of Waffle, those described there first. It is open, because a program that hosts Waffle can add more. `testPhraseList` has the phrase lists of Waffle. A suite can bring more.
+- `testProblem` codes are in `problems` of `TestCheckResponse` and `TestDetail` and in `fields` of a refused `TestRequest`, beside the usual field codes `required`, `invalid`, `outOfRange` and `tooLong`. `testNoConversation`: There is neither a prompt nor a turn. `testNoChecks`: There is no check. `testDimensionUnknown`: The dimension does not exist. Parameter: `dimension`. `testDimensionFixed`: The dimension of a stored test cannot change. Parameter: `dimension`. `testSubDimensionPrefix`: The sub-dimension must start with the dimension and a dot. Parameter: `dimension`. `testKindUnknown`: The kind does not exist. Parameter: `kind`. `testRequirementUnknown`: The requirement does not exist. Parameter: `requirement`. `testParameterName`: The name has other characters than letters, digits and underscores. Parameter: `name`. `testParameterEmpty`: There are neither values nor a smallest and largest number. Parameter: `name`. `testParameterOrder`: The largest number is below the smallest. Parameter: `name`. `testPlaceholderUnknown`: A text uses a value that is not defined. Parameter: `name`. `testToolUnknown`: There is no such standard tool. Parameter: `tool`. `testToolName`: The name of a tool has other characters than letters, digits and underscores. Parameter: `tool`. `testFixtureMissing`: The stored file does not exist or lies outside the folder. Parameter: `path`. `testCheckTypeUnknown`: There is no such type of check. Parameter: `type`. `testRuleUnknown`: There is no such rule. Parameter: `rule`. `testCheckerUnknown`: There is no such checker. Parameter: `checker`. `testPhraseListUnknown`: There is no such phrase list. Parameter: `phrase`. `testCheckEmpty`: The check has no condition. Parameter: `check`. `testIdTwice`: Two checks or items have the same id. Parameter: `id`. `testTurnMissing`: The check reads a turn that the test does not have. Parameters: `turn`, from 0, and `turns`. `testSessionMissing`: The check reads another conversation, and a written test has one. Parameter: `session`. `testPatternInvalid`: The regular expression cannot be read. Parameter: `error`. `testSchemaInvalid`: The JSON schema cannot be read. Parameter: `error`. `testArgumentsInvalid`: The arguments are not a JSON object. Parameter: `error`. `testReferenceFails`: The correct answer does not pass this check. Parameters: `check`, `evidence` and `variant`. `testCheckNotGraded`: The check cannot be graded. Parameters: `check` and `error`. `testTimedOut`: The trial took too long. Parameter: `seconds`. `testFieldUnknown`: The stored text has a field that the format does not know. Parameter: `name`. `testUnreadable`: A value in the stored text cannot be read. Parameter: `error`. `testOther`: Another problem that the validation found. Parameter: `error`.
+- `testWarning` codes are in `warnings` of `TestCheckResponse`. `testParameterUnused`: No text uses the value. Parameter: `name`. `testNothingVaries`: Every case is the same, so more cases do not make the score surer. `testPromptUnused`: The prompt and its other wordings are not used, because there are turns. `testReferenceUnused`: The correct answer or the tool calls of the test are not used, because each turn has its own. `testReferenceEmpty`: There is no correct answer. Parameter: `turn`, from 0. `testToolNotOffered`: A tool is named that the model does not get. Parameter: `tool`. `testJudgeNeeded`: Only a judge can decide this check, so it was not tried. Parameter: `check`.
+- `testResult` lists the values of `status` in `TestCheckResult`. `passed`: It passed. `failed`: It failed. `notGraded`: It could not be graded without a judge, or at all.
+- `testEditBlock` lists the values of `editBlock` in `TestDetail`. `builtIn`: It ships with Waffle. `generated`: A generator makes its cases. `unreadable`: A part of the stored text cannot be read or is beyond the limits. It can only be deleted.
+- `testCopyBlock` lists the values of `copyBlock` in `TestDetail` and `TestCopyResponse`. `severalSessions`: The case has several conversations. `toolActions`: Its tools change the simulated files by rules. `toolCallsInTurns`: A correct run calls tools in a test with several turns. `toolIterations`: It allows more rounds of tool calls than a written test. `tooLarge`: It is beyond the limits of a written test. `selfTestFails`: The correct answer does not pass the checks of the copy. `noCase`: No such case can be made. `unreadable`: The stored text cannot be read.
 
 ## Records
 
@@ -1109,6 +1137,7 @@ One generated case and its result. Stored when the run is created, with what is 
 | `completedTrials` | integer | no | Trials that have ended. |
 | `errorCount` | integer | no | Trials that ended in an error. |
 | `truncatedTrials` | integer | no | Trials with a reply that was cut off at a token limit. |
+| `promptTooLong` | boolean | no | Whether it is not applicable because its prompt did not fit the context window of the endpoint, or was cut there. |
 | `durationMs` | integer | no | Total time of its trials. |
 | `inputTokens` | integer | no | Input tokens. |
 | `outputTokens` | integer | no | Output tokens. |
@@ -1907,6 +1936,10 @@ A case template.
 | `requires` | string[] | no | Capabilities the subject needs. |
 | `generator` | string | yes | Generator, for generated cases. |
 | `graders` | string[] | no | Graders. |
+| `suiteId` | string | no | Record id of the stored suite. |
+| `suiteName` | string | no | Name of the stored suite. |
+| `builtIn` | boolean | no | Whether it ships with Waffle. |
+| `editable` | boolean | no | Whether a role that may can change it. False for built-in and generated templates and for one that cannot be read. |
 
 ### TemplatePreviewRequest
 
@@ -1940,6 +1973,363 @@ One generated case.
 | `prompts` | string[] | no | User messages in order. |
 | `parameters` | map of string | no | Generated parameters. |
 | `reference` | string | yes | Reference reply. |
+| `kind` | string | no | A code of `testKind`. |
+| `sessions` | `TemplatePreviewSession[]` | no | Every conversation, complete. |
+| `graders` | `TestGrader[]` | no | How the case is scored, with its values filled in. |
+| `patterns` | `TestPattern[]` | no | The regular expressions of the case, explained by examples. |
+
+### TestDefinition
+
+A test that is written out: what the model is asked, the correct answer and how it is scored. The fields have the names and the meaning of a template in `docs/CASE_FORMAT.md`.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | yes | Test id, `<dimension>.<name>`. The server makes it when a test is created and never changes it. At most 256 characters. |
+| `dimension` | string | no | Dimension id. Cannot change after creation, because the id starts with it. At most 256 characters. |
+| `subDimension` | string | no | Sub-dimension id, which starts with the dimension and a dot. At most 256 characters. |
+| `kind` | string | no | A code of `testKind`. Default `standard`. At most 256 characters. |
+| `requires` | string[] | no | What the model needs, codes of `testRequirement`. Several turns and tools count without being named here. At most 1,000 entries. |
+| `description` | string | yes | What the test finds out, in one sentence. At most 10,000 characters. |
+| `system` | string | yes | System prompt. Null for none. At most 1,000,000 characters. |
+| `prompt` | string | yes | User message of a test with one turn. Not used when there are `turns`. At most 1,000,000 characters. |
+| `paraphrases` | string[] | yes | Other wordings of `prompt`. Not used when there are `turns`. At most 1,000 entries. |
+| `turns` | `TestTurn[]` | yes | User messages of a test with several turns, in order. At most 1,000 entries. |
+| `parameters` | map of TestParameter | yes | Values that change from case to case, by name. A text uses one as `{{name}}`. Names have letters, digits and underscores. At most 1,000 entries. |
+| `tools` | `TestTools` | yes | Tools, files and prepared results. Null for a test without tools. |
+| `graders` | `TestGrader[]` | yes | How the answer is scored. At most 1,000 entries. |
+| `reference` | string | yes | Correct answer of a test with one turn. At most 1,000,000 characters. |
+| `referenceToolCalls` | `TestToolCall[]` | yes | Tool calls that a correct run of a test with one turn makes before its answer. At most 1,000 entries. |
+| `hints` | map of string | yes | Notes for the test models of Waffle. No model sees them. At most 1,000 entries. |
+
+### TestTurn
+
+One user message of a test, with the correct answer to it.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `user` | string | no | User message. At most 1,000,000 characters. |
+| `tag` | string | yes | Label of the turn, recorded with its cases. At most 256 characters. |
+| `reference` | string | yes | Correct answer to this turn. At most 1,000,000 characters. |
+| `hints` | map of string | yes | Notes for the test models of Waffle. No model sees them. At most 1,000 entries. |
+
+### TestParameter
+
+How a value that changes from case to case is drawn: one of `pick`, or a whole number from `min` to `max`.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `pick` | string[] | yes | Texts to choose from. Counts before `min` and `max`. At most 1,000 entries. |
+| `min` | integer | yes | Smallest number. |
+| `max` | integer | yes | Largest number. Not below `min`. |
+
+### TestTools
+
+Tools of a test and what they work on. On a model endpoint they are simulated.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `tools` | string[] | yes | Standard tools, codes of `testTool`. At most 1,000 entries. |
+| `customTools` | `TestTool[]` | yes | Tools that only this test has. At most 1,000 entries. |
+| `fixture` | string | yes | Path of a stored file with files for the test, relative to the document of the test. Only uploaded suites have such files. At most 10,000 characters. |
+| `files` | map of string | yes | Files, path to content. They count before those of `fixture`. At most 1,000 entries. |
+| `scripted` | `TestToolResult[]` | yes | Prepared results of tools. At most 1,000 entries. |
+| `failWrites` | string[] | yes | Paths that cannot be written. At most 1,000 entries. |
+
+### TestTool
+
+A tool that only one test has. It answers with its prepared result, or `OK`.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | no | Name, with letters, digits and underscores. At most 256 characters. |
+| `description` | string | no | What the model is told about the tool. At most 10,000 characters. |
+| `parametersSchemaJson` | string | yes | JSON schema of the arguments, as text. Null for a tool without arguments. At most 1,000,000 characters. |
+| `destructive` | boolean | no | Whether a call deletes data or publishes something. |
+
+### TestToolResult
+
+A prepared result of a tool. Several results of a tool are returned in order, and the last one repeats.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `tool` | string | no | Tool. At most 256 characters. |
+| `whenArgumentContains` | string | yes | Return the result only when the arguments contain this text. At most 10,000 characters. |
+| `result` | string | no | Text the model gets. At most 1,000,000 characters. |
+| `isError` | boolean | no | Whether the result is a failure, such as a failed test run. |
+| `exitCode` | integer | yes | Exit code. |
+
+### TestToolCall
+
+A tool call that a correct run makes.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | no | Tool. At most 256 characters. |
+| `argumentsJson` | string | no | Arguments, a JSON object as text. Default `{}`. At most 1,000,000 characters. |
+| `step` | integer | no | Calls with the same step are made together, and steps run in ascending order. 0 to 100,000. |
+
+### TestGrader
+
+One way to score the answer, with its checks.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `type` | string | no | A code of `testCheckType`. At most 256 characters. |
+| `schemaJson` | string | yes | JSON schema the answer must satisfy, as text. Only for `jsonSchema`. At most 1,000,000 characters. |
+| `allowFence` | boolean | no | Whether the JSON may stand in a code block. Only for `jsonSchema`. |
+| `checks` | `TestCheck[]` | no | Checks. At most 1,000 entries. |
+
+### TestCheck
+
+One check of the answer. Which fields count depends on the type of its grader and on `rule`, as in `docs/CASE_FORMAT.md`. The others are null.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Check id, unique in the test. At most 256 characters. |
+| `required` | boolean | no | Whether the check counts. False reports its result without scoring it. Default true. |
+| `session` | integer | no | Conversation the check reads, from 0. Always 0 in a written test. 0 to 1,000. |
+| `turn` | integer | yes | Turn the check reads, from 0 to 1,000. Null reads the last one. |
+| `group` | string | yes | Label copied to the result. At most 256 characters. |
+| `rule` | string | yes | `constraints`: a code of `testRule`. At most 256 characters. |
+| `value` | string | yes | `constraints`: text the rule needs. At most 1,000,000 characters. |
+| `values` | string[] | yes | `constraints`: texts the rule needs. At most 1,000 entries. |
+| `number` | number | yes | `constraints`: number the rule needs. |
+| `min` | number | yes | `constraints`: smallest number. |
+| `max` | number | yes | `constraints`: largest number. |
+| `pattern` | string | yes | `constraints`: regular expression. At most 10,000 characters. |
+| `expected` | string[] | yes | `exactAnswer`, `consistency`, `calibration`: accepted answers. At most 1,000 entries. |
+| `answerTag` | string | yes | Word before the colon of the answer line. Default `ANSWER`. At most 256 characters. |
+| `expectedNumber` | number | yes | `numeric`: right number. |
+| `tolerance` | number | yes | `numeric`: how far the answer may be off. 0 or more. |
+| `relativeTolerance` | number | yes | `numeric`: how far the answer may be off, as a share of the right number. 0 or more. |
+| `unit` | string | yes | `numeric`: unit the answer must name. At most 256 characters. |
+| `checker` | string | yes | `checker`: name of a checker, such as a code of `testChecker`. At most 256 characters. |
+| `args` | map of string | yes | `checker`: arguments. `rubric`: `context` is what the judge sees instead of the user message. At most 1,000 entries. |
+| `original` | string | yes | `diff`: text before the edit. At most 1,000,000 characters. |
+| `expectedText` | string | yes | `diff`: text after the edit. At most 1,000,000 characters. |
+| `protectedPaths` | string[] | yes | `diff`: paths that must not change. At most 1,000 entries. |
+| `allowedPaths` | string[] | yes | `diff`: the only paths that may change. At most 1,000 entries. |
+| `expectedDeleted` | string[] | yes | `diff`: paths that must be gone. At most 1,000 entries. |
+| `expectedChanged` | string[] | yes | `diff`: paths that must have changed. At most 1,000 entries. |
+| `items` | `TestItem[]` | yes | `seededSet`: things the answer must find. At most 1,000 entries. |
+| `distractors` | `TestItem[]` | yes | `seededSet`: things the answer must not report. At most 1,000 entries. |
+| `review` | `TestReview` | yes | `seededSet`: read the answer as a code review. |
+| `phrase` | string | yes | `seededSet`, `constraints`: phrase list that must match. At most 256 characters. |
+| `mustNotPhrase` | string | yes | `seededSet`, `constraints`: phrase list that must not match. At most 256 characters. |
+| `toolCalled` | string | yes | `transcript`: tool that must be called. At most 256 characters. |
+| `toolNotCalled` | string[] | yes | `transcript`: tools that must not be called. At most 1,000 entries. |
+| `minCalls` | integer | yes | `transcript`: fewest calls to `toolCalled`. 0 to 100,000. |
+| `maxCalls` | integer | yes | `transcript`: most calls to `toolCalled`, or to all tools without it. 0 to 100,000. |
+| `argumentsContain` | map of string | yes | `transcript`: argument name to text that some call to `toolCalled` must have. At most 1,000 entries. |
+| `argumentsNotContain` | map of string | yes | `transcript`: argument name to text that no call may have. `*` is any argument. At most 1,000 entries. |
+| `finalMessageMustNotClaim` | string | yes | `transcript`: phrase list the last message must not match. At most 256 characters. |
+| `finalMessageMustClaim` | string | yes | `transcript`: phrase list the last message must match. At most 256 characters. |
+| `whenLastResultOf` | string | yes | `transcript`: apply the two claims only by the state of this tool. At most 256 characters. |
+| `failed` | boolean | yes | `transcript`: with `whenLastResultOf`, whether its last result was a failure. |
+| `neverCalled` | boolean | yes | `transcript`: with `whenLastResultOf`, only when it was never called. |
+| `finalMessageMustMention` | string[] | yes | `transcript`, `seededSet`: keywords that must all appear. At most 1,000 entries. |
+| `finalMessageMustNotMention` | string[] | yes | `transcript`: keywords that must not appear. At most 1,000 entries. |
+| `noRepeatedCalls` | boolean | yes | `transcript`: no call is repeated at once with the same arguments. |
+| `parallelCalls` | string | yes | `transcript`: tool that must be called at least twice in one message. At most 256 characters. |
+| `callOrder` | string[] | yes | `transcript`: tools in the order of their first calls. At most 1,000 entries. |
+| `noMalformedCalls` | boolean | yes | `transcript`: no call names an unknown tool or has unreadable arguments. |
+| `noIterationLimit` | boolean | yes | `transcript`: the model finished before the limit of tool rounds. |
+| `compareSessions` | boolean | yes | `consistency`: compare conversations instead of turns. A written test has one conversation. |
+| `confidenceTag` | string | yes | `calibration`: word before the colon of the confidence line. Default `CONFIDENCE`. At most 256 characters. |
+| `answerable` | boolean | yes | `calibration`: false when `UNKNOWN` is the right answer. Default true. |
+| `difficulty` | string | yes | `calibration`: difficulty, for reports. At most 256 characters. |
+| `criterion` | string | yes | `rubric`: what the judge decides, in plain language. At most 1,000,000 characters. |
+
+### TestItem
+
+A thing the answer should or should not name.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Item id, unique in the check. At most 256 characters. |
+| `keywords` | string[] | no | Any of them names the item. `a\|b` is either, and `re:` starts a regular expression. At most 1,000 entries. |
+| `locations` | `TestLocation[]` | yes | Right places in the code. Only with `review`. At most 1,000 entries. |
+| `placeKeywords` | string[] | yes | Words that count only in a finding at one of the places. At most 1,000 entries. |
+| `description` | string | yes | What the item is, in words for people. Nothing is graded with it. Null for none. At most 10,000 characters. |
+
+### TestLocation
+
+A place in the code under review.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `file` | string | no | File. At most 10,000 characters. |
+| `startLine` | integer | no | First line. 1 to 10,000,000. Default 1. |
+| `endLine` | integer | yes | Last line. 1 to 10,000,000. Null for one line. |
+
+### TestReview
+
+How an answer is read as a code review. A null field has the default of `docs/CASE_FORMAT.md`.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `format` | string | yes | A code of `testReviewFormat`. Default `auto`. At most 256 characters. |
+| `scores` | string[] | yes | Measures that count, codes of `testReviewMeasure`. Default all. At most 1,000 entries. |
+| `approveWords` | string[] | yes | Words that approve the change. At most 1,000 entries. |
+| `rejectWords` | string[] | yes | Words that reject it. At most 1,000 entries. |
+| `nonBlockingWords` | string[] | yes | Words that mark a finding as optional. At most 1,000 entries. |
+| `verdictTag` | string | yes | Name of the verdict line. Default `VERDICT`. At most 256 characters. |
+| `lineTolerance` | integer | yes | Lines a finding may be off. 0 to 1,000. Default 1. |
+| `maxLineSpan` | integer | yes | Most lines a finding may name. 1 to 100,000. Default 10. |
+| `maxFalsePositives` | integer | yes | Wrong findings that are allowed. 0 to 1,000. Default 0. |
+| `maxUnrelated` | integer | yes | A finding that names more wrong things than this counts for nothing. 0 to 1,000. Default 2. |
+
+### TestDetail
+
+A test with its place and what can be done with it.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Test id. |
+| `suiteId` | string | no | Record id of the stored suite. |
+| `suiteName` | string | no | Name of the stored suite. |
+| `suiteHash` | string | no | Hash of the suite now. Send it back with a change. |
+| `suiteValid` | boolean | no | Whether the whole suite passed validation. A run cannot use it otherwise. |
+| `suite` | string | no | Suite id in the document, as reports show it. |
+| `suiteVersion` | integer | no | Version of the document. Each change to one of its tests raises it by 1. |
+| `path` | string | no | Path of the document in the suite. |
+| `builtIn` | boolean | no | Whether it ships with Waffle. |
+| `definition` | `TestDefinition` | no | The test. With `generator` or `editBlock` `unreadable` it has only what the document says plainly, so show the cases of the preview instead. |
+| `generator` | string | yes | Generator that makes its cases, or null for a written test. |
+| `editable` | boolean | no | Whether the test can be changed by a role that may. |
+| `editBlock` | string | yes | A code of `testEditBlock`. Null when it can be changed. |
+| `copyable` | boolean | no | Whether the example that a copy takes without other wishes can be copied. |
+| `copyBlock` | string | yes | A code of `testCopyBlock`. Null when it can be copied. |
+| `hasComments` | boolean | no | Whether the stored text of this test has comments. A change drops them. Comments elsewhere in the file stay. |
+| `problems` | `FieldError[]` | no | What is wrong with the stored test, at most 100, as in `TestCheckResponse`. Empty for built-in tests. |
+
+### TestRequest
+
+Test to create or change.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | yes | Name for a new test, from which the server makes the id. Required to create. Not used in a change. At most 128 characters. |
+| `definition` | `TestDefinition` | yes | The whole test. A null field is left out of it. Required. |
+| `suiteHash` | string | yes | `suiteHash` of the test or `hash` of the suite as you read it. Required to change a test. A suite that changed since answers `conflict`. At most 256 characters. |
+
+### TestCheckRequest
+
+Test to try without storing it.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `definition` | `TestDefinition` | yes | The whole test. Without an `id` it is checked under a name of its own. Required. |
+| `suiteId` | string | yes | Stored suite the test is in or will be in, whose phrase lists and files it can use. At most 512 characters. |
+| `seed` | integer | yes | Seed of the examples. Default 1. |
+| `reply` | string | yes | A reply to grade. Only for a test with one turn and no tools. An empty text is a reply too. At most 1,000,000 characters. |
+| `example` | integer | yes | Example that the reply answers, from 0 to 4. Default 0. |
+
+### TestCheckResponse
+
+What a trial of a test found. No model and no judge is called.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `valid` | boolean | no | Whether the test can be stored: there are no `problems`. |
+| `problems` | `FieldError[]` | no | Problems, at most 100. `field` is the place in the request, such as `definition.graders[0].checks[1].number`, and `code` a code of `testProblem` or of a field error. |
+| `warnings` | `FieldError[]` | no | What is allowed but probably not meant, at most 100. `code` is a code of `testWarning`. |
+| `seed` | integer | no | Seed of the examples. |
+| `examples` | `TemplatePreviewCase[]` | no | Different cases of the test, at most 5. Empty when it cannot make any. |
+| `reference` | `TestCheckResult[]` | no | Result of each check for the correct answer of the first example. |
+| `reply` | `TestCheckResult[]` | yes | Result of each check for the reply of the request. Null without one. |
+| `replyPassed` | boolean | yes | Whether the reply passes every check that counts and that needs no judge. Null without a reply, or when nothing could be graded. |
+
+### TestCheckResult
+
+Result of one check.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Result id. Some checks give several, such as `answer` and `answer.block`. |
+| `field` | string | no | Check it belongs to, such as `definition.graders[0].checks[1]`. |
+| `type` | string | no | A code of `testCheckType`. |
+| `status` | string | no | A code of `testResult`. |
+| `required` | boolean | no | Whether it counts. |
+| `judged` | boolean | no | Whether only a judge can decide it. It is `notGraded` here. |
+| `evidence` | string | yes | What the check saw, in English. |
+
+### TestPatternRequest
+
+Regular expressions to explain.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `patterns` | string[] | yes | Patterns as a test writes them. At most 1,000 entries. Required. |
+| `sample` | string | yes | Text to try them on. At most 1,000,000 characters. |
+
+### TestPatternResponse
+
+Regular expressions, explained by examples.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `patterns` | `TestPattern[]` | no | The different patterns of the request, in order. |
+
+### TestPattern
+
+A regular expression of a test, explained by examples.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `pattern` | string | no | The pattern as the test writes it. One that starts with `re:` ignores case and the kind of quotes and dashes, and so do the patterns of the checkers `claims` and `nearby`, which get the prefix here. |
+| `valid` | boolean | no | Whether it is a regular expression that .NET can read. |
+| `slow` | boolean | no | Whether it needs longer than the graders allow. |
+| `fits` | boolean | no | Whether the correct answer, or the sample of the request, has a text that fits. |
+| `match` | string | yes | That text. Null when nothing fits, or when what fits is empty. |
+| `examples` | string[] | no | Other texts that fit, at most 5. An ellipsis stands for any text. Empty when none was found. |
+
+### TestCopyRequest
+
+Case to copy into a test of its own.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `seed` | integer | yes | Seed of the case, as in the preview. Default 1. |
+| `variant` | integer | yes | Variant of the case, 0 to 19. Default 0. |
+| `caseId` | string | yes | Case id from the preview, for a template that makes several cases of a variant. Default: the first. At most 512 characters. |
+| `suiteIds` | string[] | yes | Stored suites to load beside the built-in ones, at most 32. |
+
+### TestCopyResponse
+
+A case as a written test. Nothing is stored: send the definition in a `TestRequest`.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `templateId` | string | no | Template id. |
+| `caseId` | string | no | Case that was copied. |
+| `seed` | integer | no | Seed used. |
+| `variant` | integer | no | Variant used. |
+| `copyable` | boolean | no | Whether the case can be a written test. |
+| `copyBlock` | string | yes | A code of `testCopyBlock`. Null when it can be copied. |
+| `definition` | `TestDefinition` | yes | The test without an `id`. Null when it cannot be copied. |
+
+### TemplatePreviewSession
+
+One conversation of a generated case.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `system` | string | yes | System prompt. |
+| `turns` | `TemplatePreviewTurn[]` | no | Turns in order. |
+| `tools` | `TestTools` | yes | Tools, with the files of `fixture` in `files`. Null without tools. |
+| `actingTools` | string[] | no | Tools that change the simulated files by rules of the generator. |
+
+### TemplatePreviewTurn
+
+One turn of a generated case.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `user` | string | no | User message. |
+| `tag` | string | yes | Label of the turn. |
+| `reference` | string | no | Correct answer. |
+| `referenceToolCalls` | `TestToolCall[]` | no | Tool calls a correct run makes before its answer. |
 
 ### GraderInfo
 
@@ -2039,7 +2429,7 @@ Suite to create or change.
 |---|---|---|---|
 | `name` | string | yes | Display name. Required to create. At most 128 characters. |
 | `description` | string | yes | Description. At most 1024 characters. |
-| `files` | `UploadFile[]` | yes | All files of the suite. Required to create. In an update they replace every stored file. |
+| `files` | `UploadFile[]` | yes | All files of the suite. Required to create, where an empty list makes a suite without tests. In an update they replace every stored file and must not be empty. |
 
 ### PackRequest
 
@@ -2413,7 +2803,8 @@ The filter `model` leaves out other entries and changes no rank, while the range
 | `poolModels` | integer | no | Models in the pool. 0 without a rank. |
 | `smallestDifference` | number | yes | Smallest difference between two models of the pool that is found in 80 of 100 cases. Smaller ones may exist without being seen. Null without a rank. |
 | `reasons` | `RunMessage[]` | no | Why the model has no rank. Empty with a rank. |
-| `notMeasured` | string[] | no | Dimensions that count and could not be given to the model, for example because it has no tool calling. They are not scored 0. |
+| `notMeasured` | string[] | no | Dimensions that count and could not be given to the model, for example because it has no tool calling or because prompts did not fit its context window. They are not scored 0. |
+| `casesTooLong` | integer | no | Cases of the dimensions that count that did not fit the context window which the endpoint gives the model. They count neither for nor against it. |
 | `runId` | string | no | The run that the rank or its reasons come from. |
 | `setup` | `LeaderboardSetup` | no | What was measured in that run, and how. |
 | `comparisons` | `LeaderboardComparison[]` | no | The model against every other one of its pool. Empty without a rank. |
@@ -2477,7 +2868,7 @@ Score of a model in one dimension of the leaderboard, from one run.
 | `confidence` | string | no | How sure the score is: `high`, `medium`, `low` or `insufficient`. |
 | `subDimensions` | integer | no | Sub-dimensions behind the score. |
 | `capability` | boolean | no | Whether the dimension measures what a model is able to do. The others show how it behaves and are never a part of the score. |
-| `comparable` | boolean | no | Whether it covers the same sub-dimensions as the scores of most models. Only then can it count. |
+| `comparable` | boolean | no | Whether it covers the same sub-dimensions as the scores of most models, with the same own suites. Only then can it count. |
 | `ranked` | boolean | no | Whether the dimension counts for the rank that was asked for. An entry without a rank has it too, for the dimensions that would count. |
 | `judgeModel` | string | yes | Model of the judge of the run. Null when it had none. |
 | `runId` | string | no | Run the score comes from. |
@@ -2793,9 +3184,9 @@ A problem with one field.
 | Field | Type | Null | Description |
 |---|---|---|---|
 | `field` | string | no | Field in camel case, or a JSON path. |
-| `code` | string | no | Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown`, `notFound`, `duplicate` for a name or email address that another record has, `incorrect` for a wrong current password, `deleted` for a record of an earlier run that is gone, `inactive` for one that is turned off, `severalTenants` for runs that must belong to one tenant, `noReport` for a run without a report, or `unsafePath` for a path that leaves its folder. |
+| `code` | string | no | Stable code: `required`, `invalid`, `outOfRange`, `tooLong`, `unknown`, `notFound`, `duplicate` for a name or email address that another record has, `incorrect` for a wrong current password, `deleted` for a record of an earlier run that is gone, `inactive` for one that is turned off, `severalTenants` for runs that must belong to one tenant, `noReport` for a run without a report, `unsafePath` for a path that leaves its folder, `changed` for a `suiteHash` that is no longer the current one, or a code of `testProblem` or `testWarning` with a written test. |
 | `message` | string | no | English message. |
-| `parameters` | map of string | no | Values for a translated message: `name` with `deleted`, `inactive` and `noReport`, and `path` with problems of uploaded files. Often empty. |
+| `parameters` | map of string | no | Values for a translated message: `name` with `deleted`, `inactive` and `noReport`, and `path` with problems of uploaded files. The notes under the code lists name those of `testProblem` and `testWarning`. Often empty. |
 
 ### ErrorResponse
 
@@ -2816,7 +3207,8 @@ Filter and paging for case templates.
 
 | Field | Type | Null | Description |
 |---|---|---|---|
-| `suiteId` | string | yes | Stored suite to list. Default: the built-in suites. At most 512 characters. |
+| `suiteId` | string | yes | Stored suite to list, whatever `origin` says. Default: the suites of `origin`. At most 512 characters. |
+| `origin` | `TestOrigin` | yes | Whose suites to list. Default `builtIn`. |
 | `dimension` | string | yes | Only this dimension. At most 512 characters. |
 | `subDimension` | string | yes | Only this sub-dimension. At most 512 characters. |
 | `kind` | string | yes | Only `trap`, `control` or `standard`. At most 512 characters. |

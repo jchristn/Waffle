@@ -167,7 +167,7 @@ These options are shared by `run`, `check` and `profile save`.
 | `--top-p <p>` | provider default | 0 to 1. |
 | `--max-tokens <n>` | provider default | Maximum output tokens per response, at least 1. |
 | `--reasoning-effort <level>` | provider default | `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`, where the provider supports it. |
-| `--max-context <tokens>` | 32768, or detected | Upper bound for long-context cases, 1024 to 2000000. Longer cases are `NotApplicable`. When it is not given and the subject is an Ollama or OpenAI-compatible endpoint on this machine (127.0.0.1, ::1 or localhost), a real run asks the server for the model's context window (Ollama's `/api/show`) and uses it, printing the value on stderr; otherwise, and on every `--dry-run`, the limit is 32768. |
+| `--max-context <tokens>` | 32768, or detected | Upper bound for long-context cases, 1024 to 2000000. Longer cases are `NotApplicable`. When it is not given and the subject is an Ollama or OpenAI-compatible endpoint on this machine (127.0.0.1, ::1 or localhost), a real run asks the server for the context window that it gives the model and uses it when it is larger than 32768, printing the value on stderr; otherwise, and on every `--dry-run`, the limit is 32768. Cases that fit this limit but not the window of the server are left out too, see [Prompts that do not fit the context window](SUBJECTS.md#prompts-that-do-not-fit-the-context-window). |
 
 ### Run profile, time and journal
 
@@ -236,7 +236,7 @@ These options are shared by `run`, `check` and `profile save`.
 | `--redact-endpoint` | off | Replace the host of the subject and judge endpoints with `***` everywhere in the reports, including the recorded command line, and leave out the name of this computer. |
 | `--fail-under <id=score,...>` | none | Exit 1 when a listed dimension, sub-dimension or `overall` scores below its threshold (0 to 1). An id that the run does not evaluate is an error before the first request, also with `--dry-run` (exit 2). Repeatable. |
 | `--suite-dir <dir>` | none | Extra suites, repeatable (holdout cases). |
-| `--dry-run` | off | Print the case count, the case target and the dimension with the fewest cases, context limit, request estimate, token estimate and cost estimate to stdout, plus a warning for any dimension whose templates cannot reach the target, then exit 0. Sends no requests to the model (for a harness subject the harness is run once with `--version` to record its version; no episode starts). |
+| `--dry-run` | off | Print the case count, the case target and the dimension with the fewest cases, context limit, request estimate, token estimate and cost estimate to stdout, plus a warning for any dimension whose templates cannot reach the target, then exit 0. Sends no prompts to the model. An Ollama or OpenAI-compatible endpoint is asked for its context window, without loading the model (for a harness subject the harness is run once with `--version` to record its version; no episode starts). |
 | `--quiet` | off | No progress or summary on stderr. |
 | `--no-color` | off | No ANSI colors. Colors are also off when stderr is redirected or `NO_COLOR` is set. |
 | `--log-file <file>` | none | Debug log through SyslogLogging. Secrets are redacted. |

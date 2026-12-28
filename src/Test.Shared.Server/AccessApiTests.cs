@@ -20,7 +20,7 @@ namespace Test.Shared.Server
     /// </summary>
     public static class AccessApiTests
     {
-        private static readonly HashSet<string> _Shared = new HashSet<string> { "/api/v1/templates/{id}/preview" };
+        private static readonly HashSet<string> _Shared = new HashSet<string> { "/api/v1/templates/{id}/preview", "/api/v1/templates/{id}/copy" };
 
         /// <summary>
         /// The suite for one database.
@@ -51,6 +51,7 @@ namespace Test.Shared.Server
         {
             if (!path.Contains("{id}", StringComparison.Ordinal)) return path;
             string kind = path.Split('/')[3];
+            path = path.Replace("{testId}", "ambiguity.mine", StringComparison.Ordinal);
             return path.Replace("{id}", kind == "templates" ? "agency.efficient" : world.Ids.GetValueOrDefault(kind) ?? throw new InvalidOperationException("The sample world has no " + kind + "."), StringComparison.Ordinal).Replace("{fileId}", world.FileIds.GetValueOrDefault(kind) ?? "", StringComparison.Ordinal);
         }
 
@@ -156,6 +157,7 @@ namespace Test.Shared.Server
             }
             (await host.OtherAdmin.PostAsync("/api/v1/profiles/resolve", new { profileId = world.Ids["profiles"] }, ct).ConfigureAwait(false)).Fails(404, "notFound");
             (await host.OtherAdmin.PostAsync("/api/v1/templates/ambiguity.mine/preview", new { suiteIds = new string[] { world.Ids["suites"] } }, ct).ConfigureAwait(false)).Fails(404, "notFound");
+            (await host.OtherAdmin.PostAsync("/api/v1/templates/ambiguity.mine/copy", new { suiteIds = new string[] { world.Ids["suites"] } }, ct).ConfigureAwait(false)).Fails(404, "notFound");
             (await host.OtherAdmin.GetAsync("/api/v1/templates?suiteId=" + world.Ids["suites"], ct).ConfigureAwait(false)).Fails(404, "notFound");
         }
 

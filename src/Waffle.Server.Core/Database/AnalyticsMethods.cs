@@ -257,12 +257,14 @@ namespace Waffle.Server.Core.Database
                     SqlConditions conditions = Of(scope, "c", "run_id", some);
                     if (dimensions != null) conditions.In("c.dimension", dimensions);
                     else conditions.Raw("c.dimension NOT LIKE 'pack:%'");
-                    await sql.QueryAsync("SELECT c.run_id, c.case_key, c.template, c.dimension, c.sub_dimension, c.kind, c.score, c.pass_all, c.pass_any, c.status, c.completed_trials, c.error_count, c.truncated_trials FROM run_cases c" + conditions.Where, conditions.Values, r =>
+                    await sql.QueryAsync("SELECT c.run_id, c.case_key, c.template, c.dimension, c.sub_dimension, c.kind, c.score, c.pass_all, c.pass_any, c.status, c.completed_trials, c.error_count, c.truncated_trials, c.prompt_too_long FROM run_cases c" + conditions.Where, conditions.Values, r =>
                     {
+                        // Trials of a case that does not apply count for nothing, as in a report.
+                        bool applies = r.Text(9) != "notApplicable";
                         byId[r.Text(0)].Ranking.Cases.Add(new RankingCase
                         {
-                            CaseId = r.Text(1), Template = r.Text(2), Dimension = r.Text(3), SubDimension = r.Text(4), Kind = r.Text(5), Score = r.NumberOrNull(6), Solved = r.Flag(7), SolvedOnce = r.Flag(8), NotApplicable = r.Text(9) == "notApplicable",
-                            Trials = r.Int(10), Errors = r.Int(11), Truncated = r.Int(12)
+                            CaseId = r.Text(1), Template = r.Text(2), Dimension = r.Text(3), SubDimension = r.Text(4), Kind = r.Text(5), Score = r.NumberOrNull(6), Solved = r.Flag(7), SolvedOnce = r.Flag(8), NotApplicable = !applies,
+                            Trials = applies ? r.Int(10) : 0, Errors = applies ? r.Int(11) : 0, Truncated = applies ? r.Int(12) : 0, PromptTooLong = r.Flag(13)
                         });
                         return true;
                     }).ConfigureAwait(false);

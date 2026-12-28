@@ -66,6 +66,50 @@ namespace Waffle.Server.Core
                 string field = String.IsNullOrEmpty(e.Path) || e.Path == "$" ? "body" : e.Path.StartsWith("$.", StringComparison.Ordinal) ? e.Path.Substring(2) : e.Path;
                 throw ServerException.Invalid(field, "invalid", "`" + field + "` has a value that cannot be read.");
             }
+            catch (FieldException)
+            {
+                // The setter knows its own name only. Inside a list or another record the caller needs the whole path.
+                Refused(known, type, "", error);
+                if (error.Fields.Count < 1 || error.Fields.All(f => !f.Field.Contains('.', StringComparison.Ordinal))) throw;
+                throw Summarize(error);
+            }
+        }
+
+        // Finds the innermost records whose setters refuse a value.
+        private static void Refused(JsonElement value, JsonTypeInfo type, string path, ServerException error)
+        {
+            if (error.Fields.Count >= _MaxProblems || type.Kind == JsonTypeInfoKind.None) return;
+            FieldException? refused = null;
+            try
+            {
+                value.Deserialize(type);
+            }
+            catch (FieldException e)
+            {
+                refused = e;
+            }
+            if (refused == null) return;
+            int before = error.Fields.Count;
+            if (type.Kind == JsonTypeInfoKind.Object && value.ValueKind == JsonValueKind.Object)
+            {
+                foreach (JsonProperty property in value.EnumerateObject())
+                {
+                    JsonPropertyInfo? known = Find(type, property.Name);
+                    if (known != null) Refused(property.Value, ServerJson.Options.GetTypeInfo(known.PropertyType), path.Length < 1 ? known.Name : path + "." + known.Name, error);
+                }
+            }
+            else if (type.Kind == JsonTypeInfoKind.Enumerable && value.ValueKind == JsonValueKind.Array)
+            {
+                int at = 0;
+                foreach (JsonElement item in value.EnumerateArray()) Refused(item, ServerJson.Options.GetTypeInfo(type.ElementType!), path + "[" + at++ + "]", error);
+            }
+            else if (type.Kind == JsonTypeInfoKind.Dictionary && value.ValueKind == JsonValueKind.Object)
+            {
+                foreach (JsonProperty property in value.EnumerateObject()) Refused(property.Value, ServerJson.Options.GetTypeInfo(type.ElementType!), path + "." + property.Name, error);
+            }
+            if (error.Fields.Count > before || type.Kind != JsonTypeInfoKind.Object) return;
+            string name = JsonNamingPolicy.CamelCase.ConvertName(refused.Field);
+            Add(error, path.Length < 1 ? name : path + "." + name, refused.Code, refused.Message);
         }
 
         private static void Check(JsonElement value, JsonTypeInfo type, string path, HashSet<string>? ignored, ServerException error)

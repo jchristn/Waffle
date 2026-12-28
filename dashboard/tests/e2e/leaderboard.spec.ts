@@ -101,6 +101,11 @@ test('compares every two models and says what was measured', async ({ page }) =>
   await views.getByRole('button', { name: 'What was measured', exact: true }).click();
   const setup = page.locator('section.table-card', { has: page.getByRole('heading', { name: 'What was measured' }) });
   for (const text of ['Q4_K_M', '8.0B', '32,768 tokens', 'Not known']) await expect(setup.locator('tbody')).toContainText(text);
+  // Cases that did not fit the window of a model are told, one number for each model.
+  const heads = await setup.locator('thead th').allInnerTexts(), at = heads.findIndex((h) => h.includes('Cases that did not fit'));
+  expect(at).toBeGreaterThan(0);
+  const unfit = await setup.locator(`tbody tr > :nth-child(${at + 1})`).allInnerTexts();
+  expect([...new Set(unfit.map((x) => x.trim()))].sort()).toEqual(['0', '4']);
   await setup.getByRole('button', { name: /^Columns/ }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Largest case' }).click();
   await expect(setup.locator('thead')).toContainText('Largest case');
@@ -195,10 +200,11 @@ for (const width of [1100, 1440, 1900]) {
     await page.setViewportSize({ width, height: 1000 });
     await signIn(page);
     await go(page, '/home');
-    const of = async (name: string) => (await page.locator('#main .panel, #main .chart').filter({ has: page.getByRole('heading', { name, exact: true }) }).boundingBox())!;
+    const box = (name: string) => page.locator('#main .panel, #main .chart').filter({ has: page.getByRole('heading', { name, exact: true }) });
     for (const [a, b] of [['In progress', 'Recent results'], ['Tokens by day', 'Needs attention']] as const) {
-      const [left, right] = [await of(a), await of(b)];
-      expect([Math.round(right.y - left.y), Math.round(right.height - left.height)], a).toEqual([0, 0]);
+      // Both are measured in the same moment, because the page moves when a number above arrives.
+      const other = await box(b).elementHandle();
+      expect(await box(a).evaluate((left, right) => { const [l, r] = [left.getBoundingClientRect(), right!.getBoundingClientRect()]; return [Math.round(r.y - l.y), Math.round(r.height - l.height)]; }, other), a).toEqual([0, 0]);
     }
   });
 }

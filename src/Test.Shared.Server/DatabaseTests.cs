@@ -181,6 +181,7 @@ namespace Test.Shared.Server
                             foreach (string column in new string[] { "planned_cases", "completed_cases" }) await sql.ExecuteAsync("ALTER TABLE " + table + " DROP COLUMN " + column).ConfigureAwait(false);
                         await sql.ExecuteAsync("ALTER TABLE run_cases DROP COLUMN completed_trials").ConfigureAwait(false);
                         await sql.ExecuteAsync("ALTER TABLE run_cases DROP COLUMN truncated_trials").ConfigureAwait(false);
+                        await sql.ExecuteAsync("ALTER TABLE run_cases DROP COLUMN prompt_too_long").ConfigureAwait(false);
                         foreach (string column in new string[] { "suite_versions", "quantization", "parameter_size", "context_tokens" }) await sql.ExecuteAsync("ALTER TABLE runs DROP COLUMN " + column).ConfigureAwait(false);
                         return await sql.ExecuteAsync("DELETE FROM schema_migrations WHERE version >= 2").ConfigureAwait(false);
                     }, ct).ConfigureAwait(false);
@@ -201,6 +202,11 @@ namespace Test.Shared.Server
                     CoreAssert.Equal("1 1 0 0", String.Join(" ", (await second.RunCases.EnumerateAsync(TenantScope.All, new RunCaseFilter { ParentId = counted.Id }, false, ct).ConfigureAwait(false)).Objects.Select(c => c.CompletedTrials)), "completed trials");
                     CoreAssert.Equal("1 0 0 0", String.Join(" ", (await second.RunCases.EnumerateAsync(TenantScope.All, new RunCaseFilter { ParentId = counted.Id }, false, ct).ConfigureAwait(false)).Objects.Select(c => c.TruncatedTrials)), "trials with a reply that was cut off");
                     CoreAssert.True(scored.SuiteVersions.Count == 0 && scored.Quantization == null && scored.ContextTokens == null, "what an old run did not record");
+                    RunCase upgraded = (await second.RunCases.EnumerateAsync(TenantScope.All, new RunCaseFilter { ParentId = counted.Id }, false, ct).ConfigureAwait(false)).Objects.First();
+                    CoreAssert.True(!upgraded.PromptTooLong, "an old run says nothing about prompts that did not fit");
+                    upgraded.PromptTooLong = true;
+                    await first.RunCases.UpdateAsync(upgraded, ct).ConfigureAwait(false);
+                    CoreAssert.True((await second.RunCases.ReadAsync(TenantScope.All, upgraded.Id, ct).ConfigureAwait(false))!.PromptTooLong, "a prompt that did not fit can be written");
                     b.SuiteVersions["code"] = "5";
                     b.Quantization = "Q8_0";
                     b.EarlierJudgeRequests = 5;

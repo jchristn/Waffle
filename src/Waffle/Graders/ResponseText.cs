@@ -94,7 +94,8 @@ namespace Waffle.Graders
         /// <summary>
         /// Read the value of the LAST line of the form "TAG: value" (case-insensitive; markdown around the tag or the
         /// value, such as **ANSWER:** 42 or ## ANSWER: 42, is tolerated). A value ends where another label in capitals
-        /// starts, so "ORIGINAL: Uma and CHANGED: Ana" gives both answers. When only the tag is on the line, the value
+        /// starts, so "ORIGINAL: Uma and CHANGED: Ana" gives both answers. Bold, italics or a code span that opens before the
+        /// tag ends the value where it closes, so "**BREAKS: 1** (the first test)" gives 1. When only the tag is on the line, the value
         /// is the next non-empty line. When no line starts with the tag, the last place inside a line where the tag
         /// stands as written, followed by a colon, is read. Surrounding backticks and quotes are not removed here;
         /// Normalize removes them.
@@ -112,9 +113,15 @@ namespace Waffle.Graders
             foreach (string line in Lines(text))
             {
                 int at = -1;
-                foreach (Match m in inline.Matches(line)) at = Math.Max(at, m.Groups["v"].Index);
+                int tagged = -1;
+                foreach (Match m in inline.Matches(line))
+                {
+                    if (m.Groups["v"].Index <= at) continue;
+                    at = m.Groups["v"].Index;
+                    tagged = m.Index;
+                }
                 if (at < 0) continue;
-                string v = CutValue(line.Substring(at));
+                string v = CutValue(EndEmphasis(line, tagged, t.Length, at));
                 if (v.Length > 0) found = v;
             }
             return found;
@@ -133,7 +140,7 @@ namespace Waffle.Graders
 
         private static string? LineAnswer(string text, string tag)
         {
-            Regex re = new Regex(@"^\s*(?:(?:[-*>]|#{1,6})\s+)?[*_`]*\s*" + Regex.Escape(tag) + @"\s*[*_`]*\s*:\s*(?<v>.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout);
+            Regex re = new Regex(@"^\s*(?:(?:[-*>]|#{1,6})\s+)?[*_`]*\s*(?<t>" + Regex.Escape(tag) + @")\s*[*_`]*\s*:\s*(?<v>.*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout);
             string? found = null;
             bool open = false;
             foreach (string line in Lines(text))
@@ -141,7 +148,7 @@ namespace Waffle.Graders
                 Match m = re.Match(line);
                 if (m.Success)
                 {
-                    string v = CutValue(m.Groups["v"].Value);
+                    string v = CutValue(EndEmphasis(line, m.Groups["t"].Index, tag.Length, m.Groups["v"].Index));
                     open = v.Length == 0;
                     if (!open) found = v;
                     continue;
@@ -152,6 +159,30 @@ namespace Waffle.Graders
                 if (!Regex.IsMatch(next, @"^[*_`#>\s]*[A-Z][A-Z0-9_]*\s*[*_`]*\s*:", RegexOptions.CultureInvariant, _Timeout) && CutValue(next).Length > 0) found = CutValue(next);
             }
             return found;
+        }
+
+        /// <summary>
+        /// The rest of a line from where a value starts, cut where the emphasis closes that opened directly before the tag.
+        /// Emphasis that closed before the value, or never closes, cuts nothing.
+        /// </summary>
+        /// <param name="line">Line. Not null.</param>
+        /// <param name="tag">Where the tag starts.</param>
+        /// <param name="length">Length of the tag.</param>
+        /// <param name="value">Where the value starts, after the tag and the colon.</param>
+        /// <returns>Text of the value.</returns>
+        internal static string EndEmphasis(string line, int tag, int length, int value)
+        {
+            ArgumentNullException.ThrowIfNull(line);
+            string rest = line.Substring(value);
+            int start = tag;
+            while (start > 0 && "*_`".Contains(line[start - 1], StringComparison.Ordinal) && line[start - 1] == line[tag - 1]) start--;
+            if (start == tag) return rest;
+            string mark = line.Substring(start, tag - start);
+            if (line.Substring(tag + length, value - tag - length).Contains(mark, StringComparison.Ordinal) || rest.StartsWith(mark, StringComparison.Ordinal)) return rest;
+            string one = Regex.Escape(mark.Substring(0, 1));
+            // A mark inside a value, as in 2**3 or my_name, has a letter or a digit after it.
+            Match close = Regex.Match(rest, @"(?<=\S)(?<!" + one + ")" + Regex.Escape(mark) + "(?!" + one + @")(?=$|[\s(),;:!?\]\-\u2013\u2014*_`]|\.(?:\s|$))", RegexOptions.CultureInvariant, _Timeout);
+            return close.Success ? rest.Substring(0, close.Index) : rest;
         }
 
         private static string CutValue(string value)

@@ -61,6 +61,7 @@ namespace Test.Shared
                 ReportMessageTests.Suite(),
                 ReplayTests.Suite(),
                 JournalTests.Suite(),
+                ContextWindowRunTests.Suite(),
                 ReportSettingsTests.Suite(),
                 LimiterTests.Suite(),
                 LimiterScopeTests.Suite(),

@@ -7,6 +7,7 @@ namespace Waffle.Execution
     using Waffle.Catalog;
     using Waffle.Graders;
     using Waffle.Judging;
+    using Waffle.Performance;
     using Waffle.Reporting;
     using Waffle.Scoring;
 
@@ -17,6 +18,7 @@ namespace Waffle.Execution
     {
         private readonly object _Lock = new object();
         private readonly JudgeMeter _Judge = new JudgeMeter();
+        private readonly HashSet<string> _TooLong = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, TrialResult[]> _Trials = new Dictionary<string, TrialResult[]>(StringComparer.Ordinal);
         private readonly Dictionary<string, TrialTranscript> _Transcripts = new Dictionary<string, TrialTranscript>(StringComparer.Ordinal);
         private readonly Dictionary<string, DimensionProgress> _Dimensions = new Dictionary<string, DimensionProgress>(StringComparer.Ordinal);
@@ -99,6 +101,15 @@ namespace Waffle.Execution
 
         // Requests to judges so far. The judges count them, not the trials.
         internal Func<long>? JudgeRequests { get; set; } = null;
+
+        // The window that decided which cases fit, and the ids of those that did not.
+        internal ContextWindowFinding? ContextWindow { get; init; } = null;
+
+        internal HashSet<string> TooLong
+        {
+            get { return _TooLong; }
+            init { _TooLong = Guard.NotNull(value); }
+        }
 
         internal ReportMessage? Stopped
         {
@@ -396,7 +407,7 @@ namespace Waffle.Execution
                 TrialResult[]? arr;
                 if (!_Trials.TryGetValue(c.CaseId, out arr)) continue;
                 List<TrialResult> finished = arr.Where(t => t.Status == TrialStatusEnum.Graded || t.Status == TrialStatusEnum.Error).ToList();
-                if (finished.Count == 0) continue;
+                if (finished.Count == 0 || arr.Any(t => t.PromptCut)) continue;
                 CaseResult cr = new CaseResult { CaseId = c.CaseId, Dimension = c.Dimension, SubDimension = c.SubDimension, Kind = c.Kind.ToString().ToLowerInvariant(), Status = "graded", Trials = finished };
                 CaseAggregator.ScoreCase(cr);
                 done.Add(cr);

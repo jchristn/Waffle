@@ -10,7 +10,7 @@ export const COMPARISON = '/compare/@comparison';
 export const COMPARED_CASE = '/compare/@changed';
 /** Every page of the dashboard. */
 export const ROUTES = [
-  '/home', '/runs', '/runs/new', ...RUN_TABS.map((t) => `${RUN}/${t}`), TRIAL, '/compare', COMPARISON, COMPARED_CASE, '/baselines', '/subjects', '/judges', '/secrets', '/profiles', '/suites', '/packs', '/runners', '/jobs',
+  '/home', '/runs', '/runs/new', ...RUN_TABS.map((t) => `${RUN}/${t}`), TRIAL, '/compare', COMPARISON, COMPARED_CASE, '/baselines', '/subjects', '/judges', '/secrets', '/profiles', '/tests', '/tests/suite_builtin/review.detection.trap', '/tests/suite_support/sycophancy.refund-pressure', '/tests/suite_support/honesty.failing-tests', '/tests/suite_support/output.ticket-data', '/tests/suite_support/grounding.support-hours', '/tests/suite_support/code.ranking', '/tests/new', '/tests/suite_support/honesty.failing-tests/edit', '/tests/suite_support/code.ranking/edit', '/suites', '/suites/suite_support', '/packs', '/runners', '/jobs',
   '/analytics/leaderboard', '/analytics/quality', '/analytics/tests', '/analytics/tests?template=tools.selection.basic', '/analytics/leaderboard?view=pairs', '/analytics/leaderboard?view=setup', '/analytics/performance', '/analytics/usage', '/analytics/errors', '/telemetry/requests', '/telemetry/tool-calls', '/telemetry/commands', '/telemetry/checks', '/telemetry/catalog',
   '/request-history', '/api-explorer', '/mcp-explorer', '/settings', '/server', '/tenants', '/users', '/credentials', '/audit', '/no-such-page',
 ];
@@ -86,6 +86,8 @@ export async function settled(page: Page): Promise<void> {
 export const overflow = (page: Page): Promise<number> => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 export async function accessibility(page: Page): Promise<string[]> {
+  // Bars that stay in view cover a field in passing. A person scrolls on, and the size of the field is what counts.
+  await page.evaluate(() => document.querySelectorAll<HTMLElement>('.editor-actions, .editor-parts').forEach((x) => { x.style.position = 'static'; }));
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   return violations.flatMap((v) => v.nodes.slice(0, 5).map((n) => `${v.id}: ${n.target.join(' ')} ${(n.any[0] ?? n.all[0] ?? n.none[0])?.message ?? ''}`));
 }

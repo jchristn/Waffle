@@ -3,9 +3,11 @@ namespace Test.Shared.Cli
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Performance;
+    using Test.Shared.Stub;
     using Touchstone.Core;
     using Waffle.Cli.Profiles;
     using Waffle.Subjects;
@@ -44,7 +46,7 @@ namespace Test.Shared.Cli
                     using (PacedModelServer server = new PacedModelServer(r =>
                     {
                         lock (asked) asked.Add(r.Path);
-                        return r.Path == "/v1/chat/completions" ? PacedReply.Complete("openai", 0) : r.Path == "/api/show" ? PacedReply.Json(200, "{\"parameters\":\"num_ctx 16384\"}") : PacedReply.Json(404, "{}");
+                        return r.Path == "/v1/chat/completions" ? PacedReply.Complete("openai", 0) : r.Path == "/api/show" ? PacedReply.Json(200, "{\"parameters\":\"num_ctx 65536\"}") : PacedReply.Json(404, "{}");
                     }))
                     {
                         string dir = CliHarness.TempDir();
@@ -54,8 +56,8 @@ namespace Test.Shared.Cli
                         CliHarness.Assert(File.Exists(report), "No report: " + run.Stderr);
                         string text = File.ReadAllText(report);
                         CliHarness.Assert(text.Contains("\"provider\": \"ollama\"", StringComparison.Ordinal) && !text.Contains("\"provider\": \"openai\"", StringComparison.Ordinal) && text.Contains(server.BaseUrl + "/v1", StringComparison.Ordinal), "The report must name Ollama and the full address.");
-                        CliHarness.Assert(run.Stderr.Contains("Context limit: 16384 tokens", StringComparison.Ordinal), "The local server must be asked for its context: " + run.Stderr);
-                        lock (asked) CliHarness.Assert(asked.TrueForAll(a => a == "/v1/chat/completions" || a == "/api/show" || a == "/api/ps"), "Paths: " + String.Join(" ", asked));
+                        CliHarness.Assert(run.Stderr.Contains("Context limit: 65536 tokens", StringComparison.Ordinal), "The local server must be asked for its context: " + run.Stderr);
+                        lock (asked) CliHarness.Assert(asked.TrueForAll(a => a == "/v1/chat/completions" || a == "/v1/models" || a == "/api/show" || a == "/api/ps" || a == "/api/generate"), "Paths: " + String.Join(" ", asked));
                     }
 
                     // Without an address, the default one is on this computer, so a real run would ask it.
@@ -69,6 +71,19 @@ namespace Test.Shared.Cli
                     ProfileStore store = new ProfileStore(CliHarness.TempDir());
                     store.Save("local", new SubjectSpec { Provider = "ollama", Model = "m" });
                     CliHarness.Assert(store.Get("local")!.Provider == "ollama", "A saved subject keeps the provider.");
+                }),
+                Case("SmallWindow", "A dry run and a run say how many cases do not fit the context window of the server, and which window it is", async ct =>
+                {
+                    using (StubOllama server = new StubOllama(8192, true, new Dictionary<string, string>()))
+                    {
+                        string[] args = new[] { "run", "--provider", "ollama", "--endpoint", server.Server.BaseUrl, "--model", StubOllama.Model, "--dimensions", "context.needle.depth", "--variants", "6", "--trials", "1", "--seed", "3", "--no-journal" };
+                        CliRunResult plan = await CliHarness.RunAsync(args.Append("--dry-run").ToArray(), null, ct).ConfigureAwait(false);
+                        CliHarness.ExpectExit(plan, 0);
+                        CliHarness.Assert(plan.Stdout.Contains("Context window:    8192 tokens (/api/ps context_length)", StringComparison.Ordinal) && plan.Stdout.Contains("does not fit the context window of 8192 tokens", StringComparison.Ordinal), plan.Stdout);
+                        CliHarness.Assert(plan.Stdout.Contains("Context limit:     32768 tokens", StringComparison.Ordinal) && server.Server.Requests.All(q => q.Provider == "models"), "A small window does not change the limit, and nothing is sent.");
+                        CliRunResult run = await CliHarness.RunAsync(args, null, ct).ConfigureAwait(false);
+                        CliHarness.Assert(run.Stderr.Contains("8192 tokens", StringComparison.Ordinal) && server.Cut == 0, "The run warns and cuts nothing: " + run.Stderr);
+                    }
                 }),
                 Case("InvalidName", "Profile names are validated", ct =>
                 {

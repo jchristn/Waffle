@@ -6,7 +6,7 @@ export default defineConfig({
   outputDir: 'test-results/real',
   globalSetup: './tests/real/setup.ts',
   timeout: 90000,
-  globalTimeout: 600000,
+  globalTimeout: 1200000,
   workers: 1,
   retries: 0,
   forbidOnly: true,
