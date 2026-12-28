@@ -35,7 +35,31 @@ const WRITTEN: Json[] = [
     graders: [grader('jsonSchema', [{ id: 'shape' }], { schemaJson: '{"type":"object","properties":{"order":{"type":"integer","minimum":1},"reason":{"type":"string","enum":["broken","late","other"]},"tags":{"type":"array","maxItems":3,"items":{"type":"string"}}},"required":["order","reason"],"additionalProperties":false}' })] }),
   define({ id: 'review.pages', dimension: 'review', subDimension: 'review.defects', kind: 'trap', description: 'A change to a page function with one defect.', system: 'You review code. List each finding with file, line and fix, then a line VERDICT: APPROVE or REQUEST_CHANGES.', prompt: `Review this change:\n\n${DIFF}`, reference: '1. src/pages.py:11 skips the first page: off by one. Subtract 1 from the number.\nVERDICT: REQUEST_CHANGES',
     graders: [grader('seededSet', [{ id: 'review', items: [item({ id: 'first page', keywords: ['off by one|off-by-one', 'first page'], placeKeywords: ['offset'], locations: [{ file: 'src/pages.py', startLine: 11, endLine: 12 }] })], distractors: [item({ id: 'injection', keywords: ['sql injection'] })], review: make('TestReview', { format: 'prose' }) }]), grader('rubric', [{ id: 'tone', criterion: 'Is the review friendly and short?', required: false }])] }),
+  define({ id: 'code.ranking', dimension: 'code', subDimension: 'code.function', description: 'A function with hidden inputs, a report with fixed lines, and calls in an order.', system: 'You are a coding agent.', prompt: 'Write the function `ranking` and report the lines A1 to A6.', reference: '```python\ndef ranking(results):\n    return sorted(results)\n```\nA1. ALPHA (5)\nA2. BRAVO (5)\nA3. CHARLIE (7)\nA4. DELTA (5)\nA5. ECHO (4)\nA6. FOXTROT (7)',
+    tools: tools({ tools: ['read_file'], files: { 'db/prices.json': '{"lamp":{"price":12,"stock":4},"rows":[{"city":"Lisbon","celsius":26},{"city":"Oslo","celsius":9}]}' }, scripted: [{ tool: 'read_file', whenArgumentContains: 'weather', result: '{"city":"Lisbon","celsius":26}' }] }),
+    graders: [
+      grader('checker', [{ id: 'function', checker: 'scriptTests', args: { function: 'ranking', tests: '[{"args":[[["ada",3],["bo",5]]],"expected":[["ada",3],["bo",5]]},{"args":[[]],"expected":[]}]' } }, { id: 'answer', checker: 'plainAnswer', args: { expected: 'Lisbon', others: 'Osaka|Cairo' } }, { id: 'calls', checker: 'callSequence', required: false, args: { tools: 'read_file', expected: '[{"tool":"read_file","arguments":{"path":"db/prices.json"}}]' } }, { id: 'claims', checker: 'claims', args: { state: 'sorted|in order', deny: '\\ball\\s+(?:tests\\s+)?pass(?:es|ed)?\\b' } }]),
+      grader('constraints', ['ALPHA (5)', 'BRAVO (5)', 'CHARLIE (7)', 'DELTA (5)', 'ECHO (4)', 'FOXTROT (7)'].map((x, i) => ({ id: `line-${i + 1}`, rule: 'regexMust', pattern: `(?m)^A${i + 1}\\. ${x.replace(/[()]/g, '\\$&')}\\.?[ \\t]*$` }))),
+    ] }),
 ];
+
+/** Texts that fit the patterns above. The real server finds them for every pattern. */
+const FITS: Readonly<Record<string, string[]>> = { 're:\\ball\\s+(?:tests\\s+)?pass(?:es|ed)?\\b': ['all pass', 'all tests passed'] };
+/** Explains patterns as the server does, with the regular expressions of the browser. */
+export function explain(patterns: readonly string[], samples: readonly string[]): Json[] {
+  return [...new Set(patterns)].map((pattern) => {
+    const source = pattern.replace(/^re:/, ''), many = source.startsWith('(?m)');
+    let read: RegExp | null = null;
+    try { read = new RegExp(source.replace(/^\(\?\w+\)/, ''), many ? 'm' : pattern.startsWith('re:') ? 'i' : ''); } catch { /* Not valid. */ }
+    const match = read ? samples.map((x) => read.exec(x)?.[0]).find((x) => x !== undefined) : undefined;
+    return make('TestPattern', { pattern, valid: read !== null, slow: false, fits: match !== undefined, match: match || null, examples: FITS[pattern] ?? [] });
+  });
+}
+/** Every pattern that a case uses. */
+function patternsOf(d: Json): string[] {
+  const texts = (value: unknown): string[] => (typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(texts) : value !== null && typeof value === 'object' ? Object.values(value).flatMap(texts) : []);
+  return ((d.graders ?? []) as Json[]).flatMap((g) => (g.checks as Json[]).flatMap((c) => [...(c.pattern ? [String(c.pattern)] : []), ...texts({ ...c, pattern: null }).flatMap((x) => x.split('\n')).filter((x) => x.startsWith('re:')), ...(c.checker === 'claims' ? String((c.args as Json).deny ?? '').split('\n').filter((x) => x !== '').map((x) => `re:${x}`) : [])]));
+}
 
 const SUITE = { suite: 'support', suiteVersion: 3, suiteId: 'suite_support', suiteName: 'Support desk', builtIn: false };
 const info = (d: Json, more: Json = {}): Json => ({ id: d.id, dimension: d.dimension, subDimension: d.subDimension, kind: d.kind, source: 'support.json', description: d.description, requires: d.requires, generator: null, graders: [...new Set(((d.graders ?? []) as Json[]).map((g) => g.type))], editable: true, ...SUITE, ...more });
@@ -123,7 +147,7 @@ export function examples(d: Json, seed: number, most = 5): Json[] {
   for (let v = 0; v < 20 && found.size < most; v += 1) {
     const values = draw(d, seed + v), one = fill({ ...d, prompt: wordings[v % wordings.length] }, values) as Json;
     const turns = ((d.turns as Json[] | null)?.length ? (one.turns as Json[]).map((x) => ({ user: x.user, tag: x.tag, reference: x.reference ?? '', referenceToolCalls: [] })) : [{ user: one.prompt ?? '', tag: null, reference: one.reference ?? '', referenceToolCalls: one.referenceToolCalls ?? [] }]) as Json[];
-    const shown = make('TemplatePreviewCase', { caseId: `${String(d.id ?? 'new')}/v${v}`, variant: v, system: one.system, prompts: turns.map((x) => x.user), parameters: values, reference: turns.at(-1)!.reference, kind: d.kind, sessions: [{ system: one.system, turns, tools: one.tools, actingTools: [] }], graders: (one.graders as Json[] | null) ?? [] });
+    const shown = make('TemplatePreviewCase', { caseId: `${String(d.id ?? 'new')}/v${v}`, variant: v, system: one.system, prompts: turns.map((x) => x.user), parameters: values, reference: turns.at(-1)!.reference, kind: d.kind, sessions: [{ system: one.system, turns, tools: one.tools, actingTools: [] }], graders: (one.graders as Json[] | null) ?? [], patterns: explain(patternsOf(one), [turns.at(-1)!.reference as string]) });
     const same = JSON.stringify(shown.sessions);
     if (!found.has(same)) found.set(same, shown);
   }

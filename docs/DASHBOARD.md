@@ -183,6 +183,9 @@ dimension, sub-dimension and kind. Nobody has to read or type JSON on any of the
 
 A test opens at `/tests/<suite>/<test>`. The page shows one example as a conversation, with the message to the model, the correct answer, tool calls and
 files, and says every check in a sentence, such as "The line ANSWER must give the number 41". "Another example" makes one with other values.
+Data in files, tool results and checks is drawn as names with values and as tables. Only what the model itself reads or writes stays as text, with code in letters of one
+width. A pattern is said by a text that fits it, such as "text like 1. FALCON (6)", and the regular expression stands behind the closed line "Exact pattern". Five or more
+checks of one kind are one entry with a list behind it.
 "Run this test" opens a new run with only this test.
 
 | Who | Can |
@@ -202,7 +205,10 @@ several sessions, and the page says why. A test in an uploaded suite whose cases
 | Changing values | Values that differ from case to case, as a list or a range of numbers. "Insert value" puts one into a text, where it looks like a label. |
 | Tools | Standard tools and tools of your own, the files the model sees, and what each tool answers |
 | Correct answer | A reply that must pass every check, with its tool calls |
-| Scoring | The checks. "Add check" opens a catalog, sorted by what a check looks at and with a search. Each check has a form of its own. |
+| Scoring | The checks. "Add check" opens a catalog, sorted by what a check looks at and with a search. Each check has a form of its own, also those that come with Waffle in code. |
+
+Text to look for is chosen in words first: contains, starts with, has the word and so on. A regular expression is the last choice. Below the field you can try a text and
+see at once whether it fits.
 
 Beside the form, or below it on a narrow screen, are the things to correct, an example of what the model gets, and "Try a reply", which grades a reply that you type. The
 server checks the test while you write, and calls no model. Each problem leads to its field. A test with problems cannot be saved; hints do not stop you.
@@ -295,7 +301,7 @@ pause, resume and cancel a run.
 
 `test:real` takes about two minutes. It starts a new server, an example model and a runner on free ports, keeps all their
 data in a temporary folder, and stops them at the end. Its tests sign in, add a model, follow a run on the server and one on the
-runner, write, copy and run tests, open every built-in test in the form, compare the pages with the answers of the server, and delete the runs. Change them when the mock API and the real server could differ.
+runner, write, copy and run tests, open every built-in test on its page and in the form and fail when a line is no plain language, compare the pages with the answers of the server, and delete the runs. Change them when the mock API and the real server could differ.
 
 Pictures to look at:
 

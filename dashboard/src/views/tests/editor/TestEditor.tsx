@@ -4,7 +4,7 @@ import Icon from '../../../components/Icon.tsx';
 import PageHeader from '../../../components/PageHeader.tsx';
 import { Notice } from '../../../components/States.tsx';
 import { isAbort, toApiError, type ApiError } from '../../../api/errors.ts';
-import type { TestCheckResponse, TestDefinition, TestDetail } from '../../../api/types.ts';
+import type { TestCheckResponse, TestDefinition, TestDetail, TestPattern } from '../../../api/types.ts';
 import { useFeedback } from '../../../context/FeedbackContext.tsx';
 import { useSession } from '../../../context/SessionContext.tsx';
 import { useChoices } from '../../../hooks/useChoices.ts';
@@ -15,7 +15,10 @@ import { useText } from '../../../i18n/useText.ts';
 import { cardsOf } from '../../../testcases/catalog.ts';
 import { addParameter, fromDraft, newDraft, toDraft, type Draft } from '../../../testcases/draft.ts';
 import { LIMITS } from '../../../testcases/fields.ts';
-import { placeOf, problemsOf, SECTIONS, sectionOf, type SectionName } from '../../../testcases/problems.ts';
+import { patternsOf } from '../../../testcases/patterns.ts';
+import { withoutPatterns } from '../../../testcases/speak.ts';
+import { placeOf, problemsOf, SECTIONS, sectionOf, type Problem, type SectionName } from '../../../testcases/problems.ts';
+import { PatternContext, useExplained } from '../patternBook.ts';
 import { formProblemText, problemText } from '../problemText.ts';
 import { testAddress } from '../TestTable.tsx';
 import { AnswerSection, BasicsSection, ConversationSection, ValuesSection } from './BasicSections.tsx';
@@ -26,7 +29,7 @@ import SidePanel, { type Shown } from './SidePanel.tsx';
 import ToolsSection from './ToolsSection.tsx';
 
 const HOME: readonly string[] = ['suiteId', 'suiteName', 'tenantId', 'name'];
-const NEW_SUITE = '+', WAIT = 700, AT_ONCE = 5;
+const NEW_SUITE = '+', WAIT = 700, AT_ONCE = 5, NONE: readonly TestPattern[] = [];
 
 export interface EditorProps {
   /** The stored test. Null for a new one. */
@@ -73,6 +76,8 @@ export default function TestEditor({ test, start, suiteId = '', copyOf }: Editor
 
   const change = useCallback((make: (d: Draft) => Draft) => setDraft(make), []);
   const touch = useCallback((path: string) => setTouched((s) => (s.has(path) ? s : new Set(s).add(path))), []);
+  const [flags, setFlags] = useState<ReadonlyMap<string, readonly Problem[]>>(new Map());
+  const flag = useCallback((path: string, list: readonly Problem[]) => setFlags((now) => { if (list.length === 0 && !now.has(path)) return now; const next = new Map(now); if (list.length > 0) next.set(path, list); else next.delete(path); return next; }), []);
   const toggle = useCallback((key: string, open: boolean) => setOpened((s) => { const next = new Set(s); if (open) next.add(key); else next.delete(key); return next; }), []);
 
   // What the form knows itself is said at once. The server is asked when typing stops.
@@ -82,8 +87,8 @@ export default function TestEditor({ test, start, suiteId = '', copyOf }: Editor
       ...(home.suiteId === NEW_SUITE && tenant && tenantId === '' ? [{ path: 'tenantId', key: 'validation.required' }] : []),
       ...(home.name.trim() === '' ? [{ path: 'name', key: 'validation.required' }] : []),
     ]),
-    ...problemsOf(draft),
-  ].map((p) => ({ ...p, text: formProblemText(p) })), [draft, home, stored, tenant, tenantId]);
+    ...problemsOf(draft), ...[...flags.values()].flat(),
+  ].map((p) => ({ ...p, text: formProblemText(p) })), [draft, flags, home, stored, tenant, tenantId]);
   const blocked = own.some((p) => !p.warning && !HOME.includes(p.path));
   const request = JSON.stringify([text, example.seed, example.at, reply]);
   const asked = useRef('');
@@ -102,11 +107,13 @@ export default function TestEditor({ test, start, suiteId = '', copyOf }: Editor
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request, blocked, api, home.suiteId]);
 
+  const patterns = useMemo(() => patternsOf(draft.graders, draft.tools?.custom.map((c) => c.schema)), [draft]);
+  const book = useExplained(patterns, answer?.value.examples[example.at]?.patterns ?? NONE);
   const fromServer = useMemo<Shown[]>(() => {
     if (answer?.of !== text) return [];
-    const read = (warning: boolean) => (p: TestCheckResponse['problems'][number]): Shown => ({ path: placeOf(draft, p.field), key: p.code, text: problemText(p), warning });
+    const read = (warning: boolean) => (p: TestCheckResponse['problems'][number]): Shown => ({ path: placeOf(draft, p.field), key: p.code, text: withoutPatterns(problemText(p), patterns, book), warning });
     return [...answer.value.problems.map(read(false)), ...answer.value.warnings.map(read(true))].filter((p) => !(p.key === 'testParameterUnused' && own.some((o) => o.path === p.path)));
-  }, [answer, text, draft, own]);
+  }, [answer, text, draft, own, patterns, book]);
   const problems = useMemo(() => [...own, ...(refused?.of === text ? refused.fields : fromServer)], [own, refused, fromServer, text]);
   const shown = useMemo(() => problems.map((p) => ({ ...p, text: `${placeName(t, p.path, draft)}: ${p.text}` })), [problems, t, draft]);
   // An empty new form does not start with a list of what is missing.
@@ -114,7 +121,7 @@ export default function TestEditor({ test, start, suiteId = '', copyOf }: Editor
 
   const problem = useCallback((path: string) => { const found = problems.find((p) => p.path === path && (attempted || p.warning || touched.has(path) || !p.key.startsWith('validation.'))); return found ? { text: found.text, warning: found.warning === true } : null; }, [problems, attempted, touched]);
   const addValue = useCallback(() => { const next = addParameter(draft); setDraft((d) => addParameter(d, next.name).draft); return next.name; }, [draft]);
-  const state = useMemo<EditorState>(() => ({ draft, change, problem, touch, addValue, results: answer?.of === text ? answer.value.reference : [], opened, toggle, stored: stored !== null }), [draft, change, problem, touch, addValue, answer, text, opened, toggle, stored]);
+  const state = useMemo<EditorState>(() => ({ draft, change, problem, touch, flag, addValue, results: answer?.of === text ? answer.value.reference : [], opened, toggle, stored: stored !== null }), [draft, change, problem, touch, flag, addValue, answer, text, opened, toggle, stored]);
 
   /** Shows the place of a problem and puts the cursor there. */
   const jump = useCallback((p: Shown) => {
@@ -178,7 +185,7 @@ export default function TestEditor({ test, start, suiteId = '', copyOf }: Editor
   const counts = new Map(SECTIONS.map((s) => [s, listed.filter((p) => !p.warning && partOf(p.path) === s).length]));
   const title = stored ? t('testEdit.titleEdit') : t(copyOf ? 'testEdit.titleCopy' : 'tests.new', { name: copyOf ?? '' });
   return (
-    <EditorContext.Provider value={state}>
+    <PatternContext.Provider value={book}><EditorContext.Provider value={state}>
       <PageHeader title={title} about={t('testHint.editor')} summary={t(stored ? 'testEdit.leadEdit' : copyOf ? 'testEdit.leadCopy' : 'testEdit.leadNew', { name: copyOf ?? '' })} crumbs={[{ label: t('nav.tests'), to: '/tests' }, ...(stored ? [{ label: stored.id, to: testAddress(stored) }] : [])]} />
       {conflict !== null && (
         <Notice tone="warning">
@@ -216,7 +223,7 @@ export default function TestEditor({ test, start, suiteId = '', copyOf }: Editor
           <SidePanel problems={listed} onJump={jump} answer={answer?.value ?? null} error={error} busy={checking} at={example.at} onExample={nextExample} reply={reply} onReply={setReply} />
         </aside>
       </div>
-    </EditorContext.Provider>
+    </EditorContext.Provider></PatternContext.Provider>
   );
 }
 

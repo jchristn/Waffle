@@ -6,6 +6,9 @@ import type { ApiError } from '../../../api/errors.ts';
 import { hint } from '../../../i18n/hints.ts';
 import { useText } from '../../../i18n/useText.ts';
 import { cardsOf } from '../../../testcases/catalog.ts';
+import { patternsIn, patternsInSchema } from '../../../testcases/patterns.ts';
+import { withoutPatterns } from '../../../testcases/speak.ts';
+import { usePatternBook } from '../patternBook.ts';
 import type { Problem } from '../../../testcases/problems.ts';
 import { errorText } from '../../../utils/errorText.ts';
 import CaseView from '../CaseView.tsx';
@@ -68,7 +71,7 @@ function Jumps({ list, onJump }: { list: readonly Shown[]; onJump: (p: Shown) =>
 function TryReply({ reply, onReply, answer, busy }: { reply: string; onReply: (text: string) => void; answer: TestCheckResponse | null; busy: boolean }) {
   const { t } = useText();
   const { draft } = useEditor();
-  const nameOf = useKindName();
+  const nameOf = useKindName(), book = usePatternBook();
   const graded = answer?.reply ?? null, cards = cardsOf(draft.graders);
   return (
     <div className="stack-sm">
@@ -83,7 +86,7 @@ function TryReply({ reply, onReply, answer, busy }: { reply: string; onReply: (t
             <p className={`state-line ${answer?.replyPassed ? 'state-good' : 'state-bad'}`}><Icon name={answer?.replyPassed ? 'check' : 'close'} />{t(answer?.replyPassed ? 'testEdit.replyPassed' : 'testEdit.replyFailed')}</p>
             <ul className="try-results">
               {cards.flatMap((card) => resultsOf(card, graded).map((r: TestCheckResult, i) => (
-                <li key={`${card.key} ${i}`}><div className="row spread"><strong>{nameOf(card)}</strong><ResultMark result={r} /></div>{r.evidence && r.status !== 'passed' && <p className="muted small" dir="auto">{r.evidence}</p>}</li>
+                <li key={`${card.key} ${i}`}><div className="row spread"><strong>{nameOf(card)}</strong><ResultMark result={r} /></div>{r.evidence && r.status !== 'passed' && <p className="muted small" dir="auto">{withoutPatterns(r.evidence, [...patternsIn(card.check), ...patternsInSchema(card.grader.schema)], book)}</p>}</li>
               )))}
             </ul>
           </>

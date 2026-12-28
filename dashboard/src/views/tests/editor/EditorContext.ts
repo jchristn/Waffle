@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { TestCheckResult } from '../../../api/types.ts';
+import type { Problem } from '../../../testcases/problems.ts';
 import type { Draft } from '../../../testcases/draft.ts';
 
 export interface EditorState {
@@ -9,6 +10,8 @@ export interface EditorState {
   /** The text of a problem at a place, once the person has left the field or tried to save. */
   problem: (path: string) => { text: string; warning: boolean } | null;
   touch: (path: string) => void;
+  /** Tells what is wrong in a part that keeps its own state. An empty list takes it back. */
+  flag: (path: string, problems: readonly Problem[]) => void;
   /** Adds a changing value without a name conflict and returns its name. */
   addValue: () => string;
   /** Results of the correct answer, by check. */

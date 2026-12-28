@@ -9,6 +9,7 @@ import { kindForType, type ValueKind } from '../../../testcases/jsonValue.ts';
 import { newKey } from '../../../testcases/keys.ts';
 import { toolAbout } from '../parts.tsx';
 import { Section } from './BasicSections.tsx';
+import { DataField } from './dataInputs.tsx';
 import { useEditor } from './EditorContext.ts';
 import { AddButton, CheckField, IconButton, MoveButtons, moved, NumberField, PlainField, ProblemText, replaced, SelectField, TextField, TextRows, without } from './inputs.tsx';
 import SchemaBuilder from './SchemaBuilder.tsx';
@@ -71,7 +72,7 @@ export default function ToolsSection() {
                   <PlainField path={`tools.files[${i}].name`} code required label={t('testField.fileName')} about={t('testHint.fileName')} length={LIMITS.line} value={x.name} onChange={(name) => set((y) => ({ files: replaced(y.files, x.key, { name }) }))} />
                   <IconButton icon="trash" danger label={t('testEdit.removeNamed', { name: x.name || t('testField.fileName') })} about={t('testHint.removeEntry')} onClick={() => set((y) => ({ files: without(y.files, x.key) }))} />
                 </div>
-                <TextField path={`tools.files[${i}].text`} long code label={t('testField.fileText')} about={t('testHint.fileText')} value={x.text} onChange={(text) => set((y) => ({ files: replaced(y.files, x.key, { text }) }))} />
+                <DataField path={`tools.files[${i}].text`} label={t('testField.fileText')} about={t('testHint.fileText')} value={x.text} onChange={(text) => set((y) => ({ files: replaced(y.files, x.key, { text }) }))} />
               </div>
             ))}
             <AddButton label={t('testEdit.addFile')} about={t('testHint.filesEdit')} path="tools.files" onClick={() => set((y) => ({ files: [...y.files, pair()] }))} />
@@ -124,7 +125,7 @@ function Result({ result, index, count, onChange, onRemove, onMove }: { result: 
         <span className="row-tight"><MoveButtons index={index} count={count} name={name} onMove={onMove} /><IconButton icon="trash" danger label={t('testEdit.removeNamed', { name })} about={t('testHint.removeEntry')} onClick={onRemove} /></span>
       </div>
       <TextField path={`${at}.whenArgumentContains`} code label={t('testField.resultWhen')} about={t('testHint.resultWhen')} length={LIMITS.line} value={result.when} onChange={(when) => onChange({ when })} />
-      <TextField path={`${at}.result`} long code label={t('testField.result')} about={t('testHint.result')} value={result.result} onChange={(text) => onChange({ result: text })} />
+      <DataField path={`${at}.result`} label={t('testField.result')} about={t('testHint.result')} value={result.result} onChange={(text) => onChange({ result: text })} />
       <div className="pair-grid pair-low">
         <CheckField checked={result.isError} label={t('testEdit.isError')} about={t('testHint.resultFailed')} onChange={(isError) => onChange({ isError })} />
         <NumberField path={`${at}.exitCode`} label={t('testField.exitCode')} about={t('testHint.exitCode')} placeholder="0" value={result.exitCode} onChange={(exitCode) => onChange({ exitCode })} />

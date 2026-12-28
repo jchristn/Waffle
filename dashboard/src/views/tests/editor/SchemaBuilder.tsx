@@ -5,6 +5,7 @@ import { hint } from '../../../i18n/hints.ts';
 import { useText } from '../../../i18n/useText.ts';
 import { newKey } from '../../../testcases/keys.ts';
 import { limitsFor, newField, newSchema, SCHEMA_TYPES, startSchema, withTypes, type SchemaDraft, type SchemaField, type SchemaNode, type SchemaType } from '../../../testcases/schema.ts';
+import { PatternField } from './patternInputs.tsx';
 import { AddButton, CheckField, IconButton, MoveButtons, moved, NumberField, PlainField, ProblemText, replaced, SelectField, without } from './inputs.tsx';
 
 interface NodeProps { path: string; node: SchemaNode; onChange: (node: SchemaNode) => void }
@@ -22,7 +23,7 @@ function Rules({ path, node, onChange }: NodeProps) {
         <div className="stack-sm">
           <PlainField path={`${path}description`} label={t('testField.fieldDescription')} about={t('testHint.fieldDescription')} length={10000} value={node.description} onChange={(description) => onChange({ ...node, description })} />
           {limits.length > 0 && <div className="pair-grid">{limits.map((l) => <NumberField key={l} path={`${path}${l}`} label={t(`schemaLimit.${l}`)} about={t(`schemaLimitHelp.${l}`)} value={node[l]} onChange={(text) => onChange({ ...node, [l]: text })} />)}</div>}
-          {node.types.includes('string') && <PlainField path={`${path}pattern`} code label={t('testField.pattern')} about={t('testHint.schemaPattern')} length={10000} value={node.pattern} onChange={(pattern) => onChange({ ...node, pattern })} />}
+          {node.types.includes('string') && <PatternField path={`${path}pattern`} label={t('testField.schemaPattern')} about={t('testHint.schemaPattern')} value={node.pattern} onChange={(pattern) => onChange({ ...node, pattern })} />}
           {simple && (
             <div className="field" role="group" aria-label={t('testEdit.choices')}>
               <span className="field-title" {...hint(t('testHint.choices'), t('testEdit.choices'))}>{t('testEdit.choices')}</span>

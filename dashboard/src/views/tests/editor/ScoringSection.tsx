@@ -5,11 +5,11 @@ import { Notice } from '../../../components/States.tsx';
 import type { TestCheckResult } from '../../../api/types.ts';
 import { hint } from '../../../i18n/hints.ts';
 import { useText } from '../../../i18n/useText.ts';
-import { addCheck, cardsOf, kindOf, removeCard, type CheckCard, type CheckKind } from '../../../testcases/catalog.ts';
+import { addCheck, cardsOf, groupsOf, kindOf, removeCard, type CheckCard, type CheckKind } from '../../../testcases/catalog.ts';
 import type { DraftCheck } from '../../../testcases/draft.ts';
 import { problemsOf } from '../../../testcases/problems.ts';
 import { sentencesOf } from '../../../testcases/sentences.ts';
-import { CheckDetails, CheckSentences, CheckTags, GROUP_ICONS, useKindName } from '../Scoring.tsx';
+import { CheckDetails, CheckSentences, CheckTags, GROUP_ICONS, ManyChecks, useKindName } from '../Scoring.tsx';
 import { Section } from './BasicSections.tsx';
 import CheckCatalog from './CheckCatalog.tsx';
 import CheckForm from './CheckForm.tsx';
@@ -62,9 +62,9 @@ function Card({ card }: { card: CheckCard }) {
 
 export default function ScoringSection() {
   const { t } = useText();
-  const { draft, change, toggle } = useEditor();
+  const { draft, change, opened, toggle } = useEditor();
   const [choosing, setChoosing] = useState(false);
-  const cards = cardsOf(draft.graders);
+  const cards = cardsOf(draft.graders), groups = groupsOf(cards);
   const choose = (kind: CheckKind) => {
     setChoosing(false);
     const added = addCheck(draft.graders, kind);
@@ -78,7 +78,9 @@ export default function ScoringSection() {
     <Section name="scoring">
       {needTools && <Notice tone="warning">{t('testEdit.needTools')}</Notice>}
       {cards.length === 0 && <p className="muted">{t('tests.noChecks')}</p>}
-      {cards.length > 0 && <ul className="checks">{cards.map((c) => <Card key={c.key} card={c} />)}</ul>}
+      {cards.length > 0 && <ul className="checks">{groups.map((g) => (g.cards.length === 1 ? <Card key={g.key} card={g.cards[0]!} /> : (
+        <li key={g.key} className="check-card check-many"><ManyChecks group={g} open={g.cards.some((c) => opened.has(c.key)) || undefined}><ul className="checks">{g.cards.map((c) => <Card key={c.key} card={c} />)}</ul></ManyChecks></li>
+      )))}</ul>}
       <AddButton path="graders" label={t('testEdit.addCheck')} about={t('testHint.catalog')} onClick={() => setChoosing(true)} />
       <ProblemText path="graders" />
       {choosing && <CheckCatalog onChoose={choose} onClose={() => setChoosing(false)} />}

@@ -1,4 +1,5 @@
-import { row, newItem, newReview, type CheckValue, type Draft, type DraftCheck, type DraftGrader, type TextRow } from './draft.ts';
+import { row, newItem, newReview, type CheckValue, type Draft, type DraftCheck, type DraftGrader, type PairRow, type TextRow } from './draft.ts';
+import { checkerById, CHECKERS } from './checkers.ts';
 import type { CheckFieldName } from './fields.ts';
 import { newKey } from './keys.ts';
 import { startSchema } from './schema.ts';
@@ -83,14 +84,14 @@ export const CHECK_KINDS: readonly CheckKind[] = [
   { id: 'custom', group: 'code', grader: 'checker', form: ['checker', 'args'], start: { checker: text(), args: () => [] } },
 ];
 
-const KINDS = new Map(CHECK_KINDS.map((k) => [k.id, k]));
+// Checkers that grade the cases of generators are known, but not offered for a new test.
+const KINDS = new Map([...CHECKERS.map((c) => checker(c.group, c.id)), ...CHECK_KINDS].map((k) => [k.id, k]));
 export const kindById = (id: string): CheckKind | undefined => KINDS.get(id);
-const TEXT_CHECKERS = ['csvRoundTrip', 'quotesVerbatim', 'numbersInSource', 'pathsExist'];
 
 /** The kind of a stored check. Null when this dashboard does not know it: a newer server, or a grader of a library. */
 export function kindOf(type: string, check: DraftCheck | null): CheckKind | null {
   const f = check?.fields ?? {};
-  const id = type === 'constraints' ? String(f.rule ?? '') : type === 'checker' ? (TEXT_CHECKERS.includes(String(f.checker)) ? String(f.checker) : 'custom')
+  const id = type === 'constraints' ? String(f.rule ?? '') : type === 'checker' ? (checkerById(String(f.checker)) ? String(f.checker) : 'custom')
     : type === 'diff' ? (f.expectedText !== undefined ? 'wholeText' : 'files') : type === 'seededSet' ? (f.review ? 'codeReview' : 'findItems')
       : type === 'transcript' ? (CALL_FIELDS.find((n) => f[n] !== undefined) ?? 'toolCalled') : { exactAnswer: 'answerIs', numeric: 'numberIs', consistency: 'answersAgree', calibration: 'confidence', jsonSchema: 'jsonData', rubric: 'rubric' }[type] ?? '';
   const kind = KINDS.get(id);
@@ -149,3 +150,22 @@ export function removeCard(graders: readonly DraftGrader[], card: CheckCard): Dr
 }
 /** Whether the check needs a model that judges. */
 export const isJudged = (type: string): boolean => type === 'rubric';
+
+const SAME = 5;
+/** Cards of one kind that read the same turn. Five or more of them are shown as one entry. */
+export interface CardGroup { key: string; cards: CheckCard[] }
+export function groupsOf(cards: readonly CheckCard[]): CardGroup[] {
+  const kinds = new Map<string, CheckCard[]>();
+  const nameOf = (c: CheckCard) => JSON.stringify([kindOf(c.grader.type, c.check)?.id ?? c.grader.key, c.check?.session, c.check?.required]);
+  for (const c of cards) kinds.set(nameOf(c), [...(kinds.get(nameOf(c)) ?? []), c]);
+  const done = new Set<string>();
+  return cards.flatMap((c): CardGroup[] => {
+    const name = nameOf(c), all = kinds.get(name)!;
+    if (all.length < SAME) return [{ key: c.key, cards: [c] }];
+    if (done.has(name)) return [];
+    done.add(name);
+    return [{ key: `group ${c.key}`, cards: all }];
+  });
+}
+/** The settings of a check by name. */
+export const argsOf = (check: DraftCheck) => { const args = (check.fields.args as PairRow[] | undefined) ?? []; return (name: string): string => args.find((x) => x.name === name)?.text ?? ''; };

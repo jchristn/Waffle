@@ -196,6 +196,12 @@ export function formatCurrency(value: Maybe<number>, locale?: string): string {
   return number(value, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: small ? 4 : 2 }, locale);
 }
 
+/** The name of a language in the language of the person. */
+export function formatLanguage(code: string, locale?: string): string {
+  const tag = intl(locale);
+  try { return cached('l', tag, {}, () => new Intl.DisplayNames([tag], { type: 'language' })).of(code) ?? code; } catch { return code; }
+}
+
 export function formatList(values: readonly string[], type: 'conjunction' | 'disjunction' | 'unit' = 'conjunction', locale?: string): string {
   const tag = intl(locale);
   const options: Intl.ListFormatOptions = type === 'unit' ? { type: 'unit', style: 'short' } : { type, style: 'long' };

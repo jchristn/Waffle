@@ -6,7 +6,7 @@ import { formatNumber } from '../../i18n/formatters.ts';
 import { hint } from '../../i18n/hints.ts';
 import { useText } from '../../i18n/useText.ts';
 import { readSchema } from '../../testcases/schema.ts';
-import { LongText, ToolCall, ToolSet } from './parts.tsx';
+import { DataText, ModelText, ToolCall, ToolSet } from './parts.tsx';
 
 /** One message of a conversation. The side and the name say who speaks. */
 export function Bubble({ who, title, about, extra, children }: { who: 'system' | 'user' | 'answer'; title: string; about: string; extra?: ReactNode; children: ReactNode }) {
@@ -22,17 +22,17 @@ function Session({ session }: { session: TemplatePreviewSession }) {
   const { t } = useText();
   return (
     <>
-      {session.system && <Bubble who="system" title={t('tests.system')} about={t('testHint.system')}><LongText text={session.system} /></Bubble>}
+      {session.system && <Bubble who="system" title={t('tests.system')} about={t('testHint.system')}><ModelText text={session.system} /></Bubble>}
       {session.turns.map((turn, i) => {
         // Calls of one step are made together.
         const steps = [...new Set(turn.referenceToolCalls.map((c) => c.step))].sort((a, b) => a - b);
         return (
           <div key={i} className="bubbles">
-            <Bubble who="user" title={session.turns.length > 1 ? t('tests.userTurn', { turn: i + 1 }) : t('tests.user')} about={t('testHint.user')} extra={turn.tag && <Tag help={t('testHint.turnTag')}>{turn.tag}</Tag>}><LongText text={turn.user} /></Bubble>
+            <Bubble who="user" title={session.turns.length > 1 ? t('tests.userTurn', { turn: i + 1 }) : t('tests.user')} about={t('testHint.user')} extra={turn.tag && <Tag help={t('testHint.turnTag')}>{turn.tag}</Tag>}><ModelText text={turn.user} /></Bubble>
             {(turn.reference !== '' || steps.length > 0) && (
               <Bubble who="answer" title={t('tests.answer')} about={t('testHint.answer')}>
                 {steps.map((step) => <div key={step} className="stack-sm">{turn.referenceToolCalls.filter((c) => c.step === step).map((c, n) => <ToolCall key={n} name={c.name} args={c.argumentsJson} />)}</div>)}
-                {turn.reference !== '' && <LongText text={turn.reference} />}
+                {turn.reference !== '' && <ModelText text={turn.reference} />}
               </Bubble>
             )}
           </div>
@@ -57,7 +57,7 @@ export default function CaseView({ shown }: { shown: TemplatePreviewCase }) {
       {values.length > 0 && (
         <details>
           <summary {...hint(t('testHint.drawn'), t('tests.drawn'))}>{t('tests.drawn')} <span className="muted">({formatNumber(values.length)})</span></summary>
-          <dl className="value-group">{values.map(([k, v]) => <div key={k}><dt {...hint(t('testHint.valueName'), k)}>{k}</dt><dd {...hint(t('testHint.value'), k)}><LongText text={v} /></dd></div>)}</dl>
+          <dl className="value-group">{values.map(([k, v]) => <div key={k}><dt {...hint(t('testHint.valueName'), k)}>{k}</dt><dd {...hint(t('testHint.value'), k)}><DataText text={v} /></dd></div>)}</dl>
         </details>
       )}
     </div>

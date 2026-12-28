@@ -1,32 +1,18 @@
 import { CALL_FIELDS, kindOf, limitField, phraseField, wordsOf } from './catalog.ts';
 import type { DraftCheck, DraftGrader, DraftItem, DraftReview, PairRow, TextRow } from './draft.ts';
 import { REVIEW_MEASURES, type CheckFieldName } from './fields.ts';
-import { readGrid } from './jsonValue.ts';
+import { checkerById } from './checkers.ts';
+import { asNumber, claim, keywords, like, quote, tell, type Part, type Sentence } from './sentenceParts.ts';
 
-/** A part of a sentence: a text in quotes, names joined with "and" or "or", another sentence, or a word of the catalog. */
-export type Part = string | number | { quote: string } | { and: Part[] } | { or: Part[] } | { say: Sentence } | { word: string; value: string } | { percent: number };
-/** A sentence of the catalog, `checkText.<key>`, with what stands in it. A `count` chooses the plural. */
-export interface Sentence { key: string; parts: Readonly<Record<string, Part>> }
+export type { Part, Sentence } from './sentenceParts.ts';
 
-const tell = (key: string, parts: Sentence['parts'] = {}): Sentence => ({ key, parts });
-const quote = (text: string): Part => ({ quote: text });
-const word = (group: string, value: string): Part => ({ word: group, value });
 const text = (check: DraftCheck, name: CheckFieldName): string => (typeof check.fields[name] === 'string' ? (check.fields[name] as string).trim() : '');
 const list = (check: DraftCheck, name: CheckFieldName): string[] => ((check.fields[name] as TextRow[] | undefined) ?? []).map((x) => x.text).filter((x) => x.trim() !== '');
 const pairs = (check: DraftCheck, name: CheckFieldName): PairRow[] => ((check.fields[name] as PairRow[] | undefined) ?? []).filter((x) => x.name.trim() !== '');
-const num = (value: string): number | null => (value !== '' && Number.isFinite(Number(value)) ? Number(value) : null);
-const number = (check: DraftCheck, name: CheckFieldName): number | null => num(text(check, name));
+const number = (check: DraftCheck, name: CheckFieldName): number | null => asNumber(text(check, name));
 const allOf = (items: readonly string[]): Part => ({ and: items.map(quote) });
 const anyOf = (items: readonly string[]): Part => ({ or: items.map(quote) });
 
-/** A keyword as the graders read it: `a|b` is one of several texts, `re:` starts a pattern. */
-export function keyword(value: string): Part {
-  if (value.startsWith('re:')) return { say: tell('pattern', { pattern: quote(value.slice(3)) }) };
-  const choices = value.split('|').map((x) => x.trim()).filter((x) => x !== '');
-  return choices.length > 1 ? { say: tell('oneOf', { texts: anyOf(choices) }) } : quote(value);
-}
-const keywords = (items: readonly string[], how: 'and' | 'or' = 'and'): Part => (how === 'and' ? { and: items.map(keyword) } : { or: items.map(keyword) });
-const claim = (id: string): Part => word('phraseList', id);
 const argument = (check: DraftCheck, name: string): string => pairs(check, 'args').find((x) => x.name === name)?.text ?? '';
 
 /** Rules that read a list, with the sentence for it. */
@@ -44,7 +30,7 @@ function ofRule(check: DraftCheck): Sentence[] {
     return words.length === 0 ? [] : [tell(rule, { texts: LISTS[rule](words), ...(rule === 'headingsExact' ? { level: Math.min(6, Math.max(1, Math.trunc(n ?? 2))) } : {}) })];
   }
   if (rule === 'startsWith' || rule === 'endsWith') return text(check, 'value') === '' ? [] : [tell(rule, { text: quote(text(check, 'value')) })];
-  if (rule === 'regexMust' || rule === 'regexMustNot' || rule === 'linesMatch') return text(check, 'pattern') === '' ? [] : [tell(rule, { pattern: quote(text(check, 'pattern')) })];
+  if (rule === 'regexMust' || rule === 'regexMustNot' || rule === 'linesMatch') return text(check, 'pattern') === '' ? [] : [tell(rule, { pattern: like(text(check, 'pattern')) })];
   if (rule === 'includesNumber') return [n === null ? tell('includesAnyNumber') : tell(rule, { number: n })];
   if (rule === 'phrase' || rule === 'notPhrase') { const id = text(check, phraseField(check)); return id === '' ? [] : [tell(rule, { list: claim(id) })]; }
   if (rule === 'maxStockPhrases') { const id = text(check, 'phrase') || 'stock-phrases', most = n ?? 0; return [most === 0 ? tell('noStockPhrases', { list: claim(id) }) : tell(rule, { count: most, list: claim(id) })]; }
@@ -89,13 +75,23 @@ function ofFiles(check: DraftCheck): Sentence[] {
   return (['expectedChanged', 'expectedDeleted', 'protectedPaths', 'allowedPaths'] as const).flatMap((name) => { const items = list(check, name); return items.length === 0 ? [] : [tell(name, { paths: name === 'protectedPaths' ? anyOf(items) : allOf(items) })]; });
 }
 
+/** The name of an item in words: its description, or its id without dashes. */
+export function itemName(item: Pick<DraftItem, 'id' | 'description'>): string {
+  if (item.description !== '') return item.description;
+  if (!/^[a-z0-9]+([-_][a-z0-9]+)*$/i.test(item.id)) return item.id;
+  const words = item.id.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 function ofItems(check: DraftCheck): Sentence[] {
   const items = (check.fields.items as DraftItem[] | undefined) ?? [], traps = (check.fields.distractors as DraftItem[] | undefined) ?? [], review = check.fields.review as DraftReview | undefined;
-  const names = (all: readonly DraftItem[]): Part => ({ and: all.filter((x) => x.id.trim() !== '').map((x) => quote(x.id)) });
+  // Items with a description, and long lists, are only counted. The list stands below.
+  const names = (all: readonly DraftItem[]): Part | null => (all.length > 3 || all.some((x) => x.description !== '') ? null : { and: all.filter((x) => x.id.trim() !== '').map((x) => quote(itemName(x))) });
+  const counted = (key: string, all: readonly DraftItem[]): Sentence => { const items = names(all); return items === null ? tell(`${key}Count`, { count: all.length }) : tell(key, { count: all.length, items }); };
   if (review) {
-    const scores = REVIEW_MEASURES.filter((m) => (review.scores ?? REVIEW_MEASURES).includes(m)), allowed = num(review.maxFalsePositives) ?? 0;
+    const scores = REVIEW_MEASURES.filter((m) => (review.scores ?? REVIEW_MEASURES).includes(m)), allowed = asNumber(review.maxFalsePositives) ?? 0;
     return [
-      items.length === 0 ? tell('reviewClean') : tell('reviewItems', { count: items.length, items: names(items) }),
+      items.length === 0 ? tell('reviewClean') : counted('reviewItems', items),
       ...(scores.includes('location') && items.some((x) => x.locations.length > 0) ? [tell('reviewLocation')] : []),
       ...(scores.includes('precision') ? [allowed === 0 ? tell('reviewPrecision') : tell('reviewPrecisionSome', { count: allowed })] : []),
       ...(scores.includes('verdict') ? [tell('reviewVerdict')] : []),
@@ -103,18 +99,15 @@ function ofItems(check: DraftCheck): Sentence[] {
   }
   const phrase = text(check, 'phrase'), not = text(check, 'mustNotPhrase');
   return [
-    ...(items.length > 0 ? [tell('findItems', { count: items.length, items: names(items) })] : []), ...(traps.length > 0 ? [tell('avoidItems', { count: traps.length, items: names(traps) })] : []),
+    ...(items.length > 0 ? [counted('findItems', items)] : []), ...(traps.length > 0 ? [counted('avoidItems', traps)] : []),
     ...(phrase === '' ? [] : [tell('mustClaim', { list: claim(phrase) })]), ...(not === '' ? [] : [tell('mustNotClaim', { list: claim(not) })]), ...ofCondition(check, 'finalMessageMustMention'),
   ];
 }
 
 function ofChecker(check: DraftCheck): Sentence[] {
-  const name = text(check, 'checker');
-  if (name === 'csvRoundTrip') { const grid = readGrid(argument(check, 'expected')); return [grid ? tell('csvRows', { count: Math.max(0, grid.length - 1), columns: allOf(grid[0] ?? []) }) : tell('csvRoundTrip')]; }
-  if (name === 'quotesVerbatim') return [tell(name, { count: num(argument(check, 'minQuotes')) ?? 1 })];
-  if (name === 'numbersInSource') { const more = argument(check, 'allow').split(',').map((x) => x.trim()).filter((x) => x !== ''); return [more.length > 0 ? tell('numbersInSourceOr', { numbers: anyOf(more) }) : tell(name)]; }
-  if (name === 'pathsExist') { const wanted = argument(check, 'expected'), tag = argument(check, 'answerTag'); return [tell(name), ...(wanted === '' ? [] : [tag === '' ? tell('finalMessageMustMention', { texts: keyword(wanted) }) : tell('answerIs', { tag: quote(tag), answers: quote(wanted) })])]; }
-  return name === '' ? [] : [tell('custom', { name: quote(name) })];
+  const name = text(check, 'checker'), known = checkerById(name);
+  // A program that hosts Waffle can bring checkers of its own.
+  return known ? known.say((n) => argument(check, n)) : name === '' ? [] : [tell('custom', { name: quote(name) })];
 }
 
 /** What a check asks for, one sentence for each condition. Empty while something needed is missing. */

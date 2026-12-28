@@ -215,3 +215,52 @@ test('a suite gets a name and a description, and tests', async ({ page }) => {
   await page.getByRole('link', { name: 'New test' }).click();
   await expect(at(page, 'suiteId')).toHaveValue(/^suite_/);
 });
+
+test('the settings of a check are changed as texts, tables and tools', async ({ page }) => {
+  await signIn(page);
+  await go(page, `${EDIT}code.ranking/edit`);
+  const card = (name: string) => page.locator('.check-card:not(.check-many)', { has: page.locator('.check-head strong', { hasText: new RegExp(`^${name}$`) }) });
+  await card('Answer line').getByRole('button', { name: /^Edit/ }).click();
+  await at(page, 'graders[0].checks[1].args.expected').fill('Oslo');
+  await card('Answer line').getByRole('button', { name: 'Add an entry' }).click();
+  await at(page, 'graders[0].checks[1].args.others[2]').fill('Rome|Bern');
+  await expect(at(page, 'graders[0].checks[1].args.others[3]')).toHaveValue('Bern');
+  await expect(card('Answer line').locator('.check-sentence')).toContainText('“Oslo” and must not name “Osaka”, “Cairo”, “Rome”, or “Bern”');
+  await card('Function that works').getByRole('button', { name: /^Edit/ }).click();
+  const first = card('Function that works').locator('details.edit-card').first().locator('.grid-edit').first();
+  await first.locator('textarea').nth(1).fill('4x');
+  await expect(page.locator('.editor-side')).toContainText('to correct');
+  await first.locator('textarea').nth(1).fill('4');
+  await first.locator('textarea').nth(0).fill('eva');
+  // The record in a file and in a result.
+  await page.locator('#part-tools').getByRole('textbox', { name: /celsius/i }).first().fill('21');
+  expect(await unexplained(page)).toEqual([]);
+  expect(await accessibility(page)).toEqual([]);
+  await save(page);
+  await expect(page.locator('.checks').first()).toContainText('“Oslo”');
+  const { definition } = await api<Detail>(page, '/suites/suite_support/tests/code.ranking'), checks = (definition.graders as { checks: { args: Record<string, string> }[] }[])[0]!.checks;
+  expect(checks[1]!.args).toEqual({ expected: 'Oslo', others: 'Osaka|Cairo|Rome|Bern' });
+  expect(JSON.parse(checks[0]!.args.tests!)).toEqual([{ args: [[['eva', 4], ['bo', 5]]], expected: [['ada', 3], ['bo', 5]] }, { args: [[]], expected: [] }]);
+  expect(JSON.stringify(definition.tools)).toContain('21');
+});
+
+test('a pattern is written in words, and a text can be tried on it', async ({ page }) => {
+  await signIn(page);
+  await go(page, `${EDIT}reasoning.order-total/edit`);
+  await addCheck(page, 'Fits a pattern');
+  const form = page.locator('.check-open .pattern-edit');
+  await form.locator('textarea').fill('41 dollars (all)');
+  await form.getByRole('button', { name: 'Or another text' }).click();
+  await form.locator('textarea').nth(1).fill('41 USD');
+  const sample = page.getByLabel('Text to try', { exact: true });
+  await sample.fill('It is 41 USD.');
+  await expect(page.locator('.sample .result-mark')).toHaveText('Fits');
+  await sample.fill('It is 40.');
+  await expect(page.locator('.sample .result-mark')).toHaveText('Does not fit');
+  // A pattern of one's own is the last choice and starts from what was there.
+  await expect(form.locator('select option').last()).toHaveText('fits a pattern');
+  await form.locator('select').selectOption('own');
+  await expect(form.locator('.exact-pattern textarea')).toHaveValue('(?:41 dollars \\(all\\)|41 USD)');
+  await form.locator('select').selectOption('starts');
+  await expect(form.locator('textarea')).toHaveCount(2);
+});

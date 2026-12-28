@@ -1,12 +1,15 @@
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { hint } from '../../../i18n/hints.ts';
 import { useText } from '../../../i18n/useText.ts';
 import { CALL_FIELDS, limitField, phraseField, wordsOf, withWords, type CheckCard, type CheckKind } from '../../../testcases/catalog.ts';
 import { newItem, newLocation, newReview, pair, row, type CheckValue, type DraftCheck, type DraftItem, type DraftReview, type PairRow, type TextRow } from '../../../testcases/draft.ts';
 import { CHECK_FIELDS, LIMITS, PHRASE_LISTS, REVIEW_FORMATS, REVIEW_MEASURES, REVIEW_NUMBERS, REVIEW_WORDS, type CheckFieldName, type ReviewNumber } from '../../../testcases/fields.ts';
-import { readGrid, writeGrid } from '../../../testcases/jsonValue.ts';
+import { checkerById } from '../../../testcases/checkers.ts';
+import { itemName } from '../../../testcases/sentences.ts';
+import CheckerForm from './CheckerForm.tsx';
+import { KeywordRows, PatternField } from './patternInputs.tsx';
 import { useEditor } from './EditorContext.ts';
-import { AddButton, BareText, CheckField, IconButton, NumberField, PlainField, ProblemText, replaced, SelectField, TextField, TextRows, without } from './inputs.tsx';
+import { AddButton, CheckField, IconButton, NumberField, PlainField, ProblemText, replaced, SelectField, TextField, TextRows, without } from './inputs.tsx';
 import SchemaBuilder from './SchemaBuilder.tsx';
 import { ToolField } from './ToolsSection.tsx';
 
@@ -61,15 +64,15 @@ function Items({ path, name, check, set, places }: FormProps & { name: 'items' |
       <span className="field-title" {...hint(about, title)}>{title}</span>
       <p className="field-help">{about}</p>
       {list.map((x, i) => {
-        const here = `${at}[${i}]`, called = x.id || t('testEdit.entry', { name: title, number: i + 1 });
+        const here = `${at}[${i}]`, called = itemName(x) || t('testEdit.entry', { name: title, number: i + 1 });
         return (
-          <div key={x.key} className="edit-card" role="group" aria-label={called}>
-            <div className="with-remove">
-              <PlainField path={`${here}.id`} required label={t('testField.itemName')} about={t('testHint.itemName')} value={x.id} onChange={(id) => one(x, { id })} />
-              <IconButton icon="trash" danger label={t('testEdit.removeNamed', { name: called })} about={t('testHint.removeEntry')} onClick={() => change(without(list, x.key))} />
-            </div>
-            <TextRows path={`${here}.keywords`} required label={t('testField.keywords')} about={t('testHint.keywords')} help={t('testEdit.keywordHelp')} add={t('testEdit.addKeyword')} rows={x.keywords} onChange={(keywords) => one(x, { keywords })} />
-            {(places || x.placeKeywords.length > 0) && <TextRows path={`${here}.placeKeywords`} label={t('testField.placeKeywords')} about={t('testHint.placeKeywords')} help={t('testHint.placeKeywords')} add={t('testEdit.addKeyword')} rows={x.placeKeywords} onChange={(placeKeywords) => one(x, { placeKeywords })} />}
+          <details key={x.key} className="edit-card item-edit" open={list.length === 1 || x.id === '' || undefined}>
+            <summary {...hint(t('testHint.openEntry'), called)}><span dir="auto">{called}</span></summary>
+            <div className="stack">
+            <TextField path={`${here}.description`} long compact label={t('testField.itemDescription')} about={t('testHint.itemDescription')} help={t('testHint.itemDescription')} length={LIMITS.line} value={x.description} onChange={(description) => one(x, { description })} />
+            <PlainField path={`${here}.id`} required label={t('testField.itemName')} about={t('testHint.itemName')} value={x.id} onChange={(id) => one(x, { id })} />
+            <KeywordRows path={`${here}.keywords`} required label={t('testField.keywords')} about={t('testHint.keywords')} help={t('testHint.keywords')} add={t('testEdit.addKeyword')} rows={x.keywords} onChange={(keywords) => one(x, { keywords })} />
+            {(places || x.placeKeywords.length > 0) && <KeywordRows path={`${here}.placeKeywords`} label={t('testField.placeKeywords')} about={t('testHint.placeKeywords')} help={t('testHint.placeKeywords')} add={t('testEdit.addKeyword')} rows={x.placeKeywords} onChange={(placeKeywords) => one(x, { placeKeywords })} />}
             {(places || x.locations.length > 0) && (
               <div className="field" role="group" aria-label={t('testField.locations')}>
                 <span className="field-title" {...hint(t('testHint.locations'), t('testField.locations'))}>{t('testField.locations')}</span>
@@ -89,7 +92,9 @@ function Items({ path, name, check, set, places }: FormProps & { name: 'items' |
                 <AddButton label={t('testEdit.addLocation')} about={t('testHint.locations')} onClick={() => one(x, { locations: [...x.locations, newLocation()] })} />
               </div>
             )}
-          </div>
+            <div><button type="button" className="btn btn-link small" {...hint(t('testHint.removeEntry'), t('testEdit.removeItem'))} onClick={() => change(without(list, x.key))}>{t('testEdit.removeItem')}</button></div>
+            </div>
+          </details>
         );
       })}
       <AddButton path={at} label={t(name === 'items' ? 'testEdit.addItem' : 'testEdit.addDistractor')} about={about} onClick={() => change([...list, newItem()])} />
@@ -120,38 +125,6 @@ function Review({ path, check, set }: FormProps) {
   );
 }
 
-/** The rows of the table that a reply must give. The first row holds the names of the columns. */
-function Grid({ path, value, onChange }: { path: string; value: string; onChange: (text: string) => void }) {
-  const { t } = useText();
-  const grid = useMemo(() => { const read = readGrid(value); return read && read.length > 0 ? read : [['', ''], ['', '']]; }, [value]);
-  const width = Math.max(1, ...grid.map((r) => r.length)), title = t('testField.table');
-  const store = (next: string[][]) => onChange(writeGrid(next));
-  const full = grid.map((r) => Array.from({ length: width }, (_, i) => r[i] ?? ''));
-  return (
-    <div className="field" role="group" aria-label={title}>
-      <span className="field-title" {...hint(t('testHint.table'), title)}>{title}</span>
-      <div className="table-scroll grid-edit" data-path={path} tabIndex={-1}>
-        <table>
-          <tbody>
-            {full.map((r, y) => (
-              <tr key={y}>
-                {r.map((c, x) => { const name = y === 0 ? t('testEdit.columnName', { number: x + 1 }) : t('testEdit.cell', { row: y, column: r.length > 0 && full[0]![x] ? full[0]![x] : String(x + 1) }); return <td key={x} {...hint(t(y === 0 ? 'testHint.columnName' : 'testHint.cell'), name)}><BareText path={`${path}#${y}.${x}`} value={c} label={name} about={t(y === 0 ? 'testHint.columnName' : 'testHint.cell')} length={LIMITS.line} onChange={(text) => store(full.map((q, i) => (i === y ? q.map((v, k) => (k === x ? text : v)) : q)))} /></td>; })}
-                <td {...hint(t('testHint.removeRow'), t('testEdit.removeRow', { number: y }))}>{y > 0 && full.length > 2 && <IconButton icon="close" danger label={t('testEdit.removeRow', { number: y })} about={t('testHint.removeRow')} onClick={() => store(full.filter((_, i) => i !== y))} />}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="row">
-        <AddButton label={t('testEdit.addRow')} about={t('testHint.addRow')} onClick={() => store([...full, Array.from({ length: width }, () => '')])} />
-        <AddButton label={t('testEdit.addColumn')} about={t('testHint.addColumn')} onClick={() => store(full.map((r) => [...r, '']))} />
-        {width > 1 && <button type="button" className="btn btn-small" {...hint(t('testHint.removeColumn'), t('testEdit.removeColumn'))} onClick={() => store(full.map((r) => r.slice(0, -1)))}>{t('testEdit.removeColumn')}</button>}
-      </div>
-      <ProblemText path={path} />
-    </div>
-  );
-}
-
 function Arguments({ path, check, set, kind }: FormProps & { kind: CheckKind }) {
   const { t } = useText();
   const args = (check.fields.args as PairRow[] | undefined) ?? [], at = `${path}.args`;
@@ -160,14 +133,10 @@ function Arguments({ path, check, set, kind }: FormProps & { kind: CheckKind }) 
     const now = (c.fields.args as PairRow[] | undefined) ?? [];
     return put(c, 'args', text === '' ? now.filter((x) => x.name !== name) : now.some((x) => x.name === name) ? now.map((x) => (x.name === name ? { ...x, text } : x)) : [...now, pair(name, text)]);
   });
-  const long = (name: string, required: boolean, code = false) => <TextField path={`${at}.${name}`} long code={code} required={required} label={t(`checkArg.${name}`)} about={t(`checkArgHelp.${name}`)} help={t(`checkArgHelp.${name}`)} value={read(name)} onChange={(text) => write(name, text)} />;
-  const short = (name: string) => <TextField path={`${at}.${name}`} label={t(`checkArg.${name}`)} about={t(`checkArgHelp.${name}`)} help={t(`checkArgHelp.${name}`)} length={LIMITS.line} value={read(name)} onChange={(text) => write(name, text)} />;
+  const spec = kind.grader === 'checker' ? checkerById(kind.id) : undefined;
+  if (spec) return <CheckerForm path={path} spec={spec} read={read} write={write} />;
   switch (kind.id) {
-    case 'csvRoundTrip': return <Grid path={`${at}.expected`} value={read('expected')} onChange={(text) => write('expected', text)} />;
-    case 'quotesVerbatim': return <>{long('source', true)}<NumberField path={`${at}.minQuotes`} label={t('checkArg.minQuotes')} unit={t('testUnit.quotes')} about={t('checkArgHelp.minQuotes')} placeholder="1" value={read('minQuotes')} onChange={(text) => write('minQuotes', text)} /></>;
-    case 'numbersInSource': return <>{long('source', true)}{short('allow')}</>;
-    case 'pathsExist': return <>{long('paths', true, true)}{short('expected')}<PlainField path={`${at}.answerTag`} label={t('testField.answerTag')} about={t('checkArgHelp.answerTag')} value={read('answerTag')} onChange={(text) => write('answerTag', text)} /></>;
-    case 'rubric': return long('context', false);
+    case 'rubric': return <TextField path={`${at}.context`} long label={t('checkArg.context')} about={t('checkArgHelp.context')} help={t('checkArgHelp.context')} value={read('context')} onChange={(text) => write('context', text)} />;
     default: return (
       <div className="field" role="group" aria-label={t('testField.settings')}>
         <span className="field-title" {...hint(t('testHint.settings'), t('testField.settings'))}>{t('testField.settings')}</span>
@@ -206,7 +175,7 @@ function Condition({ name, ...props }: FormProps & { name: CheckFieldName }) {
   if (name === 'argumentsNotContain') return <PairRows {...props} name={name} label={t('testField.argumentsNotContain')} about={t('testHint.argumentsNotContain')} any />;
   if (name === 'parallelCalls') return <ToolField path={at} required label={t('testField.parallelCalls')} about={t('testHint.parallelCalls')} value={text(name)} onChange={(v) => set((c) => put(c, name, v))} />;
   if (name === 'toolNotCalled' || name === 'callOrder') return <ToolList {...props} name={name} />;
-  if (name === 'finalMessageMustMention' || name === 'finalMessageMustNotMention') return <TextRows path={at} required label={t(`testField.${name}`)} about={t(`testHint.${name}`)} help={t('testEdit.keywordHelp')} add={t('testEdit.addText')} rows={(value as TextRow[] | undefined) ?? []} onChange={(rows) => set((c) => put(c, name, rows))} />;
+  if (name === 'finalMessageMustMention' || name === 'finalMessageMustNotMention') return <KeywordRows path={at} required label={t(`testField.${name}`)} about={t(`testHint.${name}`)} add={t('testEdit.addText')} rows={(value as TextRow[] | undefined) ?? []} onChange={(rows) => set((c) => put(c, name, rows))} />;
   if (name === 'finalMessageMustClaim' || name === 'finalMessageMustNotClaim') {
     const when = check.fields.neverCalled === true ? 'never' : check.fields.failed === true ? 'failed' : check.fields.failed === false ? 'worked' : 'called';
     return (
@@ -278,12 +247,14 @@ function One({ name, kind, ...props }: FormProps & { name: CheckFieldName; kind:
       const words = name === 'values', rows = words ? wordsOf(check) : ((value as TextRow[] | undefined) ?? []);
       if (id === 'confidence' && check.fields.answerable === false) return null;
       const about = t(words ? `checkAbout.${id}` : `testHint.${name}`);
-      return <TextRows path={at} required={words || id === 'answerIs' || id === 'confidence'} code={['expectedChanged', 'expectedDeleted', 'protectedPaths', 'allowedPaths'].includes(name)} ordered={ORDERED.includes(id)} label={t(words ? `testField.${['requiredHeading', 'headingOrder', 'headingsExact'].includes(id) ? 'headings' : id === 'tableColumns' ? 'columns' : ['requiredWord', 'forbiddenWord'].includes(id) ? 'words' : 'values'}` : `testField.${name}`)} about={about} help={id === 'requiredPhrase' || id === 'forbiddenPhrase' || name === 'finalMessageMustMention' ? t('testEdit.keywordHelp') : undefined} add={t(name === 'expected' ? 'testEdit.addAnswer' : words ? 'testEdit.addText' : name === 'finalMessageMustMention' ? 'testEdit.addText' : 'testEdit.addPath')} rows={rows} onChange={(list) => (words ? set((c) => withWords(c, list)) : store(list.length === 0 && id !== 'answerIs' && id !== 'confidence' ? undefined : list))} />;
+      const keyed = id === 'requiredPhrase' || id === 'forbiddenPhrase' || name === 'finalMessageMustMention';
+      if (keyed) return <KeywordRows path={at} required={words} label={t(words ? 'testField.values' : `testField.${name}`)} about={about} add={t('testEdit.addText')} rows={rows} onChange={(list) => (words ? set((c) => withWords(c, list)) : store(list.length === 0 ? undefined : list))} />;
+      return <TextRows path={at} required={words || id === 'answerIs' || id === 'confidence'} code={['expectedChanged', 'expectedDeleted', 'protectedPaths', 'allowedPaths'].includes(name)} ordered={ORDERED.includes(id)} label={t(words ? `testField.${['requiredHeading', 'headingOrder', 'headingsExact'].includes(id) ? 'headings' : id === 'tableColumns' ? 'columns' : ['requiredWord', 'forbiddenWord'].includes(id) ? 'words' : 'values'}` : `testField.${name}`)} about={about} add={t(name === 'expected' ? 'testEdit.addAnswer' : words ? 'testEdit.addText' : 'testEdit.addPath')} rows={rows} onChange={(list) => (words ? set((c) => withWords(c, list)) : store(list.length === 0 && id !== 'answerIs' && id !== 'confidence' ? undefined : list))} />;
     }
     case 'pairs': return <Arguments {...props} kind={kind} />;
     case 'items': return <Items {...props} name={name as 'items' | 'distractors'} places={id === 'codeReview' && name === 'items'} />;
     case 'review': return <Review {...props} />;
-    default: return ['value', 'pattern'].includes(name) ? <TextField path={at} code={name === 'pattern'} required label={label} about={t(`testHint.${name}`)} help={name === 'pattern' ? t('testEdit.patternHelp') : undefined} length={LIMITS.line} value={text} onChange={store} /> : <PlainField path={at} required={name === 'checker'} code={name === 'checker'} label={label} about={t(`testHint.${name}`)} value={text} onChange={(v) => store(v === '' && name !== 'checker' ? undefined : v)} />;
+    default: return name === 'pattern' ? <PatternField path={at} required label={t('testField.patternText')} about={t('testHint.patternText')} value={text} onChange={store} /> : name === 'value' ? <TextField path={at} required label={label} about={t(`testHint.${name}`)} length={LIMITS.line} value={text} onChange={store} /> : <PlainField path={at} required={name === 'checker'} code={name === 'checker'} label={label} about={t(`testHint.${name}`)} value={text} onChange={(v) => store(v === '' && name !== 'checker' ? undefined : v)} />;
   }
 }
 

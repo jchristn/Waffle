@@ -17,7 +17,7 @@ export interface DraftResult extends Keyed { tool: string; when: string; result:
 export interface DraftCall extends Keyed { name: string; step: string; args: ValueNode | null; source: string; changed: boolean }
 export interface DraftTools { standard: string[]; custom: DraftTool[]; fixture: string; files: PairRow[]; scripted: DraftResult[]; failWrites: TextRow[] }
 export interface DraftLocation extends Keyed { file: string; startLine: string; endLine: string }
-export interface DraftItem extends Keyed { id: string; keywords: TextRow[]; placeKeywords: TextRow[]; locations: DraftLocation[] }
+export interface DraftItem extends Keyed { id: string; /** What it is, in words for people. */ description: string; keywords: TextRow[]; placeKeywords: TextRow[]; locations: DraftLocation[] }
 export type DraftReview = { format: string; scores: string[] | null; verdictTag: string } & Record<ReviewNumber, string> & Record<(typeof REVIEW_WORDS)[number], TextRow[] | null>;
 export type CheckValue = string | boolean | TextRow[] | PairRow[] | DraftItem[] | DraftReview;
 export interface DraftCheck extends Keyed { id: string; required: boolean; session: string; /** Empty means the last turn. */ turn: string; group: string; fields: Partial<Record<CheckFieldName, CheckValue>> }
@@ -44,7 +44,7 @@ const textOr = (text: string): string | null => (text === '' ? null : text);
 const numberOr = (text: string): number | null => (text.trim() !== '' && Number.isFinite(Number(text)) ? Number(text) : null);
 
 export const newTurn = (): DraftTurn => ({ key: newKey(), user: '', reference: '', tag: '', hints: null });
-export const newItem = (): DraftItem => ({ key: newKey(), id: '', keywords: [row()], placeKeywords: [], locations: [] });
+export const newItem = (): DraftItem => ({ key: newKey(), id: '', description: '', keywords: [row()], placeKeywords: [], locations: [] });
 export const newLocation = (): DraftLocation => ({ key: newKey(), file: '', startLine: '', endLine: '' });
 export const newTools = (): DraftTools => ({ standard: [], custom: [], fixture: '', files: [], scripted: [], failWrites: [] });
 export const newParameter = (): DraftParameter => ({ key: newKey(), name: '', kind: 'list', picks: [row(), row()], min: '', max: '' });
@@ -55,10 +55,10 @@ export function newDraft(): Draft {
 }
 
 function toItem(item: TestItem): DraftItem {
-  return { key: newKey(), id: item.id, keywords: rows(item.keywords), placeKeywords: rows(item.placeKeywords), locations: (item.locations ?? []).map((l) => ({ key: newKey(), file: l.file, startLine: numberText(l.startLine), endLine: numberText(l.endLine) })) };
+  return { key: newKey(), id: item.id, description: item.description ?? '', keywords: rows(item.keywords), placeKeywords: rows(item.placeKeywords), locations: (item.locations ?? []).map((l) => ({ key: newKey(), file: l.file, startLine: numberText(l.startLine), endLine: numberText(l.endLine) })) };
 }
 function fromItem(item: DraftItem): TestItem {
-  return { id: item.id, keywords: texts(item.keywords), placeKeywords: some(texts(item.placeKeywords)), locations: some(item.locations.map((l) => ({ file: l.file, startLine: numberOr(l.startLine) ?? 0, endLine: numberOr(l.endLine) }))) };
+  return { id: item.id, keywords: texts(item.keywords), placeKeywords: some(texts(item.placeKeywords)), locations: some(item.locations.map((l) => ({ file: l.file, startLine: numberOr(l.startLine) ?? 0, endLine: numberOr(l.endLine) }))), description: textOr(item.description) };
 }
 function toReview(review: TestReview): DraftReview {
   const words = (list: readonly string[] | null | undefined) => (list ? rows(list) : null);

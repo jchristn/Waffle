@@ -5,20 +5,27 @@ import FieldValue from '../../components/FieldValue.tsx';
 import Icon from '../../components/Icon.tsx';
 import PageHeader from '../../components/PageHeader.tsx';
 import { ErrorState, Loading, Notice } from '../../components/States.tsx';
-import type { TemplatePreviewCase, TestDetail } from '../../api/types.ts';
+import type { TemplatePreviewCase, TestDetail, TestPattern } from '../../api/types.ts';
 import { useSession } from '../../context/SessionContext.tsx';
 import { useLiveReload } from '../../hooks/useLive.ts';
 import { useRemote } from '../../hooks/useRemote.ts';
 import { fieldHelp, hint, valueHelp } from '../../i18n/hints.ts';
-import { dimensionText, useText } from '../../i18n/useText.ts';
+import { dimensionText, humanize, useText } from '../../i18n/useText.ts';
 import { toDraft } from '../../testcases/draft.ts';
+import { patternsOf } from '../../testcases/patterns.ts';
 import { errorText } from '../../utils/errorText.ts';
 import CaseView, { CaseTools } from './CaseView.tsx';
 import Scoring from './Scoring.tsx';
+import { PatternContext, useExplained } from './patternBook.ts';
 import { problemText } from './problemText.ts';
 import { copyAddress, runAddress, testAddress, useDeleteTest } from './TestTable.tsx';
 
-const AT_ONCE = 5;
+/** What not every model can do. Both words for tools mean the same to a reader, and every model reads text. */
+const needsOf = (requires: readonly string[]): string[] => [...new Set(requires.filter((x) => x !== 'text').map((x) => (x === 'tools' ? 'simulatedTools' : x)))];
+/** A sub-dimension in words, such as "Output format: drift". */
+const subText = (id: string): string => { const at = id.indexOf('.'); return at < 1 ? id : `${dimensionText(id.slice(0, at))}: ${humanize(id.slice(at + 1)).toLowerCase()}`; };
+
+const AT_ONCE = 5, NONE: readonly TestPattern[] = [];
 interface Examples { seed: number; cases: TemplatePreviewCase[] }
 
 export default function TestPage() {
@@ -54,11 +61,13 @@ function Shown({ test }: { test: TestDetail }) {
 
   const draft = useMemo(() => toDraft(written ? definition : { ...definition, graders: shown?.graders ?? [], turns: null }), [written, definition, shown]);
   const turns = written ? draft.turns.length : Math.max(1, ...(shown?.sessions.map((s) => s.turns.length) ?? []));
+  const patterns = useMemo(() => patternsOf(draft.graders, draft.tools?.custom.map((c) => c.schema)), [draft]);
+  const book = useExplained(patterns, shown?.patterns ?? NONE);
   const admin = can('tenantAdministrator');
   const fixed = written && definition.parameters === null && (definition.paraphrases ?? []).length === 0;
 
   return (
-    <>
+    <PatternContext.Provider value={book}>
       <PageHeader title={id} about={t('testHint.testId')} summary={definition.description && <p dir="auto">{definition.description}</p>} crumbs={[{ label: t('nav.tests'), to: '/tests' }, { label: test.suiteName, to: `/suites/${suiteId}` }]}>
         {admin && <button type="button" className="btn" {...hint(t(test.suiteValid ? 'testHint.run' : 'testHint.runInvalid'), t('tests.run'))} disabled={!test.suiteValid} onClick={() => void navigate(runAddress(test))}><Icon name="run" />{t('tests.run')}</button>}
         {admin && !test.builtIn && <button type="button" className="btn" {...hint(t('testHint.delete'), t('common.delete'))} onClick={() => void remove(test).then((gone) => { if (gone) void navigate(`/suites/${suiteId}`); })}><Icon name="trash" />{t('common.delete')}</button>}
@@ -69,7 +78,7 @@ function Shown({ test }: { test: TestDetail }) {
         <Tag help={valueHelp('dimension', definition.dimension) || fieldHelp('dimension')}>{dimensionText(definition.dimension)}</Tag>
         <Tag help={valueHelp('kind', definition.kind)}>{label('kind', definition.kind)}</Tag>
         <Tag help={t(test.builtIn ? 'testHint.builtIn' : 'testHint.own')}>{t(test.builtIn ? 'testOrigin.builtIn' : 'testOrigin.own')}</Tag>
-        {definition.requires.map((x) => <Tag key={x} help={t('testHint.requires')}>{label('testRequirement', x)}</Tag>)}
+        {needsOf(definition.requires).map((x) => <Tag key={x} help={t('testHint.requires')}>{label('testRequirement', x)}</Tag>)}
         {!test.suiteValid && <Badge status="invalid" help={t('testHint.runInvalid')} />}
       </div>
       {admin && test.editBlock && <Notice>{t(`editBlock.${test.editBlock}`)}{test.copyBlock ? ` ${t(`copyBlock.${test.copyBlock}`)}` : test.copyable ? ` ${t('tests.copyInstead')}` : ''}</Notice>}
@@ -92,11 +101,11 @@ function Shown({ test }: { test: TestDetail }) {
           <details className="panel">
             <summary {...hint(t('testHint.details'), t('common.details'))}>{t('common.details')}</summary>
             <dl className="facts">
-              {([['suiteName', test.suiteName], ['subDimension', definition.subDimension], ['suite', test.suite], ['suiteVersion', test.suiteVersion], ['path', test.path], ['generator', test.generator]] as const).filter(([, v]) => v !== null).map(([name, v]) => <div key={name}><dt {...hint(fieldHelp(name), label('field', name))}>{label('field', name)}</dt><dd {...hint(fieldHelp(name), label('field', name))}><FieldValue name={name} value={v} /></dd></div>)}
+              {([['suiteName', test.suiteName], ['subDimension', subText(definition.subDimension)], ['suite', test.suite], ['suiteVersion', test.suiteVersion], ['path', test.path], ['generator', test.generator]] as const).filter(([, v]) => v !== null).map(([name, v]) => <div key={name}><dt {...hint(fieldHelp(name), label('field', name))}>{label('field', name)}</dt><dd {...hint(fieldHelp(name), label('field', name))}><FieldValue name={name} value={v} /></dd></div>)}
             </dl>
           </details>
         </div>
       </div>
-    </>
+    </PatternContext.Provider>
   );
 }

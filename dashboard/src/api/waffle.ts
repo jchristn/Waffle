@@ -84,6 +84,8 @@ export class WaffleApi {
   removeTest(suiteId: string, testId: string, suiteHash: string): Promise<void> { return this.http.json('DELETE', `${V1}/suites/${id(suiteId)}/tests/${id(testId)}`, { query: { suiteHash } }); }
   /** Tries a test without storing it. */
   checkTest(body: T.TestCheckRequest, signal?: AbortSignal): Promise<T.TestCheckResponse> { return this.http.json('POST', `${V1}/tests/check`, { body, signal }); }
+  /** Explains regular expressions by texts that fit them. */
+  explainPatterns(body: T.TestPatternRequest, signal?: AbortSignal): Promise<T.TestPatternResponse> { return this.http.json('POST', `${V1}/tests/patterns`, { body, signal }); }
   upload(kind: 'suites' | 'packs', file: Blob, name: string, description: string, tenantId?: string | null): Promise<T.Suite | T.Pack> {
     return this.http.json('POST', `${V1}/${kind}/upload`, { raw: new Blob([file], { type: 'application/zip' }), query: this.scoped(kind, { name, description }, tenantId) });
   }

@@ -1,4 +1,5 @@
-import { cardsOf, isJudged, kindOf, limitField, phraseField, wordsOf, type CheckKind } from './catalog.ts';
+import { argsOf, cardsOf, isJudged, kindOf, limitField, phraseField, wordsOf, type CheckKind } from './catalog.ts';
+import { checkerById } from './checkers.ts';
 import { fromDraft, toolNames, type CheckValue, type Draft, type DraftCheck, type DraftItem, type DraftReview, type PairRow, type TextRow } from './draft.ts';
 import { CHECK_FIELDS, CHECK_FIELD_NAMES, LIMITS, REVIEW_NUMBERS, REVIEW_WORDS, STANDARD_TOOLS, type CheckFieldInfo, type CheckFieldName, type ReviewNumber } from './fields.ts';
 import { isNumberText, readGrid, type ValueNode } from './jsonValue.ts';
@@ -69,6 +70,9 @@ class Finder {
   }
 }
 
+/** Problems of data that is still being written: names that stand twice and numbers that are none. */
+export function valueNodeProblems(path: string, node: ValueNode): Problem[] { const f = new Finder(); values(f, path, node); return f.found; }
+
 function values(f: Finder, path: string, node: ValueNode) {
   if (node.kind === 'number' && !isNumberText(node.text)) f.add(`${path}#${node.key}`, 'testProblem.numberOrValue');
   if (node.kind === 'group') node.children.forEach((c, i) => {
@@ -136,8 +140,13 @@ function check(f: Finder, d: Draft, path: string, c: DraftCheck, kind: CheckKind
   if (kind.id === 'files' && kind.form.every(missing)) f.add(`${path}.expectedChanged`, 'testProblem.oneCondition');
   if (kind.id === 'findItems' && kind.form.every(missing)) f.add(`${path}.items`, 'testProblem.oneCondition');
   if (kind.id === 'csvRoundTrip') { const grid = readGrid(((c.fields.args as PairRow[] | undefined) ?? []).find((x) => x.name === 'expected')?.text ?? ''); if (!grid?.[0]?.length) f.add(`${path}.args.expected`, 'testProblem.table'); }
-  const needs = { quotesVerbatim: 'source', numbersInSource: 'source', pathsExist: 'paths' }[kind.id];
-  if (needs && blank(((c.fields.args as PairRow[] | undefined) ?? []).find((x) => x.name === needs)?.text ?? '')) f.add(`${path}.args.${needs}`, 'validation.required');
+  const read = argsOf(c);
+  for (const a of kind.id === 'csvRoundTrip' ? [] : checkerById(kind.id)?.args(read) ?? []) {
+    const at = `${path}.args.${a.name}`, text = read(a.name);
+    if (a.required && blank(text)) f.add(at, ['names', 'keywords', 'patterns', 'files', 'calls', 'functionTests', 'programCases', 'rows', 'lineRules'].includes(a.shape) ? 'testProblem.oneEntry' : a.shape === 'grid' ? 'testProblem.table' : 'validation.required');
+    else if (a.shape === 'number') f.number(at, text, a, true);
+    else if (a.shape === 'pattern') pattern(f, at, text);
+  }
   if (kind.grader === 'transcript') {
     const { toolCalled, minCalls, maxCalls } = c.fields;
     // A condition with an empty value counts as not set, so the check would ask for nothing.
@@ -208,6 +217,13 @@ export function problemsOf(d: Draft): Problem[] {
   return [...f.found, ...valueProblems(d)];
 }
 
+/** The field of a setting that the check is known to have. Null for the settings of other checks, which are rows. */
+function argPlace(d: Draft, path: string, name: string): string | null {
+  const at = /^graders\[(\d+)\]\.checks\[(\d+)\]\.args$/.exec(path), grader = at ? d.graders[Number(at[1])] : undefined, c = grader?.checks[Number(at![2])];
+  const spec = grader && c ? checkerById(kindOf(grader.type, c)?.id ?? '') : undefined;
+  return spec?.args(argsOf(c!)).some((a) => a.name === name) ? `${path}.${name}` : null;
+}
+
 /** Changing values that no text uses, and names in texts that stand for no value. */
 export function valueProblems(d: Draft): Problem[] {
   const known = d.parameters.map((p) => p.name), found: Problem[] = [];
@@ -221,7 +237,7 @@ export function valueProblems(d: Draft): Problem[] {
     else if (value !== null && typeof value === 'object') Object.entries(value).forEach(([k, x], i) => {
       const map = /(files|args|argumentsContain|argumentsNotContain|hints)$/.test(path);
       if (map) walk(k, `${path}[${i}].name`);
-      walk(x, map ? `${path}[${i}].text` : path === '' ? k : `${path}.${k}`);
+      walk(x, map ? argPlace(d, path, k) ?? `${path}[${i}].text` : path === '' ? k : `${path}.${k}`);
     });
   };
   walk(rest, '');
@@ -241,6 +257,8 @@ export function placeOf(d: Draft, path: string): string {
   };
   const inChecks = /^(graders\[(\d+)\]\.checks\[(\d+)\]\.(args|argumentsContain|argumentsNotContain))\./.exec(clean);
   const map = inChecks ? (d.graders[Number(inChecks[2])]?.checks[Number(inChecks[3])]?.fields[inChecks[4] as CheckFieldName] as PairRow[] | undefined) : undefined;
+  const setting = /^(graders\[\d+\]\.checks\[\d+\]\.args)\.(\w+)/.exec(clean), own = setting ? argPlace(d, setting[1]!, setting[2]!) : null;
+  if (own) return own;
   return byName(d.parameters, 'parameters', (t) => t || '.name') ?? byName(d.tools?.files ?? [], 'tools.files', () => '.text') ?? (map && inChecks ? byName(map, inChecks[1]!, () => '.text') : null) ?? clean;
 }
 /** Whether only a judge can score the test. */

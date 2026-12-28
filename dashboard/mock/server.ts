@@ -9,7 +9,7 @@ import { runTotals, type PartNumbers } from '../src/utils/runNumbers.ts';
 import { contract, record, requestProblems, type Route, type Row } from './contract.ts';
 import { measured, compareRuns, DIMENSIONS, Store } from './data.ts';
 import { openApi } from './openapi.ts';
-import { checkTest, problems, TestStore, type TestProblem } from './tests.ts';
+import { checkTest, explain, problems, TestStore, type TestProblem } from './tests.ts';
 
 const RANK: Record<string, number> = { viewer: 1, tenantAdministrator: 2, systemAdministrator: 3 };
 const COMMON = ['maxResults', 'skip', 'continuationToken', 'ordering', 'createdAfterUtc', 'createdBeforeUtc', 'tenantId'];
@@ -444,6 +444,7 @@ const HANDLERS: Record<string, Handler> = {
     const definition = stored && stored.generator === null ? { ...stored.definition, id: null } : tests.copy(row.id, String(row.dimension), seed, variant);
     return { templateId: row.id, caseId: `${row.id}/v${variant}`, seed, variant, copyable: definition !== null, copyBlock: definition === null ? 'severalSessions' : null, definition };
   },
+  'POST /api/v1/tests/patterns': (c) => ({ patterns: explain((c.body.patterns ?? []) as string[], [String(c.body.sample ?? '')]) }),
   'POST /api/v1/tests/check': (c) => { if (c.body.suiteId) own('Suite', String(c.body.suiteId), c); definitionOf(c); return checkTest(c.body, Object.keys(DIMENSIONS), testProblem); },
   'GET /api/v1/suites/{id}/tests/{testId}': (c) => tests.detail(storedTest(c)),
   'POST /api/v1/suites/{id}/tests': (c) => {

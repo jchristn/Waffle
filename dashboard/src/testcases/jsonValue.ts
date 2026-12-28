@@ -84,3 +84,31 @@ export function readGrid(text: string): string[][] | null {
   } catch { return null; }
 }
 export const writeGrid = (rows: readonly (readonly string[])[]): string => JSON.stringify(rows);
+
+/** Reads a text that holds a group or a list, such as the result of a tool. Null for any other text, which a person can read as it is. */
+export function readData(text: string): ValueNode | null {
+  if (!/^\s*[[{]/.test(text) || /^\s*\{\{/.test(text)) return null;
+  const node = readValue(text);
+  return node && (node.kind === 'group' || node.kind === 'list') ? node : null;
+}
+/** The text of changed data, laid out as the text before it was. */
+export function writeLike(node: ValueNode, before: string): string {
+  const text = writeValue(node);
+  if (!before.includes('\n')) return text;
+  // A changing value in the place of a number is no JSON, so it is kept on one line.
+  try { return `${JSON.stringify(JSON.parse(text), null, 2)}${before.endsWith('\n') ? '\n' : ''}`; } catch { return text; }
+}
+
+/** A value without values inside. An empty list is no such value, because it would look like an empty text. */
+const plain = (node: ValueNode): boolean => node.kind !== 'group' && node.kind !== 'list';
+/** Names of the columns when a list can be a table: groups with mostly the same names. Null otherwise. */
+export function columnsOf(node: ValueNode): string[] | null {
+  if (node.kind !== 'list' || node.children.length === 0 || node.children.some((c) => c.kind !== 'group' || c.children.length === 0)) return null;
+  const names = [...new Set(node.children.flatMap((c) => c.children.map((x) => x.name)))], cells = node.children.reduce((n, c) => n + c.children.length, 0);
+  const deep = node.children.some((c) => c.children.some((x) => x.kind === 'group' && x.children.length > 3));
+  return names.length <= 7 && !deep && cells >= names.length * node.children.length * 0.6 ? names : null;
+}
+/** Whether a list holds rows of plain values with one length. */
+export const isMatrix = (node: ValueNode): boolean => node.kind === 'list' && node.children.length > 0 && node.children.every((c) => c.kind === 'list' && c.children.length > 0 && c.children.length === node.children[0]!.children.length && c.children.every(plain));
+/** Whether a list holds only short plain values, which fit on a line. */
+export const isShortList = (node: ValueNode): boolean => node.kind === 'list' && node.children.length > 0 && node.children.every((c) => plain(c) && c.text.length <= 40 && !c.text.includes('\n'));

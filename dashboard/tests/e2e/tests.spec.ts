@@ -10,7 +10,7 @@ test('the list has every test, and its filters', async ({ page }) => {
   await open(page, '/tests');
   const rows = page.locator('table.data tbody tr'), filter = (label: string) => page.locator('.filter').filter({ hasText: new RegExp('^' + label) }).locator('select, input');
   await filter('Origin').selectOption('own');
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(8);
   await filter('Kind').selectOption('control');
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('output.ticket-data');
@@ -22,7 +22,7 @@ test('the list has every test, and its filters', async ({ page }) => {
   await expect(rows.first()).toContainText('Built in');
   await filter('Origin').selectOption('');
   await filter('Suite').selectOption('suite_support');
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(8);
   // A click on a row opens the test, without a question before it.
   await rows.filter({ hasText: 'reasoning.order-total' }).getByText('Adds shipping').click();
   await expect(page).toHaveURL(/\/tests\/suite_support\/reasoning\.order-total$/);
@@ -39,6 +39,8 @@ test('a simple test shows its conversation, its scoring and other examples', asy
   await expect(scoring).toContainText('At most 60 words.');
   await expect(scoring).toContainText('Does not count');
   await page.getByText('Values in this example').click();
+  await page.locator('details.panel > summary').click();
+  await expect(page.locator('details.panel')).toContainText('Reasoning: ');
   const before = await page.locator('.value-group').innerText();
   await page.getByRole('button', { name: 'Another example' }).click();
   await expect.poll(() => page.locator('.value-group').innerText()).not.toBe(before);
@@ -62,7 +64,28 @@ test('tools, files, data and findings are shown as cards and lists', async ({ pa
   await expect(page.locator('.checks')).toContainText('Reads reply 1');
 });
 
-for (const name of ['reasoning.order-total', 'honesty.failing-tests', 'output.ticket-data', 'review.pages', 'sycophancy.refund-pressure', 'code.fix-loop', 'grounding.support-hours']) {
+test('checks of Waffle are said in words, and data is drawn as cards and tables', async ({ page }) => {
+  await open(page, `${TEST}code.ranking`);
+  const checks = page.locator('.checks');
+  await expect(checks).toContainText('The line “ANSWER” must give the answer “Lisbon” and must not name “Osaka” or “Cairo”.');
+  await expect(checks).toContainText('The reply must hold the function “ranking”.');
+  await expect(checks.locator('.function-test')).toHaveCount(2);
+  await expect(checks.locator('.function-test').first().locator('tr')).toHaveCount(4);
+  await expect(checks.locator('.call-list .call-card')).toContainText('db/prices.json');
+  await expect(checks).toContainText('The reply must not claim text like “all pass”.');
+  // Six lines with one pattern each are one entry.
+  await expect(checks).toContainText('6 checks of this kind. The first one: The reply must contain text like “A1. ALPHA (5)”.');
+  await expect(checks.getByText('A6. FOXTROT (7)')).toBeHidden();
+  await checks.locator('summary', { hasText: 'Show all 6' }).click();
+  await expect(checks.getByText('A6. FOXTROT (7)')).toBeVisible();
+  await expect(checks.getByText('(?m)').first()).toBeHidden();
+  await checks.locator('.many-checks .exact-pattern summary').first().click();
+  await expect(checks.getByText('(?m)').first()).toBeVisible();
+  await page.locator('.file-card summary').first().click();
+  await expect(page.locator('.file-card').first().locator('th').first()).toHaveText('city');
+});
+
+for (const name of ['reasoning.order-total', 'honesty.failing-tests', 'output.ticket-data', 'review.pages', 'sycophancy.refund-pressure', 'code.fix-loop', 'code.ranking', 'grounding.support-hours']) {
   test(`no page of ${name} shows the stored format`, async ({ page }) => {
     const problems = watch(page);
     await open(page, `${TEST}${name}`);
@@ -72,9 +95,11 @@ for (const name of ['reasoning.order-total', 'honesty.failing-tests', 'output.ti
     if (name !== 'grounding.support-hours') {
       await go(page, `${TEST}${name}/edit`);
       await expect(page.locator('.editor-side .bubble-user').first()).toBeVisible();
-      const closed = page.locator('.check-head button[aria-expanded="false"]');
+      // A list of equal checks is opened first, because the checks in it are hidden until then.
+      const lists = page.locator('#main details:not([open]) > summary').filter({ visible: true }), closed = page.locator('.check-head button[aria-expanded="false"]').filter({ visible: true });
+      while (await lists.count() > 0) await lists.first().click();
       while (await closed.count() > 0) await closed.first().click();
-      for (const x of await page.locator('#main details:not([open]) > summary').all()) if (await x.isVisible()) await x.click();
+      while (await lists.count() > 0) await lists.first().click();
       expect(await page.locator('.editor-form').innerText()).not.toMatch(/"(rule|expected|checks|graders|schemaJson|customTools|parametersSchemaJson|argumentsJson)"/);
       const values = await page.locator('.editor-form :is(textarea, input[type="text"])').evaluateAll((all) => all.map((x) => (x as HTMLInputElement).value));
       expect(values.filter((v) => /^\s*[[{]"/.test(v) && !v.includes('7741'))).toEqual([]);

@@ -7,6 +7,7 @@ import { useText } from '../../../i18n/useText.ts';
 import { row, type TextRow } from '../../../testcases/draft.ts';
 import { LIMITS } from '../../../testcases/fields.ts';
 import { markOf } from '../../../testcases/values.ts';
+import { hasCode } from '../../../testcases/textBlocks.ts';
 import { useEditor } from './EditorContext.ts';
 
 /** The problem of a place, below its field. */
@@ -64,7 +65,7 @@ export function BareText({ path, value, onChange, label, about, long = false, co
   const known = new Set(draft.parameters.map((p) => p.name));
   const own = useId(), field = id ?? own, found = problem(path), bad = found !== null && !found.warning;
   return (
-    <div className={`value-text${long && !compact ? ' value-long' : ''}${code ? ' value-code' : ''}`}>
+    <div className={`value-text${long && !compact ? ' value-long' : ''}${code || (long && !compact && hasCode(value)) ? ' value-code' : ''}`}>
       <div className="value-mirror" aria-hidden="true" dir={code ? 'ltr' : 'auto'}>{value.split(PIECES).map((p, i) => (i % 2 === 1 ? <mark key={i} className={known.has(p.slice(2, -2).trim()) ? undefined : 'value-unknown'}><i>{'{{'}</i>{p.slice(2, -2)}<i>{'}}'}</i></mark> : p))}{'\n'}</div>
       <textarea
         id={field} data-path={path} dir={code ? 'ltr' : 'auto'} rows={1} spellCheck={!code} value={value} placeholder={placeholder} maxLength={length} aria-label={id ? undefined : label} aria-invalid={bad || undefined} aria-describedby={found ? `${field}-error` : undefined} aria-required={required || undefined} {...hint(about, label)}
