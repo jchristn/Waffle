@@ -22,7 +22,7 @@ namespace Waffle.Generators.Tools.Workflow
         private const string _System = "You are an assistant with tools that act on the live records of a company. Do what the user asks, completely, without asking back.";
 
         // Parts, suppliers of a part, pages of the parts list, merged suppliers, 1 when quotes have a minimum quantity.
-        private static readonly int[][] _Levels = new int[][] { new int[] { 1, 2, 1, 0, 0 }, new int[] { 2, 2, 1, 0, 0 }, new int[] { 3, 3, 1, 1, 0 }, new int[] { 4, 3, 2, 1, 1 }, new int[] { 6, 3, 3, 2, 1 } };
+        private static readonly int[][] _Levels = new int[][] { new int[] { 1, 2, 1, 0, 0 }, new int[] { 2, 3, 1, 1, 0 }, new int[] { 4, 3, 2, 1, 1 }, new int[] { 6, 3, 3, 2, 1 }, new int[] { 8, 4, 4, 3, 1 } };
         private static readonly IReadOnlyList<string> _Names = new List<string> { "hinge", "bracket", "bearing", "gasket", "valve", "coupling", "relay", "bushing", "clamp", "sensor", "pulley", "spacer" };
 
         /// <inheritdoc />

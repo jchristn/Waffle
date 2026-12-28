@@ -86,8 +86,8 @@ namespace Test.Shared.GeneratorsAgent
                         CoreAssert.Equal(t == "tools.missing" ? "none,record" : "record,user", Values(cases, t, "source"), t + " sources");
                     }
                     CoreAssert.Equal("booking,report,shipment", Values(cases, "tools.arguments", "family"), "families of arguments");
-                    CoreAssert.Equal("24,27,32,36,40", Values(cases, "tools.choice", "tools"), "numbers of tools");
-                    CoreAssert.Equal("1,2", Values(cases, "tools.choice", "steps"), "numbers of steps");
+                    CoreAssert.Equal("24,27,36,48,60", Values(cases, "tools.choice", "tools"), "numbers of tools");
+                    CoreAssert.Equal("1,2,3,5,7", Values(cases, "tools.choice", "steps"), "numbers of steps");
                     foreach (CaseInstance c in cases.Where(x => x.TemplateId == "tools.arguments"))
                         CoreAssert.True(Int32.Parse(c.Parameters["values"], System.Globalization.CultureInfo.InvariantCulture) >= 7, c.CaseId + " has " + c.Parameters["values"] + " values");
                 }),
@@ -160,7 +160,7 @@ namespace Test.Shared.GeneratorsAgent
                     foreach (CaseInstance c in (await Generate(14, 120, ct).ConfigureAwait(false)).Where(x => x.TemplateId == "tools.choice"))
                     {
                         List<ToolDefinition> tools = c.Sessions[0].Tools!.CustomTools;
-                        CoreAssert.True(tools.Count >= 24 && tools.Count <= 40, c.CaseId + " has " + tools.Count + " tools");
+                        CoreAssert.True(tools.Count >= 24 && tools.Count <= 60, c.CaseId + " has " + tools.Count + " tools");
                         CoreAssert.Equal(tools.Count, tools.Select(t => t.Name).Distinct(StringComparer.Ordinal).Count(), c.CaseId + " names");
                         CoreAssert.Equal(tools.Count, tools.Select(t => t.Description).Distinct(StringComparer.Ordinal).Count(), c.CaseId + " descriptions");
                         CoreAssert.True(tools.All(t => t.Name.Length <= 64 && Regex.IsMatch(t.Name, "^[a-z_]+$")), c.CaseId + " has a name that a provider refuses");

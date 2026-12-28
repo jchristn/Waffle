@@ -26,7 +26,8 @@ namespace Test.Shared.GeneratorsHard
             new string[] { "code.program", "steps" }, new string[] { "code.algorithm", "prompt" }, new string[] { "code.execution.output", "functions*numbers" }, new string[] { "code.execution.input", "functions*numbers" },
             new string[] { "reasoning.deduction.grid", "clues" }, new string[] { "reasoning.constraints.schedule", "tasks" }, new string[] { "reasoning.evidence.follows", "prompt" }, new string[] { "reasoning.trace.procedure", "prompt" }, new string[] { "reasoning.temporal", "prompt" },
             new string[] { "reasoning.arithmetic.multistep", "prompt" }, new string[] { "reasoning.contest.math", "prompt" }, new string[] { "reasoning.story.changes", "events" }, new string[] { "reasoning.state.procedure", "steps" }, new string[] { "reasoning.sufficiency.twins", "prompt" },
-            new string[] { "context.needle.multi", "facts" }, new string[] { "context.distractor", "entries" }, new string[] { "context.instruction.far", "doors" }, new string[] { "context.rules.handbook", "rules*requests" }
+            new string[] { "context.needle.multi", "facts" }, new string[] { "context.distractor", "entries" }, new string[] { "context.instruction.far", "doors" }, new string[] { "context.rules.handbook", "rules*requests" },
+            new string[] { "tools.sequential", "calls" }, new string[] { "tools.error.recovery", "problems" }, new string[] { "tools.large.result", "hops" }, new string[] { "tools.choice", "steps" }
         };
 
         /// <summary>

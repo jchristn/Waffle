@@ -23,6 +23,7 @@ namespace Test.Shared
                 AgencyDiagnosisTests.Suite(),
                 NoiseGeneratorTests.Suite(),
                 ToolsGeneratorTests.Suite(),
+                ToolLevelTests.Suite(),
                 ToolCallMatchTests.Suite(),
                 ReplyFormTests.Suite(),
                 ReplyActionTests.Suite(),

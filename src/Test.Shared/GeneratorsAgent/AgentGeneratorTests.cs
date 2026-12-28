@@ -6,6 +6,7 @@ namespace Test.Shared.GeneratorsAgent
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
+    using Test.Shared.GeneratorsHard;
     using Touchstone.Core;
     using Waffle;
     using Waffle.Cases;
@@ -96,7 +97,9 @@ namespace Test.Shared.GeneratorsAgent
                     foreach (CaseInstance c in cases.Where(x => x.TemplateId == "tools.large.result"))
                     {
                         string result = c.Sessions[0].Tools!.Scripted[0].Result;
-                        string id = c.Parameters["requestId"];
+                        string? id;
+                        // On higher levels the failed request is the one line that is there once.
+                        if (!c.Parameters.TryGetValue("requestId", out id)) id = HardCases.One(HardCases.Prompt(c), "error code (E-\\d+)");
                         CoreAssert.True(result.Length >= 50 * 1024, "result is " + result.Length + " characters");
                         CoreAssert.Equal(1, CountOf(result, id), "occurrences of " + id);
                     }
