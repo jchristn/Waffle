@@ -126,3 +126,8 @@ All before the first model was asked:
 - The sizes of GraphWalks were stated as 10,000, 20,000 and 50,000 characters. The prompts in these groups really have about 14,000, 28,000 and 55,000. The items are the same.
 - SQuAD 2.0 comes from the repository of its authors instead of the copy on Hugging Face. All 11,873 questions, passages and answers are equal.
 - gpt-oss:20b and gpt-oss:120b belong to the confirmation models, and gemma4:31b stays a development model. All three join once both machines have the same weights.
+
+Before any pair was compared:
+
+- Waffle got the templates `context.links.follow`, `reasoning.space.layout`, `reasoning.mistake.first` and `reasoning.table.repair`, under rule 3: it had no test for following links, space, finding a mistake in a
+  chain, or repairing a table, which GraphWalks and BIG-Bench Extra Hard have. The tests are Waffle's own. Runs of the suites `context` before version 3 and `reasoning` before version 5 do not count for these pairs.

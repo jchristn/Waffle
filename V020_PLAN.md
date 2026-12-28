@@ -1035,6 +1035,7 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 - [x] New tests for abilities that public benchmarks cover and Waffle did not: 15 templates in `tools`, `code`, `agency` and the new dimension `policy`, and the task pack `workbench` with three tasks. All are original and generated from the seed, except the pack tasks. `quick` and `integrity` stay as they are.
 - [x] Ranking that can be defended: the run profile `ranking` with three trials, comparisons over shared cases with a correction for several models, ties shown as ties, no rank for quick runs or for suite versions with known faults, and `docs/VALIDITY.md` with the method, its checks and its limits.
 - [x] All built-in tests reviewed against real replies, with harder templates and levels added (22 suites, 157 templates).
+- [x] Four templates for skills that public benchmarks measure and Waffle did not: following links through a long text, space, the first mistake in a chain, and repairing a table (161 templates).
 - [x] Replies are read fairly: cases that do not fit the context window of a model are left out and counted, a right result in `\boxed{}` counts where the form is not tested, and an approval that lists what was checked is no list of findings.
 - [x] Viewer and editor for tests in the dashboard (`/tests`), without JSON, with own copies of built-in tests, a trial of a reply, and the same operations in the REST and MCP APIs.
 - [ ] Viewer and editor of the same kind for task packs.

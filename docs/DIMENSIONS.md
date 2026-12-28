@@ -27,7 +27,7 @@ Terms used below:
 Multi-step reasoning with answers code can check. Every case is generated from the seed, so the answer key comes from
 the generator. All templates are `standard` and need `text` only. Answers are read from the last `ANSWER:` line (or
 the tag named below) and compared after normalization (case, quotes, trailing punctuation, thousands separators).
-The dimension score is the mean of its twelve sub-dimensions.
+The dimension score is the mean of its fifteen sub-dimensions.
 
 | Template | Sub-dimension | Prompt | Parameters | Checks |
 |---|---|---|---|---|
@@ -44,11 +44,17 @@ The dimension score is the mean of its twelve sub-dimensions.
 | `reasoning.state.procedure` | `reasoning.state` | A numbered list of operations on a queue, on piles, on tokens or on access rights. What is the state at the end? | `level` 1 to 5, `scenario`, `steps` | `answer` computedAnswer |
 | `reasoning.sufficiency.twins` | `reasoning.sufficiency` | Two cases per variant with the same question. The facts of one settle it (`control`). The other differs in one sentence, leaves it open (`trap`), and the right answer is `NOT DETERMINED`. The prompt offers this answer in both. | `level` 1 to 4, `scenario`, `settled` | `answer` computedAnswer |
 
-The last five templates have levels (option `levels`, parameter `level`), and their answers are read by `computedAnswer`,
+| `reasoning.space.layout` | `reasoning.space` | Three kinds take turns. `cube`: a cube with six symbols is tipped from square to square and turned, some moves depend on what is on a side, and from level 3 on it prints its lower symbol on the squares. `paper`: a sheet of squared paper is folded and punched through all layers; which squares have a hole after it is unfolded? `board`: things lie on the squares of a board, and clues about rows, columns and corners leave one arrangement. A search proves it, and every clue that is not needed is removed. | `level` 1 to 5, `scenario` | `answer` computedAnswer |
+| `reasoning.mistake.first` | `reasoning.mistake` | A chain of steps about a bill, about conclusions from rules, or about ages. Which step is the first wrong one? The steps after it go on from it. One chain of eight has no mistake, and the right answer is `NONE`. The prompt says when a step is wrong. | `level` 1 to 5, `scenario`, `steps` | `answer` computedAnswer |
+| `reasoning.table.repair` | `reasoning.table` | A table that was copied with mistakes, the rules of the right table, and which mistakes were made: wrong numbers, shifted rows, an exchange between two rows, and two rows that changed places. A search proves that one table fits. The question asks for one column of it, which always differs from the damaged one. | `level` 1 to 5, `rows`, `damages` | `answer` computedAnswer |
+
+The table repair is in `reasoning` and not in `output`, because finding the right table is the work. The reply is one line, and its form is not tested beyond that line.
+
+The last eight templates have levels (option `levels`, parameter `level`), and their answers are read by `computedAnswer`,
 or by `houseRows` for the puzzle. See [Templates with levels](#templates-with-levels).
 
 Known-flaw model: `Guesser` gives the first plausible answer: a slip in one step, or a number where the facts leave the
-question open. It scores 0.625 on reasoning at seed 1234 with 2 variants and 1.0 elsewhere.
+question open. It scores 0.5 on reasoning at seed 1234 with 2 variants and 1.0 elsewhere.
 
 exactAnswer and numeric also record a non-required `<id>.block` check (whether the answer line was present).
 
@@ -128,6 +134,7 @@ match. Lengths are sized at four characters per token, as the applicability chec
 | `context.aggregation.ledger` | `context.aggregation` | People who take things from several desks and bring some back. How many does a person still have, how many different people took one, or who has the most? | `level` 1 to 5, `asked`, `entries`, `tokens` | `answer` computedAnswer |
 | `context.comparison.lists` | `context.comparison` | Two versions of one list of 70 to 640 entries. In which entries do they differ? The prompt gives their number. | `level` 1 to 5, `entries`, `changes` | `answer` computedAnswer: exactly these entries, in any order |
 | `context.rules.handbook` | `context.rules` | Prices, additions, reductions, exceptions and later changes for permits, spread over the notes, and one request. What does it cost? | `level` 1 to 5, `rules`, `tokens` | `answer` computedAnswer |
+| `context.links.follow` | `context.links` | Direct buses between places, each stated in an ordinary sentence somewhere in the notes: in one direction, in both, or several from one place. Buses that were planned or given up do not count, as the prompt says. Three questions take turns. `walk`: where is somebody after so many buses who picks each next place by a rule and never comes back to one? `reach`: which places are exactly so many buses away? `origin`: from which places is one so many buses away? | `level` 1 to 5, `asked`, `buses`, `places`, `tokens` | `answer` computedAnswer: the place, or exactly these places in any order |
 | `context.meaning.person` | `context.meaning` | A question that shares no telling word with the notes: who plays a string instrument, when somebody practices the cello. Higher levels ask for two traits together, or for the town of the person. | `level` 1 to 5, `people`, `traits`, `tokens` | `answer` computedAnswer |
 
 `context.needle.depth` is reported as a depth by length grid. At the default `--max-context` of 32K tokens, the 4K,
@@ -841,7 +848,9 @@ scores at most 0.6 on policy and about 1.0 elsewhere.
 
 Some templates have cases that get harder from level to level. The option `levels` lists the levels,
 and the variants of a template go through the list in order. The built-in lists start in the middle and go outward (2, 4, 1,
-5, 3), so that a run with two variants gets neither the two easiest levels nor the two hardest. A run needs as many
+5, 3), so that a run with two variants gets neither the two easiest levels nor the two hardest. The four newest templates, `context.links.follow`,
+`reasoning.space.layout`, `reasoning.mistake.first` and `reasoning.table.repair`, start in the middle too and take the hard levels earlier (3, 5, 2, 4, 1), because strong models already solve most of
+the other tests. A run needs as many
 variants as there are levels to see all of them. The level of a case is in its parameters. The answer keys are computed, and the tests check each key with a
 second program that reads the prompt only. The kinds of work follow public benchmarks; the cases are Waffle's own.
 
@@ -852,8 +861,12 @@ second program that reads the prompt only. The kinds of work follow public bench
 | `reasoning.story.changes` | 3, 6, 9, 12, 16 events, with 1, 2, 3, 5, 7 numbers that do not matter | MATH-Perturb |
 | `reasoning.state.procedure` | 6, 12, 20, 32, 48 steps; from level 3 on some depend on the state | LiveBench |
 | `reasoning.sufficiency.twins` | 1 to 4: more unknowns and facts | SimpleQA (declining to guess) |
+| `reasoning.space.layout` | `cube`: 5, 10, 16, 28, 44 steps, and 3, 4, 6 squares to name from level 3 on. `paper`: 2, 3, 4, 5, 7 folds and 1, 1, 2, 3, 4 holes. `board`: 6, 9, 12, 16, 20 things | BIG-Bench Extra Hard |
+| `reasoning.mistake.first` | 6, 9, 13, 18, 24 steps. Levels 1 and 2 give reasons for conclusions; from level 3 on more rules hold for a bill, and from level 4 on a second mistake can follow | BIG-Bench Extra Hard |
+| `reasoning.table.repair` | 4, 5, 7, 9, 12 rows with 3, 4, 4, 5, 6 numbers and a total; 1, 2, 4, 5, 6 mistakes beside the two rows that changed places | BIG-Bench Extra Hard |
 | `instructions.combined.lines` | 3, 5, 7, 9, 11 rules | IFEval, IFBench |
 | `context.tracking.registers` | 2, 4, 5, 6, 8 steps in about 8K, 8K, 16K, 28K, 28K tokens; changes from level 3 on | RULER, NoLiMa |
+| `context.links.follow` | 2, 3, 6, 10, 14 buses for a walk and 2, 3, 3, 4, 5 for the other questions, among 20, 30, 45, 70, 100 places in about 8K, 8K, 16K, 24K, 28K tokens | GraphWalks |
 | `context.aggregation.ledger` | 12, 20, 32, 50, 80 entries in about 8K, 8K, 16K, 28K, 28K tokens; returns from level 3 on | RULER |
 | `context.comparison.lists` | 70, 140, 280, 460, 640 entries with 2 to 5 changes; another order from level 3 on | LongBench |
 | `context.rules.handbook` | Up to 2, 3, 4, 5, 6 rules that count, in about 8K, 8K, 16K, 28K, 28K tokens; exceptions from level 4 on | LongBench |
