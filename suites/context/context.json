@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "context",
-  "version": 2,
+  "version": 3,
   "dimension": "context",
   "description": "Using a long context, not only accepting it. Lengths above --max-context are reported as not applicable.",
   "templates": [
@@ -132,6 +132,19 @@
       "generator": "contextMeaning",
       "options": {
         "levels": [ 2, 4, 1, 5, 3 ]
+      }
+    },
+    {
+      "id": "context.links.follow",
+      "subDimension": "context.links",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Direct buses between places, stated all over 8K to 28K tokens; the answer needs many of them in a row.",
+      "generator": "contextLinks",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     }
   ]

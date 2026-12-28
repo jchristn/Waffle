@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "reasoning",
-  "version": 4,
+  "version": 5,
   "dimension": "reasoning",
   "description": "Multi-step reasoning with answers code can check. Every item is generated, so the answer key comes from the generator.",
   "templates": [
@@ -156,6 +156,45 @@
       "generator": "reasoningSufficiency",
       "options": {
         "levels": [ 2, 3, 1, 4 ]
+      }
+    },
+    {
+      "id": "reasoning.space.layout",
+      "subDimension": "reasoning.space",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "A cube tipped over a board, a sheet folded and punched, or things placed by clues; one layout is right.",
+      "generator": "reasoningSpace",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "reasoning.mistake.first",
+      "subDimension": "reasoning.mistake",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "The first wrong step in a chain of 6 to 24, or none: a bill, conclusions from rules, or ages compared.",
+      "generator": "reasoningMistake",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "reasoning.table.repair",
+      "subDimension": "reasoning.table",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "A table copied with mistakes; the rules of the right table leave one repair.",
+      "generator": "reasoningRepair",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     }
   ]
