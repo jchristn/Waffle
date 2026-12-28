@@ -229,7 +229,7 @@ namespace Test.Shared.Review
             });
         }
 
-        private static int FoundAtPlace(SeededItem item, string text)
+        internal static int FoundAtPlace(SeededItem item, string text)
         {
             ReviewFinding f = new ReviewFinding { Text = text, File = item.Locations![0].File, StartLine = item.Locations[0].StartLine };
             return ReviewMatcher.Match(new ReviewReply { Findings = new List<ReviewFinding> { f } }, new List<SeededItem> { item }, new List<SeededItem>(), new ReviewSpec()).Found;

@@ -48,6 +48,12 @@ namespace Test.Shared.GeneratorsText
             return null;
         });
 
+        // Why programs cannot be run here, or null when they can.
+        internal static string? Missing
+        {
+            get { return _Missing.Value; }
+        }
+
         /// <summary>
         /// Create the suite.
         /// </summary>
@@ -226,7 +232,7 @@ namespace Test.Shared.GeneratorsText
         }
 
         // Every program in a scope of its own, in one process: a start for each would take minutes.
-        private static async Task<List<string>> RunAsync(string language, List<string> programs, CancellationToken token)
+        internal static async Task<List<string>> RunAsync(string language, List<string> programs, CancellationToken token)
         {
             string folder = Path.Combine(Path.GetTempPath(), "waffle-keys-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);

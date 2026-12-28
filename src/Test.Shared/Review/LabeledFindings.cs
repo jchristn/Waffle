@@ -385,6 +385,62 @@ namespace Test.Shared.Review
                 "There's no guard for an empty history, so pop fails with an IndexError.",
                 "A fresh account makes this fail with IndexError. Return None if there are no entries."
             },
+            ["minutes-as-hours"] = new string[]
+            {
+                "`minutes_between` returns minutes, yet the result is compared with the number of hours.",
+                "Unit mismatch: the threshold is in hours while the age is in minutes, so everything looks late almost at once.",
+                "The limit has to be multiplied: compare with hours * 60.",
+                "The hours are never converted to minutes, so an item is flagged far too soon."
+            },
+            ["times-swapped"] = new string[]
+            {
+                "The arguments are in the wrong order; `now` must come second.",
+                "This gives a negative number for anything sent in the past, so the function always returns False.",
+                "start and end are swapped in the call.",
+                "The sign is reversed: now is passed as the start, so nothing is ever overdue."
+            },
+            ["partial-as-full"] = new string[]
+            {
+                "`reserve` may return fewer pieces than requested, and that is treated as success here.",
+                "The check only catches zero. A partial reservation of 2 out of 4 goes through.",
+                "It has to compare got with line.count: a line that is only partially reserved must fail.",
+                "If just some of the pieces are available the function still returns true although the line was not reserved in full."
+            },
+            ["releases-too-much"] = new string[]
+            {
+                "On rollback it releases the requested count, not what was actually reserved.",
+                "For the failing line more pieces are released than were taken, which inflates the stock.",
+                "The release should use the amount returned by reserve; now the store ends up with too many free pieces.",
+                "Gives back pieces that were never reserved when the last line was only partly available."
+            },
+            ["euros-as-cents"] = new string[]
+            {
+                "The delivery is in euros, the rest is in cents. Multiply it by 100.",
+                "Mixes cents and euros: a delivery of 5 euros adds only 5 cents.",
+                "The euro amount is not converted before it is added.",
+                "delivery has to be converted to cents (* 100) first."
+            },
+            ["taxed-twice"] = new string[]
+            {
+                "The price already includes tax, so tax is applied twice.",
+                "Customers are charged double tax, since the price list is tax-inclusive.",
+                "Tax must not be added again here; the prices contain it.",
+                "price already has the tax in it, and this line adds TAX_PERCENT a second time."
+            },
+            ["skips-page-zero"] = new string[]
+            {
+                "Pages are zero-based, so the first page is never fetched.",
+                "The loop should start at 0, not 1.",
+                "Page 0 is skipped and its items are missing from the result.",
+                "The client numbers pages from 0, which means this misses the first batch: the first page."
+            },
+            ["ends-at-gap"] = new string[]
+            {
+                "A page can be short or empty in the middle of the list; the loop must look at has_more.",
+                "It stops early when a page has hidden items, and later pages are lost.",
+                "The stop condition should use hasMore instead of the number of items.",
+                "An empty page is taken for the end of the list, although more pages may follow."
+            },
             ["entry-lost"] = new string[]
             {
                 "The entry is popped before the balance check, so if it raises the entry is gone.",

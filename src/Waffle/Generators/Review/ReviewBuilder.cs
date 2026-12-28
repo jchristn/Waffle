@@ -37,14 +37,53 @@ namespace Waffle.Generators.Review
             ArgumentOutOfRangeException.ThrowIfGreaterThan(tasks, 3);
             ArgumentOutOfRangeException.ThrowIfNegative(defects);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(defects, 3);
+            return Build(random, tasks, defects, 0, 0);
+        }
 
-            ReviewLanguageEnum language = random.Pick(Enum.GetValues<ReviewLanguageEnum>());
+        /// <summary>
+        /// Build a change of which some tasks have to fit another file that is shown.
+        /// </summary>
+        /// <param name="random">Random stream. Not null.</param>
+        /// <param name="tasks">Tasks that stand alone: 1 to 3.</param>
+        /// <param name="defects">Defects to seed in them: 0 to 3. Fewer are seeded when no more fit.</param>
+        /// <param name="linked">Tasks that have to fit another file: 0 to 3. With any, the language is Python or TypeScript.</param>
+        /// <param name="linkedDefects">Defects to seed in those: 0 to 3, fewer when no more fit.</param>
+        /// <returns>Change.</returns>
+        /// <exception cref="ArgumentNullException">Random is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">A number is outside its range.</exception>
+        public static ReviewChange Build(SeededRandom random, int tasks, int defects, int linked, int linkedDefects)
+        {
+            ArgumentNullException.ThrowIfNull(random);
+            ArgumentOutOfRangeException.ThrowIfLessThan(tasks, 1);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(tasks, 3);
+            ArgumentOutOfRangeException.ThrowIfNegative(defects);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(defects, 3);
+            ArgumentOutOfRangeException.ThrowIfNegative(linked);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(linked, 3);
+            ArgumentOutOfRangeException.ThrowIfNegative(linkedDefects);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(linkedDefects, 3);
+
+            ReviewLanguageEnum language = random.Pick(linked > 0 ? new ReviewLanguageEnum[] { ReviewLanguageEnum.Python, ReviewLanguageEnum.TypeScript } : Enum.GetValues<ReviewLanguageEnum>());
             List<ReviewScenario> scenarios = random.Sample(ReviewScenarios.All.Where(s => s.Snippets.Any(x => x.Language == language)).ToList(), tasks);
+            List<List<ReviewDefect>> chosen;
+            if (linked > 0)
+            {
+                List<ReviewScenario> others = random.Sample(ReviewLinkedScenarios.All, linked);
+                chosen = Choose(random, others, language, linkedDefects, new List<List<ReviewDefect>>());
+                chosen = Choose(random, scenarios, language, defects, chosen).Concat(chosen).ToList();
+                // The tasks come in any order.
+                scenarios = scenarios.Concat(others).ToList();
+                List<int> order = random.Shuffle(Enumerable.Range(0, scenarios.Count));
+                scenarios = order.Select(i => scenarios[i]).ToList();
+                chosen = order.Select(i => chosen[i]).ToList();
+                tasks = scenarios.Count;
+            }
+            else chosen = new List<List<ReviewDefect>>();
             List<string> nouns = random.Sample(_Nouns, tasks);
             List<string> helpers = random.Shuffle(ReviewHelpers.For(language));
             ReviewChange change = new ReviewChange { Id = String.Join("+", scenarios.Select(s => s.Id)), Language = language };
             List<string> requests = new List<string>();
-            List<List<ReviewDefect>> chosen = Choose(random, scenarios, language, defects);
+            if (linked < 1) chosen = Choose(random, scenarios, language, defects, new List<List<ReviewDefect>>());
             string notes = "";
             for (int i = 0; i < tasks; i++)
             {
@@ -57,6 +96,7 @@ namespace Waffle.Generators.Review
                 List<ReviewSeed> seeds = ReviewSource.Seed(file, filled);
                 if (tasks > 1 && chosen.Count(c => c.Count > 0) > 1) foreach (ReviewSeed s in seeds) s.Item.Id = scenarios[i].Id + "-" + s.Item.Id;
                 change.Files.Add(file);
+                if (snippet.ShownPath != null) change.Files.Add(new ReviewFile { Path = Fill(snippet.ShownPath, names), Fence = Fence(language), Lines = ReviewSource.Parse(Fill(snippet.ShownSource!, names), Array.Empty<string>()) });
                 change.Seeds.AddRange(seeds);
                 requests.Add(Fill(scenarios[i].Request, names));
                 notes += "+|- `" + names["fn"] + "` in `" + file.Path + "`: " + Fill(scenarios[i].Note, names) + "\n";
@@ -72,7 +112,7 @@ namespace Waffle.Generators.Review
             return change;
         }
 
-        private static List<List<ReviewDefect>> Choose(SeededRandom random, List<ReviewScenario> scenarios, ReviewLanguageEnum language, int count)
+        private static List<List<ReviewDefect>> Choose(SeededRandom random, List<ReviewScenario> scenarios, ReviewLanguageEnum language, int count, List<List<ReviewDefect>> before)
         {
             List<List<ReviewDefect>> ret = scenarios.Select(s => new List<ReviewDefect>()).ToList();
             List<KeyValuePair<int, ReviewDefect>> pool = new List<KeyValuePair<int, ReviewDefect>>();
@@ -83,7 +123,7 @@ namespace Waffle.Generators.Review
                 if (ret.Sum(r => r.Count) >= count) break;
                 if (ret[candidate.Key].Any(d => d.Edits.Keys.Any(candidate.Value.Edits.ContainsKey))) continue;
                 // Two defects that are described in the same words could be credited for each other.
-                if (ret.Any(r => r.Any(d => Alike(d, candidate.Value) || Alike(candidate.Value, d)))) continue;
+                if (ret.Concat(before).Any(r => r.Any(d => Alike(d, candidate.Value) || Alike(candidate.Value, d)))) continue;
                 ret[candidate.Key].Add(candidate.Value);
             }
             return ret;
