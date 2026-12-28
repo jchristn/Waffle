@@ -4,6 +4,8 @@
 their authors do, and compares the result with published scores of the same model. It answers one question: does Waffle
 measure what others measure? If the numbers for a known model are right, the path from the request to the score works.
 
+The [plan](BENCHMARK_PLAN.md) says how Waffle's own dimensions will be compared with public sets. It was written before any comparison.
+
 A benchmark result is a file of its own. It never changes a score, a report or an exit code of `waffle run`.
 
 ## Quick start
@@ -149,7 +151,6 @@ other by up to 6.7 points. One possible cause is the chat template: that of Olla
 
 ### IFEval with gemma3:4b
 
-
 | Metric | Measured | 95% interval | Published | Verdict |
 |---|---|---|---|---|
 | `promptStrict` | 77.1% | 73.4% to 80.4% | 90.2%, Google, metric not stated | **Deviates** |
@@ -163,7 +164,9 @@ The deviation from Google's score is not explained. What we know:
 - The scoring is not the cause. The official code gives the same verdicts. Other seeds for its language detection move the score by at most 0.2 points.
 - The failures we read were real ones. Often the model writes an introduction or an offer to continue where the prompt forbids it.
 - Google's score fits only `instructionLoose`, the most lenient of the metrics. The report does not say that it is the one used.
-- Not tested yet: Google's sampling settings, and weights with full precision.
+- Sampling is not the cause. With the default sampling of the server (temperature 1, top-k 64, top-p 0.95) the model followed all instructions of
+  401 of 541 prompts, 74.1% (70.3% to 77.6%), with a `meanOfFour` of 79.7%.
+- Not tested yet: weights with full precision.
 
 The other models have no result yet. Their runs will be compared with these scores. The code (`PublishedScores`) has more, with
 the place in each source.
