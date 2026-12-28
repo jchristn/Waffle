@@ -224,7 +224,8 @@
     "trialTimeoutSeconds",
     "maxToolIterations",
     "runStopped",
-    "toolsUnsupported"
+    "toolsUnsupported",
+    "promptCut"
    ]
   },
   "refusedBy": {
@@ -354,7 +355,9 @@
     "compareTooFewCases",
     "compareSettings",
     "compareSuiteVersion",
-    "compareSuiteContent"
+    "compareSuiteContent",
+    "casesAboveWindow",
+    "promptsCut"
    ]
   },
   "planMessage": {
@@ -464,7 +467,8 @@
     "rankSeedDiffers",
     "rankSettingsDiffer",
     "rankCasesDiffer",
-    "rankNothingToCompare"
+    "rankNothingToCompare",
+    "rankLongPrompts"
    ]
   },
   "testFlag": {
@@ -3447,6 +3451,12 @@
      "type": "integer",
      "nullable": false,
      "text": "Trials with a reply that was cut off at a token limit."
+    },
+    {
+     "name": "promptTooLong",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether it is not applicable because its prompt did not fit the context window of the endpoint, or was cut there."
     },
     {
      "name": "durationMs",
@@ -9546,7 +9556,13 @@
      "name": "notMeasured",
      "type": "string[]",
      "nullable": false,
-     "text": "Dimensions that count and could not be given to the model, for example because it has no tool calling. They are not scored 0."
+     "text": "Dimensions that count and could not be given to the model, for example because it has no tool calling or because prompts did not fit its context window. They are not scored 0."
+    },
+    {
+     "name": "casesTooLong",
+     "type": "integer",
+     "nullable": false,
+     "text": "Cases of the dimensions that count that did not fit the context window which the endpoint gives the model. They count neither for nor against it."
     },
     {
      "name": "runId",

@@ -997,6 +997,8 @@ export interface RunCase {
   errorCount: number;
   /** Trials with a reply that was cut off at a token limit. */
   truncatedTrials: number;
+  /** Whether it is not applicable because its prompt did not fit the context window of the endpoint, or was cut there. */
+  promptTooLong: boolean;
   /** Total time of its trials. */
   durationMs: number;
   /** Input tokens. */
@@ -3243,8 +3245,10 @@ export interface LeaderboardEntry {
   smallestDifference: number | null;
   /** Why the model has no rank. Empty with a rank. */
   reasons: RunMessage[];
-  /** Dimensions that count and could not be given to the model, for example because it has no tool calling. They are not scored 0. */
+  /** Dimensions that count and could not be given to the model, for example because it has no tool calling or because prompts did not fit its context window. They are not scored 0. */
   notMeasured: string[];
+  /** Cases of the dimensions that count that did not fit the context window which the endpoint gives the model. They count neither for nor against it. */
+  casesTooLong: number;
   /** The run that the rank or its reasons come from. */
   runId: string;
   /** What was measured in that run, and how. */

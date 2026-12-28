@@ -209,6 +209,11 @@ namespace Waffle.Server.Core.Models
         }
 
         /// <summary>
+        /// Whether it is not applicable because its prompt did not fit the context window of the endpoint, or was cut there.
+        /// </summary>
+        public bool PromptTooLong { get; set; } = false;
+
+        /// <summary>
         /// Total time of its trials.
         /// </summary>
         public long DurationMs

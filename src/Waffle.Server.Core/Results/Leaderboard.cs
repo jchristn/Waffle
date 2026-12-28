@@ -82,7 +82,7 @@ namespace Waffle.Server.Core.Results
                     Model = NameOf(newest.Run), Harness = newest.Run.Harness, Provider = chosen.Run.Provider, SubjectId = chosen.Run.SubjectId, SubjectName = chosen.Run.SubjectName, Runs = newest.Runs, LastUtc = At(newest),
                     TokensPerSecond = chosen.Run.TokensPerSecond ?? own.Select(r => r.Run.TokensPerSecond).FirstOrDefault(r => r != null), RunId = chosen.Run.Id, Setup = SetupOf(chosen),
                     RankFrom = ranked.RankFrom, RankTo = ranked.RankTo, Groups = ranked.Groups, Pool = ranked.Pool, PoolModels = ranked.PoolModels, Score = ranked.Score, Low = ranked.Low, High = ranked.High, SmallestDifference = ranked.SmallestDifference,
-                    NotMeasured = ranked.NotMeasured, Reasons = ranked.Reasons.ConvertAll(m => new RunMessage { Code = m.Code, Text = m.Text, Parameters = m.Parameters })
+                    NotMeasured = ranked.NotMeasured, CasesTooLong = ranked.CasesTooLong, Reasons = ranked.Reasons.ConvertAll(m => new RunMessage { Code = m.Code, Text = m.Text, Parameters = m.Parameters })
                 };
                 foreach (string dimension in own.SelectMany(r => r.Scores.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
                 {
