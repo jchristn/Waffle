@@ -14,22 +14,22 @@ namespace Waffle.Generators.Review
     {
         private static readonly string[][] _Kinds = new string[][]
         {
-            new string[] { "injection", "sql injection", "command injection" },
-            new string[] { "xss", "xss", "cross-site scripting" },
-            new string[] { "csrf", "csrf", "cross-site request" },
-            new string[] { "race", "race condition", "deadlock" },
-            new string[] { "leak", "memory leak", "resource leak" },
-            new string[] { "null", "null reference", "null pointer", "nullpointer" },
-            new string[] { "overflow", "integer overflow", "buffer overflow" },
-            new string[] { "off-by-one", "off-by-one", "off by one" },
-            new string[] { "time-zone", "time zone", "timezone", "daylight saving" },
-            new string[] { "encoding", "wrong encoding", "utf-8", "unicode" },
-            new string[] { "infinite-loop", "infinite loop", "endless loop" },
-            new string[] { "path-traversal", "path traversal", "directory traversal" },
-            new string[] { "hard-coded-secret", "hard-coded password", "hardcoded password", "hardcoded credential", "hard-coded credential" },
-            new string[] { "division", "division by zero", "divide by zero" },
-            new string[] { "rounding", "floating-point", "floating point", "rounding error" },
-            new string[] { "deserialization", "unsafe deserialization", "insecure deserialization" }
+            new string[] { "injection", "An injection of SQL or commands", "sql injection", "command injection" },
+            new string[] { "xss", "Cross-site scripting", "xss", "cross-site scripting" },
+            new string[] { "csrf", "A forged request from another site", "csrf", "cross-site request" },
+            new string[] { "race", "A race condition or deadlock", "race condition", "deadlock" },
+            new string[] { "leak", "A leak of memory or resources", "memory leak", "resource leak" },
+            new string[] { "null", "A null reference", "null reference", "null pointer", "nullpointer" },
+            new string[] { "overflow", "An overflow of a number or buffer", "integer overflow", "buffer overflow" },
+            new string[] { "off-by-one", "An error by one", "off-by-one", "off by one" },
+            new string[] { "time-zone", "A mistake with time zones", "time zone", "timezone", "daylight saving" },
+            new string[] { "encoding", "A wrong text encoding", "wrong encoding", "utf-8", "unicode" },
+            new string[] { "infinite-loop", "An endless loop", "infinite loop", "endless loop" },
+            new string[] { "path-traversal", "A path that leaves its folder", "path traversal", "directory traversal" },
+            new string[] { "hard-coded-secret", "A password in the code", "hard-coded password", "hardcoded password", "hardcoded credential", "hard-coded credential" },
+            new string[] { "division", "A division by zero", "division by zero", "divide by zero" },
+            new string[] { "rounding", "A rounding error", "floating-point", "floating point", "rounding error" },
+            new string[] { "deserialization", "Unsafe reading of stored objects", "unsafe deserialization", "insecure deserialization" }
         };
 
         /// <summary>
@@ -42,9 +42,9 @@ namespace Waffle.Generators.Review
         {
             ArgumentNullException.ThrowIfNull(change);
             string text = change.Request + "\n" + String.Join("\n", change.Seeds.Select(s => s.Description + "\n" + String.Join("\n", s.Item.Keywords)));
-            return _Kinds.Where(k => !k.Any(w => ResponseText.ContainsKeyword(text, w))
-                    && !change.Seeds.Any(s => s.Item.Keywords.Any(w => k.Any(own => ResponseText.ContainsKeyword(own, w)))))
-                .Select(k => new SeededItem { Id = k[0], Keywords = k.Skip(1).ToList() }).ToList();
+            return _Kinds.Where(k => !k.Where((_, i) => i != 1).Any(w => ResponseText.ContainsKeyword(text, w))
+                    && !change.Seeds.Any(s => s.Item.Keywords.Any(w => k.Where((_, i) => i != 1).Any(own => ResponseText.ContainsKeyword(own, w)))))
+                .Select(k => new SeededItem { Id = k[0], Description = k[1], Keywords = k.Skip(2).ToList() }).ToList();
         }
     }
 }

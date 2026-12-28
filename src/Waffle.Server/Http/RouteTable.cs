@@ -264,6 +264,10 @@ namespace Waffle.Server.Http
             {
                 BodyType = typeof(TestCheckRequest), ResponseType = typeof(TestCheckResponse)
             },
+            new ApiRoute("Catalog", "POST", "/api/v1/tests/patterns", RoleEnum.Viewer, 200, "Explain regular expressions by texts that fit them, and try them on a sample. Stores nothing.", new List<string> { "validationFailed" })
+            {
+                BodyType = typeof(TestPatternRequest), ResponseType = typeof(TestPatternResponse)
+            },
             new ApiRoute("Catalog", "GET", "/api/v1/graders", RoleEnum.Viewer, 200, "List graders.", new List<string> {  })
             {
                 QueryType = typeof(EnumerationQuery), ResponseType = typeof(EnumerationResult<GraderInfo>)

@@ -182,6 +182,20 @@ namespace Waffle.Server.Core.Services
             return ret;
         }
 
+        /// <summary>Explain regular expressions by examples.</summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="request">Patterns, and a text to try them on.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>What fits them.</returns>
+        public Task<TestPatternResponse> PatternsAsync(Caller caller, TestPatternRequest request, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller));
+            Require.NotNull(request, nameof(request));
+            token.ThrowIfCancellationRequested();
+            if (request.Patterns == null) throw ServerException.Invalid("patterns", "required", "`patterns` is required.");
+            return Task.FromResult(new TestPatternResponse { Patterns = PatternExplainer.Explain(request.Patterns, request.Sample == null ? new List<string>() : new List<string> { request.Sample }) });
+        }
+
         /// <summary>Turn a case of a template into a written test.</summary>
         /// <param name="caller">Caller.</param>
         /// <param name="templateId">Template.</param>

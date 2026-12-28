@@ -2203,6 +2203,8 @@ export interface TemplatePreviewCase {
   sessions: TemplatePreviewSession[];
   /** How the case is scored, with its values filled in. */
   graders: TestGrader[];
+  /** The regular expressions of the case, explained by examples. */
+  patterns: TestPattern[];
 }
 
 /** A test that is written out: what the model is asked, the correct answer and how it is scored. The fields have the names and the meaning of a template in `docs/CASE_FORMAT.md`. */
@@ -2449,6 +2451,8 @@ export interface TestItem {
   locations: TestLocation[] | null;
   /** Words that count only in a finding at one of the places. At most 1,000 entries. */
   placeKeywords: string[] | null;
+  /** What the item is, in words for people. Nothing is graded with it. Null for none. At most 10,000 characters. */
+  description: string | null;
 }
 
 /** A place in the code under review. */
@@ -2583,6 +2587,36 @@ export interface TestCheckResult {
   judged: boolean;
   /** What the check saw, in English. */
   evidence: string | null;
+}
+
+/** Regular expressions to explain. */
+export interface TestPatternRequest {
+  /** Patterns as a test writes them. At most 1,000 entries. Required. */
+  patterns?: string[] | null;
+  /** Text to try them on. At most 1,000,000 characters. */
+  sample?: string | null;
+}
+
+/** Regular expressions, explained by examples. */
+export interface TestPatternResponse {
+  /** The different patterns of the request, in order. */
+  patterns: TestPattern[];
+}
+
+/** A regular expression of a test, explained by examples. */
+export interface TestPattern {
+  /** The pattern as the test writes it. One that starts with `re:` ignores case and the kind of quotes and dashes, and so do the patterns of the checkers `claims` and `nearby`, which get the prefix here. */
+  pattern: string;
+  /** Whether it is a regular expression that .NET can read. */
+  valid: boolean;
+  /** Whether it needs longer than the graders allow. */
+  slow: boolean;
+  /** Whether the correct answer, or the sample of the request, has a text that fits. */
+  fits: boolean;
+  /** That text. Null when nothing fits, or when what fits is empty. */
+  match: string | null;
+  /** Other texts that fit, at most 5. An ellipsis stands for any text. Empty when none was found. */
+  examples: string[];
 }
 
 /** Case to copy into a test of its own. */

@@ -110,6 +110,14 @@ namespace Waffle.Server.Mcp.Tools
             {
                 Errors = new List<string> { ErrorCodes.NotFound }
             };
+            yield return new McpTool(_Group, "waffle_explain_patterns", "Explain patterns", RoleEnum.Viewer,
+                "Explains regular expressions of a test by texts that fit them, and tries them on a sample with the options of the graders. A pattern that starts with re: is a keyword, which ignores case.",
+                new List<McpParameter>
+                {
+                    McpParameter.Texts("patterns", "Patterns as a test writes them.", TestLimits.MaxItems, TestLimits.MaxValue),
+                    McpParameter.Text("sample", "Text to try them on.", TestLimits.MaxText)
+                },
+                async call => McpShape.Object(await call.Services.Tests.PatternsAsync(call.Caller, call.To<TestPatternRequest>(), call.Token).ConfigureAwait(false)));
             yield return new McpTool(_Group, "waffle_copy_test", "Copy a test", RoleEnum.Viewer,
                 "Turns a case of any template into the definition of a written test, which waffle_create_test can store. A written test is copied whole. Stores nothing. When copyable is false, copyBlock says why.",
                 new List<McpParameter>

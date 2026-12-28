@@ -54,6 +54,7 @@ namespace Waffle.Server.Routes
             map.Bind("POST /api/v1/templates/{id}/preview", c => catalog.PreviewAsync(c.Caller, c.Id, c.Read<TemplatePreviewRequest>(), c.Token));
             TestService tests = services.Tests;
             map.Bind("POST /api/v1/templates/{id}/copy", c => tests.CopyAsync(c.Caller, c.Id, c.Read<TestCopyRequest>(), c.Token));
+            map.Bind("POST /api/v1/tests/patterns", c => tests.PatternsAsync(c.Caller, c.Read<TestPatternRequest>(), c.Token));
             map.Bind("POST /api/v1/tests/check", c => tests.CheckAsync(c.Caller, c.Read<TestCheckRequest>(), c.Token));
             map.Bind("POST /api/v1/suites/{id}/tests", c => tests.CreateAsync(c.Caller, c.Id, c.Read<TestRequest>(), c.Token));
             map.Bind("GET /api/v1/suites/{id}/tests/{testId}", c => tests.ReadAsync(c.Caller, c.Id, c.Parameter("testId"), c.Token));

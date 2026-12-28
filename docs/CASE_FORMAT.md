@@ -583,6 +583,9 @@ Items gain two optional fields. `locations` lists the right places, each with `f
 `endLine` (line numbers after the change). `placeKeywords` are looser keywords that count only in a finding at one of
 the locations, where a word about the topic is enough to tell what the finding means.
 
+An item can also have a `description`, in every `seededSet` check: what it is, in words for people. The dashboard shows
+it instead of the `id`. Nothing is graded with it.
+
 ```json
 {
   "type": "seededSet",

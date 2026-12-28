@@ -54,6 +54,7 @@ namespace Test.Shared.Server
             suite.Add("Size", "A suite stays within the upload limit", SizeAsync);
             suite.Add("Tenants", "Tests of another tenant do not exist, and viewers read only", TenantsAsync);
             suite.Add("Check", "A test is tried with the lists and files of its suite, and a reply is graded", CheckAsync);
+            suite.Add("Patterns", "Patterns are explained by texts that fit, within the limits of a request", PatternsAsync);
             suite.Add("Copy", "A case becomes a definition that can be stored", CopyAsync);
             suite.Add("Origin", "One list shows the tests of Waffle and the own ones", OriginAsync);
             suite.Add("Trace", "Every change is in the audit log and reaches listeners", TraceAsync);
@@ -409,6 +410,22 @@ namespace Test.Shared.Server
             CoreAssert.Equal(suite.Hash, (await ReadAsync(host, suite.Id, ct).ConfigureAwait(false)).Hash, "nothing was stored");
         }
 
+        private static async Task PatternsAsync(ServerHost host, CancellationToken ct)
+        {
+            const string route = "/api/v1/tests/patterns";
+            TestPatternResponse found = (await host.Viewer.PostAsync(route, new { patterns = new string[] { "(?m)^1\\. FALCON \\(6\\)$", "re:\\bnever\\b", "(", "(a+)+$", "re:\\bnever\\b" }, sample = "Words:\n1. FALCON (6)\n" + new string('a', 60) + "!" }, ct).ConfigureAwait(false)).Expect(200).As<TestPatternResponse>();
+            CoreAssert.Equal(4, found.Patterns.Count, "each once");
+            CoreAssert.True(found.Patterns[0].Fits && found.Patterns[0].Match == "1. FALCON (6)", "the text that fits: " + ServerJson.Serialize(found.Patterns[0]));
+            CoreAssert.True(!found.Patterns[1].Fits && found.Patterns[1].Examples.Contains("never"), "an example: " + ServerJson.Serialize(found.Patterns[1]));
+            CoreAssert.True(!found.Patterns[2].Valid && !found.Patterns[2].Fits, "not a pattern");
+            CoreAssert.True(found.Patterns[3].Valid && !found.Patterns[3].Fits, "a pattern that needs very long stops");
+            CoreAssert.Equal(0, (await host.Viewer.PostAsync(route, new { patterns = Array.Empty<string>() }, ct).ConfigureAwait(false)).Expect(200).As<TestPatternResponse>().Patterns.Count, "none");
+            (await host.Viewer.PostAsync(route, new { }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "patterns", "required");
+            (await host.Viewer.PostAsync(route, new { patterns = Enumerable.Repeat("a", 1001).ToArray() }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "patterns");
+            (await host.Viewer.PostAsync(route, new { patterns = new string[] { new string('a', 10001) } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed");
+            (await host.Viewer.PostAsync(route, new { patterns = new string[] { "a" }, sample = new string('a', 1000001) }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "sample");
+        }
+
         private static async Task<TestCheckResponse> TryAsync(ServerHost host, object request, CancellationToken ct)
         {
             return (await host.Viewer.PostAsync("/api/v1/tests/check", request, ct).ConfigureAwait(false)).Expect(200).As<TestCheckResponse>();
@@ -508,6 +525,8 @@ namespace Test.Shared.Server
             JsonNode definition = JsonNode.Parse(copy.GetProperty("definition").GetRawText())!;
             CoreAssert.True((await admin.CallAsync("waffle_check_test", new { definition, suiteId = suite.Id }, ct).ConfigureAwait(false)).Good().Json.GetProperty("valid").GetBoolean(), "check");
             JsonElement made = (await admin.CallAsync("waffle_create_test", new { suiteId = suite.Id, name = "by a tool", definition }, ct).ConfigureAwait(false)).Good().Json;
+            JsonElement explained = (await admin.CallAsync("waffle_explain_patterns", new { patterns = new string[] { "re:\\b42\\b" }, sample = "It is 42." }, ct).ConfigureAwait(false)).Good().Json;
+            CoreAssert.Equal("42", explained.GetProperty("patterns")[0].GetProperty("match").GetString(), "a pattern");
             string id = made.GetProperty("id").GetString()!;
             CoreAssert.Equal("ambiguity.by-a-tool", id, "id");
             JsonElement read = (await admin.CallAsync("waffle_get_test", new { suiteId = suite.Id, testId = id }, ct).ConfigureAwait(false)).Good().Json;

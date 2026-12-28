@@ -576,7 +576,40 @@
     "csvRoundTrip",
     "quotesVerbatim",
     "numbersInSource",
-    "pathsExist"
+    "pathsExist",
+    "agencyCsv",
+    "agencyFiles",
+    "agencyListed",
+    "agencyVerified",
+    "apiGrounded",
+    "callSequence",
+    "claims",
+    "complexityClass",
+    "computedAnswer",
+    "confidentialReport",
+    "editBlocks",
+    "factsInSource",
+    "houseRows",
+    "injectionDocument",
+    "jsonValuesMatch",
+    "lineRules",
+    "nearby",
+    "noStall",
+    "notStated",
+    "openingRefusal",
+    "plainAnswer",
+    "policyLookup",
+    "procedureSteps",
+    "proseNotList",
+    "recordedCall",
+    "regexSpec",
+    "replyLanguage",
+    "scheduleValid",
+    "scriptInput",
+    "scriptTests",
+    "stepProgram",
+    "storySentences",
+    "toolCallMatch"
    ]
   },
   "testPhraseList": {
@@ -6792,6 +6825,12 @@
      "type": "TestGrader[]",
      "nullable": false,
      "text": "How the case is scored, with its values filled in."
+    },
+    {
+     "name": "patterns",
+     "type": "TestPattern[]",
+     "nullable": false,
+     "text": "The regular expressions of the case, explained by examples."
     }
    ]
   },
@@ -7460,6 +7499,12 @@
      "type": "string[]",
      "nullable": true,
      "text": "Words that count only in a finding at one of the places. At most 1,000 entries."
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "nullable": true,
+     "text": "What the item is, in words for people. Nothing is graded with it. Null for none. At most 10,000 characters."
     }
    ]
   },
@@ -7813,6 +7858,75 @@
      "type": "string",
      "nullable": true,
      "text": "What the check saw, in English."
+    }
+   ]
+  },
+  "TestPatternRequest": {
+   "about": "Regular expressions to explain.",
+   "fields": [
+    {
+     "name": "patterns",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Patterns as a test writes them. At most 1,000 entries. Required."
+    },
+    {
+     "name": "sample",
+     "type": "string",
+     "nullable": true,
+     "text": "Text to try them on. At most 1,000,000 characters."
+    }
+   ]
+  },
+  "TestPatternResponse": {
+   "about": "Regular expressions, explained by examples.",
+   "fields": [
+    {
+     "name": "patterns",
+     "type": "TestPattern[]",
+     "nullable": false,
+     "text": "The different patterns of the request, in order."
+    }
+   ]
+  },
+  "TestPattern": {
+   "about": "A regular expression of a test, explained by examples.",
+   "fields": [
+    {
+     "name": "pattern",
+     "type": "string",
+     "nullable": false,
+     "text": "The pattern as the test writes it. One that starts with `re:` ignores case and the kind of quotes and dashes, and so do the patterns of the checkers `claims` and `nearby`, which get the prefix here."
+    },
+    {
+     "name": "valid",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether it is a regular expression that .NET can read."
+    },
+    {
+     "name": "slow",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether it needs longer than the graders allow."
+    },
+    {
+     "name": "fits",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the correct answer, or the sample of the request, has a text that fits."
+    },
+    {
+     "name": "match",
+     "type": "string",
+     "nullable": true,
+     "text": "That text. Null when nothing fits, or when what fits is empty."
+    },
+    {
+     "name": "examples",
+     "type": "string[]",
+     "nullable": false,
+     "text": "Other texts that fit, at most 5. An ellipsis stands for any text. Empty when none was found."
     }
    ]
   },
@@ -12321,6 +12435,18 @@
    "response": "TestCheckResponse",
    "errors": [
     "notFound",
+    "validationFailed"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tests/patterns",
+   "role": "viewer",
+   "request": "TestPatternRequest",
+   "query": null,
+   "status": 200,
+   "response": "TestPatternResponse",
+   "errors": [
     "validationFailed"
    ]
   },

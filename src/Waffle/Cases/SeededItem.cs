@@ -12,6 +12,7 @@ namespace Waffle.Cases
         private List<string> _Keywords = new List<string>();
         private List<SeededLocation>? _Locations = null;
         private List<string>? _PlaceKeywords = null;
+        private string? _Description = null;
 
         /// <summary>
         /// Item identifier, used in the check id.
@@ -51,6 +52,15 @@ namespace Waffle.Cases
         {
             get { return _PlaceKeywords; }
             set { _PlaceKeywords = value == null ? null : Guard.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// What the item is, in words for people. Nothing is graded with it. Null (default) for none.
+        /// </summary>
+        public string? Description
+        {
+            get { return _Description; }
+            set { _Description = value; }
         }
     }
 }

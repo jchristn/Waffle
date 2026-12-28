@@ -39,6 +39,7 @@ namespace Test.Shared.Server
             { "waffle_resolve_profile", Row(RoleEnum.Viewer, "{\"profileId\":\"@profiles\"}") },
             { "waffle_get_test", Row(RoleEnum.Viewer, "{\"suiteId\":\"@suites\",\"testId\":\"ambiguity.mine\"}") },
             { "waffle_check_test", Row(RoleEnum.Viewer, "{\"definition\":" + _Definition + "}") },
+            { "waffle_explain_patterns", Row(RoleEnum.Viewer, "{\"patterns\":[\"^A+$\"],\"sample\":\"AAA\"}") },
             { "waffle_copy_test", Row(RoleEnum.Viewer, "{\"templateId\":\"ambiguity.mine\",\"suiteIds\":[\"@suites\"]}") },
             { "waffle_create_test", Row(RoleEnum.TenantAdministrator, "{\"suiteId\":\"@suites\",\"name\":\"Made by a tool\",\"definition\":" + _Definition + "}") },
             // Nobody can know the hash after the tools before it. TestEditorApiTests changes and deletes with the right one.
@@ -149,7 +150,7 @@ namespace Test.Shared.Server
             SortedSet<string> table = new SortedSet<string>(McpToolTable.All.Select(t => t.Name + " " + t.Role), StringComparer.Ordinal);
             SortedSet<string> matrix = new SortedSet<string>(_Matrix.Select(m => m.Key + " " + m.Value.Key), StringComparer.Ordinal);
             CoreAssert.Equal(String.Join("\n", table), String.Join("\n", matrix), "tools and roles");
-            CoreAssert.Equal(48, table.Count, "tools of the plan");
+            CoreAssert.Equal(49, table.Count, "tools of the plan");
             foreach (McpTool tool in McpToolTable.All)
             {
                 foreach (string word in new string[] { "secret", "tenant", "user", "credential", "setting", "policy" }) CoreAssert.True(!tool.Name.Contains(word, StringComparison.Ordinal), tool.Name + " must not exist as a tool");
@@ -230,7 +231,7 @@ namespace Test.Shared.Server
             {
                 JsonObject arguments = Arguments(tool, world);
                 McpToolReply result = await other.CallAsync(tool, arguments, ct).ConfigureAwait(false);
-                if (arguments.Count < 1 || tool == "waffle_check_test") result.Good();
+                if (arguments.Count < 1 || tool == "waffle_check_test" || tool == "waffle_explain_patterns") result.Good();
                 else if (tool == "waffle_plan_run" || tool == "waffle_start_run") result.Fails(ErrorCodes.ValidationFailed, "subjectId");
                 else if (tool == "waffle_compare_runs") result.Fails(ErrorCodes.ValidationFailed, "baselineRunId");
                 else result.Fails(ErrorCodes.NotFound);

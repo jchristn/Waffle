@@ -11,6 +11,7 @@ namespace Waffle.Server.Core.Authoring
         private List<string> _Keywords = new List<string>();
         private List<TestLocation>? _Locations = null;
         private List<string>? _PlaceKeywords = null;
+        private string? _Description = null;
 
         /// <summary>
         /// Item id, unique in the check. At most 256 characters.
@@ -46,6 +47,15 @@ namespace Waffle.Server.Core.Authoring
         {
             get { return _PlaceKeywords; }
             set { _PlaceKeywords = TestLimits.Texts(value, TestLimits.MaxText); }
+        }
+
+        /// <summary>
+        /// What the item is, in words for people. Nothing is graded with it. Null for none. At most 10,000 characters.
+        /// </summary>
+        public string? Description
+        {
+            get { return _Description; }
+            set { _Description = TestLimits.Value(value); }
         }
     }
 }

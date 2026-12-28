@@ -19,6 +19,7 @@ namespace Test.Shared.Server.Docs
             "waffle_enumerate_templates|{ \"dimension\": \"ambiguity\", \"maxResults\": {{pageSize}} }",
             "waffle_enumerate_suites|{}",
             "waffle_check_test|{ \"definition\": { \"dimension\": \"ambiguity\", \"subDimension\": \"ambiguity.clear\", \"kind\": \"control\", \"prompt\": \"What is 6 times 7?\", \"reference\": \"42\", \"graders\": [ { \"type\": \"constraints\", \"checks\": [ { \"id\": \"number\", \"rule\": \"requiredPhrase\", \"value\": \"42\" } ] } ] }, \"reply\": \"It is 42.\" }",
+            "waffle_explain_patterns|{ \"patterns\": [ \"(?m)^TOTAL: \\\\d+$\" ], \"sample\": \"TOTAL: 42\" }",
             "waffle_copy_test|{ \"templateId\": \"ambiguity.clear\", \"seed\": 1234 }",
             "waffle_create_test|{ \"suiteId\": \"{{suiteId}}\", \"name\": \"Added through MCP\", \"definition\": { \"dimension\": \"ambiguity\", \"subDimension\": \"ambiguity.clear\", \"kind\": \"control\", \"prompt\": \"What is 6 times 7?\", \"reference\": \"42\", \"graders\": [ { \"type\": \"constraints\", \"checks\": [ { \"id\": \"number\", \"rule\": \"requiredPhrase\", \"value\": \"42\" } ] } ] } }|mcpTestId=id|mcpSuiteHash=suiteHash",
             "waffle_get_test|{ \"suiteId\": \"{{suiteId}}\", \"testId\": \"{{mcpTestId}}\" }|mcpSuiteHash=suiteHash",

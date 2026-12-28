@@ -229,6 +229,7 @@ namespace Test.Shared.Server.Docs
             yield return Step(f, "Read a file of a suite", "GET", "/api/v1/suites/{{suiteId}}/files/{{fileId}}");
             string test = "{ \"dimension\": \"ambiguity\", \"subDimension\": \"ambiguity.clear\", \"kind\": \"control\", \"prompt\": \"What is 6 times 7?\", \"reference\": \"42\", \"graders\": [ { \"type\": \"constraints\", \"checks\": [ { \"id\": \"number\", \"rule\": \"requiredPhrase\", \"value\": \"42\" } ] } ] }";
             yield return Step(f, "Try a test without storing it", "POST", "/api/v1/tests/check").Send("{ \"definition\": " + test + ", \"reply\": \"It is 42.\" }").Say("Problems, examples, and how a reply would be graded. No model is called.");
+            yield return Step(f, "Explain a pattern", "POST", "/api/v1/tests/patterns").Send("{ \"patterns\": [ \"(?m)^TOTAL: \\\\d+$\" ], \"sample\": \"TOTAL: 42\" }").Say("Texts that fit, and whether the sample does. No model is called.");
             yield return Step(f, "Create an empty suite for tests", "POST", "/api/v1/suites?tenantId={{tenantId}}").Send("{ \"name\": \"My tests {{$timestamp}}\", \"files\": [] }").Save("testSuiteId", "id");
             yield return Step(f, "Add a test to a suite", "POST", "/api/v1/suites/{{testSuiteId}}/tests").Send("{ \"name\": \"Six times seven\", \"definition\": " + test + " }").Save("testId", "id").Save("suiteHash", "suiteHash");
             yield return Step(f, "Read a test", "GET", "/api/v1/suites/{{testSuiteId}}/tests/{{testId}}").Save("suiteHash", "suiteHash");

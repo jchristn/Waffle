@@ -15,6 +15,7 @@ namespace Waffle.Server.Core.Responses
         private string _Kind = "";
         private List<TemplatePreviewSession> _Sessions = new List<TemplatePreviewSession>();
         private List<TestGrader> _Graders = new List<TestGrader>();
+        private List<TestPattern> _Patterns = new List<TestPattern>();
 
         /// <summary>
         /// Case id.
@@ -87,6 +88,15 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _Graders; }
             set { _Graders = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// The regular expressions of the case, explained by examples.
+        /// </summary>
+        public List<TestPattern> Patterns
+        {
+            get { return _Patterns; }
+            set { _Patterns = Require.NoNulls(value); }
         }
     }
 }

@@ -43,6 +43,7 @@ export const RECORDS = {
   RequestHistoryEntry: 'id:string tenantId?:string userId?:string credentialId?:string principal?:string method:string path:string url:string statusCode:integer durationMs:number sourceIp?:string requestId?:string traceId?:string requestHeaders:map_of_string requestBody?:string requestBodyBytes:integer requestBodyTruncated:boolean responseHeaders:map_of_string responseBody?:string responseBodyBytes:integer responseBodyTruncated:boolean completedUtc?:time createdUtc:time',
   SignInOptions: 'defaultSignIn:boolean',
   TemplateInfo: 'id:string dimension:string subDimension:string kind:string suite:string suiteVersion:integer source:string description?:string requires:string[] generator?:string graders:string[] suiteId:string suiteName:string builtIn:boolean editable:boolean',
+  TestPattern: 'pattern:string valid:boolean slow:boolean fits:boolean match?:string examples:string[]',
   TelemetryField: 'name:string recordKind:string type:string unit?:string description:string sensitivity:string',
   RunPlanPacks: 'tasks:integer trials:integer packs:RunPlanPack[]',
   RunPlanPack: 'packId:string name:string tasks:integer trials:integer',

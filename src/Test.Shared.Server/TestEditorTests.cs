@@ -230,6 +230,8 @@ namespace Test.Shared.Server
                 ServerSuites.Case(_Suite, "Limits", "Lists, texts and numbers of a test have limits", ct => Run(Limits)),
                 ServerSuites.Case(_Suite, "Copies", "Every built-in template has a copy that asks and scores the same, or a pinned reason", CopiesAsync),
                 ServerSuites.Case(_Suite, "CopyBraces", "Double braces in a copied case stay text", CopyBracesAsync),
+                ServerSuites.Case(_Suite, "Checkers", "Every registered checker is in the contract, so that a new one gets a text", ct => Run(Checkers)),
+                ServerSuites.Case(_Suite, "Patterns", "A regular expression is explained by texts that fit it", ct => Run(Patterns)),
                 ServerSuites.Case(_Suite, "Previews", "Every built-in template can be shown completely", PreviewsAsync)
             });
         }
@@ -717,8 +719,40 @@ namespace Test.Shared.Server
             CoreAssert.Equal(TestCopyBlocks.ToolCallsInTurns, answer.CopyBlock, "calls in two turns");
         }
 
+        private static void Checkers()
+        {
+            CoreAssert.Equal(String.Join("\n", _Evaluator.Checkers.Names.Order(StringComparer.Ordinal)), String.Join("\n", TestCheckers.All.Order(StringComparer.Ordinal)), "checkers");
+        }
+
+        private static void Patterns()
+        {
+            foreach (string[] row in new string[][]
+            {
+                Row(@"(?m)^1\. FALCON \(6\)\.?[ \t]*$", "0. X\n1. FALCON (6)\n2. Y", "1. FALCON (6)", "1. FALCON (6)"),
+                Row(@"re:\bsingle[\s-]+sign[\s-]*on\b|\bsso\b", "It has SSO.", "SSO", "single sign on~sso"),
+                Row(@"re:\balready\b.{0,40}\brefund", "", "", "already refund"),
+                Row(@"re:^(?=.*\bred\b)(?=.*\bblue\b)", "", "", "red blue"),
+                Row(@"re:```.{300,}```", "", "", "```\u2026```"),
+                Row(@"0\W{0,3}1\W{0,3}2\W{0,3}3\W{0,3}4", "0-1-2-34", "0-1-2-34", "01234~0 1 2 3 4"),
+                Row(@"^\d+$", "abc", "", "12"),
+                Row(@"(a)\1", "aa", "aa", ""),
+                Row(@"x*", "y", "", "x")
+            })
+            {
+                TestPattern one = PatternExplainer.Explain(new List<string> { row[0], row[0] }, new List<string> { row[1] }).Single();
+                CoreAssert.True(one.Valid && !one.Slow && one.Pattern == row[0], row[0] + " is read");
+                CoreAssert.Equal(row[2], one.Match ?? "", row[0] + " match");
+                CoreAssert.Equal(row[3], String.Join("~", one.Examples), row[0] + " examples");
+            }
+            CoreAssert.True(!PatternExplainer.Explain(new List<string> { "(" }, new List<string>()).Single().Valid, "a pattern that cannot be read");
+            CoreAssert.True(PatternExplainer.Explain(new List<string> { "^(a+)+$" }, new List<string> { new string('a', 40) + "!" }).Single().Slow, "a pattern without end");
+            CoreAssert.True(PatternExplainer.Explain(new List<string> { new string('(', 5000) + new string(')', 5000) }, new List<string>()).Single().Examples.Count == 0, "a deep pattern");
+            CoreAssert.Equal(0, PatternExplainer.Explain(new List<string>(), new List<string>()).Count, "no pattern");
+        }
+
         private static async Task PreviewsAsync(CancellationToken ct)
         {
+            List<string> unexplained = new List<string>();
             LoadedSuites loaded = await _Evaluator.LoadSuitesAsync(new EvaluationRequest(), ct).ConfigureAwait(false);
             foreach (LoadedSuite suite in loaded.Suites)
             {
@@ -729,10 +763,12 @@ namespace Test.Shared.Server
                         TemplatePreviewCase shown = TestText.Preview(c);
                         CoreAssert.True(shown.Sessions.Count == c.Sessions.Count && shown.Sessions.Sum(s => s.Turns.Count) == shown.Prompts.Count && shown.Graders.Sum(g => g.Checks.Count) == c.Graders.Sum(g => g.Checks.Count) && CodeLists.TestKinds.Contains(shown.Kind), c.CaseId + " is complete");
                         CoreAssert.True(shown.Graders.All(g => CodeLists.TestCheckTypes.Contains(g.Type)), c.CaseId + " types");
+                        unexplained.AddRange(shown.Patterns.Where(x => !x.Valid || x.Slow || x.Match == null && x.Examples.Count < 1).Select(x => template.Id + " " + x.Pattern));
                         for (int i = 0; i < c.Sessions.Count; i++) CoreAssert.Equal((c.Sessions[i].Tools?.Actions.Count ?? 0) > 0, shown.Sessions[i].ActingTools.Count > 0, c.CaseId + " acting tools");
                     }
                 }
             }
+            CoreAssert.Equal("", String.Join("\n", unexplained.Distinct()), "patterns without an example");
         }
     }
 }

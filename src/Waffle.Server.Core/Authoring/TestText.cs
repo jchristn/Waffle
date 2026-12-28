@@ -161,7 +161,8 @@ namespace Waffle.Server.Core.Authoring
                         Tools = Tools(s.Tools),
                         ActingTools = s.Tools == null ? new List<string>() : s.Tools.Actions.Select(a => a.Tool).Distinct(StringComparer.Ordinal).ToList()
                     }).ToList(),
-                    Graders = Graders(c.Graders)
+                    Graders = Graders(c.Graders),
+                    Patterns = PatternExplainer.Explain(c)
                 };
             }
             catch (FieldException e)

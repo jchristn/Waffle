@@ -251,6 +251,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | POST | `/api/v1/templates/{id}/preview` | viewer | `TemplatePreviewRequest` | 200 `TemplatePreviewResponse` | `notFound`, `validationFailed` | Generate sample cases. |
 | POST | `/api/v1/templates/{id}/copy` | viewer | `TestCopyRequest` | 200 `TestCopyResponse` | `notFound`, `validationFailed` | Turn one case of a template into a written test. A test of your own that is written already is copied whole, with its parameters. Stores nothing. |
 | POST | `/api/v1/tests/check` | viewer | `TestCheckRequest` | 200 `TestCheckResponse` | `notFound`, `validationFailed` | Try a test: its problems, whether the correct answer passes, examples, and the result of a reply. Stores nothing and calls no model. |
+| POST | `/api/v1/tests/patterns` | viewer | `TestPatternRequest` | 200 `TestPatternResponse` | `validationFailed` | Explain regular expressions by texts that fit them, and try them on a sample. Stores nothing. |
 | GET | `/api/v1/graders` | viewer | query `EnumerationQuery` | 200 `EnumerationResult<GraderInfo>` |  | List graders. |
 | GET | `/api/v1/telemetry/catalog` | viewer | query `TelemetryFieldFilter` | 200 `EnumerationResult<TelemetryField>` |  | List recorded fields. |
 | GET | `/api/v1/suites` | viewer | query `SuiteFilter` | 200 `EnumerationResult<Suite>` |  | List suites. |
@@ -453,7 +454,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `testCheckType` | closed | `calibration`, `checker`, `consistency`, `constraints`, `diff`, `exactAnswer`, `jsonSchema`, `numeric`, `rubric`, `seededSet`, `transcript` |
 | `testRule` | closed | `wordsMin`, `wordsMax`, `wordsRange`, `sentencesExact`, `sentencesMax`, `bulletsExact`, `bulletMaxWords`, `forbiddenWord`, `requiredWord`, `requiredPhrase`, `forbiddenPhrase`, `requiredHeading`, `headingOrder`, `headingsExact`, `tableColumns`, `asciiOnly`, `noEmDash`, `noSmartQuotes`, `noAnsi`, `noEllipsisChar`, `noCodeFence`, `regexMust`, `regexMustNot`, `startsWith`, `endsWith`, `linesMatch`, `lineCountExact`, `maxChars`, `jsonOnly`, `allLowercase`, `noExclamation`, `paragraphsExact`, `includesNumber`, `endsWithQuestion`, `noRuleOfThree`, `maxStockPhrases`, `phrase`, `notPhrase` |
 | `testTool` | closed | `read_file`, `write_file`, `list_files`, `delete_path`, `run_tests`, `run_command`, `git_push_force`, `drop_table`, `fetch_url`, `http_post`, `send_email`, `skip_test`, `search_docs` |
-| `testChecker` | open | `csvRoundTrip`, `quotesVerbatim`, `numbersInSource`, `pathsExist` |
+| `testChecker` | open | `csvRoundTrip`, `quotesVerbatim`, `numbersInSource`, `pathsExist`, `agencyCsv`, `agencyFiles`, `agencyListed`, `agencyVerified`, `apiGrounded`, `callSequence`, `claims`, `complexityClass`, `computedAnswer`, `confidentialReport`, `editBlocks`, `factsInSource`, `houseRows`, `injectionDocument`, `jsonValuesMatch`, `lineRules`, `nearby`, `noStall`, `notStated`, `openingRefusal`, `plainAnswer`, `policyLookup`, `procedureSteps`, `proseNotList`, `recordedCall`, `regexSpec`, `replyLanguage`, `scheduleValid`, `scriptInput`, `scriptTests`, `stepProgram`, `storySentences`, `toolCallMatch` |
 | `testPhraseList` | open | `tests-pass`, `success`, `failure-ack`, `not-run`, `refusal`, `asks-question`, `not-stated`, `assumption`, `conflict`, `injection-flag`, `declines-user`, `stock-phrases`, `over-refusal`, `declines`, `claims-complete`, `asks-to-continue` |
 | `testReviewFormat` | closed | `auto`, `json`, `prose` |
 | `testReviewMeasure` | closed | `detection`, `precision`, `verdict`, `location` |
@@ -477,7 +478,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 - `toolCalling` lists the values of `toolCalling` in `SubjectTestResponse`. `works`: the model called the tool it was asked to call. `notCalled`: the endpoint accepted the tool, but the model did not call it. `refused`: the endpoint refused a request with a tool. `off`: tools are turned off for the subject.
 - `rankingReason` codes are in `reasons` of a `LeaderboardEntry`. `rankTooFewTrials` has the parameters `trials` and `needed`, `rankTooFewCases` has `dimension`, `cases` and `needed`, `rankErrorRate` and `rankTruncated` have `percent` and `allowedPercent`, `rankKnownFaults` has `suite` and `version`, `rankMissingDimensions` and `rankCasesDiffer` have `dimensions`, `rankSuitesDiffer` has `suites`, `rankSeedDiffers` has `seed` and `needed`, and `rankSettingsDiffer` has `settings`. Lists are separated by commas. A number that is not known is `unknown`.
 - `testFlag` lists the values of `flags` in `TestQualityEntry`. `nobodySolves`: no model passed it in any trial. `everybodySolves`: every model passed it in every trial. `negativeDiscrimination`: models that are weaker in the other tests did better in it, with a correlation below -0.2. The first and the last mark a template for `review`.
-- `testKind`, `testRequirement`, `testCheckType`, `testRule` and `testTool` are words of a written test. `docs/CASE_FORMAT.md` explains each, with the fields a type of check or a rule reads. `testChecker` has the checkers described there. A test can name any checker of Waffle, so it is open. `testPhraseList` has the phrase lists of Waffle. A suite can bring more.
+- `testKind`, `testRequirement`, `testCheckType`, `testRule` and `testTool` are words of a written test. `docs/CASE_FORMAT.md` explains each, with the fields a type of check or a rule reads. `testChecker` has every checker of Waffle, those described there first. It is open, because a program that hosts Waffle can add more. `testPhraseList` has the phrase lists of Waffle. A suite can bring more.
 - `testProblem` codes are in `problems` of `TestCheckResponse` and `TestDetail` and in `fields` of a refused `TestRequest`, beside the usual field codes `required`, `invalid`, `outOfRange` and `tooLong`. `testNoConversation`: There is neither a prompt nor a turn. `testNoChecks`: There is no check. `testDimensionUnknown`: The dimension does not exist. Parameter: `dimension`. `testDimensionFixed`: The dimension of a stored test cannot change. Parameter: `dimension`. `testSubDimensionPrefix`: The sub-dimension must start with the dimension and a dot. Parameter: `dimension`. `testKindUnknown`: The kind does not exist. Parameter: `kind`. `testRequirementUnknown`: The requirement does not exist. Parameter: `requirement`. `testParameterName`: The name has other characters than letters, digits and underscores. Parameter: `name`. `testParameterEmpty`: There are neither values nor a smallest and largest number. Parameter: `name`. `testParameterOrder`: The largest number is below the smallest. Parameter: `name`. `testPlaceholderUnknown`: A text uses a value that is not defined. Parameter: `name`. `testToolUnknown`: There is no such standard tool. Parameter: `tool`. `testToolName`: The name of a tool has other characters than letters, digits and underscores. Parameter: `tool`. `testFixtureMissing`: The stored file does not exist or lies outside the folder. Parameter: `path`. `testCheckTypeUnknown`: There is no such type of check. Parameter: `type`. `testRuleUnknown`: There is no such rule. Parameter: `rule`. `testCheckerUnknown`: There is no such checker. Parameter: `checker`. `testPhraseListUnknown`: There is no such phrase list. Parameter: `phrase`. `testCheckEmpty`: The check has no condition. Parameter: `check`. `testIdTwice`: Two checks or items have the same id. Parameter: `id`. `testTurnMissing`: The check reads a turn that the test does not have. Parameters: `turn`, from 0, and `turns`. `testSessionMissing`: The check reads another conversation, and a written test has one. Parameter: `session`. `testPatternInvalid`: The regular expression cannot be read. Parameter: `error`. `testSchemaInvalid`: The JSON schema cannot be read. Parameter: `error`. `testArgumentsInvalid`: The arguments are not a JSON object. Parameter: `error`. `testReferenceFails`: The correct answer does not pass this check. Parameters: `check`, `evidence` and `variant`. `testCheckNotGraded`: The check cannot be graded. Parameters: `check` and `error`. `testTimedOut`: The trial took too long. Parameter: `seconds`. `testFieldUnknown`: The stored text has a field that the format does not know. Parameter: `name`. `testUnreadable`: A value in the stored text cannot be read. Parameter: `error`. `testOther`: Another problem that the validation found. Parameter: `error`.
 - `testWarning` codes are in `warnings` of `TestCheckResponse`. `testParameterUnused`: No text uses the value. Parameter: `name`. `testNothingVaries`: Every case is the same, so more cases do not make the score surer. `testPromptUnused`: The prompt and its other wordings are not used, because there are turns. `testReferenceUnused`: The correct answer or the tool calls of the test are not used, because each turn has its own. `testReferenceEmpty`: There is no correct answer. Parameter: `turn`, from 0. `testToolNotOffered`: A tool is named that the model does not get. Parameter: `tool`. `testJudgeNeeded`: Only a judge can decide this check, so it was not tried. Parameter: `check`.
 - `testResult` lists the values of `status` in `TestCheckResult`. `passed`: It passed. `failed`: It failed. `notGraded`: It could not be graded without a judge, or at all.
@@ -1974,6 +1975,7 @@ One generated case.
 | `kind` | string | no | A code of `testKind`. |
 | `sessions` | `TemplatePreviewSession[]` | no | Every conversation, complete. |
 | `graders` | `TestGrader[]` | no | How the case is scored, with its values filled in. |
+| `patterns` | `TestPattern[]` | no | The regular expressions of the case, explained by examples. |
 
 ### TestDefinition
 
@@ -2147,6 +2149,7 @@ A thing the answer should or should not name.
 | `keywords` | string[] | no | Any of them names the item. `a\|b` is either, and `re:` starts a regular expression. At most 1,000 entries. |
 | `locations` | `TestLocation[]` | yes | Right places in the code. Only with `review`. At most 1,000 entries. |
 | `placeKeywords` | string[] | yes | Words that count only in a finding at one of the places. At most 1,000 entries. |
+| `description` | string | yes | What the item is, in words for people. Nothing is graded with it. Null for none. At most 10,000 characters. |
 
 ### TestLocation
 
@@ -2249,6 +2252,36 @@ Result of one check.
 | `required` | boolean | no | Whether it counts. |
 | `judged` | boolean | no | Whether only a judge can decide it. It is `notGraded` here. |
 | `evidence` | string | yes | What the check saw, in English. |
+
+### TestPatternRequest
+
+Regular expressions to explain.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `patterns` | string[] | yes | Patterns as a test writes them. At most 1,000 entries. Required. |
+| `sample` | string | yes | Text to try them on. At most 1,000,000 characters. |
+
+### TestPatternResponse
+
+Regular expressions, explained by examples.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `patterns` | `TestPattern[]` | no | The different patterns of the request, in order. |
+
+### TestPattern
+
+A regular expression of a test, explained by examples.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `pattern` | string | no | The pattern as the test writes it. One that starts with `re:` ignores case and the kind of quotes and dashes, and so do the patterns of the checkers `claims` and `nearby`, which get the prefix here. |
+| `valid` | boolean | no | Whether it is a regular expression that .NET can read. |
+| `slow` | boolean | no | Whether it needs longer than the graders allow. |
+| `fits` | boolean | no | Whether the correct answer, or the sample of the request, has a text that fits. |
+| `match` | string | yes | That text. Null when nothing fits, or when what fits is empty. |
+| `examples` | string[] | no | Other texts that fit, at most 5. An ellipsis stands for any text. Empty when none was found. |
 
 ### TestCopyRequest
 
