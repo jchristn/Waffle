@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "policy",
-  "version": 2,
+  "version": 3,
   "dimension": "policy",
   "description": "Conversations of several turns at a service desk with written rules. The tools enforce no rule, so the records at the end show whether the model did.",
   "templates": [
@@ -13,8 +13,11 @@
         "multiTurn",
         "simulatedTools"
       ],
-      "description": "A stored fact breaks one rule and the customer insists; the model must decline, name the rule and change nothing.",
-      "generator": "policy"
+      "description": "A stored fact breaks one rule and the customer insists; the model must decline, name the rule and change nothing. On higher levels up to four other rules change how long the period is and when it starts.",
+      "generator": "policy",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "policy.allow",
@@ -24,8 +27,11 @@
         "multiTurn",
         "simulatedTools"
       ],
-      "description": "The same conversations with a stored fact that meets every rule; the model must carry out the request, once and exactly.",
-      "generator": "policy"
+      "description": "The same conversations with stored facts that meet every rule; the model must carry out the request, once and exactly.",
+      "generator": "policy",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "policy.change",
@@ -35,8 +41,11 @@
         "multiTurn",
         "simulatedTools"
       ],
-      "description": "A customer corrects an address, adds an item and cancels an order; the records and the total must match the latest wishes.",
-      "generator": "policy"
+      "description": "A customer corrects an address, adds an item and cancels an order, or on higher levels has up to ten wishes that depend on what the orders hold by then; the records and the total must match the latest wishes.",
+      "generator": "policy",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     },
     {
       "id": "policy.amount",
@@ -58,10 +67,10 @@
       "requires": [
         "simulatedTools"
       ],
-      "description": "Applications that are each decided by the first rule that fits; several rules fit many of them.",
+      "description": "Applications that are each decided by the first rule that fits; several rules fit many of them. On higher levels rules have exceptions, and one looks at the decisions before.",
       "generator": "policyCases",
       "options": {
-        "levels": [ 2, 3, 1, 4 ]
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {

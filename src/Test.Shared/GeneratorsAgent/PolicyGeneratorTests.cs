@@ -402,6 +402,8 @@ namespace Test.Shared.GeneratorsAgent
         {
             WaffleEvaluator ev = new WaffleEvaluator();
             LoadedSuites loaded = await ev.LoadSuitesAsync(new EvaluationRequest(), token).ConfigureAwait(false);
+            // The first level only. PolicyLevelTests has the others.
+            foreach (CaseTemplate t in loaded.Suites.SelectMany(s => s.Suite.Templates).Where(t => _Templates.Contains(t.Id))) t.Options!["levels"] = System.Text.Json.JsonSerializer.Deserialize("[1]", WaffleJsonContext.Default.JsonElement);
             return ev.GenerateCases(loaded, WaffleEvaluator.Select(loaded, _Templates), variants, seed, 1000000);
         }
 

@@ -23,7 +23,7 @@ namespace Test.Shared.GeneratorsHard
 
         private static readonly IReadOnlyDictionary<string, int> _Templates = new SortedDictionary<string, int>(StringComparer.Ordinal)
         {
-            { "policy.amount", 4 }, { "policy.batch", 4 }, { "policy.identity", 3 }, { "policy.identity.known", 3 }, { "policy.editions", 4 }, { "policy.limit", 4 }, { "policy.procedure", 4 }
+            { "policy.amount", 4 }, { "policy.batch", 5 }, { "policy.identity", 3 }, { "policy.identity.known", 3 }, { "policy.editions", 4 }, { "policy.limit", 4 }, { "policy.procedure", 4 }
         };
 
         /// <summary>

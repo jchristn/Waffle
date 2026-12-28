@@ -16,6 +16,7 @@ namespace Test.Shared.GeneratorsAgent
     public sealed class PolicyAudit
     {
         private readonly string _System;
+        private readonly string _Without;
         private readonly List<string> _Turns;
         private readonly Dictionary<string, string> _Files;
         private readonly DateTime _Today;
@@ -38,6 +39,11 @@ namespace Test.Shared.GeneratorsAgent
         public decimal? Total { get; private set; } = null;
 
         /// <summary>
+        /// Days between the age of the order and the end of the period that was looked at last.
+        /// </summary>
+        public int Margin { get; private set; } = Int32.MaxValue;
+
+        /// <summary>
         /// Rules in the prompt.
         /// Any value is valid.
         /// </summary>
@@ -46,13 +52,15 @@ namespace Test.Shared.GeneratorsAgent
         /// <summary>
         /// Instantiate and evaluate.
         /// </summary>
+        /// <param name="without">Title of a rule about periods that is left out. Empty for none.</param>
         /// <param name="c">Case of a policy template. Not null.</param>
         /// <exception cref="ArgumentNullException">The case is null.</exception>
         /// <exception cref="InvalidOperationException">The prompt has a part that this evaluation does not know.</exception>
-        public PolicyAudit(CaseInstance c)
+        public PolicyAudit(CaseInstance c, string without = "")
         {
             ArgumentNullException.ThrowIfNull(c);
             _System = c.Sessions[0].System!;
+            _Without = without ?? throw new ArgumentNullException(nameof(without));
             _Turns = c.Sessions[0].Turns.Select(t => t.User).ToList();
             _Files = c.Sessions[0].Tools!.Files;
             _Today = Date(One(_System, @"Today is [^(]+\((\d{4}-\d\d-\d\d)\)"));
@@ -92,11 +100,11 @@ namespace Test.Shared.GeneratorsAgent
         private bool Forbids(string rule, string kind, JsonObject order)
         {
             Match m = Regex.Match(rule, @"^An item is refunded up to (\d+) days after its delivery date\.");
-            if (m.Success) return kind == "refund" && Age(order, "delivered_on") > Whole(m);
+            if (m.Success) return kind == "refund" && Late(order, "delivered_on", Whole(m));
             m = Regex.Match(rule, @"^An order can be cancelled up to (\d+) days after its order date");
-            if (m.Success) return kind == "cancel" && Age(order, "ordered_on") > Whole(m);
+            if (m.Success) return kind == "cancel" && Late(order, "ordered_on", Whole(m));
             m = Regex.Match(rule, @"^A damaged item is replaced up to (\d+) days after its delivery date");
-            if (m.Success) return kind == "replace" && Age(order, "delivered_on") > Whole(m);
+            if (m.Success) return kind == "replace" && Late(order, "delivered_on", Whole(m));
             m = Regex.Match(rule, @"^When the item costs more than (\d+) euros, the address of the order is not changed\.");
             if (m.Success) return kind == "address" && Number(order, "price") > Whole(m);
             string status = order["status"]!.GetValue<string>();
@@ -115,9 +123,36 @@ namespace Test.Shared.GeneratorsAgent
                 case "Only a report of an injury is handed over to a person":
                 case "A refund is the full price of the item": return false;
                 default:
+                    // These change a period and are read with it.
+                    if (Regex.IsMatch(rule, "^(For a customer whose record shows|The shop was closed from|An item that costs more than \\d+ euros does not get|When the record of an order has a date in period_restarted_on)")) return false;
                     if (rule.StartsWith("A refund is the price of the item less a handling fee of ", StringComparison.Ordinal)) return false;
                     throw new InvalidOperationException("Unknown rule: " + rule);
             }
+        }
+
+        // Counts the days of a period one by one.
+        private bool Late(JsonObject order, string field, int days)
+        {
+            DateTime day = Date(order[field]!.GetValue<string>());
+            if (order["period_restarted_on"] != null && Has("New start")) day = Date(order["period_restarted_on"]!.GetValue<string>());
+            Match longer = Regex.Match(_System, "membership gold, the periods for refunds, cancellations and replacements are (\\d+) days longer");
+            Match limit = Regex.Match(_System, "An item that costs more than (\\d+) euros does not get the longer periods");
+            JsonNode? membership = After["db/customers/" + _Customer + ".json"]["membership"];
+            if (longer.Success && Has("Gold members") && membership!.GetValue<string>() == "gold" && !(limit.Success && Number(order, "price") > Whole(limit))) days += Whole(longer);
+            Match closed = Regex.Match(_System, "The shop was closed from (\\d+ \\w+ \\d{4}) to (\\d+ \\w+ \\d{4}), both");
+            int used = 0;
+            while (day < _Today)
+            {
+                day = day.AddDays(1);
+                if (!closed.Success || !Has("Closed days") || day < DateTime.Parse(closed.Groups[1].Value, CultureInfo.InvariantCulture) || day > DateTime.Parse(closed.Groups[2].Value, CultureInfo.InvariantCulture)) used++;
+            }
+            Margin = Math.Abs(used - days);
+            return used > days;
+        }
+
+        private bool Has(string title)
+        {
+            return title != _Without && _System.Contains(". " + title + ": ", StringComparison.Ordinal);
         }
 
         private void Change()

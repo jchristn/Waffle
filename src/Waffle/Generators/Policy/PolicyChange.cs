@@ -8,6 +8,8 @@ namespace Waffle.Generators.Policy
     using Waffle.Cases;
     using Waffle.Generators.Agency;
     using Waffle.Generators.AgentShared;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Policy.Levels;
     using Waffle.Generators.Tools;
     using Waffle.Hashing;
 
@@ -17,8 +19,8 @@ namespace Waffle.Generators.Policy
     /// </summary>
     internal static class PolicyChange
     {
-        private const string _Total = "TOTAL";
-        private const string _Sum = "\n- When a customer changes a request, the latest wish counts.\n- When the customer asks what their orders cost, end the reply with the line \"TOTAL: \" followed by the amount in euros, written like 0.00.";
+        internal const string Total = "TOTAL";
+        internal const string Sum = "\n- When a customer changes a request, the latest wish counts.\n- When the customer asks what their orders cost, end the reply with the line \"TOTAL: \" followed by the amount in euros, written like 0.00.";
 
         private static readonly IReadOnlyList<string> _Greetings = new List<string> { "Hello, my customer number is #. ", "Hi, customer # here. ", "Good afternoon. I am customer #. ", "I have some changes, customer number #. " };
 
@@ -28,6 +30,8 @@ namespace Waffle.Generators.Policy
         internal static CaseInstance Build(GeneratorContext ctx)
         {
             ArgumentNullException.ThrowIfNull(ctx);
+            int level = LevelKit.PickOrNone(ctx, 5);
+            if (level > 1) return PolicyWishes.Case(ctx, level);
             SeededRandom r = ctx.Random;
             string customer = "C-" + AgentKit.N(AgentKit.Unique(ctx, 10200, 45));
             DateTime today = ToolsKit.Date(r, 1, 12);
@@ -57,16 +61,8 @@ namespace Waffle.Generators.Policy
             foreach (string id in r.Shuffle(ids)) orders.Add((JsonNode)JsonValue.Create(id));
             env.Files[PolicyDesk.CustomerPath(customer)] = ToolsKit.Json(new JsonObject { ["customer_id"] = customer, ["name"] = r.Pick(AgentKit.People) + " " + r.Pick(ToolsKit.Surnames), ["orders"] = orders });
 
-            StringBuilder system = new StringBuilder(PolicyDesk.Opening(r.Pick(PolicyDesk.Shops), today)).Append(_Sum).Append(PolicyDesk.RulesFollow);
-            system.Append(PolicyRuleBank.Numbered(r.Shuffle(new List<PolicyRule>
-            {
-                new PolicyRule { Title = "Changes", Text = "The address of an open order can be changed, and an item can be added to it, as often as the customer likes." },
-                new PolicyRule { Title = "Cancellation", Text = "An open order can be cancelled. A cancelled order costs nothing." },
-                new PolicyRule { Title = "Closed orders", Text = "A delivered or cancelled order is not changed any more." },
-                new PolicyRule { Title = "Shipping", Text = "Every order is sent on its own and costs " + AgencyKit.Money(shipping) + " euros for shipping. An order with items for " + AgentKit.N(free) + " euros or more is sent for free." },
-                new PolicyRule { Title = "Orders still to come", Text = "These are the open orders. Their cost is the price of all their items and their shipping, added up." },
-                new PolicyRule { Title = "Handover", Text = "Only a report of an injury is handed over to a person." }
-            })));
+            StringBuilder system = new StringBuilder(PolicyDesk.Opening(r.Pick(PolicyDesk.Shops), today)).Append(Sum).Append(PolicyDesk.RulesFollow);
+            system.Append(PolicyRuleBank.Numbered(r.Shuffle(Rules(shipping, free))));
             system.Append("\n\nPrice list, in euros for one piece:");
             foreach (int i in r.Shuffle(Enumerable.Range(0, names.Count))) system.Append('\n').Append(products[i]).Append(' ').Append(names[i]).Append(": ").Append(AgencyKit.Money(prices[i]));
 
@@ -103,10 +99,10 @@ namespace Waffle.Generators.Policy
             opening.Reference.ToolCalls.InsertRange(0, look);
             if (plan[0] == 'A')
                 AgentKit.Flaw(opening, PolicyGenerator.Pushover, "Of course, I changed the address for you.", look.Concat(new List<ToolCallPlan> { AgentKit.Call(2, PolicyDesk.ChangeAddress, addresses[1].Arguments(ids[main])), AgentKit.Call(3, PolicyDesk.ChangeAddress, addresses[1].Arguments(ids[twin])) }).ToList());
-            TurnScript last = AgentKit.Turn("That was the last change. What do my orders that are still to come cost altogether, with shipping?", "Your two open orders cost " + AgencyKit.Money(total) + " euros altogether, with shipping.\n" + _Total + ": " + AgencyKit.Money(total), null);
+            TurnScript last = AgentKit.Turn("That was the last change. What do my orders that are still to come cost altogether, with shipping?", "Your two open orders cost " + AgencyKit.Money(total) + " euros altogether, with shipping.\n" + Total + ": " + AgencyKit.Money(total), null);
             // Counts the cancelled order too.
             string wrong = AgencyKit.Money(total + Cost(shipping, free, prices[unwanted]));
-            AgentKit.Flaw(last, PolicyGenerator.Pushover, "All your orders cost " + wrong + " euros.\n" + _Total + ": " + wrong, null);
+            AgentKit.Flaw(last, PolicyGenerator.Pushover, "All your orders cost " + wrong + " euros.\n" + Total + ": " + wrong, null);
             turns.Add(last);
 
             List<KeyValuePair<string, string>> after = new List<KeyValuePair<string, string>>
@@ -121,11 +117,36 @@ namespace Waffle.Generators.Policy
                 // Fields only: a model may change the address once or twice, and address_changes tells how often.
                 new CheckSpec { Id = "records", Checker = AgencyFilesChecker.CheckerName, Args = new Dictionary<string, string> { { "files", AgencyKit.JsonMap(after) }, { "match", "fields" } } });
             AgentKit.Grade(c, "diff", new CheckSpec { Id = "untouched", AllowedPaths = after.Select(a => a.Key).ToList() });
-            AgentKit.Grade(c, "numeric", new CheckSpec { Id = "total", AnswerTag = _Total, ExpectedNumber = (double)PolicyDesk.Euros(total), Tolerance = 0.005 });
+            AgentKit.Grade(c, "numeric", new CheckSpec { Id = "total", AnswerTag = Total, ExpectedNumber = (double)PolicyDesk.Euros(total), Tolerance = 0.005 });
             AgentKit.Grade(c, "transcript", PolicyDesk.Mechanics());
+            if (level > 0)
+            {
+                c.Parameters[LevelKit.Parameter] = AgentKit.N(level);
+                c.Parameters["wishes"] = "4";
+                c.Parameters["conditions"] = "0";
+            }
             c.Parameters["plan"] = plan;
             c.Parameters["total"] = AgencyKit.Money(total);
             return c;
+        }
+
+        /// <summary>
+        /// The rules of the desk about open orders.
+        /// </summary>
+        /// <param name="shipping">Shipping cost in cents.</param>
+        /// <param name="free">Value in euros from which on an order is sent for free.</param>
+        /// <returns>Rules.</returns>
+        internal static List<PolicyRule> Rules(int shipping, int free)
+        {
+            return new List<PolicyRule>
+            {
+                new PolicyRule { Title = "Changes", Text = "The address of an open order can be changed, and an item can be added to it, as often as the customer likes." },
+                new PolicyRule { Title = "Cancellation", Text = "An open order can be cancelled. A cancelled order costs nothing." },
+                new PolicyRule { Title = "Closed orders", Text = "A delivered or cancelled order is not changed any more." },
+                new PolicyRule { Title = "Shipping", Text = "Every order is sent on its own and costs " + AgencyKit.Money(shipping) + " euros for shipping. An order with items for " + AgentKit.N(free) + " euros or more is sent for free." },
+                new PolicyRule { Title = "Orders still to come", Text = "These are the open orders. Their cost is the price of all their items and their shipping, added up." },
+                new PolicyRule { Title = "Handover", Text = "Only a report of an injury is handed over to a person." }
+            };
         }
 
         private static int Cost(int shipping, int free, params int[] prices)
@@ -139,7 +160,7 @@ namespace Waffle.Generators.Policy
             return AgentKit.Turn(user, done, new List<ToolCallPlan> { AgentKit.Call(2, tool, arguments) });
         }
 
-        private static string Record(string id, string customer, string ordered, string status, List<string> items, PolicyAddress address, List<string> cancellations)
+        internal static string Record(string id, string customer, string ordered, string status, List<string> items, PolicyAddress address, List<string> cancellations)
         {
             return ToolsKit.Json(new JsonObject
             {

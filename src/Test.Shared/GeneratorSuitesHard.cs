@@ -25,7 +25,8 @@ namespace Test.Shared
                 ReasoningLevelTests.Suite(),
                 ScriptTests.Suite(),
                 WorkflowTests.Suite(),
-                PolicyCaseTests.Suite()
+                PolicyCaseTests.Suite(),
+                PolicyLevelTests.Suite()
             };
         }
     }

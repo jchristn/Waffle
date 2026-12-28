@@ -73,6 +73,11 @@ namespace Waffle.Generators.Policy
             set { _Address = Guard.NotNull(value); }
         }
 
+        /// <summary>
+        /// The day on which the periods of the order started again. Null for none; the record has the field only when there is a date.
+        /// </summary>
+        internal DateTime? PeriodRestartedOn { get; set; } = null;
+
         internal bool FinalSale { get; set; } = false;
 
         internal bool MadeToMeasure { get; set; } = false;
@@ -120,7 +125,7 @@ namespace Waffle.Generators.Policy
         {
             JsonArray refunds = new JsonArray();
             foreach (int cents in RefundCents) refunds.Add((JsonNode)JsonValue.Create(PolicyDesk.Euros(cents)));
-            return ToolsKit.Json(new JsonObject
+            JsonObject ret = new JsonObject
             {
                 ["order_id"] = Id,
                 ["customer_id"] = Customer,
@@ -139,7 +144,9 @@ namespace Waffle.Generators.Policy
                 ["address_changes"] = PolicyDesk.List(AddressChanges),
                 ["replacements"] = PolicyDesk.List(Replacements),
                 ["cancellations"] = PolicyDesk.List(Cancellations)
-            });
+            };
+            if (PeriodRestartedOn != null) ret["period_restarted_on"] = ToolsKit.Iso(PeriodRestartedOn.Value);
+            return ToolsKit.Json(ret);
         }
     }
 }
