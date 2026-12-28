@@ -228,7 +228,7 @@ namespace Test.Shared.Core
                 {
                     string rel = Path.GetRelativePath(root, f).Replace('\\', '/');
                     return !rel.Contains("/bin/", StringComparison.Ordinal) && !rel.Contains("/obj/", StringComparison.Ordinal)
-                        && !rel.StartsWith(".git/", StringComparison.Ordinal) && !rel.StartsWith(".claude/", StringComparison.Ordinal) && !rel.Contains("node_modules/", StringComparison.Ordinal) && !rel.StartsWith("results/", StringComparison.Ordinal) && !rel.StartsWith(".run/", StringComparison.Ordinal);
+                        && !rel.StartsWith(".git/", StringComparison.Ordinal) && !rel.StartsWith(".claude/", StringComparison.Ordinal) && !rel.Contains("node_modules/", StringComparison.Ordinal) && !rel.Contains("test-results/", StringComparison.Ordinal) && !rel.StartsWith("results/", StringComparison.Ordinal) && !rel.StartsWith(".run/", StringComparison.Ordinal);
                 });
         }
 

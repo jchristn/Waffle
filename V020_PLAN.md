@@ -1038,7 +1038,7 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 - [x] Four templates for skills that public benchmarks measure and Waffle did not: following links through a long text, space, the first mistake in a chain, and repairing a table (161 templates).
 - [x] Replies are read fairly: cases that do not fit the context window of a model are left out and counted, a right result in `\boxed{}` counts where the form is not tested, and an approval that lists what was checked is no list of findings.
 - [x] Viewer and editor for tests in the dashboard (`/tests`), without JSON, with own copies of built-in tests, a trial of a reply, and the same operations in the REST and MCP APIs.
-- [ ] Viewer and editor of the same kind for task packs.
+- [x] Viewer and editor of the same kind for task packs (`/packs`). Shipped packs can be copied, commands are shown before anybody approves them, and an edited pack needs a new approval by the runner.
 - [ ] Editor support for tools that change records, which 24 built-in tests need before they can be copied.
 - [ ] Comparison of Waffle's dimensions with public benchmarks over several models, by the plan in `docs/BENCHMARK_PLAN.md`. The sets and `waffle benchmark correlate` are done, the measurements are not.
 - [ ] All models evaluated again with the reviewed tests.
