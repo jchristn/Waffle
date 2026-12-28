@@ -68,11 +68,11 @@ license with restrictions. MRCR and BeyondAIME fit and have a free license. They
 | Part | Models | Use |
 |---|---|---|
 | Development | flint, qwen4:35b-a3b, phi4:14b, gemma4:31b | Replies may be read to find faults in tests |
-| Confirmation | gemma3:4b, ornith:35b, nemotron3:33b, inkling-2-mini, nemotron-3-super, deepseek-r1:70b | Replies are not opened to change tests. Agreement is claimed from these only |
+| Confirmation | gemma3:4b, ornith:35b, nemotron3:33b, inkling-2-mini, nemotron-3-super, deepseek-r1:70b, gpt-oss:20b, gpt-oss:120b | Replies are not opened to change tests. Agreement is claimed from these only |
 
 - One exception: the IFEval replies of gemma3:4b were read before this plan, to check the scorer. For the pair `instructions` it therefore counts as development.
 - Waffle and the public sets run on two machines. A model is compared only when both have the same weights, checked by the server's description and not by the name.
-  gemma4:31b, gpt-oss:20b and gpt-oss:120b have other weights on the two and are held back.
+  gemma4:31b, gpt-oss:20b and gpt-oss:120b had other weights on the two. They are fetched again, and take part when both then have the same digest.
 - gemma3:27b and llama3.3:70b are only for comparison with published scores.
 
 ## Settings
@@ -107,8 +107,8 @@ perfect order comes by chance once in 12 times, in either direction.
 | Disagrees | The upper end of that interval is below 0.5, or more pairs of models contradict than agree |
 | Undecided | Everything else |
 
-Six models are few. The p-value reaches 0.05 only from a rho of about 0.89 on, and the intervals will be wide. "Undecided" is the likely verdict for
-several pairs, and is reported as such. With five pairs, one can agree by chance. Results of development models and of both parts together are shown apart and prove nothing.
+Six to eight models are few. With six, the p-value reaches 0.05 only from a rho of about 0.89 on, and with eight from about 0.74. The intervals will be wide. "Undecided" is the likely verdict for
+several pairs, and is reported as such. With six pairs, one can agree by chance. Results of development models and of both parts together are shown apart and prove nothing.
 
 ## Rules
 
@@ -125,3 +125,4 @@ All before the first model was asked:
 
 - The sizes of GraphWalks were stated as 10,000, 20,000 and 50,000 characters. The prompts in these groups really have about 14,000, 28,000 and 55,000. The items are the same.
 - SQuAD 2.0 comes from the repository of its authors instead of the copy on Hugging Face. All 11,873 questions, passages and answers are equal.
+- gpt-oss:20b and gpt-oss:120b belong to the confirmation models, and gemma4:31b stays a development model. All three join once both machines have the same weights.
