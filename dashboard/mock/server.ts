@@ -9,6 +9,7 @@ import { runTotals, type PartNumbers } from '../src/utils/runNumbers.ts';
 import { contract, record, requestProblems, type Route, type Row } from './contract.ts';
 import { measured, compareRuns, DIMENSIONS, Store } from './data.ts';
 import { openApi } from './openapi.ts';
+import { PackStore, type PackIssue } from './packs.ts';
 import { checkTest, explain, problems, TestStore, type TestProblem } from './tests.ts';
 
 const RANK: Record<string, number> = { viewer: 1, tenantAdministrator: 2, systemAdministrator: 3 };
@@ -29,6 +30,7 @@ type Handler = (c: Call) => unknown;
 
 const store = new Store();
 const tests = new TestStore(store);
+const packs = new PackStore(store);
 let instanceId = randomUUID();
 let downUntil = 0;
 const sessions = new Map<string, { userId: string; expiresUtc: string }>();
@@ -471,11 +473,34 @@ const HANDLERS: Record<string, Handler> = {
     return suiteChanged(suite, undefined);
   },
   'POST /api/v1/suites/upload': (c) => store.add('Suite', { tenantId: writeTenant(c), name: c.query.get('name') || 'Uploaded suite', description: c.query.get('description'), hash: 'sha256:up', fileCount: 1, sizeBytes: 400, suiteCount: 1, templateCount: 2, dimensions: ['grounding'], valid: true, createdUtc: nowIso(), updatedUtc: nowIso() }),
-  'POST /api/v1/packs/upload': (c) => store.add('Pack', { tenantId: writeTenant(c), name: c.query.get('name') || 'Uploaded pack', description: c.query.get('description'), hash: 'sha256:up', fileCount: 4, sizeBytes: 900, taskCount: 1, valid: true, createdUtc: nowIso(), updatedUtc: nowIso() }),
+  'POST /api/v1/packs/upload': (c) => newPack(c, c.query.get('name') || 'Uploaded pack', c.query.get('description'), 'pack_shop'),
+  'POST /api/v1/packs': (c) => { if (!String(c.body.name ?? '').trim()) throw new Failure(400, 'validationFailed', 'A name is required.', ['name'], 'required'); return newPack(c, String(c.body.name), (c.body.description as string | null) ?? null, null); },
+  'GET /api/v1/packs': (c) => {
+    const origin = c.query.get('origin') ?? 'own', query = new URLSearchParams(c.query);
+    if (!['all', 'builtIn', 'own'].includes(origin)) throw new Failure(400, 'validationFailed', 'No such origin.', ['origin']);
+    query.delete('origin');
+    return page(select(store.all('Pack').filter((r) => origin === 'all' || (origin === 'builtIn') === (r.builtIn === true)), { ...c, query }).map((r) => shape('Pack', r, true)), c);
+  },
+  'GET /api/v1/packs/{id}/detail': (c) => packs.detail(own('Pack', c.ids[0], c).id, testProblem),
+  'PUT /api/v1/packs/{id}/detail': (c) => {
+    const row = packOf(c);
+    if (c.body.name && store.all('Pack').some((r) => r.id !== row.id && r.name === c.body.name)) throw new Failure(409, 'conflict', 'Taken.', ['name'], 'duplicate');
+    refusePack(packs.change(row.id, { pack: c.body.pack as Record<string, unknown> | null, order: c.body.taskOrder as string[] | null, edits: c.body.files as never }));
+    for (const k of ['name', 'description']) if (typeof c.body[k] === 'string') row[k] = c.body[k];
+    return packChanged(row, packs.detail(row.id, testProblem));
+  },
+  'POST /api/v1/packs/check': (c) => { if (c.body.packId) own('Pack', String(c.body.packId), c); return packs.check(c.body, testProblem); },
+  'POST /api/v1/packs/{id}/copy': (c) => { const row = own('Pack', c.ids[0], c); return newPack(c, String(c.body.name ?? '') || String(row.name), row.description as string | null, row.id); },
+  'GET /api/v1/packs/{id}/archive': (c) => { own('Pack', c.ids[0], c); return { type: 'application/zip', bytes: Buffer.from([0x50, 0x4b, 5, 6, ...Array.from({ length: 18 }, () => 0)]) } satisfies Raw; },
+  'POST /api/v1/packs/{id}/tasks': (c) => { const row = packOf(c, false), made = packs.saveTask(row.id, null, c.body.task as Record<string, unknown>, (c.body.files ?? []) as never); refusePack(made.found); return packChanged(row, packs.task(row.id, made.id, testProblem)); },
+  'GET /api/v1/packs/{id}/tasks/{taskId}': (c) => taskOf(c),
+  'PUT /api/v1/packs/{id}/tasks/{taskId}': (c) => { taskOf(c); const row = packOf(c); refusePack(packs.saveTask(row.id, c.ids[1]!, c.body.task as Record<string, unknown>, (c.body.files ?? []) as never).found); return packChanged(row, taskOf(c)); },
+  'DELETE /api/v1/packs/{id}/tasks/{taskId}': (c) => { taskOf(c); const row = packOf({ ...c, body: { packHash: c.query.get('packHash') } }); packs.removeTask(row.id, c.ids[1]!, c.query.get('deleteFiles') === 'true'); return packChanged(row, undefined); },
+  'POST /api/v1/packs/{id}/tasks/{taskId}/copy': (c) => { taskOf(c); const row = packOf(c, false); return packChanged(row, packs.task(row.id, packs.copyTask(row.id, c.ids[1]!, (c.body.title as string | null) ?? null), testProblem)); },
   'POST /api/v1/suites/validate': () => ({ valid: true, errors: [], warnings: [], itemCount: 1 }), 'POST /api/v1/packs/validate': () => ({ valid: true, errors: [], warnings: [], itemCount: 1 }),
   'POST /api/v1/suites/{id}/validate': (c) => { const s = own('Suite', c.ids[0], c); return { valid: s.valid, errors: s.errors, warnings: [], itemCount: s.templateCount }; },
   'POST /api/v1/packs/{id}/validate': (c) => { const s = own('Pack', c.ids[0], c); return { valid: s.valid, errors: s.errors, warnings: [], itemCount: s.taskCount }; },
-  'GET /api/v1/packs/{id}/files/{fileId}': (c) => ({ type: 'application/octet-stream', bytes: Buffer.from(String(own('PackFile', c.ids[1], c).path).endsWith('.py') ? 'def total(items):\n    return sum(items)\n' : '{\n  "id": "fix-total"\n}\n') }) satisfies Raw,
+  'GET /api/v1/packs/{id}/files/{fileId}': (c) => { const bytes = packs.bytes(own('Pack', c.ids[0], c).id, c.ids[1]!); if (!bytes) throw new Failure(404, 'notFound'); return { type: 'application/octet-stream', bytes } satisfies Raw; },
   'POST /api/v1/profiles/validate': (c) => { const run = ((c.body.document as Record<string, unknown> | null)?.run ?? {}) as Record<string, unknown>; const bad = Object.keys(run).filter((k) => !RUN_SETTINGS.some((s) => s.name === k)); return { valid: bad.length === 0, errors: bad.map((k) => `run.${k}: there is no such setting.`), warnings: [], itemCount: Object.keys(run).length }; },
   'POST /api/v1/profiles/resolve': (c) => { const p = c.body.profileId ? own('Profile', String(c.body.profileId), c) : null; return { settings: resolved((((c.body.document ?? c.body.profile ?? p?.document) as Record<string, unknown> | null)?.run ?? {}) as Record<string, unknown>, 'run') }; },
   'POST /api/v1/runs/plan': plan,
@@ -547,6 +572,23 @@ function template(c: Call): Row {
 }
 function storedTest(c: Call) { const found = tests.find(own('Suite', c.ids[0], c).id, c.ids[1]!); if (!found) throw new Failure(404, 'notFound'); return found; }
 function suiteChanged(suite: Row, result: unknown): unknown { emit('suite.updated', String(suite.tenantId), null, { id: suite.id, action: 'updated' }); return result; }
+function newPack(c: Call, name: string, description: string | null, from: string | null): Row {
+  const tenantId = writeTenant(c), at = nowIso(), taken = (x: string) => store.all('Pack').some((r) => r.tenantId === tenantId && String(r.name).toLowerCase() === x.toLowerCase());
+  if (taken(name)) throw new Failure(409, 'conflict', 'Taken.', ['name'], 'duplicate');
+  const row = store.add('Pack', { tenantId, name, description, valid: true, createdUtc: at, updatedUtc: at });
+  packs.fill(row.id, from);
+  emit('pack.updated', tenantId, null, { id: row.id, action: 'created' });
+  return row;
+}
+function packOf(c: Call, hashed = true): Row {
+  const row = own('Pack', c.ids[0], c);
+  if (row.builtIn) throw new Failure(409, 'builtIn');
+  if ((hashed || c.body.packHash) && c.body.packHash !== row.hash) throw new Failure(409, 'conflict', 'The pack changed.', ['packHash'], 'changed');
+  return row;
+}
+function taskOf(c: Call): unknown { const found = packs.task(own('Pack', c.ids[0], c).id, c.ids[1]!, testProblem); if (!found) throw new Failure(404, 'notFound'); return found; }
+function refusePack(found: PackIssue[]): void { if (found.length > 0) throw Object.assign(new Failure(400, 'validationFailed', 'The pack has problems.'), { fields: found.map(testProblem) }); }
+function packChanged(pack: Row, result: unknown): unknown { pack.updatedUtc = nowIso(); emit('pack.updated', String(pack.tenantId), null, { id: pack.id, action: 'updated' }); return result; }
 function record0(kind: string, v: Record<string, unknown>): Record<string, unknown> { const { id: _id, ...x } = record(kind, v); return x; }
 function drop(kind: string, id: string): void { store.tables.set(kind, store.all(kind).filter((r) => r.id !== id)); }
 

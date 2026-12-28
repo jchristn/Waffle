@@ -103,7 +103,7 @@ describe('the result of a run', () => {
   });
   it.each([[0, 0, 0], [5, 0, 0], [NaN, 4, 0], [-1, 4, 0], [24, 100, 0], [25, 100, 25], [74, 100, 50], [100, 100, 75], [300, 100, 75]])('%d of %d has reached %d percent', (done, total, share) => expect(quarter(done, total)).toBe(share));
   it('groups tasks by pack', () => expect(byPack([{ packId: 'p2', packName: 'b', task: 'x', outcome: 'passed' }, { packId: 'p2', packName: 'b', task: 'x', outcome: 'odd' }, { packId: null, packName: 'a', task: 'y', outcome: 'couldNotRun' }])).toEqual([
-    { name: 'a', tasks: 1, trials: 1, outcomes: { passed: 0, failed: 0, couldNotRun: 1, notGraded: 0 } }, { name: 'b', tasks: 1, trials: 2, outcomes: { passed: 1, failed: 0, couldNotRun: 0, notGraded: 1 } }]));
+    { id: null, hash: null, name: 'a', tasks: 1, trials: 1, outcomes: { passed: 0, failed: 0, couldNotRun: 1, notGraded: 0 } }, { id: 'p2', hash: null, name: 'b', tasks: 1, trials: 2, outcomes: { passed: 1, failed: 0, couldNotRun: 0, notGraded: 1 } }]));
   it('counts what is going on', () => {
     const p = { totalTrials: 10, completedTrials: 10, measurements: 9, totalMeasurements: 4, packTrials: 3, completedPackTrials: 1 };
     expect(counted({ ...p, phase: 'packs' })).toEqual({ step: 'packs', done: 1, total: 3 });

@@ -22,9 +22,10 @@ import { PatternContext, useExplained } from '../patternBook.ts';
 import { formProblemText, problemText } from '../problemText.ts';
 import { testAddress } from '../TestTable.tsx';
 import { AnswerSection, BasicsSection, ConversationSection, ValuesSection } from './BasicSections.tsx';
-import { EditorContext, type EditorState } from './EditorContext.ts';
+import { EditorContext, FieldContext, type EditorState } from './EditorContext.ts';
 import { PlainField, SelectField } from './inputs.tsx';
 import ScoringSection from './ScoringSection.tsx';
+import { showPlace } from './showPlace.ts';
 import SidePanel, { type Shown } from './SidePanel.tsx';
 import ToolsSection from './ToolsSection.tsx';
 
@@ -121,22 +122,14 @@ export default function TestEditor({ test, start, suiteId = '', copyOf }: Editor
 
   const problem = useCallback((path: string) => { const found = problems.find((p) => p.path === path && (attempted || p.warning || touched.has(path) || !p.key.startsWith('validation.'))); return found ? { text: found.text, warning: found.warning === true } : null; }, [problems, attempted, touched]);
   const addValue = useCallback(() => { const next = addParameter(draft); setDraft((d) => addParameter(d, next.name).draft); return next.name; }, [draft]);
-  const state = useMemo<EditorState>(() => ({ draft, change, problem, touch, flag, addValue, results: answer?.of === text ? answer.value.reference : [], opened, toggle, stored: stored !== null }), [draft, change, problem, touch, flag, addValue, answer, text, opened, toggle, stored]);
+  const state = useMemo<EditorState>(() => ({ draft, change, problem, touch, flag, values: draft.parameters.map((p) => p.name), addValue, results: answer?.of === text ? answer.value.reference : [], opened, toggle, stored: stored !== null }), [draft, change, problem, touch, flag, addValue, answer, text, opened, toggle, stored]);
 
   /** Shows the place of a problem and puts the cursor there. */
   const jump = useCallback((p: Shown) => {
     setTouched((s) => new Set(s).add(p.path));
     const card = /^graders\[(\d+)\](?:\.checks\[(\d+)\])?/.exec(p.path);
     if (card) { const found = cardsOf(draft.graders).find((c) => c.graderIndex === Number(card[1]) && (card[2] === undefined || c.checkIndex === Number(card[2]) || c.grader.type === 'jsonSchema')); if (found) toggle(found.key, true); }
-    window.setTimeout(() => {
-      // The nearest place that is on screen: the field, or what it belongs to.
-      let path = p.path, target: HTMLElement | null = null;
-      while (path !== '' && !target) { target = document.querySelector<HTMLElement>(`.editor-form [data-path="${CSS.escape(path)}"]`); path = path.replace(/([.#]\w*|\[\d+\])$/, '') === path ? '' : path.replace(/([.#][\w-]*|\[\d+\])$/, ''); }
-      const place = target ?? document.getElementById(`part-${partOf(p.path)}`);
-      for (let box = place?.closest('details'); box; box = box.parentElement?.closest('details')) box.open = true;
-      place?.scrollIntoView({ block: 'center' });
-      place?.focus({ preventScroll: true });
-    }, 40);
+    showPlace(p.path, `part-${partOf(p.path)}`);
   }, [draft, toggle]);
 
   const finish = (detail: TestDetail) => { release(true); notify('success', t('resource.saved')); void navigate(testAddress(detail)); };
@@ -185,7 +178,7 @@ export default function TestEditor({ test, start, suiteId = '', copyOf }: Editor
   const counts = new Map(SECTIONS.map((s) => [s, listed.filter((p) => !p.warning && partOf(p.path) === s).length]));
   const title = stored ? t('testEdit.titleEdit') : t(copyOf ? 'testEdit.titleCopy' : 'tests.new', { name: copyOf ?? '' });
   return (
-    <PatternContext.Provider value={book}><EditorContext.Provider value={state}>
+    <PatternContext.Provider value={book}><EditorContext.Provider value={state}><FieldContext.Provider value={state}>
       <PageHeader title={title} about={t('testHint.editor')} summary={t(stored ? 'testEdit.leadEdit' : copyOf ? 'testEdit.leadCopy' : 'testEdit.leadNew', { name: copyOf ?? '' })} crumbs={[{ label: t('nav.tests'), to: '/tests' }, ...(stored ? [{ label: stored.id, to: testAddress(stored) }] : [])]} />
       {conflict !== null && (
         <Notice tone="warning">
@@ -223,7 +216,7 @@ export default function TestEditor({ test, start, suiteId = '', copyOf }: Editor
           <SidePanel problems={listed} onJump={jump} answer={answer?.value ?? null} error={error} busy={checking} at={example.at} onExample={nextExample} reply={reply} onReply={setReply} />
         </aside>
       </div>
-    </EditorContext.Provider></PatternContext.Provider>
+    </FieldContext.Provider></EditorContext.Provider></PatternContext.Provider>
   );
 }
 

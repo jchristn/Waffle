@@ -161,7 +161,8 @@ export default function DataTable<T>(props: DataTableProps<T>) {
   const state = useTableState(id, filters.map((f) => f.name), defaultSort, prefix);
   const { page, size, sort } = state;
   // A link can hold anything. Values that are not valid stay visible at their filter and are not sent.
-  const filterKey = JSON.stringify(Object.fromEntries(filters.map((f) => { const value = state.filters[f.name] ?? ''; return [f.name, addressProblem(f, value) ? '' : value]; })));
+  // An empty filter is left out, because it would take the place of a default that the page sets, such as all origins.
+  const filterKey = JSON.stringify(Object.fromEntries(filters.flatMap((f) => { const value = state.filters[f.name] ?? ''; return value === '' || addressProblem(f, value) ? [] : [[f.name, value]]; })));
 
   const fetchPage = useCallback((signal: AbortSignal) => {
     void version;

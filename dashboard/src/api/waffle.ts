@@ -93,6 +93,18 @@ export class WaffleApi {
   files<K extends 'suites' | 'packs'>(kind: K, key: string, query?: Query, signal?: AbortSignal): Promise<T.Page<K extends 'suites' ? T.SuiteFile : T.PackFile>> { return this.http.get(`${V1}/${kind}/${id(key)}/files`, query, signal); }
   suiteFile(key: string, fileId: string, signal?: AbortSignal): Promise<T.SuiteFile> { return this.http.get(`${V1}/suites/${id(key)}/files/${id(fileId)}`, undefined, signal); }
   packFile(key: string, fileId: string, signal?: AbortSignal): Promise<Blob> { return this.http.blob(`${V1}/packs/${id(key)}/files/${id(fileId)}`, { signal }); }
+  /** A pack for people: its values, tasks and files, and the commands that a runner starts. */
+  pack(key: string, signal?: AbortSignal): Promise<T.PackDetail> { return this.http.get(`${V1}/packs/${id(key)}/detail`, undefined, signal); }
+  /** Changes the values, the order of the tasks or the files. `packHash` is the hash of the pack as the person saw it. */
+  updatePack(key: string, body: T.PackChangeRequest): Promise<T.PackDetail> { return this.http.json('PUT', `${V1}/packs/${id(key)}/detail`, { body }); }
+  copyPack(key: string, body: T.PackCopyRequest, tenantId?: string | null): Promise<T.Pack> { return this.http.post(`${V1}/packs/${id(key)}/copy`, body, { query: this.scoped('packs', undefined, tenantId) }); }
+  packArchive(key: string): Promise<Blob> { return this.http.blob(`${V1}/packs/${id(key)}/archive`); }
+  createPackTask(key: string, body: T.PackTaskRequest): Promise<T.PackTaskDetail> { return this.http.post(`${V1}/packs/${id(key)}/tasks`, body); }
+  updatePackTask(key: string, taskId: string, body: T.PackTaskRequest): Promise<T.PackTaskDetail> { return this.http.json('PUT', `${V1}/packs/${id(key)}/tasks/${id(taskId)}`, { body }); }
+  copyPackTask(key: string, taskId: string, body: T.PackTaskCopyRequest): Promise<T.PackTaskDetail> { return this.http.post(`${V1}/packs/${id(key)}/tasks/${id(taskId)}/copy`, body); }
+  removePackTask(key: string, taskId: string, packHash: string, deleteFiles: boolean): Promise<void> { return this.http.json('DELETE', `${V1}/packs/${id(key)}/tasks/${id(taskId)}`, { query: { packHash, deleteFiles } }); }
+  /** Tries a pack or a task without storing it. No command is started. */
+  checkPack(body: T.PackCheckRequest, signal?: AbortSignal): Promise<T.PackCheckResponse> { return this.http.json('POST', `${V1}/packs/check`, { body, signal }); }
   validateProfile(body: T.ProfileRequest): Promise<T.ValidationResponse> { return this.http.post(`${V1}/profiles/validate`, body); }
   resolveProfile(body: T.ProfileResolveRequest, signal?: AbortSignal): Promise<T.ProfileResolveResponse> { return this.http.post(`${V1}/profiles/resolve`, body, { signal }); }
 

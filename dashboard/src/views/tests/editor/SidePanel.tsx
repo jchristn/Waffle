@@ -55,7 +55,7 @@ export default function SidePanel({ problems, onJump, answer, error, busy, at, o
   );
 }
 
-function Jumps({ list, onJump }: { list: readonly Shown[]; onJump: (p: Shown) => void }) {
+export function Jumps({ list, onJump }: { list: readonly Shown[]; onJump: (p: Shown) => void }) {
   const { t } = useText();
   const [all, setAll] = useState(false);
   const shown = all ? list : list.slice(0, 6);

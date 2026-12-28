@@ -7,9 +7,9 @@ const UNREADABLE: readonly (readonly [string, string])[] = [
   ['a regular expression', String.raw`\\[bsdwBSDW.?()\[\]]|\(\?[:=!<i]|\[\^|\.\*[^*]|\{\d+,\d*\}`],
   ['an escaped character', String.raw`\\u[0-9a-fA-F]{4}|\\n`],
   ['alternatives as code', String.raw`\w\|\w`],
-  ['a check without a name', String.raw`Check by name|which a program brought along|Unknown check`],
+  ['a check without a name', String.raw`Check by name|which a program brought along|Unknown check|No check yet`],
   ['a pattern without an example', String.raw`text that fits a pattern`],
-  ['a text without a translation', String.raw`(^|\s)(checkText|checkArg|checkKind|checkAbout|tests|testHint|testEdit|testField)\.[a-z]\w+`],
+  ['a text without a translation', String.raw`(^|\s)(checkText|checkArg|checkKind|checkAbout|tests|testHint|testEdit|testField|pack[A-Z]\w+|lineEnding|editBlock)\.[a-z]\w+`],
 ];
 
 /** Opens every part of the page except the exact patterns. */
@@ -25,10 +25,10 @@ export async function openAll(page: Page, root: string): Promise<void> {
   }
 }
 
-/** Lines on the page that people cannot read. What the model reads or writes itself does not count, and neither does what stands behind "Exact pattern". */
+/** Lines on the page that people cannot read. What the model reads or writes itself, the content of a file and a command do not count, and neither does what stands behind "Exact pattern". */
 export function unreadable(page: Page, root: string): Promise<string[]> {
   return page.evaluate(([selector, rules]) => {
-    const skip = '[data-model-text], .exact-pattern, .sr-only, .value-mirror, script, style', found: string[] = [];
+    const skip = '[data-model-text], [data-file], [data-command], .exact-pattern, .sr-only, .value-mirror, script, style', found: string[] = [];
     const look = (text: string, where: string) => { for (const [name, source] of rules!) { const hit = new RegExp(source!, 'm').exec(text); if (hit) found.push(`${name} (${where}): ${text.slice(Math.max(0, hit.index - 40), hit.index + 80).replace(/\s+/g, ' ')}`); } };
     const box = document.querySelector(selector as string)!, walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
     // Pieces of one paragraph are read together, because a chip splits a text.
@@ -43,7 +43,7 @@ export function unreadable(page: Page, root: string): Promise<string[]> {
     for (const f of Array.from(box.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type=checkbox]):not([type=radio]), textarea'))) {
       const path = f.getAttribute('data-path') ?? f.name;
       // Of a text that the model reads or writes, and of a program, only stored data counts.
-      const own = /^(system|prompt|reference|paraphrases|turns)|expectedText$|\.args\.(source|context)$|\.text$|\.result$|#\w+$/.test(path) && f instanceof HTMLTextAreaElement;
+      const own = /^(system|prompt|reference|paraphrases|turns)|expectedText$|\.args\.(source|context)$|\.text$|\.result$|#\w+$|^task\.(system|prompt|reference\.output|grader\.rubric)$|\.commands\[\d+\]$|\.mutants\[\d+\]\.(find|replace)$|^pack\.(checks\.\w+|toolchain)\[\d+\]$/.test(path) && f instanceof HTMLTextAreaElement;
       if (f.closest(skip)) continue;
       if (!own) look(f.value, path);
       else if (!/^(system|prompt|reference|paraphrases|turns)|expectedText$/.test(path) && /^\s*[[{][\s\S]*[\]}]\s*$/.test(f.value)) { try { JSON.parse(f.value); found.push(`data in a text field (${path}): ${f.value.slice(0, 80)}`); } catch { /* A program or a sentence. */ } }

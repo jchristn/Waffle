@@ -72,7 +72,8 @@ describe('percent', () => {
   it('explains a link with percent in it and does not send it', async () => {
     const { load, input } = open('/x?minScore=90');
     await waitFor(() => expect(load).toHaveBeenCalled());
-    expect(sent(load)).toBe('');
+    // The filter is not in the request, so a default of the page stays.
+    expect(sent(load)).toBeUndefined();
     expect(input().getAttribute('aria-invalid')).toBe('true');
   });
   it('sets the highest error rate as a ratio', () => {
