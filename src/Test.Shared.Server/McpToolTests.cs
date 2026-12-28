@@ -259,7 +259,7 @@ namespace Test.Shared.Server
         {
             using McpTestClient admin = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
             int count = 0;
-            foreach (McpTool tool in McpToolTable.All.Where(t => t.Parameters.Any(p => p.Required) && t.Name != "waffle_check_test"))
+            foreach (McpTool tool in McpToolTable.All.Where(t => t.Parameters.Any(p => p.Required) && t.Name != "waffle_check_test" && t.Name != "waffle_explain_patterns"))
             {
                 JsonObject arguments = new JsonObject();
                 foreach (McpParameter parameter in tool.Parameters.Where(p => p.Required)) arguments[parameter.Name] = parameter.Type == McpParameterTypeEnum.Json ? new JsonObject() : JsonValue.Create("nothing_here");

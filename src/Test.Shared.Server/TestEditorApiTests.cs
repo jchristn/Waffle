@@ -526,6 +526,7 @@ namespace Test.Shared.Server
             CoreAssert.True((await admin.CallAsync("waffle_check_test", new { definition, suiteId = suite.Id }, ct).ConfigureAwait(false)).Good().Json.GetProperty("valid").GetBoolean(), "check");
             JsonElement made = (await admin.CallAsync("waffle_create_test", new { suiteId = suite.Id, name = "by a tool", definition }, ct).ConfigureAwait(false)).Good().Json;
             JsonElement explained = (await admin.CallAsync("waffle_explain_patterns", new { patterns = new string[] { "re:\\b42\\b" }, sample = "It is 42." }, ct).ConfigureAwait(false)).Good().Json;
+            (await admin.CallAsync("waffle_explain_patterns", new { sample = "x" }, ct).ConfigureAwait(false)).Fails(ErrorCodes.ValidationFailed, "patterns", "required");
             CoreAssert.Equal("42", explained.GetProperty("patterns")[0].GetProperty("match").GetString(), "a pattern");
             string id = made.GetProperty("id").GetString()!;
             CoreAssert.Equal("ambiguity.by-a-tool", id, "id");
