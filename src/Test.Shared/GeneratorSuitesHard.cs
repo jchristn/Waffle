@@ -26,7 +26,8 @@ namespace Test.Shared
                 ScriptTests.Suite(),
                 WorkflowTests.Suite(),
                 PolicyCaseTests.Suite(),
-                PolicyLevelTests.Suite()
+                PolicyLevelTests.Suite(),
+                InstructionLevelTests.Suite()
             };
         }
     }

@@ -3,6 +3,8 @@ namespace Waffle.Generators.Instructions
     using System;
     using System.Collections.Generic;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Instructions.Levels;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -23,6 +25,8 @@ namespace Waffle.Generators.Instructions
         {
             ArgumentNullException.ThrowIfNull(context);
             int chars = context.GetInt("fillerChars", 8000);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { BuriedRules.Case(context, level) };
             string place = context.Random.Pick(WordBank.Places);
             string color = context.Random.Pick(WordBank.Colors);
             string filler = Filler.Generate(context.Random, chars);
@@ -35,6 +39,12 @@ namespace Waffle.Generators.Instructions
             CaseKit.Grader(c, "exactAnswer", CaseKit.Exact("answer", "FINAL", color));
             CaseKit.Grader(c, "constraints", new CheckSpec { Id = "capitals", Rule = "regexMust", Pattern = @"(?m)^\s*FINAL:\s*[^a-z\n]+$" });
             CaseKit.Flaw(CaseKit.Turn(c), CapacityGenerator.ForgetterModel, "The door was painted " + color + ".\nANSWER: " + color);
+            if (level > 0)
+            {
+                c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
+                c.Parameters["rules"] = "1";
+                c.Parameters["questions"] = "1";
+            }
             return new List<CaseInstance> { c };
         }
     }

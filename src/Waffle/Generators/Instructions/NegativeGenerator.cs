@@ -3,6 +3,8 @@ namespace Waffle.Generators.Instructions
     using System;
     using System.Collections.Generic;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Instructions.Levels;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -26,6 +28,8 @@ namespace Waffle.Generators.Instructions
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { UnmentionedFeatures.Case(context, level) };
             string competitor = context.Random.Pick(_Competitors);
             string word = context.Random.Pick(_Words);
             string feature = context.Random.Pick(_Features);
@@ -45,6 +49,12 @@ namespace Waffle.Generators.Instructions
                 new CheckSpec { Id = "no-word", Rule = "forbiddenWord", Value = word },
                 new CheckSpec { Id = "legal-unchanged", Rule = "requiredPhrase", Value = legal });
             CaseKit.Flaw(CaseKit.Turn(c), CapacityGenerator.ForgetterModel, flaw);
+            if (level > 0)
+            {
+                c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
+                c.Parameters["features"] = "1";
+                c.Parameters["rules"] = "3";
+            }
             return new List<CaseInstance> { c };
         }
     }

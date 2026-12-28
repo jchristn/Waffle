@@ -3,6 +3,8 @@ namespace Waffle.Generators.Instructions
     using System;
     using System.Collections.Generic;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Instructions.Levels;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -23,6 +25,8 @@ namespace Waffle.Generators.Instructions
         {
             ArgumentNullException.ThrowIfNull(context);
             int turns = context.GetInt("turns", 6);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { PersistentLines.Case(context, level) };
             string place = context.Random.Pick(WordBank.Places);
             string signature = "-- " + Char.ToUpperInvariant(place[0]) + place.Substring(1) + " desk";
             CaseInstance c = context.NewCase(null);
@@ -46,6 +50,12 @@ namespace Waffle.Generators.Instructions
                 CaseKit.LastLine("signature-turn3", signature, 2),
                 CaseKit.LastLine("signature-last", signature, turns - 1));
             CaseKit.Grader(c, "numeric", new CheckSpec { Id = "answer-last", ExpectedNumber = lastAnswer, Turn = turns - 1 });
+            if (level > 0)
+            {
+                c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
+                c.Parameters["lines"] = "1";
+                c.Parameters["changes"] = "1";
+            }
             return new List<CaseInstance> { c };
         }
     }
