@@ -37,6 +37,7 @@ namespace Test.Shared.Benchmarks
                 new TestCaseDescriptor(_Suite, "Failures", "Failed requests are not scored, make the run incomplete and end it when they go on", t => InFolderAsync(FailuresAsync, t)),
                 new TestCaseDescriptor(_Suite, "Repeat", "Exactly the failed items are asked again, and only then is the result compared", t => InFolderAsync(RepeatAsync, t)),
                 new TestCaseDescriptor(_Suite, "Truncated", "Cut-off and empty replies are scored as they are, and counted", t => InFolderAsync(TruncatedAsync, t)),
+                new TestCaseDescriptor(_Suite, "Window", "Items that do not fit the context window are left out, before or after the request", t => InFolderAsync(WindowAsync, t)),
                 new TestCaseDescriptor(_Suite, "Limits", "A token limit and a cancel end the run with what it has", t => InFolderAsync(LimitsAsync, t)),
                 new TestCaseDescriptor(_Suite, "Gpqa", "GPQA takes only the file of the user, and keeps no question and no reply", t => InFolderAsync(GpqaAsync, t)),
                 new TestCaseDescriptor(_Suite, "Json", "A result survives a round trip, can be scored again, and hides its address", t => InFolderAsync(JsonAsync, t)),
@@ -231,6 +232,28 @@ namespace Test.Shared.Benchmarks
             CoreAssert.Equal("1 1 2 38/40", result.Truncated + " " + result.Empty + " " + result.NotExtracted + " " + result.Metrics[0].Correct + "/" + result.Metrics[0].Total, "Counts");
         }
 
+        private static async Task WindowAsync(string folder, CancellationToken token)
+        {
+            BenchmarkRequest request = await RequestAsync(BenchmarkCatalog.Gsm8k, folder, r => Text(""), token).ConfigureAwait(false);
+            ScriptedWindowSubject small = new ScriptedWindowSubject(1, r => Text("Answer: " + (1000 + Posts(r))));
+            request.Subject = small;
+            BenchmarkResult result = await new BenchmarkRunner().RunAsync(request, null, token).ConfigureAwait(false);
+            CoreAssert.Equal("0 40 0 0 True", small.Requests + " " + result.LeftOut + " " + result.Answered + " " + result.Errors + " " + result.Complete, "Nothing fits, so nothing is asked");
+            CoreAssert.True(result.Items[0].LeftOut!.Contains("does not fit the context window of 1 tokens", StringComparison.Ordinal), "Reason: " + result.Items[0].LeftOut);
+
+            // The estimate says that all fit. The endpoint counts more for one of them.
+            ScriptedWindowSubject full = new ScriptedWindowSubject(8000, r => new SubjectResponse { Content = "Answer: " + (1000 + Posts(r)), FinishReason = "stop", Usage = new TokenUsage { InputTokens = Posts(r) == 3 ? 8000 : 100, OutputTokens = 5 } });
+            request.Subject = full;
+            request.JournalPath = Path.Combine(folder, "journal");
+            result = await new BenchmarkRunner().RunAsync(request, null, token).ConfigureAwait(false);
+            CoreAssert.Equal("40 1 39 39/39 True", full.Requests + " " + result.LeftOut + " " + result.Answered + " " + result.Metrics[0].Correct + "/" + result.Metrics[0].Total + " " + result.Complete, "One was cut");
+            CoreAssert.True(result.Items.Single(i => i.LeftOut != null).Response == null, "The reply to a cut prompt is not kept.");
+            BenchmarkComparison compared = BenchmarkComparer.Compare(result, PublishedScores.All.First(p => p.Metric == "accuracy"));
+            CoreAssert.True(compared.Agreement == BenchmarkAgreementEnum.NotComparable && compared.Notes.Any(n => n.Contains("1 items did not fit", StringComparison.Ordinal)), "Not comparable: " + String.Join(" / ", compared.Notes));
+            result = await new BenchmarkRunner().RunAsync(request, null, token).ConfigureAwait(false);
+            CoreAssert.Equal("40 1 39", full.Requests + " " + result.LeftOut + " " + result.Answered, "The journal keeps what was left out");
+        }
+
         private static async Task LimitsAsync(string folder, CancellationToken token)
         {
             BenchmarkRequest request = await RequestAsync(BenchmarkCatalog.Gsm8k, folder, r => Text("Answer: 1"), token).ConfigureAwait(false);
@@ -274,7 +297,7 @@ namespace Test.Shared.Benchmarks
                 BenchmarkResult read = BenchmarkJson.Deserialize(json);
                 CoreAssert.Equal(json, BenchmarkJson.Serialize(read), "Round trip");
                 CoreAssert.Equal("m served 8 77 7 3", read.Model + " " + read.ServedModel + " " + read.Items.Count + " " + read.Settings.Sampling.MaxTokens + " " + read.Items[0].InputTokens + " " + read.Items[0].OutputTokens, "Fields");
-                CoreAssert.True(server.Requests.All(r => r.RawBody.Contains("\"max_tokens\":77", StringComparison.Ordinal)), "The output limit is sent.");
+                CoreAssert.True(server.Requests.Where(r => r.RawBody.Contains("\"messages\"", StringComparison.Ordinal)).All(r => r.RawBody.Contains("\"max_tokens\":77", StringComparison.Ordinal)), "The output limit is sent.");
                 read.Items[0].Response = "Answer: " + read.Items[0].Expected;
                 read.Items[1].Response = "None";
                 await new BenchmarkRunner().RescoreAsync(read, request.Benchmark!, folder, token).ConfigureAwait(false);

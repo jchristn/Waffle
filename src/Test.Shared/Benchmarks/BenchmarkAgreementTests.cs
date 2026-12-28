@@ -155,9 +155,12 @@ namespace Test.Shared.Benchmarks
             open[2].Quantization = "Q4_K_M";
             runs[2].Quantization = "NVFP4";
             runs[3].Trials = 1;
+            open.Add(Public("m6", 0.5));
+            open[6].LeftOut = 3;
+            open[6].Planned = 200;
             AgreementResult result = BenchmarkAgreement.Compare(runs, open, new AgreementOptions { Resamples = 100 });
             CoreAssert.Equal("m4 m5", String.Join(' ', Part(result, AgreementPartEnum.All).Models.Select(m => m.Model).Order(StringComparer.Ordinal)), "What is left");
-            foreach (string part in new string[] { "m0: the result is not complete", "m1: other settings", "m2: the weights differ", "m3: Each case ran 1 time" }) CoreAssert.True(result.Notes.Any(n => n.Contains(part, StringComparison.Ordinal)), part + " in " + String.Join(" / ", result.Notes));
+            foreach (string part in new string[] { "m0: the result is not complete", "m1: other settings", "m2: the weights differ", "m3: Each case ran 1 time", "m6: 3 of 200 items did not fit" }) CoreAssert.True(result.Notes.Any(n => n.Contains(part, StringComparison.Ordinal)), part + " in " + String.Join(" / ", result.Notes));
             CoreAssert.True(BenchmarkAgreement.Compare(new List<RankingRun>(), open, null).Comparisons.Count == 0, "Nothing to compare");
         }
 

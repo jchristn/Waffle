@@ -85,7 +85,9 @@ namespace Waffle.Benchmarks
                     continue;
                 }
                 foreach (BenchmarkResult r in group.Where(r => !r.Complete)) notes.Add(group.Key + " with " + r.Model + ": the result is not complete.");
-                List<BenchmarkResult> complete = group.Where(r => r.Complete).ToList();
+                // Without its long prompts a set is another, often easier one.
+                foreach (BenchmarkResult r in group.Where(r => r.Complete && r.LeftOut > 0)) notes.Add(group.Key + " with " + r.Model + ": " + r.LeftOut + " of " + r.Planned + " items did not fit the context window of the model.");
+                List<BenchmarkResult> complete = group.Where(r => r.Complete && r.LeftOut < 1).ToList();
                 if (complete.Count < 1) continue;
                 string settings = complete.GroupBy(Settings, StringComparer.Ordinal).OrderByDescending(g => g.Select(r => NameOf(r.Model)).Distinct(StringComparer.Ordinal).Count()).ThenByDescending(g => g.Max(r => r.StartedUtc)).ThenBy(g => g.Key, StringComparer.Ordinal).First().Key;
                 foreach (BenchmarkResult r in complete.Where(r => Settings(r) != settings)) notes.Add(group.Key + " with " + r.Model + ": other settings (" + Settings(r) + ") than the other models (" + settings + ").");

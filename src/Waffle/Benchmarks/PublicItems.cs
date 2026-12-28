@@ -22,7 +22,7 @@ namespace Waffle.Benchmarks
             ArgumentNullException.ThrowIfNull(benchmark);
             ArgumentNullException.ThrowIfNull(results);
             _Models = results.Count;
-            List<Dictionary<string, BenchmarkItemResult>> byId = results.Select(r => r.Items.Where(i => i.Error == null).ToDictionary(i => i.Id, StringComparer.Ordinal)).ToList();
+            List<Dictionary<string, BenchmarkItemResult>> byId = results.Select(r => r.Items.Where(i => i.Error == null && i.LeftOut == null).ToDictionary(i => i.Id, StringComparer.Ordinal)).ToList();
             List<BenchmarkItemResult> shared = results.Count < 1 ? new List<BenchmarkItemResult>() : results[0].Items.Where(i => byId.TrueForAll(d => d.ContainsKey(i.Id))).ToList();
             Items = shared.Count;
             List<IGrouping<string, BenchmarkItemResult>> groups = shared.GroupBy(i => i.Category, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();

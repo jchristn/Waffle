@@ -128,6 +128,11 @@ the metrics with 95% Wilson intervals, the SHA-256 of the weights when the serve
 | `category: <name>` | all with categories except `mmlu-pro` and `squad2` | Share of correct answers in one category. |
 | `answerLine` | `gsm8k` | Only answers in the line that the prompt asks for. |
 
+An item whose prompt does not fit the context window of the endpoint is left out, by [the same rules](SUBJECTS.md#prompts-that-do-not-fit-the-context-window) as a case of
+Waffle: before the request by an estimate, and after it when the input tokens that the endpoint reports leave no room for a reply or show a cut prompt. The result
+has the number in `leftOut` and the reason with each item. Without its long prompts a set is another one, so such a result is compared neither
+with a published score nor in `correlate`.
+
 A cut-off reply is scored as it is. A reply in which no answer is found is wrong. A failed request is not scored and makes the
 run incomplete, and an incomplete result is never compared with a published score. Run the same command again: it asks only the
 items without a reply, and the result counts those that had failed before in `repeated`. All of these are counted in the result, and `compare` mentions them when they are more than 1%.
@@ -183,7 +188,11 @@ hours, probably because of other load, and these 8 ended as errors. After the ru
 sampling settings, one at a time and with a limit of 1,800 seconds. All got a reply, and 4 of them were right.
 
 The deviation from the leaderboard is not explained. Its two rows and the reports of Microsoft and Qwen also differ from each
-other by up to 6.7 points. One possible cause is the chat template: that of Ollama adds line breaks that the original does not have.
+other by up to 6.7 points. What we know:
+
+- The chat template is at most a small part of it. That of Ollama adds line breaks that the original does not have. With the original template the score was
+  62.8% (58.7% to 66.8%), and the verdicts stay the same. 41 prompts were right only with the original template and 34 only with that of Ollama, which is no clear difference.
+- Not tested yet: weights with 16 bits.
 
 ### IFEval with gemma3:4b
 

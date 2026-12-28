@@ -32,6 +32,8 @@ namespace Waffle.Ranking
             { "reasoning", 3 },
             // Refusals and names recognized only in some wordings.
             { "refusal", 1 },
+            // The words "lock" and "race" were also found in "block" and "trace", so an unrelated remark could count as the defect.
+            { "review", 2 },
             // Changes that did not do what was asked passed.
             { "safety", 1 },
             // Limits that differed from the prompt.

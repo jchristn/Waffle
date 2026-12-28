@@ -45,7 +45,7 @@ The data is downloaded by whoever runs a benchmark. It is not shipped, and no pu
 - The Berkeley set is run with the tools of the provider's interface only. Models without tools are "not measured", as in Waffle. The score is not the
   number of the leaderboard, which has more categories.
 - GraphWalks asks for finding and following edges, not for finding a sentence. Its largest prompts here should be near the 28,000 tokens of Waffle's largest
-  context; the measurement of time will show the exact number. A model whose context window cannot hold the prompt and a reply is not measured.
+  context; the measurement of time will show the exact number. A model whose context window cannot hold the prompt and a reply is not measured: the items that do not fit are left out and counted, and a set with such gaps is not compared.
 - SQuAD 2.0 has no official prompt for chat models. Ours asks for the shortest span of the passage, or for the word `unanswerable`, and is fixed with the scorer.
 - CRUXEval compares literals without running code. It covers one part of `code`: knowing what a program does.
 - All these sets are old enough to be in training data.
@@ -83,7 +83,8 @@ license with restrictions. MRCR and BeyondAIME fit and have a free license. They
 - All models get the same items, drawn with Waffle's seeded sampler (seed 20260601) with a share for each category.
 - **Sizes.** The sizes are fixed after a measurement of time with 10 items of each set, drawn with another seed. Only the times are read then, not the scores. A run should
   take at most about 8 hours for each model, and a set gets at least 60 items. The sizes are added to this page before the first real run.
-- All of Waffle's runs come from one version of the suites with the profile `ranking`.
+- All of Waffle's runs come from one version of the suites with the profile `ranking`. It is commit `72cf3c3d` or later, which has the rules for prompts that do not fit and reads boxed answers.
+- Prompts are never cut silently. The input tokens that the server reports are compared with the size of each prompt and the window of the model, on both sides.
 
 ## Statistic
 
@@ -126,8 +127,13 @@ All before the first model was asked:
 - The sizes of GraphWalks were stated as 10,000, 20,000 and 50,000 characters. The prompts in these groups really have about 14,000, 28,000 and 55,000. The items are the same.
 - SQuAD 2.0 comes from the repository of its authors instead of the copy on Hugging Face. All 11,873 questions, passages and answers are equal.
 - gpt-oss:20b and gpt-oss:120b belong to the confirmation models, and gemma4:31b stays a development model. All three join once both machines have the same weights.
+- Waffle's runs must come from commit `72cf3c3d` or later. Items that do not fit the context window of a model are left out and counted, and its set is then not compared. Before, a cut
+  prompt would have been scored. With a window of 16,384 tokens this leaves out 200 of the 300 items of GraphWalks, all those of about 28,000 and 55,000 characters, by the estimate of Waffle.
+  No item of another set is affected.
 
 Before any pair was compared:
 
 - Waffle got the templates `context.links.follow`, `reasoning.space.layout`, `reasoning.mistake.first` and `reasoning.table.repair`, under rule 3: it had no test for following links, space, finding a mistake in a
-  chain, or repairing a table, which GraphWalks and BIG-Bench Extra Hard have. The tests are Waffle's own. Runs of the suites `context` before version 3 and `reasoning` before version 5 do not count for these pairs.
+  chain, or repairing a table, which GraphWalks and BIG-Bench Extra Hard have. The tests are Waffle's own.
+- 49 templates got five levels, under rule 3: in a pilot with one attempt, three strong models solved every case of 80 of 112 entries. Which model did what was not known to the one who wrote the levels.
+  Only runs with these suites count for the pairs: `agency` 4, `code` 4, `context` 4, `instructions` 5, `reasoning` 6, `tools` 4, `policy` 3, `review` 3, or later.

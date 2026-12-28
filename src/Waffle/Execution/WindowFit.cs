@@ -37,9 +37,21 @@ namespace Waffle.Execution
         {
             ArgumentNullException.ThrowIfNull(testCase);
             ArgumentNullException.ThrowIfNull(settings);
-            if (window == null) return null;
-            int room = Room(window.Tokens, settings.Behavior.MaxTokens);
-            long prompt = PromptTokens.Largest(testCase, settings.ToolMode != Subjects.ToolModeEnum.Off);
+            return window == null ? null : Reason(PromptTokens.Largest(testCase, settings.ToolMode != Subjects.ToolModeEnum.Off), window, settings.Behavior.MaxTokens);
+        }
+
+        /// <summary>
+        /// Why a prompt does not fit.
+        /// </summary>
+        /// <param name="prompt">Tokens of the prompt. Below 0 counts as 0.</param>
+        /// <param name="window">Window. Not null.</param>
+        /// <param name="maxOutputTokens">Limit on the reply, or null.</param>
+        /// <returns>Null when it fits, otherwise the reason.</returns>
+        internal static string? Reason(long prompt, ContextWindowFinding window, int? maxOutputTokens)
+        {
+            ArgumentNullException.ThrowIfNull(window);
+            prompt = Math.Max(0, prompt);
+            int room = Room(window.Tokens, maxOutputTokens);
             if (prompt + room <= window.Tokens) return null;
             return String.Create(CultureInfo.InvariantCulture, $"does not fit the context window of {window.Tokens} tokens ({window.Source}): the prompt has about {prompt} tokens, and the reply needs room for {room}");
         }

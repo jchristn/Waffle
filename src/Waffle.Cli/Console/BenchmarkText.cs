@@ -46,6 +46,7 @@ namespace Waffle.Cli.Console
             StringBuilder sb = new StringBuilder();
             sb.Append(result.Benchmark).Append("  ").Append(result.Model).Append("  ").Append(Number(result.Answered)).Append(" of ").Append(Number(result.Planned)).Append(" items").Append(result.Complete ? "" : ", INCOMPLETE").Append('\n');
             if (result.StopReason != null) sb.Append(result.StopReason).Append('\n');
+            if (result.LeftOut > 0) sb.Append("  Left out, too long for the context window: ").Append(Number(result.LeftOut)).Append('\n');
             foreach (BenchmarkMetric m in result.Metrics)
                 sb.Append("  ").Append(m.Name.PadRight(18)).Append(Percent(m.Accuracy)).Append("  95% interval ").Append(Percent(m.Low)).Append(" to ").Append(Percent(m.High)).Append(m.Correct == null ? "" : "  (" + Number(m.Correct.Value) + " of " + Number(m.Total) + ")").Append('\n');
             sb.Append("  Cut off ").Append(result.Truncated).Append(", empty ").Append(result.Empty).Append(", no answer found ").Append(result.NotExtracted).Append(", errors ").Append(result.Errors).Append(result.Repeated > 0 ? ", asked again after an error " + Number(result.Repeated) : "").Append('\n');
