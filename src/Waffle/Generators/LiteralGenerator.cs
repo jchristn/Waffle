@@ -73,8 +73,8 @@ namespace Waffle.Generators
                 turn.Reference = new ReferenceResponse { Text = Substitute(t.Reference ?? "", values) };
                 if (t.ReferenceToolCalls != null)
                 {
-                    string json = JsonSerializer.Serialize(t.ReferenceToolCalls, WaffleJsonContext.Default.ListToolCallPlan);
-                    turn.Reference.ToolCalls = JsonSerializer.Deserialize(SubstituteJson(json, values), WaffleJsonContext.Default.ListToolCallPlan) ?? new List<ToolCallPlan>();
+                    // The arguments are JSON inside a string, so a value is escaped for them and not for the list.
+                    turn.Reference.ToolCalls = t.ReferenceToolCalls.Select(p => new ToolCallPlan { Name = Substitute(p.Name, values), ArgumentsJson = SubstituteJson(p.ArgumentsJson, values), Step = p.Step }).ToList();
                 }
                 session.Turns.Add(turn);
             }
