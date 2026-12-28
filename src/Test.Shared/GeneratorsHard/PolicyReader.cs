@@ -149,8 +149,8 @@ namespace Test.Shared.GeneratorsHard
             if (exception && !system.Contains("Exception: when the balance is below 0", StringComparison.Ordinal)) throw new InvalidOperationException("a debt without a rule");
             foreach (string step in Rules(system))
             {
-                if (step.StartsWith("Block", StringComparison.Ordinal)) ret.AddRange(account["cards"]!.AsArray().Where(k => (string)k!["status"]! == "active").OrderBy(k => (int)k!["card"]!).Select(k => "block_card" + id + k!["card"]));
-                else if (step.StartsWith("Stop", StringComparison.Ordinal)) ret.AddRange(account["regular_payments"]!.AsArray().Select(p => (string)p!).Order(StringComparer.Ordinal).Select(p => "stop_payment" + id + p));
+                if (step.StartsWith("Block", StringComparison.Ordinal)) ret.AddRange(account["cards"]!.AsObject().Where(k => (string)k.Value! == "active").OrderBy(k => Int32.Parse(k.Key, CultureInfo.InvariantCulture)).Select(k => "block_card" + id + k.Key));
+                else if (step.StartsWith("Stop", StringComparison.Ordinal)) ret.AddRange(account["regular_payments"]!.AsObject().Select(p => p.Key).Order(StringComparer.Ordinal).Select(p => "stop_payment" + id + p));
                 else if (exception) continue;
                 else if (step.StartsWith("Pay", StringComparison.Ordinal)) ret.Add("pay_out" + id + balance);
                 else if (step.StartsWith("If", StringComparison.Ordinal)) ret.AddRange((string)account["holder"]! == "company" ? new string[] { "send_letter" + id + "registry" } : Array.Empty<string>());

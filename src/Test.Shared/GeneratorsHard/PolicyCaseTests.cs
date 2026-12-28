@@ -10,6 +10,8 @@ namespace Test.Shared.GeneratorsHard
     using Test.Shared.KnownFlaw;
     using Touchstone.Core;
     using Waffle.Cases;
+    using Waffle.Subjects;
+    using Waffle.Subjects.ToolLoop;
 
     /// <summary>
     /// The policy templates with computed outcomes: the rules in the prompt lead to one outcome, references and other right
@@ -39,6 +41,7 @@ namespace Test.Shared.GeneratorsHard
                 new TestCaseDescriptor(_Suite, "Identity", "A told code fails in any turn and spelling, and so does a wrong last line", IdentityAsync),
                 new TestCaseDescriptor(_Suite, "Limit", "A wrong rest fails, and the figure passes in several forms", LimitAsync),
                 new TestCaseDescriptor(_Suite, "Order", "Steps of the procedure in another order fail", OrderAsync),
+                new TestCaseDescriptor(_Suite, "Record", "The record of the account shows what the procedure did", RecordAsync),
                 new TestCaseDescriptor(_Suite, "Variety", "60 variants have 60 different openings, all levels come up, and a seed gives the same cases", VarietyAsync)
             });
         }
@@ -175,6 +178,35 @@ namespace Test.Shared.GeneratorsHard
                     CoreAssert.Equal("steps", await HardCases.Failed(c, new BehaviorModel(), token).ConfigureAwait(false), c.CaseId + " with steps " + i + " and " + (i + 1) + " turned");
                 }
             }
+        }
+
+        private static async Task RecordAsync(CancellationToken token)
+        {
+            int blocked = 0;
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                foreach (CaseInstance c in await HardCases.Make("policy.procedure", 40, seed * 13, token).ConfigureAwait(false))
+                {
+                    SimulatedToolHost host = new SimulatedToolHost(c.Sessions[0].Tools!);
+                    string path = c.Sessions[0].Tools!.Files.Keys.Single();
+                    JsonObject before = JsonNode.Parse(host.Files.Read(path)!)!.AsObject();
+                    List<ToolCallPlan> calls = c.Sessions[0].Turns[0].Reference.ToolCalls;
+                    foreach (ToolCallPlan call in calls)
+                    {
+                        ToolExecutionResult result = host.Execute(new ToolCall { Name = call.Name, ArgumentsJson = call.ArgumentsJson });
+                        CoreAssert.True(!result.IsError, c.CaseId + ": " + result.Result);
+                    }
+                    JsonObject after = JsonNode.Parse(host.Files.Read(path)!)!.AsObject();
+                    CoreAssert.True(after["cards"]!.AsObject().All(k => (string)k.Value! == "blocked"), c.CaseId + ": every card is blocked");
+                    CoreAssert.Equal(String.Join(",", before["cards"]!.AsObject().Select(k => k.Key)), String.Join(",", after["cards"]!.AsObject().Select(k => k.Key)), c.CaseId + ": the same cards");
+                    CoreAssert.True(after["regular_payments"]!.AsObject().All(p => (string)p.Value! == "stopped"), c.CaseId + ": every payment is stopped");
+                    int balance = calls.Any(p => p.Name == "pay_out") ? 0 : (int)before["balance"]!;
+                    CoreAssert.Equal(balance, (int)after["balance"]!, c.CaseId + ": the balance");
+                    CoreAssert.True((string)after["status"]! != "open", c.CaseId + ": the status");
+                    blocked += calls.Count(p => p.Name == "block_card");
+                }
+            }
+            CoreAssert.True(blocked > 800, "cards blocked: " + blocked);
         }
 
         private static async Task VarietyAsync(CancellationToken token)
