@@ -80,7 +80,7 @@ namespace Waffle.Packs
             Files = files.Keys.OrderBy(p => p, StringComparer.Ordinal).ToList();
             ContentHash = PackFileReader.Hash(files);
             List<PackProblem> kept = problems.Take(PackLimits.Problems).ToList();
-            if (problems.Count > kept.Count) kept.Add(new PackProblem { Path = ".", Message = "and " + (problems.Count - kept.Count) + " more problems" });
+            if (problems.Count > kept.Count) kept.Add(PackProblem.Of(".", PackProblemCodes.More, "and " + (problems.Count - kept.Count) + " more problems", "count", (problems.Count - kept.Count).ToString(System.Globalization.CultureInfo.InvariantCulture)));
             Problems = kept;
         }
 

@@ -40,6 +40,7 @@ namespace Test.Shared.Packs
                 new TestCaseDescriptor(_Suite, "ProblemPaths", "Each kind of mistake is reported at its place", ProblemsAsync),
                 new TestCaseDescriptor(_Suite, "AllAtOnce", "All problems of a manifest are reported together", AllAtOnceAsync),
                 new TestCaseDescriptor(_Suite, "NotJson", "Broken, deep, huge and non-Unicode manifests are problems, not crashes", NotJsonAsync),
+                new TestCaseDescriptor(_Suite, "Codes", "Every problem has a code of the list, with the values that belong to it", CodesAsync),
                 new TestCaseDescriptor(_Suite, "Hash", "The hash covers paths and bytes and nothing else", HashAsync),
                 new TestCaseDescriptor(_Suite, "Folder", "Loading a folder and loading its files give the same pack", FolderAsync),
                 new TestCaseDescriptor(_Suite, "Links", "Links in a pack are refused", LinksAsync, null, links),
@@ -59,6 +60,32 @@ namespace Test.Shared.Packs
             if (!pack.Problems.Any(p => p.Path == path && p.Message.Contains(part, StringComparison.Ordinal)))
                 throw new InvalidOperationException("Expected a problem at " + path + " with \"" + part + "\" but got: " + String.Join(" | ", pack.Problems.Select(p => p.ToString())));
             CoreAssert.True(!pack.IsValid, "invalid");
+            foreach (PackProblem problem in pack.Problems) CoreAssert.True(PackProblemCodes.All.Contains(problem.Code), "the code \"" + problem.Code + "\" of " + problem);
+        }
+
+        private static void ExpectCode(PackBuilder b, string path, string code, params string[] parameters)
+        {
+            PackProblem problem = b.Load().Problems.FirstOrDefault(p => p.Path == path) ?? throw new InvalidOperationException("Expected a problem at " + path + ".");
+            CoreAssert.Equal(code, problem.Code, "code at " + path);
+            for (int i = 0; i + 1 < parameters.Length; i += 2) CoreAssert.Equal(parameters[i + 1], problem.Parameters.GetValueOrDefault(parameters[i]), parameters[i] + " of " + code);
+        }
+
+        private static Task CodesAsync(CancellationToken token)
+        {
+            string command = "{'type':'command','commands':[{'executable':'x'}]}";
+            CoreAssert.Equal(PackProblemCodes.All.Count, PackProblemCodes.All.Distinct(StringComparer.Ordinal).Count(), "each code once");
+            CoreAssert.True(PackProblemCodes.All.All(c => Regex.IsMatch(c, "^pack[A-Z][A-Za-z]+$")), "form of the codes");
+            ExpectCode(new PackBuilder { Id = "NO" }.Task("t", command), "$.id", PackProblemCodes.IdInvalid);
+            ExpectCode(new PackBuilder { Extra = "'extra':1," }.Task("t", command), "$.extra", PackProblemCodes.FieldUnknown, "value", "extra");
+            ExpectCode(new PackBuilder().Task("t", command, ",'toolchain':['b']"), "$.tasks[0].toolchain[0]", PackProblemCodes.ToolUnknown, "value", "b");
+            ExpectCode(new PackBuilder().Task("t", command, ",'timeoutSeconds':0"), "$.tasks[0].timeoutSeconds", PackProblemCodes.NotWholeNumber, "min", "1", "max", "86400");
+            ExpectCode(new PackBuilder().Task("t", command, ",'setup':'nope'"), "$.tasks[0].setup", PackProblemCodes.FolderMissing, "value", "nope");
+            ExpectCode(new PackBuilder().Task("t", command, ",'setup':'../fixture'"), "$.tasks[0].setup", PackProblemCodes.PathUnsafe, "value", "../fixture");
+            ExpectCode(new PackBuilder().Task("t", "{'type':'magic'}"), "$.tasks[0].grader.type", PackProblemCodes.CheckerUnknown);
+            ExpectCode(new PackBuilder().Task("t", "{'type':'seededSet'}"), "$.tasks[0].grader", PackProblemCodes.PassesAlways);
+            ExpectCode(new PackBuilder().Task("t", "{'type':'mutation','commands':[{'executable':'x'}],'mutants':[{'id':'m','file':'value.txt','find':'nope','replace':'y'}]}"), "$.tasks[0].grader.mutants[0].find", PackProblemCodes.TextMissing, "file", "value.txt");
+            CoreAssert.Equal(PackProblemCodes.ManifestMissing, TaskPackLoader.FromFiles(new Dictionary<string, byte[]>()).Problems.Single().Code, "no manifest");
+            return Task.CompletedTask;
         }
 
         private static Task MinimalAsync(CancellationToken token)

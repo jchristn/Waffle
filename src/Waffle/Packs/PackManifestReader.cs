@@ -26,7 +26,7 @@ namespace Waffle.Packs
             ArgumentNullException.ThrowIfNull(json);
             if (json.Length > PackLimits.ManifestBytes)
             {
-                Add("$", "the manifest has more than " + PackLimits.ManifestBytes + " bytes");
+                Add("$", PackProblemCodes.ManifestTooLarge, "the manifest has more than " + PackLimits.ManifestBytes + " bytes", "limit", PackLimits.ManifestBytes.ToString(CultureInfo.InvariantCulture));
                 return null;
             }
             ReadOnlyMemory<byte> text = json;
@@ -40,13 +40,13 @@ namespace Waffle.Packs
             }
             catch (JsonException ex)
             {
-                Add("$", "is not valid JSON: " + ex.Message);
+                Add("$", PackProblemCodes.NotJson, "is not valid JSON: " + ex.Message);
                 return null;
             }
             catch (InvalidOperationException)
             {
                 // Escapes such as a lone \ud800 parse as JSON but are not text.
-                Add("$", "contains text that is not valid Unicode");
+                Add("$", PackProblemCodes.NotUnicode, "contains text that is not valid Unicode");
                 return null;
             }
         }
@@ -57,7 +57,7 @@ namespace Waffle.Packs
             if (o == null) return null;
             TaskPackManifest m = new TaskPackManifest();
             string? schema = Text(o, "$", "schemaVersion", true);
-            if (schema != null && schema != "1.0") Add("$.schemaVersion", "must be \"1.0\"");
+            if (schema != null && schema != "1.0") Add("$.schemaVersion", PackProblemCodes.SchemaVersion, "must be \"1.0\"");
             m.Id = Text(o, "$", "id", true) ?? "";
             m.Name = Text(o, "$", "name", true) ?? "";
             m.Version = Int(o, "$", "version", 1, 1000000, true) ?? 1;
@@ -65,7 +65,7 @@ namespace Waffle.Packs
             m.Description = Text(o, "$", "description", false);
             m.Environment = Map(o, "$", "environment");
             JsonElement el;
-            if (!o.TryGetValue("fixture", out el)) Add("$.fixture", "is required");
+            if (!o.TryGetValue("fixture", out el)) Add("$.fixture", PackProblemCodes.Required, "is required");
             else
             {
                 Dictionary<string, JsonElement>? f = Object(el, "$.fixture", "path");
@@ -116,14 +116,14 @@ namespace Waffle.Packs
             ret.TimeoutSeconds = Int(o, path, "timeoutSeconds", 1, 86400, false);
             JsonElement child;
             if (o.TryGetValue("grader", out child)) ret.Grader = Grader(child, path + ".grader");
-            else Add(path + ".grader", "is required");
+            else Add(path + ".grader", PackProblemCodes.Required, "is required");
             if (o.TryGetValue("reference", out child))
             {
                 Dictionary<string, JsonElement>? r = Object(child, path + ".reference", "overlay", "output");
                 if (r != null)
                 {
                     ret.Reference = new PackReference { Overlay = Text(r, path + ".reference", "overlay", false), Output = Text(r, path + ".reference", "output", false) };
-                    if (ret.Reference.Overlay == null && ret.Reference.Output == null) Add(path + ".reference", "needs an overlay, an output or both");
+                    if (ret.Reference.Overlay == null && ret.Reference.Output == null) Add(path + ".reference", PackProblemCodes.ReferenceEmpty, "needs an overlay, an output or both");
                 }
             }
             return ret;
@@ -159,8 +159,8 @@ namespace Waffle.Packs
                     fields = new string[] { "type", "rubric", "outputSchema", "outputSchemaName" };
                     break;
                 default:
-                    if (el.ValueKind != JsonValueKind.Object) Add(path, "must be an object");
-                    else Add(path + ".type", "must be one of " + String.Join(", ", _GraderTypes));
+                    if (el.ValueKind != JsonValueKind.Object) Add(path, PackProblemCodes.NotObject, "must be an object");
+                    else Add(path + ".type", PackProblemCodes.CheckerUnknown, "must be one of " + String.Join(", ", _GraderTypes));
                     return ret;
             }
             Dictionary<string, JsonElement>? o = Object(el, path, fields);
@@ -179,8 +179,8 @@ namespace Waffle.Packs
                     mutant.File = Text(c, item.Key, "file", true) ?? "";
                     mutant.Find = Raw(c, item.Key, "find", true) ?? "";
                     mutant.Replace = Raw(c, item.Key, "replace", true) ?? "";
-                    if (c.ContainsKey("find") && mutant.Find.Length < 1) Add(item.Key + ".find", "must not be empty");
-                    else if (c.ContainsKey("replace") && mutant.Find == mutant.Replace) Add(item.Key + ".replace", "must differ from find");
+                    if (c.ContainsKey("find") && mutant.Find.Length < 1) Add(item.Key + ".find", PackProblemCodes.Blank, "must not be empty");
+                    else if (c.ContainsKey("replace") && mutant.Find == mutant.Replace) Add(item.Key + ".replace", PackProblemCodes.SameText, "must differ from find");
                 }
             }
             if (fields.Contains("files"))
@@ -206,7 +206,7 @@ namespace Waffle.Packs
                     seeded.Id = Text(c, item.Key, "id", true) ?? "";
                     seeded.Description = Text(c, item.Key, "description", false);
                     seeded.Keywords = Strings(c, item.Key, "keywords") ?? new List<string>();
-                    if (seeded.Keywords.Count < 1) Add(item.Key + ".keywords", "must list at least one phrase");
+                    if (seeded.Keywords.Count < 1) Add(item.Key + ".keywords", PackProblemCodes.NoPhrases, "must list at least one phrase");
                 }
                 ret.MinMatched = Int(o, path, "minMatched", 0, 1000, false);
                 ret.MaxFalsePositives = Int(o, path, "maxFalsePositives", 0, 1000, false) ?? 0;
@@ -215,13 +215,13 @@ namespace Waffle.Packs
                 ret.ExpectedVerdicts = Strings(o, path, "expectedVerdicts") ?? new List<string>();
                 ret.VerdictTag = Text(o, path, "verdictTag", false) ?? "VERDICT";
                 ret.VerdictReader = Text(o, path, "verdictReader", false);
-                if (ret.VerdictReader != null && o.ContainsKey("verdictTag")) Add(path + ".verdictTag", "has no effect with verdictReader; use one of them");
+                if (ret.VerdictReader != null && o.ContainsKey("verdictTag")) Add(path + ".verdictTag", PackProblemCodes.VerdictTagUnused, "has no effect with verdictReader; use one of them");
             }
             if (ret.Type == PackGraderTypeEnum.Rubric)
             {
                 ret.Rubric = Text(o, path, "rubric", true);
                 ret.OutputSchemaName = Text(o, path, "outputSchemaName", false);
-                if (ret.OutputSchemaName != null && o.ContainsKey("outputSchema")) Add(path + ".outputSchemaName", "cannot be combined with outputSchema; use one of them");
+                if (ret.OutputSchemaName != null && o.ContainsKey("outputSchema")) Add(path + ".outputSchemaName", PackProblemCodes.AnswerFormTwice, "cannot be combined with outputSchema; use one of them");
                 JsonElement schema;
                 if (o.TryGetValue("outputSchema", out schema))
                 {
@@ -253,7 +253,7 @@ namespace Waffle.Packs
         {
             if (el.ValueKind != JsonValueKind.Object)
             {
-                Add(path, "must be an object");
+                Add(path, PackProblemCodes.NotObject, "must be an object");
                 return null;
             }
             Dictionary<string, JsonElement> ret = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
@@ -261,8 +261,8 @@ namespace Waffle.Packs
             foreach (JsonProperty p in el.EnumerateObject())
             {
                 string at = path + "." + Shorten(p.Name);
-                if (!seen.Add(p.Name)) Add(at, "is given twice");
-                else if (!allowed.Contains(p.Name)) Add(at, "is not a known field; expected " + String.Join(", ", allowed));
+                if (!seen.Add(p.Name)) Add(at, PackProblemCodes.FieldTwice, "is given twice");
+                else if (!allowed.Contains(p.Name)) Add(at, PackProblemCodes.FieldUnknown, "is not a known field; expected " + String.Join(", ", allowed), "value", Shorten(p.Name));
                 else if (p.Value.ValueKind != JsonValueKind.Null) ret[p.Name] = p.Value;
             }
             return ret;
@@ -275,17 +275,17 @@ namespace Waffle.Packs
             JsonElement el;
             if (!o.TryGetValue(name, out el))
             {
-                if (required) Add(at, "is required");
+                if (required) Add(at, PackProblemCodes.Required, "is required");
                 return ret;
             }
             if (el.ValueKind != JsonValueKind.Array)
             {
-                Add(at, "must be a list");
+                Add(at, PackProblemCodes.NotList, "must be a list");
                 return ret;
             }
             int count = el.GetArrayLength();
-            if (required && count < 1) Add(at, "must have at least one entry");
-            if (count > PackLimits.ListItems) Add(at, "has " + count.ToString(CultureInfo.InvariantCulture) + " entries; the most allowed is " + PackLimits.ListItems);
+            if (required && count < 1) Add(at, PackProblemCodes.ListEmpty, "must have at least one entry");
+            if (count > PackLimits.ListItems) Add(at, PackProblemCodes.ListTooLong, "has " + count.ToString(CultureInfo.InvariantCulture) + " entries; the most allowed is " + PackLimits.ListItems, "limit", PackLimits.ListItems.ToString(CultureInfo.InvariantCulture));
             int i = 0;
             foreach (JsonElement item in el.EnumerateArray().Take(PackLimits.ListItems))
             {
@@ -302,8 +302,8 @@ namespace Waffle.Packs
             foreach (KeyValuePair<string, JsonElement> item in Items(o, path, name, false))
             {
                 string? s = item.Value.ValueKind == JsonValueKind.String ? item.Value.GetString() : null;
-                if (s == null) Add(item.Key, "must be text");
-                else if (s.Length > PackLimits.TextChars) Add(item.Key, "is longer than " + PackLimits.TextChars + " characters");
+                if (s == null) Add(item.Key, PackProblemCodes.NotText, "must be text");
+                else if (s.Length > PackLimits.TextChars) Add(item.Key, PackProblemCodes.TextTooLong, "is longer than " + PackLimits.TextChars + " characters", "limit", PackLimits.TextChars.ToString(CultureInfo.InvariantCulture));
                 else ret.Add(s);
             }
             return ret;
@@ -317,18 +317,18 @@ namespace Waffle.Packs
             string at = path + "." + name;
             if (el.ValueKind != JsonValueKind.Object)
             {
-                Add(at, "must be an object with text values");
+                Add(at, PackProblemCodes.NotObject, "must be an object with text values");
                 return ret;
             }
             foreach (JsonProperty p in el.EnumerateObject())
             {
                 string child = at + "." + Shorten(p.Name);
-                if (p.Value.ValueKind != JsonValueKind.String) Add(child, "must be text");
-                else if (String.IsNullOrWhiteSpace(p.Name)) Add(at, "has an empty name");
-                else if (!ret.TryAdd(p.Name, p.Value.GetString()!)) Add(child, "is given twice");
+                if (p.Value.ValueKind != JsonValueKind.String) Add(child, PackProblemCodes.NotText, "must be text");
+                else if (String.IsNullOrWhiteSpace(p.Name)) Add(at, PackProblemCodes.NameEmpty, "has an empty name");
+                else if (!ret.TryAdd(p.Name, p.Value.GetString()!)) Add(child, PackProblemCodes.FieldTwice, "is given twice");
                 if (ret.Count > PackLimits.ListItems)
                 {
-                    Add(at, "has more than " + PackLimits.ListItems + " entries");
+                    Add(at, PackProblemCodes.ListTooLong, "has more than " + PackLimits.ListItems + " entries", "limit", PackLimits.ListItems.ToString(CultureInfo.InvariantCulture));
                     break;
                 }
             }
@@ -339,7 +339,7 @@ namespace Waffle.Packs
         {
             string? s = Raw(o, path, name, required, max);
             if (s == null || s.Trim().Length > 0) return s;
-            Add(path + "." + name, "must not be empty");
+            Add(path + "." + name, PackProblemCodes.Blank, "must not be empty");
             return null;
         }
 
@@ -349,17 +349,17 @@ namespace Waffle.Packs
             JsonElement el;
             if (!o.TryGetValue(name, out el))
             {
-                if (required) Add(at, "is required");
+                if (required) Add(at, PackProblemCodes.Required, "is required");
                 return null;
             }
             if (el.ValueKind != JsonValueKind.String)
             {
-                Add(at, "must be text");
+                Add(at, PackProblemCodes.NotText, "must be text");
                 return null;
             }
             string s = el.GetString()!;
             if (s.Length <= max) return s;
-            Add(at, "is longer than " + max + " characters");
+            Add(at, PackProblemCodes.TextTooLong, "is longer than " + max + " characters", "limit", max.ToString(CultureInfo.InvariantCulture));
             return null;
         }
 
@@ -369,12 +369,12 @@ namespace Waffle.Packs
             JsonElement el;
             if (!o.TryGetValue(name, out el))
             {
-                if (required) Add(at, "is required");
+                if (required) Add(at, PackProblemCodes.Required, "is required");
                 return null;
             }
             int value;
             if (el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out value) && value >= min && value <= max) return value;
-            Add(at, "must be a whole number from " + min.ToString(CultureInfo.InvariantCulture) + " to " + max.ToString(CultureInfo.InvariantCulture));
+            Add(at, PackProblemCodes.NotWholeNumber, "must be a whole number from " + min.ToString(CultureInfo.InvariantCulture) + " to " + max.ToString(CultureInfo.InvariantCulture), "min", min.ToString(CultureInfo.InvariantCulture), "max", max.ToString(CultureInfo.InvariantCulture));
             return null;
         }
 
@@ -384,7 +384,7 @@ namespace Waffle.Packs
             if (!o.TryGetValue(name, out el)) return null;
             if (el.ValueKind == JsonValueKind.True) return true;
             if (el.ValueKind == JsonValueKind.False) return false;
-            Add(path + "." + name, "must be true or false");
+            Add(path + "." + name, PackProblemCodes.NotYesNo, "must be true or false");
             return null;
         }
 
@@ -393,9 +393,9 @@ namespace Waffle.Packs
             return name.Length <= 80 ? name : name.Substring(0, 80) + "...";
         }
 
-        private void Add(string path, string message)
+        private void Add(string path, string code, string message, params string[] parameters)
         {
-            _Problems.Add(new PackProblem { Path = path, Message = message });
+            _Problems.Add(PackProblem.Of(path, code, message, parameters));
         }
     }
 }

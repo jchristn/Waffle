@@ -76,7 +76,7 @@ namespace Waffle.Packs
             TaskPack pack = await TaskPackLoader.LoadAsync(to, token).ConfigureAwait(false);
             ret.Problems = pack.Problems.ToList();
             for (int i = 0; i < pack.Manifest.Tasks.Count; i++)
-                if (pack.Manifest.Tasks[i].Reference == null) ret.Problems.Add(new PackProblem { Path = "$.tasks[" + i + "].reference", Message = pack.Manifest.Tasks[i].Id + " needs a reference solution, which the original has no field for" });
+                if (pack.Manifest.Tasks[i].Reference == null) ret.Problems.Add(PackProblem.Of("$.tasks[" + i + "].reference", PackProblemCodes.NotProven, pack.Manifest.Tasks[i].Id + " needs a reference solution, which the original has no field for"));
             return ret;
         }
 

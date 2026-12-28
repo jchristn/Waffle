@@ -21,7 +21,7 @@ namespace Waffle.Packs
             ArgumentNullException.ThrowIfNull(problems);
             if (schema.ValueKind != JsonValueKind.Object)
             {
-                Add(problems, path, "must be a JSON Schema object");
+                Add(problems, path, PackProblemCodes.AnswerFormInvalid, "must be a JSON Schema object");
                 return;
             }
             foreach (JsonProperty p in schema.EnumerateObject())
@@ -32,23 +32,23 @@ namespace Waffle.Packs
                 {
                     case "type":
                         List<JsonElement> types = v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().ToList() : new List<JsonElement> { v };
-                        if (types.Count < 1 || types.Any(t => t.ValueKind != JsonValueKind.String || !_Types.Contains(t.GetString()))) Add(problems, at, "must be one or more of " + String.Join(", ", _Types));
+                        if (types.Count < 1 || types.Any(t => t.ValueKind != JsonValueKind.String || !_Types.Contains(t.GetString()))) Add(problems, at, PackProblemCodes.AnswerFormInvalid, "must be one or more of " + String.Join(", ", _Types));
                         break;
                     case "enum":
-                        if (v.ValueKind != JsonValueKind.Array || v.GetArrayLength() < 1) Add(problems, at, "must be a list with at least one value");
+                        if (v.ValueKind != JsonValueKind.Array || v.GetArrayLength() < 1) Add(problems, at, PackProblemCodes.AnswerFormInvalid, "must be a list with at least one value");
                         break;
                     case "const":
                         break;
                     case "properties":
-                        if (v.ValueKind != JsonValueKind.Object) Add(problems, at, "must be an object");
+                        if (v.ValueKind != JsonValueKind.Object) Add(problems, at, PackProblemCodes.AnswerFormInvalid, "must be an object");
                         else foreach (JsonProperty child in v.EnumerateObject()) Check(child.Value, at + "." + child.Name, problems);
                         break;
                     case "required":
-                        if (v.ValueKind != JsonValueKind.Array || v.EnumerateArray().Any(e => e.ValueKind != JsonValueKind.String)) Add(problems, at, "must be a list of names");
+                        if (v.ValueKind != JsonValueKind.Array || v.EnumerateArray().Any(e => e.ValueKind != JsonValueKind.String)) Add(problems, at, PackProblemCodes.AnswerFormInvalid, "must be a list of names");
                         break;
                     case "additionalProperties":
                         if (v.ValueKind == JsonValueKind.Object) Check(v, at, problems);
-                        else if (v.ValueKind != JsonValueKind.True && v.ValueKind != JsonValueKind.False) Add(problems, at, "must be true, false or a schema");
+                        else if (v.ValueKind != JsonValueKind.True && v.ValueKind != JsonValueKind.False) Add(problems, at, PackProblemCodes.AnswerFormInvalid, "must be true, false or a schema");
                         break;
                     case "items":
                         Check(v, at, problems);
@@ -58,17 +58,17 @@ namespace Waffle.Packs
                     case "minLength":
                     case "maxLength":
                         int whole;
-                        if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out whole) || whole < 0) Add(problems, at, "must be a whole number of 0 or more");
+                        if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt32(out whole) || whole < 0) Add(problems, at, PackProblemCodes.AnswerFormInvalid, "must be a whole number of 0 or more");
                         break;
                     case "minimum":
                     case "maximum":
-                        if (v.ValueKind != JsonValueKind.Number) Add(problems, at, "must be a number");
+                        if (v.ValueKind != JsonValueKind.Number) Add(problems, at, PackProblemCodes.AnswerFormInvalid, "must be a number");
                         break;
                     case "pattern":
-                        if (v.ValueKind != JsonValueKind.String || !Compiles(v.GetString()!)) Add(problems, at, "must be a regular expression");
+                        if (v.ValueKind != JsonValueKind.String || !Compiles(v.GetString()!)) Add(problems, at, PackProblemCodes.AnswerFormInvalid, "must be a regular expression");
                         break;
                     default:
-                        if (!_Notes.Contains(p.Name)) Add(problems, at, "is a JSON Schema keyword that Waffle does not support");
+                        if (!_Notes.Contains(p.Name)) Add(problems, at, PackProblemCodes.AnswerKeywordUnknown, "is a JSON Schema keyword that Waffle does not support", "value", p.Name);
                         break;
                 }
             }
@@ -87,9 +87,9 @@ namespace Waffle.Packs
             }
         }
 
-        private static void Add(List<PackProblem> problems, string path, string message)
+        private static void Add(List<PackProblem> problems, string path, string code, string message, params string[] parameters)
         {
-            problems.Add(new PackProblem { Path = path, Message = message });
+            problems.Add(PackProblem.Of(path, code, message, parameters));
         }
     }
 }

@@ -35,7 +35,7 @@ namespace Waffle.Packs
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {
-                    problems.Add(new PackProblem { Path = folder.Length < 1 ? "." : folder, Message = "could not be read: " + ex.Message });
+                    problems.Add(PackProblem.Of(folder.Length < 1 ? "." : folder, PackProblemCodes.FileUnreadable, "could not be read: " + ex.Message));
                     continue;
                 }
                 foreach (FileSystemInfo entry in entries)
@@ -45,13 +45,13 @@ namespace Waffle.Packs
                     string rel = folder.Length < 1 ? entry.Name : folder + "/" + entry.Name;
                     if (entry.LinkTarget != null)
                     {
-                        problems.Add(new PackProblem { Path = rel, Message = "is a link; a pack may not contain links" });
+                        problems.Add(PackProblem.Of(rel, PackProblemCodes.Link, "is a link; a pack may not contain links"));
                         continue;
                     }
                     if (entry is DirectoryInfo)
                     {
-                        if (IsReserved(entry.Name)) problems.Add(new PackProblem { Path = rel, Message = "is a reserved folder name" });
-                        else if (rel.Count(c => c == '/') + 1 >= PackLimits.Depth) problems.Add(new PackProblem { Path = rel, Message = "is nested deeper than " + PackLimits.Depth + " folders" });
+                        if (IsReserved(entry.Name)) problems.Add(PackProblem.Of(rel, PackProblemCodes.ReservedName, "is a reserved folder name"));
+                        else if (rel.Count(c => c == '/') + 1 >= PackLimits.Depth) problems.Add(PackProblem.Of(rel, PackProblemCodes.TooDeep, "is nested deeper than " + PackLimits.Depth + " folders", "limit", PackLimits.Depth.ToString(CultureInfo.InvariantCulture)));
                         else folders.Push(rel);
                         continue;
                     }
@@ -60,13 +60,13 @@ namespace Waffle.Packs
                         long length = ((FileInfo)entry).Length;
                         if (length > PackLimits.FileBytes)
                         {
-                            problems.Add(new PackProblem { Path = rel, Message = "has " + length.ToString(CultureInfo.InvariantCulture) + " bytes; the most allowed is " + PackLimits.FileBytes.ToString(CultureInfo.InvariantCulture) });
+                            problems.Add(PackProblem.Of(rel, PackProblemCodes.FileTooLarge, "has " + length.ToString(CultureInfo.InvariantCulture) + " bytes; the most allowed is " + PackLimits.FileBytes.ToString(CultureInfo.InvariantCulture), "limit", PackLimits.FileBytes.ToString(CultureInfo.InvariantCulture)));
                             continue;
                         }
                         total += length;
                         if (ret.Count >= PackLimits.Files || total > PackLimits.TotalBytes)
                         {
-                            problems.Add(new PackProblem { Path = ".", Message = "the pack has more than " + PackLimits.Files + " files or " + PackLimits.TotalBytes.ToString(CultureInfo.InvariantCulture) + " bytes" });
+                            problems.Add(PackProblem.Of(".", PackProblemCodes.PackTooLarge, "the pack has more than " + PackLimits.Files + " files or " + PackLimits.TotalBytes.ToString(CultureInfo.InvariantCulture) + " bytes"));
                             return ret;
                         }
                         // A pipe or device reports no length and could block when opened, so nothing without a length is opened.
@@ -74,7 +74,7 @@ namespace Waffle.Packs
                     }
                     catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                     {
-                        problems.Add(new PackProblem { Path = rel, Message = "could not be read: " + ex.Message });
+                        problems.Add(PackProblem.Of(rel, PackProblemCodes.FileUnreadable, "could not be read: " + ex.Message));
                     }
                 }
             }
@@ -92,9 +92,9 @@ namespace Waffle.Packs
                 if (problem == null && (path.Contains('\\') || path.Contains(':'))) problem = "contains a backslash or colon, which other systems do not allow";
                 if (problem == null && WorkspacePath.Normalize(path) != path) problem = "is not a plain relative path";
                 if (problem == null && path.Split('/').Any(IsReserved)) problem = "is in a reserved folder";
-                if (problem != null) problems.Add(new PackProblem { Path = path, Message = problem });
+                if (problem != null) problems.Add(PackProblem.Of(path, PackProblemCodes.PathUnsafe, problem, "value", path));
                 string? other;
-                if (seen.TryGetValue(path, out other)) problems.Add(new PackProblem { Path = path, Message = "differs from " + other + " only in case" });
+                if (seen.TryGetValue(path, out other)) problems.Add(PackProblem.Of(path, PackProblemCodes.CaseConflict, "differs from " + other + " only in case", "other", other));
                 else seen[path] = path;
             }
         }
