@@ -188,12 +188,13 @@ namespace Waffle.Server.Mcp
         /// <param name="description">Description.</param>
         /// <param name="maxItems">Most entries, at least 1.</param>
         /// <param name="maxLength">Most characters of one entry, at least 1.</param>
+        /// <param name="required">Whether it must be given.</param>
         /// <returns>Parameter.</returns>
-        public static McpParameter Texts(string name, string description, int maxItems, int maxLength)
+        public static McpParameter Texts(string name, string description, int maxItems, int maxLength, bool required = false)
         {
             Require.NotNull(name, nameof(name));
             Require.NotNull(description, nameof(description));
-            return new McpParameter(name, McpParameterTypeEnum.Texts, description) { MaxItems = Require.Range(maxItems, 1, Int32.MaxValue, nameof(maxItems)), MaxLength = Require.Range(maxLength, 1, Int32.MaxValue, nameof(maxLength)) };
+            return new McpParameter(name, McpParameterTypeEnum.Texts, description) { MaxItems = Require.Range(maxItems, 1, Int32.MaxValue, nameof(maxItems)), MaxLength = Require.Range(maxLength, 1, Int32.MaxValue, nameof(maxLength)), Required = required };
         }
 
         /// <summary>

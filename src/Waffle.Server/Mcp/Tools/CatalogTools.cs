@@ -114,7 +114,7 @@ namespace Waffle.Server.Mcp.Tools
                 "Explains regular expressions of a test by texts that fit them, and tries them on a sample with the options of the graders. A pattern that starts with re: is a keyword, which ignores case.",
                 new List<McpParameter>
                 {
-                    McpParameter.Texts("patterns", "Patterns as a test writes them.", TestLimits.MaxItems, TestLimits.MaxValue),
+                    McpParameter.Texts("patterns", "Patterns as a test writes them.", TestLimits.MaxItems, TestLimits.MaxValue, true),
                     McpParameter.Text("sample", "Text to try them on.", TestLimits.MaxText)
                 },
                 async call => McpShape.Object(await call.Services.Tests.PatternsAsync(call.Caller, call.To<TestPatternRequest>(), call.Token).ConfigureAwait(false)));
