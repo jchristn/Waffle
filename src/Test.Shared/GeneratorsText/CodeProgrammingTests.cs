@@ -201,12 +201,12 @@ namespace Test.Shared.GeneratorsText
             CoreAssert.Throws<ArgumentOutOfRangeException>(() => StepTasks.Build(new SeededRandom(1), StepTasks.Domains[0], StepTasks.Count), "family");
             CoreAssert.Throws<ArgumentOutOfRangeException>(() => StepTasks.Tables(new SeededRandom(1), StepTasks.Domains[0], 101), "rows");
             CoreAssert.Throws<ArgumentException>(() => new AlgorithmProblem("a", "b", "c"), "no shortcut");
-            foreach (IAlgorithmFamily family in CodeAlgorithmGenerator.Families) CoreAssert.Throws<ArgumentNullException>(() => family.Build(null!), family.Id);
+            foreach (IAlgorithmFamily family in CodeAlgorithmGenerator.Families) CoreAssert.Throws<ArgumentNullException>(() => family.Build(null!, 1), family.Id);
         }
 
         private static async Task ProgramTasksAsync(CancellationToken token)
         {
-            foreach (CaseInstance c in await CodeTaskTests.CasesAsync("code.program", 200, 51, token).ConfigureAwait(false))
+            foreach (CaseInstance c in await CodeTaskTests.CasesAsync("code.program", 1000, 51, token).ConfigureAwait(false))
             {
                 string prompt = c.Sessions[0].Turns[0].User;
                 Dictionary<string, string> args = c.Graders[0].Checks[0].Args!;
@@ -222,7 +222,7 @@ namespace Test.Shared.GeneratorsText
 
         private static async Task ProgramSlipsAsync(CancellationToken token)
         {
-            foreach (CaseInstance c in await CodeTaskTests.CasesAsync("code.program", 60, 52, token).ConfigureAwait(false))
+            foreach (CaseInstance c in await CodeTaskTests.CasesAsync("code.program", 100, 52, token).ConfigureAwait(false))
             {
                 Dictionary<string, string> args = c.Graders[0].Checks[0].Args!;
                 Dictionary<StepKindEnum, string> names = Enum.GetValues<StepKindEnum>().ToDictionary(k => k, k => args["names"].Split(',')[(int)k]);
@@ -239,7 +239,7 @@ namespace Test.Shared.GeneratorsText
 
         private static async Task AlgorithmBruteForceAsync(CancellationToken token)
         {
-            foreach (CaseInstance c in await CodeTaskTests.CasesAsync("code.algorithm", 400, 61, token).ConfigureAwait(false))
+            foreach (CaseInstance c in await CodeTaskTests.CasesAsync("code.algorithm", 1000, 61, token).ConfigureAwait(false))
             {
                 string prompt = c.Sessions[0].Turns[0].User;
                 string answer = c.Graders[0].Checks[0].Expected![0];
@@ -252,7 +252,7 @@ namespace Test.Shared.GeneratorsText
             CoreAssert.Equal("blocks shelf route order packing rooms", String.Join(" ", CodeAlgorithmGenerator.Families.Select(f => f.Id)), "families");
             foreach (IAlgorithmFamily family in CodeAlgorithmGenerator.Families)
             {
-                List<AlgorithmProblem> problems = Enumerable.Range(0, 300).Select(i => family.Build(SeededRandom.From(i, "family", family.Id))).ToList();
+                List<AlgorithmProblem> problems = Enumerable.Range(0, 300).Select(i => family.Build(SeededRandom.From(i, "family", family.Id), i % 5 + 1)).ToList();
                 int usable = problems.Count(p => !p.Shortcuts.Contains(p.Answer));
                 CoreAssert.True(usable >= 15, family.Id + ": only " + usable + " of 300 problems need the rule");
                 CoreAssert.True(problems.Where(p => !p.Shortcuts.Contains(p.Answer)).Select(p => p.Answer).Distinct().Count() >= 4, family.Id + " has few different answers");
@@ -286,10 +286,36 @@ namespace Test.Shared.GeneratorsText
                 case "lowestPeak":
                     lines = main.Rows.Where(r => r[2].Number <= n[0]).GroupBy(r => r[1].Text!).OrderBy(g => g.Max(r => r[3].Number)).ThenBy(g => g.Key, StringComparer.Ordinal).Take(n[1]).Select(g => g.Key + "," + g.Max(r => r[3].Number).ToString(CultureInfo.InvariantCulture));
                     break;
+                case "bandTotals":
+                    lines = Totals(main.Rows.Where(r => r[2].Number >= n[0] && r[3].Number < n[1]), r => r[2].Number * r[3].Number).Where(g => g.Value > n[2]).OrderBy(g => g.Value).ThenBy(g => g.Key, StringComparer.Ordinal).Select(Line);
+                    break;
+                case "surplus":
+                    lines = Totals(main.Rows.Where(r => least.ContainsKey(r[1].Text!) && r[2].Number >= least[r[1].Text!]), r => r[2].Number * r[3].Number).Select(g => new KeyValuePair<string, decimal>(g.Key, g.Value - goal[g.Key])).Where(g => g.Value > 0).OrderByDescending(g => g.Value).ThenBy(g => g.Key, StringComparer.Ordinal).Take(n[0]).Select(Line);
+                    break;
+                case "peakPoints":
+                    lines = main.Rows.OrderByDescending(r => r[2].Number * r[3].Number * 1000 - r[0].Number).Take(n[0]).Where(r => r[2].Number >= n[1] && least.ContainsKey(r[1].Text!)).GroupBy(r => r[1].Text!).Select(g => new KeyValuePair<string, decimal>(g.Key, least[g.Key] * g.Max(r => r[3].Number))).OrderBy(g => g.Value).ThenBy(g => g.Key, StringComparer.Ordinal).Take(n[2]).Select(Line);
+                    break;
+                case "marginScore":
+                    lines = Totals(main.Rows.Where(r => least.ContainsKey(r[1].Text!) && r[2].Number * r[3].Number - least[r[1].Text!] > n[0]).OrderByDescending(r => (r[2].Number * r[3].Number - least[r[1].Text!]) * 1000 - r[0].Number).Take(n[1]), r => r[2].Number * r[3].Number - least[r[1].Text!])
+                        .Where(g => g.Value < goal[g.Key]).Select(g => new KeyValuePair<string, decimal>(g.Key, n[2] * (goal[g.Key] - g.Value) + g.Value)).OrderByDescending(g => g.Value).ThenBy(g => g.Key, StringComparer.Ordinal).Take(n[3]).Select(Line);
+                    break;
+                case "commonCounts":
+                    lines = main.Rows.OrderBy(r => r[2].Number * r[3].Number * 1000 + r[0].Number).Take(n[0]).Where(r => r[3].Number <= n[1]).GroupBy(r => r[1].Text!).Where(g => least.ContainsKey(g.Key) && g.Count() <= least[g.Key]).GroupBy(g => g.Count()).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => g.Key + "," + g.Count());
+                    break;
                 default:
                     throw new InvalidOperationException("Unknown family " + family);
             }
             return String.Join("|", lines);
+        }
+
+        private static IEnumerable<KeyValuePair<string, decimal>> Totals(IEnumerable<StepValue[]> rows, Func<StepValue[], decimal> value)
+        {
+            return rows.GroupBy(r => r[1].Text!).Select(g => new KeyValuePair<string, decimal>(g.Key, g.Sum(value)));
+        }
+
+        private static string Line(KeyValuePair<string, decimal> row)
+        {
+            return row.Key + "," + row.Value.ToString(CultureInfo.InvariantCulture);
         }
 
         // Every problem of code.algorithm, solved from its text by trying all possibilities or by following it literally.

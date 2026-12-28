@@ -97,6 +97,7 @@ namespace Waffle.Generators.Code.Sketch
                 node = new SketchNode(SketchNodeEnum.Function, name, 0, line, parameters.ToArray());
             }
             else if (Take("if")) node = new SketchNode(SketchNodeEnum.If, "", 0, line, Expression(0));
+            else if (Take("while")) node = new SketchNode(SketchNodeEnum.While, "", 0, line, Expression(0));
             else if (Take("for"))
             {
                 string name = Word();

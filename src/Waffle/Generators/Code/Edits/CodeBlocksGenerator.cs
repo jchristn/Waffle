@@ -6,6 +6,7 @@ namespace Waffle.Generators.Code.Edits
     using System.Text;
     using System.Text.Json;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
     using Waffle.Generators.Text;
     using Waffle.Serialization;
 
@@ -16,6 +17,9 @@ namespace Waffle.Generators.Code.Edits
     /// </summary>
     public class CodeBlocksGenerator : ICaseGenerator
     {
+        // Files, functions in each file, changes in one place, and whether one more change is for a whole file with exceptions.
+        private static readonly int[][] _Sizes = new int[][] { new int[] { 2, 3, 2, 0 }, new int[] { 2, 4, 3, 0 }, new int[] { 2, 5, 3, 1 }, new int[] { 3, 5, 4, 1 }, new int[] { 3, 6, 5, 1 } };
+
         private static readonly string[] _Folders = new string[] { "shop", "billing", "library", "clinic", "depot", "garden", "museum", "harbor", "studio", "bakery" };
         private static readonly string[] _Files = new string[] { "live", "archive", "import", "export", "nightly", "backup", "staging", "partner", "mobile", "kiosk" };
         private static readonly string[] _Things = new string[] { "orders", "invoices", "customers", "tickets", "parcels", "visits", "rentals", "refunds", "members", "suppliers", "bookings", "payments" };
@@ -37,17 +41,20 @@ namespace Waffle.Generators.Code.Edits
             bool write = context.Random.Next(2) == 1;
             string extension = language == CodeLanguageEnum.Python ? ".py" : ".js";
             string folder = context.Random.Pick(_Folders);
-            List<string> paths = context.Random.Sample(_Files, 2).Select(f => folder + "/" + f + extension).OrderBy(p => p, StringComparer.Ordinal).ToList();
+            int level = LevelKit.Pick(context, 5);
+            int files = _Sizes[level - 1][0];
+            int count = _Sizes[level - 1][2];
+            bool wide = _Sizes[level - 1][3] > 0;
+            List<string> paths = context.Random.Sample(_Files, files).Select(f => folder + "/" + f + extension).OrderBy(p => p, StringComparer.Ordinal).ToList();
             List<int> numbers = new List<int> { context.Random.Range(2, 11) * 5, context.Random.Range(3, 12) * 10, context.Random.Range(2, 9) * 50 };
-            List<string> things = context.Random.Sample(_Things, 4);
+            List<string> things = context.Random.Sample(_Things, _Sizes[level - 1][1]);
             Dictionary<string, List<string>> before = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             Dictionary<string, List<string>> after = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             List<FileEdit> edits = new List<FileEdit>();
             List<FileEdit> careless = new List<FileEdit>();
             List<string> wishes = new List<string>();
-            int count = context.Random.Range(2, 3);
+            // The order of the kinds goes round. Every file changes, and no two changes are for functions with the same name.
             List<int> kinds = context.Random.Shuffle(new int[] { 0, 1, 2 });
-            // Both files change, and the same function is never changed twice.
             List<string> targets = context.Random.Sample(things, count);
             foreach (string path in paths)
             {
@@ -60,25 +67,34 @@ namespace Waffle.Generators.Code.Edits
                 before[path] = lines;
                 after[path] = new List<string>(lines);
             }
+            // The line that a function that saves flushes on is where the other changes go.
+            int shared = write ? context.Random.Range(1, 2) : context.Random.Next(3);
+            if (wide)
+            {
+                // One change for all functions of a file but one or two. The other changes leave the lines alone that it is about.
+                string path = context.Random.Pick(paths);
+                List<string> without = context.Random.Sample(things, context.Random.Range(1, 2));
+                Everywhere(context, language, write, before[path], after[path], path, things, without, shared, numbers, edits, careless, wishes);
+            }
             for (int i = 0; i < count; i++)
             {
-                string path = paths[i % 2];
-                string function = CodeText.Identifier(language, (write ? "save_" : "load_") + targets[i]);
-                Change(context, language, write, before[path], after[path], path, function, targets[i], kinds[i], numbers, edits, careless, wishes);
+                string path = paths[i % files];
+                string function = Named(language, write, targets[i]);
+                Change(context, language, write, before[path], after[path], path, function, targets[i], kinds[i % 3], wide ? (shared + 1 + context.Random.Next(2)) % 3 : context.Random.Next(3), numbers, edits, careless, wishes);
             }
 
             string[] words = context.Random.Sample(_Words, 3).ToArray();
             string sign = context.Random.Pick(_Signs);
             EditBlockFormat format = new EditBlockFormat(sign + " " + words[0], sign + " " + words[1], sign + " " + words[2]);
             StringBuilder sb = new StringBuilder();
-            sb.Append("Change two ").Append(CodeText.LanguageName(language)).Append(" files. Many of their lines are the same, so take care that each change goes to the right place.\n");
+            sb.Append(files == 2 ? "Change two " : "Change three ").Append(CodeText.LanguageName(language)).Append(" files. Many of their lines are the same, so take care that each change goes to the right place.\n");
             foreach (string path in paths) sb.Append('\n').Append(path).Append('\n').Append(CodeText.Fence(language, String.Join("\n", before[path]) + "\n")).Append('\n');
             sb.Append("\nChanges:\n");
             for (int i = 0; i < wishes.Count; i++) sb.Append(i + 1).Append(". ").Append(wishes[i]).Append('\n');
             sb.Append("Change nothing else.\n\n");
             if (diff)
             {
-                sb.Append("Reply with one unified diff for both files: `--- a/<path>` and `+++ b/<path>` lines, then hunks that start with an `@@` line. ");
+                sb.Append("Reply with one unified diff for " + (files == 2 ? "both" : "all") + " files: `--- a/<path>` and `+++ b/<path>` lines, then hunks that start with an `@@` line. ");
                 sb.Append("Lines of context and removed lines must be copied exactly, and each hunk needs enough of them to fit exactly one place in the file. The line numbers in the `@@` lines are not graded.");
             }
             else
@@ -90,6 +106,8 @@ namespace Waffle.Generators.Code.Edits
             string reference = diff ? String.Concat(paths.Select(p => Diff(p, before[p], after[p]))) : format.Write(edits);
             CaseInstance c = CaseKit.Single(context, null, null, sb.ToString(), "```\n" + reference + "```");
             c.Parameters["language"] = CodeText.FenceTag(language);
+            c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
+            c.Parameters["changes"] = CaseKit.I(edits.Count);
             c.Parameters["shape"] = (write ? "save" : "load") + "-" + (diff ? "diff" : "blocks");
             Dictionary<string, string> args = new Dictionary<string, string>(StringComparer.Ordinal)
             {
@@ -110,7 +128,7 @@ namespace Waffle.Generators.Code.Edits
 
         private static List<string> Function(CodeLanguageEnum language, bool write, string thing, List<int> numbers)
         {
-            string name = CodeText.Identifier(language, (write ? "save_" : "load_") + thing);
+            string name = Named(language, write, thing);
             string a = CodeText.I(numbers[0]);
             string b = CodeText.I(numbers[1]);
             string c = CodeText.I(numbers[2]);
@@ -125,17 +143,41 @@ namespace Waffle.Generators.Code.Edits
                 : new List<string> { "function " + name + "(client) {", "  const options = { timeout: " + a + " };", "  let rows = client.fetch(\"" + thing + "\", options);", "  if (rows.length === 0) {", "    return [];", "  }", "  rows = dropOlder(rows, " + b + ");", "  rows.sort(byDate);", "  return rows.slice(0, " + c + ");", "}" };
         }
 
-        private static void Change(GeneratorContext context, CodeLanguageEnum language, bool write, List<string> before, List<string> after, string path, string function, string thing, int kind, List<int> numbers, List<FileEdit> edits, List<FileEdit> careless, List<string> wishes)
+        // The texts that mark the three lines with a number.
+        private static string[] Marks(bool write, bool python)
+        {
+            return write
+                ? new string[] { "client.flush(", "client.pause(", "batch = " }
+                : new string[] { "timeout", python ? "drop_older(" : "dropOlder(", python ? "return rows[" : "return rows.slice(" };
+        }
+
+        private static void Everywhere(GeneratorContext context, CodeLanguageEnum language, bool write, List<string> before, List<string> after, string path, List<string> things, List<string> without, int which, List<int> numbers, List<FileEdit> edits, List<FileEdit> careless, List<string> wishes)
+        {
+            bool python = language == CodeLanguageEnum.Python;
+            string mark = Marks(write, python)[which];
+            int next = numbers[which] + context.Random.Range(1, 9) * (which == 2 ? 50 : 5);
+            string line = "";
+            foreach (string thing in things.Where(t => !without.Contains(t)))
+            {
+                int start = after.FindIndex(l => l.StartsWith((python ? "def " : "function ") + Named(language, write, thing) + "(", StringComparison.Ordinal));
+                int at = after.FindIndex(start, l => l.Contains(mark, StringComparison.Ordinal));
+                line = after[at];
+                Record(before, after, path, start, at, line, new List<string> { line.Replace(CodeText.I(numbers[which]), CodeText.I(next), StringComparison.Ordinal) }, edits, careless);
+            }
+            wishes.Add("In every function in `" + path + "` except " + CaseKit.Series(without.Select(t => "`" + Named(language, write, t) + "`").ToList()) + ", replace the number " + CodeText.I(numbers[which]) + " in the line `" + line.Trim() + "` with " + CodeText.I(next) + ".");
+        }
+
+        private static string Named(CodeLanguageEnum language, bool write, string thing)
+        {
+            return CodeText.Identifier(language, (write ? "save_" : "load_") + thing);
+        }
+
+        private static void Change(GeneratorContext context, CodeLanguageEnum language, bool write, List<string> before, List<string> after, string path, string function, string thing, int kind, int which, List<int> numbers, List<FileEdit> edits, List<FileEdit> careless, List<string> wishes)
         {
             bool python = language == CodeLanguageEnum.Python;
             string head = (python ? "def " : "function ") + function + "(";
             string where = "In `" + function + "` in `" + path + "`, ";
-            int which = context.Random.Next(3);
-            // The last line of the text to look for in each of the three places with a number.
-            string[] marks = write
-                ? new string[] { "client.flush(", "client.pause(", "batch = " }
-                : new string[] { "timeout", python ? "drop_older(" : "dropOlder(", python ? "return rows[" : "return rows.slice(" };
-            string mark = kind == 0 ? marks[which] : write ? "client.flush(" : python ? "rows.sort(" : "rows.sort(";
+            string mark = kind == 0 ? Marks(write, python)[which] : write ? "client.flush(" : python ? "rows.sort(" : "rows.sort(";
             int start = after.FindIndex(l => l.StartsWith(head, StringComparison.Ordinal));
             int line = after.FindIndex(start, l => l.Contains(mark, StringComparison.Ordinal));
             string old = after[line];
@@ -157,6 +199,11 @@ namespace Waffle.Generators.Code.Edits
             }
             else wishes.Add(where + "delete the line `" + old.Trim() + "`.");
 
+            Record(before, after, path, start, line, old, now, edits, careless);
+        }
+
+        private static void Record(List<string> before, List<string> after, string path, int start, int line, string old, List<string> now, List<FileEdit> edits, List<FileEdit> careless)
+        {
             FileEdit edit = new FileEdit { Path = path };
             edit.Find.AddRange(after.GetRange(start, line - start + 1));
             edit.Replace.AddRange(after.GetRange(start, line - start));

@@ -81,6 +81,11 @@ namespace Waffle.Generators.Code.Sketch
         ForEach,
 
         /// <summary>
+        /// Loop while a condition holds: one child and a body.
+        /// </summary>
+        While,
+
+        /// <summary>
         /// Return statement.
         /// </summary>
         Return,

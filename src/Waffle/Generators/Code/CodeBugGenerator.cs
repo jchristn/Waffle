@@ -4,6 +4,7 @@ namespace Waffle.Generators.Code
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -26,6 +27,8 @@ namespace Waffle.Generators.Code
         {
             ArgumentNullException.ThrowIfNull(context);
             bool planted = context.GetBool("planted", true);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { CodeBugProgram.Build(context, planted, level) };
             for (int attempt = 0; attempt < 500; attempt++)
             {
                 ICodeFunctionShape shape = context.Random.Pick(CodeFunctionShapes.All);
@@ -41,6 +44,7 @@ namespace Waffle.Generators.Code
                 if (c == null) continue;
                 c.Parameters["language"] = CodeText.FenceTag(lang);
                 c.Parameters["shape"] = shape.Id;
+                if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
                 return new List<CaseInstance> { c };
             }
             throw new InvalidOperationException("code.bug: no suitable function found.");

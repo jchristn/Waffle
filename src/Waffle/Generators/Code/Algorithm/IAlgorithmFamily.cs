@@ -16,7 +16,8 @@ namespace Waffle.Generators.Code.Algorithm
         /// Draw a problem.
         /// </summary>
         /// <param name="random">Seeded random. Not null.</param>
+        /// <param name="level">Level, 1 to 5. Clamped. Higher levels have more to go through.</param>
         /// <returns>Problem; a shortcut may give the right answer.</returns>
-        AlgorithmProblem Build(SeededRandom random);
+        AlgorithmProblem Build(SeededRandom random, int level);
     }
 }

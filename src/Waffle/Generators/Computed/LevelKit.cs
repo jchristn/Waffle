@@ -14,6 +14,7 @@ namespace Waffle.Generators.Computed
     internal static class LevelKit
     {
         internal const string Parameter = "level";
+        private const string _Option = "levels";
 
         /// <summary>
         /// Known-flaw model that answers with the usual slip: a forgotten condition, a swapped pair, the first guess.
@@ -24,16 +25,24 @@ namespace Waffle.Generators.Computed
         internal static int Pick(GeneratorContext context, int highest)
         {
             ArgumentNullException.ThrowIfNull(context);
-            List<int> levels = context.GetIntList("levels", Enumerable.Range(1, highest).ToList());
+            List<int> levels = context.GetIntList(_Option, Enumerable.Range(1, highest).ToList());
             if (levels.Count < 1 || levels.Any(l => l < 1 || l > highest)) throw new SuiteValidationException("Template '" + context.Template.Id + "' option 'levels' must list levels from 1 to " + highest + ".");
             return levels[context.Variant % levels.Count];
+        }
+
+        // The level of this variant, or 0 when the template has no levels, as in the suites of 0.1.0. A generator makes the
+        // cases of that version then.
+        internal static int PickOrNone(GeneratorContext context, int highest)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            return context.GetIntList(_Option, new List<int>()).Count < 1 ? 0 : Pick(context, highest);
         }
 
         // Which of the kinds of a level this variant uses, so that all of them come up before one comes again.
         internal static int Turn(GeneratorContext context, int kinds)
         {
             ArgumentNullException.ThrowIfNull(context);
-            int cycle = Math.Max(1, context.GetIntList("levels", new List<int> { 1 }).Count);
+            int cycle = Math.Max(1, context.GetIntList(_Option, new List<int> { 1 }).Count);
             return (context.Variant / cycle + context.Variant % cycle + Start(context, kinds)) % kinds;
         }
 

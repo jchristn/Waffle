@@ -23,7 +23,7 @@ namespace Test.Shared.GeneratorsText
     public static class CodeKeyTests
     {
         private const string _Suite = "Generators-CodeKeys";
-        private const int _Variants = 200;
+        private const int _Variants = 500;
         private const string _Python = "python";
         private const string _Marker = "waffle-next";
         private static readonly int[] _Seeds = new int[] { 11, 2026 };

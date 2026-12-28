@@ -23,6 +23,7 @@ namespace Waffle.Generators.Code.Sketch
             SketchListing ret = new SketchListing();
             foreach (SketchNode f in functions)
             {
+                if (ret.Lines.Count > 0) ret.Add("", 0);
                 HashSet<string> known = new HashSet<string>(f.Children.Select(p => p.Text), StringComparer.Ordinal);
                 ret.Add("function " + Id(f.Text) + "(" + String.Join(", ", f.Children.Select(p => Id(p.Text))) + ") {", f.Line);
                 Block(ret, f.Body, 1, known);
@@ -58,6 +59,11 @@ namespace Waffle.Generators.Code.Sketch
                             listing.Add(pad + "} else {", 0);
                             Block(listing, s.Otherwise, depth + 1, known);
                         }
+                        listing.Add(pad + "}", 0);
+                        break;
+                    case SketchNodeEnum.While:
+                        listing.Add(pad + "while (" + Expression(s.Children[0]) + ") {", s.Line);
+                        Block(listing, s.Body, depth + 1, known);
                         listing.Add(pad + "}", 0);
                         break;
                     case SketchNodeEnum.ForRange:

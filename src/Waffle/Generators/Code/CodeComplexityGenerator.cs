@@ -4,6 +4,7 @@ namespace Waffle.Generators.Code
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -25,10 +26,13 @@ namespace Waffle.Generators.Code
         {
             ArgumentNullException.ThrowIfNull(context);
             CodeLanguageEnum lang = CodeText.PickLanguage(context.Random);
-            ComplexityProgram p = CodeComplexityPrograms.Random(context.Random, lang);
+            int level = LevelKit.PickOrNone(context, 5);
+            ComplexityProgram p = level < 2 ? CodeComplexityPrograms.Random(context.Random, lang) : CodeComplexityChains.Build(context.Random, lang, level, LevelKit.Turn(context, CodeComplexityChains.Shapes(level).Count));
             string marker = lang == CodeLanguageEnum.Python ? "# here" : "// here";
-            string prompt = "Here is a " + CodeText.LanguageName(lang) + " function.\n\n" + CodeText.Fence(lang, p.Text()) +
-                "\n\nWhat is its time complexity in n" + (p.Shape == "memo" ? ", for a call with an empty memo" : "") + "? Choose one of " +
+            bool several = p.Lines.Count(l => l.StartsWith("def ", StringComparison.Ordinal) || l.StartsWith("function ", StringComparison.Ordinal)) > 1;
+            string name = p.Call.Split('(')[0];
+            string prompt = "Here is a " + CodeText.LanguageName(lang) + (several ? " program.\n\n" : " function.\n\n") + CodeText.Fence(lang, p.Text()) +
+                "\n\nWhat is " + (several ? "the time complexity of `" + name + "(n)`" : "its time complexity") + " in n" + (p.Shape == "memo" ? ", for a call with an empty memo" : "") + "? Choose one of " +
                 String.Join(", ", ComplexityClassChecker.Classes.Select(ComplexityClassChecker.Display)) + ".\n" +
                 "Also, how many times does the line marked `" + marker + "` run during the call `" + p.Call + "` (count every execution, including those in recursive calls)?\n" +
                 "End with two lines: ANSWER: <complexity> and COUNT: <number>.";
@@ -37,6 +41,7 @@ namespace Waffle.Generators.Code
             c.Parameters["language"] = CodeText.FenceTag(lang);
             c.Parameters["shape"] = p.Shape;
             c.Parameters["class"] = p.Class;
+            if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             CaseKit.Grader(c, "checker", CaseKit.Checker("class", ComplexityClassChecker.CheckerName, new Dictionary<string, string>(StringComparer.Ordinal) { { "expected", p.Class } }));
             CaseKit.Grader(c, "checker", CaseKit.Plain("count", "COUNT", CaseKit.I(p.Count)));
             CaseKit.Flaw(CaseKit.Turn(c), CodeGuesserHint.Name, "It looks like " + ComplexityClassChecker.Display(p.Naive) + ".\nANSWER: " + ComplexityClassChecker.Display(p.Naive) + "\nCOUNT: " + (p.Count + 1));

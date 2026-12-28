@@ -11,6 +11,7 @@ namespace Test.Shared.GeneratorsText
     using Waffle;
     using Waffle.Cases;
     using Waffle.Generators.Code;
+    using Waffle.Generators.Code.Locate;
     using Waffle.Serialization;
     using Waffle.Suites;
 
@@ -64,7 +65,7 @@ namespace Test.Shared.GeneratorsText
         {
             LoadedSuites loaded = await new WaffleEvaluator().LoadSuitesAsync(new EvaluationRequest(), token).ConfigureAwait(false);
             LoadedSuite suite = loaded.Suites.Single(s => s.Suite.Id == "code");
-            CoreAssert.Equal(3, suite.Suite.Version, "version of the suite");
+            CoreAssert.Equal(4, suite.Suite.Version, "version of the suite");
             string places = String.Join(" ", suite.Suite.Templates.Select(t => t.Id + ":" + t.SubDimension + ":" + t.Kind));
             CoreAssert.Equal("code.trace:code.reading:standard code.complexity:code.reading:standard code.bug:code.debugging:trap code.bug.none:code.debugging:control code.regex:code.writing:standard code.edit:code.writing:standard "
                 + "code.patch:code.repair:trap code.patch.none:code.repair:control code.locate:code.repair:standard code.blocks:code.editing:standard code.program:code.programming:standard code.algorithm:code.programming:standard "
@@ -112,15 +113,15 @@ namespace Test.Shared.GeneratorsText
             {
                 List<CaseInstance> cases = await CasesAsync(id, 300, 3, token).ConfigureAwait(false);
                 CoreAssert.Equal(300, cases.Select(Prompt).Distinct(StringComparer.Ordinal).Count(), id + " prompts");
-                CoreAssert.True(cases.All(c => Prompt(c).Length < 5000), id + " has a prompt that is too long");
+                CoreAssert.True(cases.All(c => Prompt(c).Length < (id == "code.blocks" ? 9000 : 6000)), id + " has a prompt that is too long");
                 if (id == "code.program" || id == "code.algorithm")
                 {
-                    CoreAssert.Equal(6, cases.Select(c => c.Parameters["family"]).Distinct().Count(), id + " families");
+                    CoreAssert.Equal(id == "code.program" ? 11 : 6, cases.Select(c => c.Parameters["family"]).Distinct().Count(), id + " families");
                     continue;
                 }
                 CoreAssert.Equal(2, cases.Select(c => c.Parameters["language"]).Distinct().Count(), id + " languages");
                 CoreAssert.Equal(id == "code.locate" ? 3 : id == "code.blocks" ? 4 : 8, cases.Select(c => c.Parameters["shape"]).Distinct().Count(), id + " shapes");
-                if (id == "code.locate") CoreAssert.Equal(13, cases.Select(c => c.Parameters["file"]).Distinct().Count(), "files with the wrong line");
+                if (id == "code.locate") CoreAssert.Equal(LocatePipelines.Files.Count, cases.Select(c => c.Parameters["file"]).Distinct().Count(), "files with the wrong line");
             }
         }
 

@@ -12,6 +12,8 @@ namespace Waffle.Generators.Code.Algorithm
     /// </summary>
     public class RoomsFamily : IAlgorithmFamily
     {
+        private static readonly int[] _Meetings = new int[] { 7, 9, 11, 13, 16 };
+
         private static readonly string[] _Groups = new string[] { "choir", "chess club", "board", "book circle", "drama group", "youth council" };
 
         /// <inheritdoc />
@@ -21,16 +23,17 @@ namespace Waffle.Generators.Code.Algorithm
         }
 
         /// <inheritdoc />
-        public AlgorithmProblem Build(SeededRandom random)
+        public AlgorithmProblem Build(SeededRandom random, int level)
         {
             ArgumentNullException.ThrowIfNull(random);
+            level = Math.Clamp(level, 1, 5);
             int clean = random.Range(3, 6) * 5;
             List<string> groups = random.Sample(_Groups, 3);
             List<int[]> meetings = new List<int[]>();
-            int count = random.Range(8, 10);
+            int count = _Meetings[level - 1];
             for (int i = 0; i < count; i++)
             {
-                int start = 9 * 60 + random.Range(0, 48) * 5;
+                int start = 9 * 60 + random.Range(0, 34 + 2 * count) * 5;
                 meetings.Add(new int[] { start, start + random.Range(6, 18) * 5, random.Next(3) });
             }
             meetings = meetings.OrderBy(m => m[0]).ThenBy(m => m[1]).ToList();

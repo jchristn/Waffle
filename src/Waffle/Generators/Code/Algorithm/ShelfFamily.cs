@@ -12,6 +12,8 @@ namespace Waffle.Generators.Code.Algorithm
     /// </summary>
     public class ShelfFamily : IAlgorithmFamily
     {
+        private static readonly int[] _Requests = new int[] { 14, 20, 26, 33, 40 };
+
         /// <inheritdoc />
         public string Id
         {
@@ -19,15 +21,16 @@ namespace Waffle.Generators.Code.Algorithm
         }
 
         /// <inheritdoc />
-        public AlgorithmProblem Build(SeededRandom random)
+        public AlgorithmProblem Build(SeededRandom random, int level)
         {
             ArgumentNullException.ThrowIfNull(random);
-            int places = random.Range(3, 4);
-            List<string> books = "ABCDEFGHJK".Select(c => c.ToString()).ToList();
+            level = Math.Clamp(level, 1, 5);
+            int places = random.Range(3, 4) + level / 4;
+            List<string> books = "ABCDEFGHJKLM".Select(c => c.ToString()).ToList();
             books = random.Sample(books, places + random.Range(3, 4)).OrderBy(b => b, StringComparer.Ordinal).ToList();
             List<string> pinned = random.Sample(books, places - 2).OrderBy(b => b, StringComparer.Ordinal).ToList();
             List<string> requests = new List<string>();
-            int count = random.Range(16, 20);
+            int count = _Requests[level - 1] + random.Next(5);
             while (requests.Count < count)
             {
                 string book = random.Pick(books);

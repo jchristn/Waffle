@@ -169,8 +169,8 @@ namespace Test.Shared.GeneratorsText
             Dictionary<string, int> caught = new Dictionary<string, int>(StringComparer.Ordinal);
             for (int i = 0; i < 3000; i++)
             {
-                LocatePipeline p = LocatePipelines.Random(SeededRandom.From(i, "modules"));
-                CoreAssert.True(p.Stages.Count >= LocatePipelines.MinStages && p.Stages.Count <= LocatePipelines.MaxStages, "number of modules");
+                LocatePipeline p = LocatePipelines.Random(SeededRandom.From(i, "modules"), i % 5 + 1);
+                CoreAssert.True(p.Stages.Count == LocatePipelines.MinStages + 2 * (i % 5) && p.Stages.Count <= LocatePipelines.MaxStages, "number of modules");
                 object value = p.Input;
                 foreach (LocateStage s in p.Stages)
                 {
@@ -193,11 +193,11 @@ namespace Test.Shared.GeneratorsText
         private static async Task LocateOneAnswerAsync(CancellationToken token)
         {
             int read = 0;
-            foreach (CaseInstance c in await CodeTaskTests.CasesAsync("code.locate", 300, 32, token).ConfigureAwait(false))
+            foreach (CaseInstance c in await CodeTaskTests.CasesAsync("code.locate", 1000, 32, token).ConfigureAwait(false))
             {
                 string prompt = c.Sessions[0].Turns[0].User;
                 Match report = Regex.Match(prompt, "For `(.*?)` the program shows (\\S+)\\. By the rules it must be (\\S+)\\.\"");
-                List<string> rules = Regex.Matches(prompt, @"^\d\. (.*)$", RegexOptions.Multiline).Select(m => m.Groups[1].Value).ToList();
+                List<string> rules = Regex.Matches(prompt, @"^\d+\. (.*)$", RegexOptions.Multiline).Select(m => m.Groups[1].Value).ToList();
                 object value = report.Groups[1].Value;
                 List<string> files = rules.Select(FileOf).ToList();
                 for (int i = 0; i < rules.Count; i++) value = Rule(new LocateStage(files[i], rules[i], "def f(x):\n    return x"), c.Parameters["shape"], value);
@@ -256,7 +256,7 @@ namespace Test.Shared.GeneratorsText
             string[][] words = new string[][]
             {
                 new string[] { "such as `3 x 450", "parse" }, new string[] { "A stay is text", "parse" }, new string[] { "The input is the readings", "parse" }, new string[] { "pieces of an item are sold", "limits" }, new string[] { "one is free", "goods" },
-                new string[] { "on the next day", "duration" }, new string[] { "per block", "fee" }, new string[] { "After 9999", "usage" }, new string[] { "units cost", "price" }, new string[] { "% off", "discount" }, new string[] { "service charge", "service" },
+                new string[] { "on the next day", "duration" }, new string[] { "per block", "fee" }, new string[] { "After 9999", "usage" }, new string[] { "units cost", "price" }, new string[] { "The part of the amount above", "club" }, new string[] { "Handling is", "handling" }, new string[] { "a deposit of", "deposit" }, new string[] { "equal parts", "instalment" }, new string[] { "% off", "discount" }, new string[] { "service charge", "service" },
                 new string[] { "% tax", "tax" }, new string[] { "is cut to", "ceiling" }, new string[] { "multiple of 5", "rounding" }, new string[] { "shown in euros", "display" }
             };
             return words.First(w => rule.Contains(w[0], StringComparison.Ordinal))[1];
@@ -292,6 +292,10 @@ namespace Test.Shared.GeneratorsText
                     return readings.Zip(readings.Skip(1), (a, b) => ((long)b - (long)a + 10000) % 10000).Sum();
                 case "price": return Enumerable.Range(1, (int)(long)value).Sum(u => u <= n[0] ? n[1] : n[2]);
                 case "discount": return (long)value >= n[0] ? (long)value - (long)Math.Floor((long)value * n[1] / 100m) : value;
+                case "club": return (long)value - (long)Math.Floor(Math.Max(0, (long)value - n[0]) * n[1] / 100m);
+                case "handling": return (long)value + Math.Clamp((long)Math.Floor((long)value * n[0] / 100m), n[1], n[2]);
+                case "deposit": return (long)value + Enumerable.Range(1, 1000).TakeWhile(k => k * n[0] <= (long)value).Sum(k => n[1]);
+                case "instalment": return (long)Math.Ceiling((long)value / (decimal)n[0]) * n[0];
                 case "service": return (long)value >= n[1] ? value : (long)value + n[0];
                 case "tax": return (long)value + (long)Math.Round((long)value * n[0] / 100m, MidpointRounding.AwayFromZero);
                 case "ceiling": return Math.Min((long)value, n[0]);

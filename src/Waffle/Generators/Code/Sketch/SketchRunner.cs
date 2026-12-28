@@ -79,6 +79,13 @@ namespace Waffle.Generators.Code.Sketch
                     case SketchNodeEnum.If:
                         if (Block(Truth(s.Children[0], scope) ? s.Body : s.Otherwise, scope, out result)) return true;
                         break;
+                    case SketchNodeEnum.While:
+                        while (Truth(s.Children[0], scope))
+                        {
+                            Count();
+                            if (Block(s.Body, scope, out result)) return true;
+                        }
+                        break;
                     case SketchNodeEnum.ForRange:
                         long end = Number(s.Children[1], scope);
                         for (long i = Number(s.Children[0], scope); i < end; i++)

@@ -12,6 +12,8 @@ namespace Waffle.Generators.Code.Algorithm
     /// </summary>
     public class OrderFamily : IAlgorithmFamily
     {
+        private static readonly int[] _Tasks = new int[] { 6, 8, 10, 13, 15 };
+
         /// <inheritdoc />
         public string Id
         {
@@ -19,11 +21,12 @@ namespace Waffle.Generators.Code.Algorithm
         }
 
         /// <inheritdoc />
-        public AlgorithmProblem Build(SeededRandom random)
+        public AlgorithmProblem Build(SeededRandom random, int level)
         {
             ArgumentNullException.ThrowIfNull(random);
-            int count = random.Range(7, 9);
-            List<string> names = "ABCDEFGHJ".Substring(0, count).Select(c => c.ToString()).ToList();
+            level = Math.Clamp(level, 1, 5);
+            int count = _Tasks[level - 1] + random.Next(2);
+            List<string> names = "ABCDEFGHJKLMNPQRS".Substring(0, count).Select(c => c.ToString()).ToList();
             // A hidden order keeps the prerequisites free of circles.
             List<string> hidden = random.Shuffle(names);
             Dictionary<string, List<string>> needs = new Dictionary<string, List<string>>(StringComparer.Ordinal);

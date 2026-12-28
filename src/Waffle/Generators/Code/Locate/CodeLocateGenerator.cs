@@ -6,6 +6,7 @@ namespace Waffle.Generators.Code.Locate
     using System.Text;
     using Waffle.Cases;
     using Waffle.Generators.Code.Sketch;
+    using Waffle.Generators.Computed;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -26,15 +27,19 @@ namespace Waffle.Generators.Code.Locate
         {
             ArgumentNullException.ThrowIfNull(context);
             // The module first, so that no module has the slip more often than others.
+            int level = LevelKit.Pick(context, 5);
             string file = context.Random.Pick(LocatePipelines.Files);
             for (int attempt = 0; attempt < 5000; attempt++)
             {
-                LocatePipeline pipeline = LocatePipelines.Random(context.Random);
+                LocatePipeline pipeline = LocatePipelines.Random(context.Random, level);
                 LocateStage? stage = pipeline.Stages.Find(s => s.File == file && s.Slips.Count > 0);
                 if (stage == null) continue;
                 SketchEdit slip = context.Random.Pick(stage.Slips);
                 CaseInstance? c = Build(context, pipeline, stage, slip);
-                if (c != null) return new List<CaseInstance> { c };
+                if (c == null) continue;
+                c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
+                c.Parameters["modules"] = CaseKit.I(pipeline.Stages.Count);
+                return new List<CaseInstance> { c };
             }
             throw new InvalidOperationException("code.locate: no suitable program found.");
         }

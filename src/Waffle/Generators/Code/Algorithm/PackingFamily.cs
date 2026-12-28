@@ -12,7 +12,9 @@ namespace Waffle.Generators.Code.Algorithm
     /// </summary>
     public class PackingFamily : IAlgorithmFamily
     {
-        private static readonly string[] _Things = new string[] { "lamp", "clock", "vase", "radio", "globe", "mirror", "teapot", "camera", "violin", "easel", "kettle", "lantern" };
+        private static readonly int[] _Count = new int[] { 7, 8, 10, 11, 13 };
+
+        private static readonly string[] _Things = new string[] { "lamp", "clock", "vase", "radio", "globe", "mirror", "teapot", "camera", "violin", "easel", "kettle", "lantern", "trophy" };
 
         /// <inheritdoc />
         public string Id
@@ -21,11 +23,12 @@ namespace Waffle.Generators.Code.Algorithm
         }
 
         /// <inheritdoc />
-        public AlgorithmProblem Build(SeededRandom random)
+        public AlgorithmProblem Build(SeededRandom random, int level)
         {
             ArgumentNullException.ThrowIfNull(random);
-            int count = random.Range(7, 9);
-            int fragile = random.Range(1, 2);
+            level = Math.Clamp(level, 1, 5);
+            int count = _Count[level - 1];
+            int fragile = random.Range(1, level < 4 ? 2 : 3);
             List<string> names = random.Sample(_Things, count);
             // Weight, value and 1 for fragile.
             List<int[]> things = new List<int[]>();

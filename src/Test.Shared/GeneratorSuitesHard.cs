@@ -21,6 +21,7 @@ namespace Test.Shared
                 HardTemplateTests.Suite(),
                 HardAnswerTests.Suite(),
                 SkillTests.Suite(),
+                HarderTests.Suite(),
                 ScriptTests.Suite(),
                 WorkflowTests.Suite(),
                 PolicyCaseTests.Suite()

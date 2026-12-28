@@ -5,6 +5,7 @@ namespace Waffle.Generators.Code.Steps
     using System.Linq;
     using System.Text;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -33,37 +34,50 @@ namespace Waffle.Generators.Code.Steps
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
-            for (int attempt = 0; attempt < 20; attempt++)
+            int level = LevelKit.Pick(context, 5);
+            int size = level < 4 ? 0 : 4;
+            for (int attempt = 0; attempt < 40; attempt++)
             {
                 StepDomain domain = context.Random.Pick(StepTasks.Domains);
-                StepTask task = StepTasks.Build(context.Random, domain, context.Random.Next(StepTasks.Count));
+                StepTask task = level > 1 ? StepChains.Build(context.Random, domain, level) : StepTasks.Build(context.Random, domain, context.Random.Next(StepTasks.Count));
                 List<List<StepInstruction>> slips = task.Slips();
-                List<StepCase>? hidden = Hidden(context, task, domain, slips);
+                List<StepCase>? hidden = Hidden(context, task, domain, slips, size);
                 for (int draw = 0; hidden != null && draw < 200; draw++)
                 {
-                    StepCase example = Solve(task, domain, StepTasks.Tables(context.Random, domain, context.Random.Range(7, 9)));
+                    StepCase example = Solve(task, domain, StepTasks.Tables(context.Random, domain, context.Random.Range(7 + size, 9 + size)));
                     List<List<StepInstruction>> unseen = slips.Where(s => Right(s, domain, example)).ToList();
                     if (example.Expected.Rows.Count < 2 || unseen.Count < 1) continue;
-                    return new List<CaseInstance> { Build(context, domain, task, hidden.Prepend(example).ToList(), context.Random.Pick(unseen)) };
+                    CaseInstance c = Build(context, domain, task, hidden.Prepend(example).ToList(), context.Random.Pick(unseen));
+                    c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
+                    c.Parameters["steps"] = CaseKit.I(task.Steps.Count);
+                    return new List<CaseInstance> { c };
                 }
             }
             throw new InvalidOperationException("code.program: no suitable tables found.");
         }
 
         // An empty table, a single row, and larger tables that together catch every slip; null when they do not.
-        private static List<StepCase>? Hidden(GeneratorContext context, StepTask task, StepDomain domain, List<List<StepInstruction>> slips)
+        private static List<StepCase>? Hidden(GeneratorContext context, StepTask task, StepDomain domain, List<List<StepInstruction>> slips, int size)
         {
             List<StepCase> ret = new List<StepCase> { Solve(task, domain, StepTasks.Tables(context.Random, domain, 0)), Solve(task, domain, StepTasks.Tables(context.Random, domain, 1)) };
             List<List<StepInstruction>> open = slips.Where(s => ret.All(c => Right(s, domain, c))).ToList();
-            for (int draw = 0; draw < 1000 && ret.Count < HiddenCases; draw++)
+            while (ret.Count < HiddenCases)
             {
-                StepCase next = Solve(task, domain, StepTasks.Tables(context.Random, domain, context.Random.Range(9, 16)));
-                List<List<StepInstruction>> left = open.Where(s => Right(s, domain, next)).ToList();
-                if (left.Count == open.Count && open.Count > 0) continue;
+                // Of several tables, the one that catches the most slips.
+                StepCase? best = null;
+                List<List<StepInstruction>> left = open;
+                for (int draw = 0; draw < (open.Count > 0 ? 30 : 1); draw++)
+                {
+                    StepCase next = Solve(task, domain, StepTasks.Tables(context.Random, domain, context.Random.Range(9 + size, 16 + size)));
+                    List<List<StepInstruction>> still = open.Where(s => Right(s, domain, next)).ToList();
+                    if (best != null && still.Count >= left.Count) continue;
+                    best = next;
+                    left = still;
+                }
                 open = left;
-                ret.Add(next);
+                ret.Add(best!);
             }
-            return open.Count < 1 && ret.Count == HiddenCases ? ret : null;
+            return open.Count < 1 ? ret : null;
         }
 
         private static StepCase Solve(StepTask task, StepDomain domain, List<StepTable> tables)
