@@ -271,7 +271,7 @@ namespace Waffle.Server.Core.Services
                     TestCopyResponse copy = new TestCopyResponse { TemplateId = spot.Original.Id, Seed = request.Seed ?? 1, Variant = 0 };
                     TestCopyCasesEnum cases = request.Cases ?? TestCopyCasesEnum.All;
                     await _Tests.CopyAsync(draft, spot, cases, request.Count ?? 1, null, copy, token).ConfigureAwait(false);
-                    if (copy.Definition == null) throw ServerException.Invalid("tests", copy.CopyBlock == TestCopyBlocks.TooLarge ? "tooLong" : "invalid", "The test " + spot.Original.Id + " cannot be copied" + (copy.CopyBlock == TestCopyBlocks.TooLarge ? ", because it would be too large" + (copy.FittingCases > 0 ? ". " + copy.FittingCases + " cases fit." : ".") : copy.CopyBlock == TestCopyBlocks.NoCase ? ", because it makes no case." : ", because its text cannot be read."));
+                    if (copy.Definition == null) throw Uncopied(spot, copy);
                     string id = NewIds.Free(spot.Original.Id, "", taken.Contains);
                     taken.Add(id);
                     await draft.AddAsync(target, copy.Definition.Dimension, TestText.Write(copy.Definition, id), true, token).ConfigureAwait(false);
@@ -280,6 +280,15 @@ namespace Waffle.Server.Core.Services
                     result.Changed = true;
                     return;
             }
+        }
+
+        private static ServerException Uncopied(TestSpot spot, TestCopyResponse copy)
+        {
+            string text = "The test " + spot.Original.Id + " cannot be copied";
+            if (copy.CopyBlock == TestCopyBlocks.NoCase) return ServerException.Invalid("tests", "invalid", text + ", because it makes no case.");
+            if (copy.CopyBlock != TestCopyBlocks.TooLarge) return ServerException.Invalid("tests", "invalid", text + ", because its text cannot be read.");
+            string count = (copy.FittingCases ?? 0).ToString(CultureInfo.InvariantCulture);
+            return ServerException.Invalid("tests", "tooLong", text + ", because it would be too large. " + count + " cases fit.", "count", count);
         }
 
         // The way back of a deletion. A text that cannot be read has none.

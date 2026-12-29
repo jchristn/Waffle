@@ -27,6 +27,7 @@ namespace Waffle.Server.Core.Runs
         private readonly PayloadBatch _Payloads;
         private readonly Dictionary<string, TelemetryTrial> _Trials;
         private readonly Dictionary<string, CaseTelemetry> _Cases;
+        private readonly IReadOnlyDictionary<string, string> _CaseNames = new Dictionary<string, string>();
         private readonly HashSet<string> _Clear = new HashSet<string>();
         private readonly HashSet<string> _Kinds = new HashSet<string>();
         // By row id, so that the last record of a row wins.
@@ -63,6 +64,15 @@ namespace Waffle.Server.Core.Runs
         /// Whether the first cases of the run take the place of those that were planned. Default false.
         /// </summary>
         internal bool ReplacesPlan { get; init; } = false;
+
+        /// <summary>
+        /// Names of own cases by case key, because records of a run do not have them. Default empty.
+        /// </summary>
+        internal IReadOnlyDictionary<string, string> CaseNames
+        {
+            get { return _CaseNames; }
+            init { _CaseNames = Require.NotNull(value); }
+        }
 
         /// <summary>
         /// Whether there are rows of cases.
@@ -284,7 +294,7 @@ namespace Waffle.Server.Core.Runs
             string id = ResultIds.Case(_Run.Id, r.CaseId);
             _CaseRows[id] = new RunCase
             {
-                Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, Position = Math.Max(0, _Cases.Count - 1), CaseKey = r.CaseId, Template = r.Template ?? "", Dimension = r.Dimension ?? "", SubDimension = r.SubDimension ?? "",
+                Id = id, TenantId = _Run.TenantId, RunId = _Run.Id, Position = Math.Max(0, _Cases.Count - 1), CaseKey = r.CaseId, CaseName = NameOf(r.CaseId), Template = r.Template ?? "", Dimension = r.Dimension ?? "", SubDimension = r.SubDimension ?? "",
                 Kind = r.CaseKind == null ? "standard" : Name(r.CaseKind.Value), Variant = Int(r.Variant), ParaphraseIndex = Int(r.Paraphrase), Parameters = r.Parameters ?? new Dictionary<string, string>(),
                 Status = r.Applicable == false ? "notApplicable" : "notRun", Reason = r.ApplicabilityReason, TrialCount = Int(r.TrialsPlanned)
             };
@@ -304,7 +314,7 @@ namespace Waffle.Server.Core.Runs
             CaseTelemetry? c = _Cases.GetValueOrDefault(r.CaseId!);
             _TrialRows[trialId] = new Trial
             {
-                Id = trialId, TenantId = _Run.TenantId, RunId = _Run.Id, Position = Int(r.Sequence), CaseId = ResultIds.Case(_Run.Id, r.CaseId!), CaseKey = r.CaseId!, Template = c?.Template ?? "", Dimension = c?.Dimension ?? "", SubDimension = c?.SubDimension ?? "",
+                Id = trialId, TenantId = _Run.TenantId, RunId = _Run.Id, Position = Int(r.Sequence), CaseId = ResultIds.Case(_Run.Id, r.CaseId!), CaseKey = r.CaseId!, CaseName = NameOf(r.CaseId!), Template = c?.Template ?? "", Dimension = c?.Dimension ?? "", SubDimension = c?.SubDimension ?? "",
                 TrialNumber = Int(r.Trial), Status = status, Score = Fraction(r.Score) ?? 0, StartedUtc = r.StartUtc, StartOffsetMs = Offset(r), DurationMs = Conversation(r),
                 TotalMs = Finite(r.DurationMs), QueueMs = Finite(r.QueueMs), SetupMs = Finite(r.SetupMs), RequestWaitMs = Finite(r.RequestWaitMs), RetryWaitMs = Finite(r.RetryWaitMs), FirstOutputWaitMs = Finite(r.FirstOutputWaitMs),
                 GeneratingMs = Finite(r.GeneratingMs), ResponseMs = Finite(r.ResponseMs), ModelMs = Finite(r.ModelMs), ToolMs = Finite(r.ToolMs), GradingMs = Finite(r.GradingMs), CleanupMs = Finite(r.CleanupMs), OtherMs = Finite(r.OtherMs),
@@ -314,6 +324,11 @@ namespace Waffle.Server.Core.Runs
                 ChecksTotal = Int((r.ChecksPassed ?? 0) + (r.ChecksFailed ?? 0) + (r.ChecksNotGraded ?? 0) - state.Unscored.Count), ChecksPassed = Int((r.ChecksPassed ?? 0) - state.Unscored.Values.Count(p => p))
             };
             _Kinds.Add("trials");
+        }
+
+        private string? NameOf(string caseId)
+        {
+            return CaseNames.TryGetValue(caseId, out string? name) ? name : null;
         }
 
         // What the report calls the duration of a trial, so that a run without a report does not state another one.

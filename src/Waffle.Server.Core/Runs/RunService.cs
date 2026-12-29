@@ -747,6 +747,7 @@ namespace Waffle.Server.Core.Runs
                 Warnings = warnings.ConvertAll(w => w.Text),
                 Messages = warnings,
                 SuiteHashes = plan.Suites.GroupBy(i => i.Id).ToDictionary(g => g.Key, g => g.First().Sha256),
+                SuitePhrases = ReportStore.PhrasesOf(plan.Suites),
                 FactoryTests = draft.Tests.FactoryTests,
                 ChangesHash = draft.Tests.ChangesHash,
                 ChangedTests = draft.Tests.Changed,

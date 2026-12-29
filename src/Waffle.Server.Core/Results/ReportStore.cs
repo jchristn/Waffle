@@ -273,6 +273,7 @@ namespace Waffle.Server.Core.Results
             run.Messages = RunMessage.From(report.Messages, run.Warnings.Concat(run.Strengths).Concat(run.Weaknesses).Append(run.IncompleteReason));
             run.SuiteHashes = report.Suites.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First().Sha256);
             run.SuiteVersions = report.Suites.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First().Version.ToString(CultureInfo.InvariantCulture));
+            run.SuitePhrases = PhrasesOf(report.Suites);
             if (run.Source == RunSourceEnum.Import) DescribeTests(run, report);
             run.Quantization = Blank(report.Subject.Quantization);
             run.ParameterSize = Blank(report.Subject.ParameterSize);
@@ -282,6 +283,11 @@ namespace Waffle.Server.Core.Results
             run.Processor = Blank(report.Provenance.Cpu);
             run.Runtime = Blank(report.Provenance.Runtime);
             run.CommandLine = report.Provenance.CommandLine;
+        }
+
+        internal static Dictionary<string, string> PhrasesOf(IEnumerable<SuiteInfo> suites)
+        {
+            return Require.NotNull(suites, nameof(suites)).Where(s => s.PhrasesHash != null).GroupBy(s => s.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().PhrasesHash!, StringComparer.Ordinal);
         }
 
         // A run of this server knows it from its start. The hash is made as for such a run, so that scores with the same changes meet.
@@ -380,7 +386,7 @@ namespace Waffle.Server.Core.Results
             {
                 RunCase row = new RunCase
                 {
-                    Id = ResultIds.Case(run.Id, c.CaseId), TenantId = run.TenantId, RunId = run.Id, Position = cases.Count, CaseKey = c.CaseId, Template = c.Template, Dimension = c.Dimension, SubDimension = c.SubDimension,
+                    Id = ResultIds.Case(run.Id, c.CaseId), TenantId = run.TenantId, RunId = run.Id, Position = cases.Count, CaseKey = c.CaseId, CaseName = c.Name, Template = c.Template, Dimension = c.Dimension, SubDimension = c.SubDimension,
                     Kind = Lower(c.Kind), Variant = c.Variant, ParaphraseIndex = c.ParaphraseIndex, Parameters = c.Parameters, Status = StatusOf(c), Reason = c.Reason, Score = c.Score, PassAll = c.PassAll, PassAny = c.PassAny,
                     TrialCount = c.Trials.Count, CompletedTrials = c.Trials.Count(t => t.Status == TrialStatusEnum.Graded || t.Status == TrialStatusEnum.Error), ErrorCount = c.Trials.Count(t => t.Status == TrialStatusEnum.Error), TruncatedTrials = c.Trials.Count(t => t.Truncated), PromptTooLong = c.PromptTooLong, DurationMs = c.Trials.Sum(t => t.DurationMs), InputTokens = c.Trials.Sum(t => (long)(t.Usage?.InputTokens ?? 0)), OutputTokens = c.Trials.Sum(t => (long)(t.Usage?.OutputTokens ?? 0))
                 };
@@ -395,6 +401,7 @@ namespace Waffle.Server.Core.Results
                     trial.Position = trials.Count;
                     trial.CaseId = row.Id;
                     trial.CaseKey = c.CaseId;
+                    trial.CaseName = c.Name;
                     trial.Template = c.Template;
                     trial.Dimension = c.Dimension;
                     trial.SubDimension = c.SubDimension;

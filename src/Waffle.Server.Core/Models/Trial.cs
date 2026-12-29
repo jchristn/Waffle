@@ -16,6 +16,7 @@ namespace Waffle.Server.Core.Models
         private int _Position = 0;
         private string _CaseId = "";
         private string _CaseKey = "";
+        private string? _CaseName = null;
         private string _Template = "";
         private string _Dimension = "";
         private string _SubDimension = "";
@@ -102,6 +103,15 @@ namespace Waffle.Server.Core.Models
         {
             get { return _CaseKey; }
             set { _CaseKey = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Name that a person gave the case, or null. At most 200 characters.
+        /// </summary>
+        public string? CaseName
+        {
+            get { return _CaseName; }
+            set { _CaseName = Require.MaxLength(value, Waffle.Suites.TemplateCase.MaxNameLength); }
         }
 
         /// <summary>

@@ -49,6 +49,9 @@ namespace Waffle.Server.Core.Database.Postgresql.Queries
             "ALTER TABLE runs ADD COLUMN factory_tests TEXT COLLATE \"C\" NOT NULL DEFAULT 'original'",
             "ALTER TABLE runs ADD COLUMN changes_hash TEXT COLLATE \"C\"",
             "ALTER TABLE runs ADD COLUMN changed_tests TEXT COLLATE \"C\" NOT NULL DEFAULT '[]'",
+            "ALTER TABLE runs ADD COLUMN suite_phrases TEXT NOT NULL DEFAULT '{}'",
+            "ALTER TABLE run_cases ADD COLUMN case_name TEXT COLLATE \"C\"",
+            "ALTER TABLE trials ADD COLUMN case_name TEXT COLLATE \"C\"",
             // Runs from before read their own suites when they start, because nobody kept them.
             "ALTER TABLE runs ADD COLUMN tests_stored BOOLEAN NOT NULL DEFAULT FALSE"
         };

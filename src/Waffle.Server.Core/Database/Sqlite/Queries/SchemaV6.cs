@@ -49,6 +49,9 @@ namespace Waffle.Server.Core.Database.Sqlite.Queries
             "ALTER TABLE runs ADD COLUMN factory_tests TEXT NOT NULL DEFAULT 'original'",
             "ALTER TABLE runs ADD COLUMN changes_hash TEXT",
             "ALTER TABLE runs ADD COLUMN changed_tests TEXT NOT NULL DEFAULT '[]'",
+            "ALTER TABLE runs ADD COLUMN suite_phrases TEXT NOT NULL DEFAULT '{}'",
+            "ALTER TABLE run_cases ADD COLUMN case_name TEXT",
+            "ALTER TABLE trials ADD COLUMN case_name TEXT",
             // Runs from before read their own suites when they start, because nobody kept them.
             "ALTER TABLE runs ADD COLUMN tests_stored INTEGER NOT NULL DEFAULT 0"
         };

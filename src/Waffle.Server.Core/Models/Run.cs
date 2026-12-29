@@ -77,6 +77,7 @@ namespace Waffle.Server.Core.Models
         private List<RunMessage> _Messages = new List<RunMessage>();
         private Dictionary<string, string> _SuiteHashes = new Dictionary<string, string>();
         private Dictionary<string, string> _SuiteVersions = new Dictionary<string, string>();
+        private Dictionary<string, string> _SuitePhrases = new Dictionary<string, string>();
         private int? _ContextTokens = null;
         private Dictionary<string, string> _Labels = new Dictionary<string, string>();
         private int _Epoch = 0;
@@ -996,6 +997,16 @@ namespace Waffle.Server.Core.Models
         {
             get { return _SuiteVersions; }
             set { _SuiteVersions = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Id of a suite that ships with Waffle to the hash of the entries that phrase lists of your own add to its lists. Its scores are
+        /// not ranked with those of the original lists. Empty for most runs.
+        /// </summary>
+        public Dictionary<string, string> SuitePhrases
+        {
+            get { return _SuitePhrases; }
+            set { _SuitePhrases = Require.NoNulls(value); }
         }
 
         /// <summary>

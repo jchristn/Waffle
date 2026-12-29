@@ -210,6 +210,26 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <summary>
+        /// Names of the own cases of the run, as they were planned.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Name by case key.</returns>
+        internal async Task<Dictionary<string, string>> CaseNamesAsync(CancellationToken token)
+        {
+            Dictionary<string, string> ret = new Dictionary<string, string>(StringComparer.Ordinal);
+            // Only suites of a tenant have cases with a name.
+            if (Suites.Count < 1) return ret;
+            RunCaseFilter filter = new RunCaseFilter { ParentId = Run.Id, MaxResults = EnumerationQuery.MaxPageSize };
+            while (true)
+            {
+                EnumerationResult<RunCase> page = await _Database.RunCases.EnumerateAsync(TenantScope.For(Run.TenantId), filter, false, token).ConfigureAwait(false);
+                foreach (RunCase row in page.Objects) if (row.CaseName != null) ret[row.CaseKey] = row.CaseName;
+                if (page.ContinuationToken == null) return ret;
+                filter.ContinuationToken = page.ContinuationToken;
+            }
+        }
+
+        /// <summary>
         /// Read the journal of a run.
         /// </summary>
         /// <param name="database">Database.</param>
