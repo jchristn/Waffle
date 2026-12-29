@@ -237,6 +237,20 @@ namespace Waffle.Server.Core.Services
             return _Database.Analytics.ScoresAsync(Require.NotNull(caller, nameof(caller)).Scope, filter, token);
         }
 
+        /// <summary>
+        /// List the versions of the tests that ship with Waffle that ended runs used.
+        /// </summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="filter">Filter and paging.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Page.</returns>
+        public async Task<EnumerationResult<TestSetInfo>> TestSetsAsync(Caller caller, EnumerationQuery filter, CancellationToken token = default)
+        {
+            Require.NotNull(filter, nameof(filter));
+            Require.NotNull(caller, nameof(caller));
+            return EnumerationResult<TestSetInfo>.FromList(await _Database.Analytics.TestSetsAsync(caller.Scope, new AnalyticsFilter { Search = filter.Search, CreatedAfterUtc = filter.CreatedAfterUtc, CreatedBeforeUtc = filter.CreatedBeforeUtc, Ordering = filter.Ordering }, token).ConfigureAwait(false), filter);
+        }
+
         /// <summary>Models ranked by their scores.</summary>
         /// <param name="caller">Caller.</param>
         /// <param name="filter">Filter.</param>

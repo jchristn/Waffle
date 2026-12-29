@@ -11,6 +11,7 @@ namespace Waffle.Server.Core.Runs
         private List<string> _RunnerLabels = new List<string>();
         private List<string> _PackHashes = new List<string>();
         private string _Executor = "automatic";
+        private SuiteNeeds _SuiteNeeds = SuiteNeeds.None;
 
         /// <summary>
         /// Tenant.
@@ -51,6 +52,15 @@ namespace Waffle.Server.Core.Runs
         /// Whether the run has suites of its own. Default false.
         /// </summary>
         public bool HasSuites { get; set; } = false;
+
+        /// <summary>
+        /// What a runner must be able to take to get the suite files. Null counts as nothing.
+        /// </summary>
+        public SuiteNeeds SuiteNeeds
+        {
+            get { return _SuiteNeeds; }
+            set { _SuiteNeeds = value ?? SuiteNeeds.None; }
+        }
 
         /// <summary>
         /// Why no runner can do the work, or null.

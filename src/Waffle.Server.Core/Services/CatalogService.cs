@@ -57,6 +57,11 @@ namespace Waffle.Server.Core.Services
         internal const int ValidationSeconds = 60;
 
         /// <summary>
+        /// Changes of the tests that ship with Waffle.
+        /// </summary>
+        internal FactoryTests Factory { get; }
+
+        /// <summary>
         /// Graders, checkers and generators.
         /// </summary>
         internal WaffleEvaluator Evaluator
@@ -79,6 +84,7 @@ namespace Waffle.Server.Core.Services
             _Content = Require.NotNull(content, nameof(content));
             _Settings = Require.NotNull(settings, nameof(settings));
             _Changes = Require.NotNull(changes, nameof(changes));
+            Factory = new FactoryTests(_Database, this);
         }
 
         /// <summary>
@@ -238,14 +244,23 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(scope, nameof(scope));
             Require.NotNull(suiteIds, nameof(suiteIds));
-            List<ISuiteSource> ret = new List<ISuiteSource>();
+            return TestSets.Sources(await SetsAsync(scope, scope.TenantId ?? "none", suiteIds, token).ConfigureAwait(false));
+        }
+
+        // Own suites as they are now, each as a set that a run can keep.
+        internal async Task<List<TestSet>> SetsAsync(TenantScope scope, string tenantId, IReadOnlyList<string> suiteIds, CancellationToken token)
+        {
+            Require.NotNull(scope, nameof(scope));
+            Require.NotBlank(tenantId, nameof(tenantId));
+            Require.NotNull(suiteIds, nameof(suiteIds));
+            List<TestSet> ret = new List<TestSet>();
             foreach (string id in suiteIds.Distinct())
             {
                 Suite suite = await _Database.Suites.ReadAsync(scope, id, token).ConfigureAwait(false) ?? throw ServerException.NotFound("suite", id);
                 if (suite.BuiltIn) continue;
                 SuiteContent content = await ContentAsync(scope, suite, token).ConfigureAwait(false);
                 // Without a test there is nothing to add, and phrase lists alone would change how built-in tests are scored without a trace in the report.
-                if (content.HasDocuments) ret.Add(new StoredSuiteSource(SourceName(suite), content.Texts));
+                if (content.HasDocuments) ret.Add(TestSets.Create(tenantId, SourceName(suite), content.Texts));
             }
             return ret;
         }

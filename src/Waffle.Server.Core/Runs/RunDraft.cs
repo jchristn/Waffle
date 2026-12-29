@@ -5,7 +5,6 @@ namespace Waffle.Server.Core.Runs
     using Waffle.Server.Core.Catalog;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
-    using Waffle.Suites;
 
     /// <summary>
     /// A start request with everything it refers to.
@@ -14,7 +13,7 @@ namespace Waffle.Server.Core.Runs
     {
         private Dictionary<string, RunJudge> _NamedJudges = new Dictionary<string, RunJudge>();
         private List<string> _Selection = new List<string>();
-        private List<ISuiteSource> _Suites = new List<ISuiteSource>();
+        private RunTests _Tests = new RunTests();
         private List<Pack> _Packs = new List<Pack>();
         private Dictionary<string, string> _Names = new Dictionary<string, string>();
         private List<PackOutline> _Outlines = new List<PackOutline>();
@@ -47,10 +46,13 @@ namespace Waffle.Server.Core.Runs
             init { _Selection = Require.NoNulls(value); }
         }
 
-        internal List<ISuiteSource> Suites
+        /// <summary>
+        /// Own suites and changed tests, as the run will keep them.
+        /// </summary>
+        internal RunTests Tests
         {
-            get { return _Suites; }
-            init { _Suites = Require.NoNulls(value); }
+            get { return _Tests; }
+            init { _Tests = Require.NotNull(value); }
         }
 
         internal List<Pack> Packs

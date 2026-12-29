@@ -46,6 +46,7 @@ namespace Waffle.Server.Core.Database
         {
             Require.NotNull(filter, nameof(filter));
             SqlConditions conditions = Runs(scope, filter);
+            Tests(conditions, filter);
             conditions.Equal("s.dimension", filter.Dimension);
             // A run that goes on has only the scores so far.
             conditions.Raw("runs.overall_score IS NOT NULL AND runs.state NOT IN (" + String.Join(", ", RunStates.Active.Concat(RunStates.Waiting).Select(x => "'" + ServerJson.EnumText(x) + "'")) + ")");
@@ -154,21 +155,22 @@ namespace Waffle.Server.Core.Database
         private async Task<List<LeaderboardCandidate>> CandidatesAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token)
         {
             SqlConditions conditions = Runs(scope, filter, true);
+            Tests(conditions, filter);
             // A run that ended early is listed with its reason. One that goes on has no scores yet.
             conditions.In("runs.state", RunStates.Ended);
             conditions.Raw("runs.overall_score IS NOT NULL");
             // A replay grades the conversations of another run again.
             conditions.Raw(_NoReplays);
             string window = " OVER (PARTITION BY COALESCE(runs.model, runs.subject_name, 'unknown'), COALESCE(runs.harness, '')";
-            string found = "WITH found AS (SELECT * FROM (SELECT runs.id, runs.name, runs.subject_id, runs.subject_name, runs.model, runs.harness, runs.provider, runs.judge_model, runs.source, runs.output_tokens, runs.pack_output_tokens, runs.measurement_requests, runs.duration_ms, runs.complete, runs.trials, runs.seed, runs.suite_hashes, runs.suite_versions, runs.quantization, runs.parameter_size, runs.context_tokens, runs.report_hash, COALESCE(runs.started_utc, runs.created_utc) AS at_utc, "
+            string found = "WITH found AS (SELECT * FROM (SELECT runs.id, runs.name, runs.subject_id, runs.subject_name, runs.model, runs.harness, runs.provider, runs.judge_model, runs.source, runs.output_tokens, runs.pack_output_tokens, runs.measurement_requests, runs.duration_ms, runs.complete, runs.trials, runs.seed, runs.suite_hashes, runs.suite_versions, runs.quantization, runs.parameter_size, runs.context_tokens, runs.report_hash, runs.changes_hash, COALESCE(runs.started_utc, runs.created_utc) AS at_utc, "
                 + "ROW_NUMBER()" + window + " ORDER BY COALESCE(runs.started_utc, runs.created_utc) DESC, runs.id DESC) AS place, COUNT(*)" + window + ") AS total FROM runs" + conditions.Where + ") numbered WHERE place <= " + LeaderboardRuns.ToString(CultureInfo.InvariantCulture) + ") ";
             List<LeaderboardCandidate> runs = await _Database.ReadAsync(async sql =>
             {
-                List<LeaderboardCandidate> ret = await sql.QueryAsync(found + "SELECT id, name, subject_id, subject_name, model, harness, provider, judge_model, source, output_tokens, pack_output_tokens, measurement_requests, duration_ms, at_utc, total, complete, trials, seed, suite_hashes, suite_versions, quantization, parameter_size, context_tokens, report_hash FROM found", conditions.Values, r => new LeaderboardCandidate(new Run
+                List<LeaderboardCandidate> ret = await sql.QueryAsync(found + "SELECT id, name, subject_id, subject_name, model, harness, provider, judge_model, source, output_tokens, pack_output_tokens, measurement_requests, duration_ms, at_utc, total, complete, trials, seed, suite_hashes, suite_versions, quantization, parameter_size, context_tokens, report_hash, changes_hash FROM found", conditions.Values, r => new LeaderboardCandidate(new Run
                 {
                     Id = r.Text(0), Name = r.Text(1), SubjectId = r.TextOrNull(2), SubjectName = r.TextOrNull(3), Model = r.TextOrNull(4), Harness = r.TextOrNull(5), Provider = r.TextOrNull(6), JudgeModel = r.TextOrNull(7), Source = r.Enum<RunSourceEnum>(8),
                     OutputTokens = r.Long(9), PackOutputTokens = r.Long(10), MeasurementRequests = r.Long(11), DurationMs = r.LongOrNull(12), StartedUtc = r.Time(13), State = RunStateEnum.Completed,
-                    Complete = r.Flag(15), Trials = r.Int(16), Seed = r.IntOrNull(17), SuiteHashes = r.Map(18), SuiteVersions = r.Map(19), Quantization = r.TextOrNull(20), ParameterSize = r.TextOrNull(21), ContextTokens = r.IntOrNull(22), ReportHash = r.TextOrNull(23)
+                    Complete = r.Flag(15), Trials = r.Int(16), Seed = r.IntOrNull(17), SuiteHashes = r.Map(18), SuiteVersions = r.Map(19), Quantization = r.TextOrNull(20), ParameterSize = r.TextOrNull(21), ContextTokens = r.IntOrNull(22), ReportHash = r.TextOrNull(23), ChangesHash = r.TextOrNull(24)
                 }, r.Long(14))).ConfigureAwait(false);
                 Dictionary<string, LeaderboardCandidate> byId = ret.ToDictionary(c => c.Run.Id, StringComparer.Ordinal);
                 await sql.QueryAsync(found + "SELECT s.run_id, s.dimension, s.sub_dimension FROM found JOIN run_subdimensions s ON s.run_id = found.id WHERE s.score IS NOT NULL", conditions.Values, r =>
@@ -216,6 +218,20 @@ namespace Waffle.Server.Core.Database
             }).ConfigureAwait(false);
             // One model keeps the rank it has among all of them.
             return Leaderboard.Build(runs, ranking, counted).Where(e => filter.Model == null || e.Model == filter.Model).ToList();
+        }
+
+        /// <inheritdoc />
+        public Task<List<TestSetInfo>> TestSetsAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default)
+        {
+            Require.NotNull(scope, nameof(scope));
+            Require.NotNull(filter, nameof(filter));
+            SqlConditions conditions = Runs(scope, filter);
+            conditions.In("runs.state", RunStates.Ended);
+            conditions.Raw("runs.overall_score IS NOT NULL");
+            conditions.Raw(_NoReplays);
+            // Runs with one hash have one list of changes.
+            string text = "SELECT runs.changes_hash, COUNT(*), MAX(COALESCE(runs.started_utc, runs.created_utc)), MIN(runs.changed_tests) FROM runs" + conditions.Where + " GROUP BY runs.changes_hash ORDER BY CASE WHEN runs.changes_hash IS NULL THEN 0 ELSE 1 END, 3 DESC, 1";
+            return _Database.ReadAsync(sql => sql.QueryAsync(text, conditions.Values, r => new TestSetInfo { Tests = r.TextOrNull(0) ?? "original", Runs = r.Int(1), LastUtc = r.TimeOrNull(2), ChangedTests = r.TextOrNull(0) == null ? new List<ChangedTest>() : r.ChangedTests(3) }), token);
         }
 
         /// <inheritdoc />
@@ -467,6 +483,14 @@ namespace Waffle.Server.Core.Database
             ret.Below("runs.created_utc", filter.CreatedBeforeUtc);
             if (filter.Search != null) ret.Search(new List<string> { "runs.name", "runs.model" }, filter.Search);
             return ret;
+        }
+
+        // Scores from changed tests are never mixed with those from the originals or from other changes.
+        private static void Tests(SqlConditions conditions, AnalyticsFilter filter)
+        {
+            string tests = filter.Tests ?? "original";
+            if (tests == "original") conditions.Raw("runs.changes_hash IS NULL");
+            else conditions.Equal("runs.changes_hash", tests);
         }
 
         private static int Offset(AnalyticsFilter filter)
