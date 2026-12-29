@@ -157,8 +157,8 @@ table.data .btn-link { min-width: 96px; justify-content: flex-start; }
 .data .clickable { cursor: pointer; }
 .data .clickable:hover td, .data tr[aria-selected='true'] td { background: var(--surface-hover); }
 .data td .clip { display: inline-block; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
-/* The name that opens a row stays on one line. */
-@media (min-width: 641px) { .data td .cell-open bdi { display: block; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+/* The name of a case stays on one line. */
+@media (min-width: 641px) { .run-cases .data td .cell-open bdi { display: block; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 .cell-check { width: 34px; padding-inline-end: 0 !important; }
 .cell-actions { width: 44px; text-align: end !important; }
 /* The row menu stays in reach while a wide table scrolls sideways. */

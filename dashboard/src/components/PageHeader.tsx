@@ -16,7 +16,7 @@ export default function PageHeader({ page, title, about, summary, crumbs, childr
       <div className="page-names">
         <div className="page-path">
           {crumbs && <nav className="crumbs" aria-label={t('common.breadcrumbs')}>{crumbs.map((c) => <span key={c.to}><Link to={c.to} data-hint={t('hint.crumb', { name: c.label })}><bdi>{c.label}</bdi></Link> <span aria-hidden="true">/</span></span>)}</nav>}
-          <h1 {...hint(about ? about : page ? t(`about.${page}`) : t('hint.pageTitle'), heading)}><bdi>{heading}</bdi></h1>
+          <h1 dir="auto" {...hint(about ? about : page ? t(`about.${page}`) : t('hint.pageTitle'), heading)}><bdi>{heading}</bdi></h1>
         </div>
         <div className="muted">{summary ?? (page && <p>{t(`about.${page}`)}</p>)}</div>
       </div>

@@ -193,6 +193,7 @@ export function Cases({ run }: Props) {
   return (
     <>
       <div className="segmented" role="group" aria-label={t('run.tab.cases')}><button type="button" aria-pressed={!trials} {...hint(t('hint.showCases'), label('field', 'caseCount'))} onClick={() => setTrials(false)}>{label('field', 'caseCount')}</button><button type="button" aria-pressed={trials} {...hint(t('hint.showTrials'), label('field', 'trialCount'))} onClick={() => setTrials(true)}>{label('field', 'trialCount')}</button></div>
+      <div className="run-cases">
       {!trials ? (
         <RunTable
           runId={run.id} kind="cases" record="RunCase" title={label('field', 'caseCount')} about={t('hint.showCases')} name={caseTitle} onOpen={setOpen} viewOpens={active}
@@ -206,6 +207,7 @@ export function Cases({ run }: Props) {
           filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), choiceFilter('status', 'status', ['graded', 'error', 'notApplicable', 'notRun']), textFilter('errorClass'), ...scoreFilters(), yesNoFilter('hasTranscript')]}
         />
       )}
+      </div>
       {open && (
         <Modal title={caseTitle(open)} subtitle={`${label('dimension', open.dimension)}, ${label('kind', open.kind)}`} about={t('hint.caseDialog')} size="large" onClose={() => setOpen(null)}>
           <CaseTrials run={run} row={open} />

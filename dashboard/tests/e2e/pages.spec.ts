@@ -62,7 +62,7 @@ test.describe('keys missing from a catalog', () => {
 });
 
 test.describe('roles', () => {
-  const ADMIN = ['/runs/new', '/tests/new', '/tests/suite_support/honesty.failing-tests/edit', '/tests/suite_support/code.ranking/edit', '/packs/pack_shop/edit', '/packs/pack_shop/tasks/new', '/packs/pack_shop/tasks/add-discount/edit', '/packs/pack_shop/tasks/review-diff/edit', '/secrets', '/request-history', '/tenants', '/users', '/credentials', '/audit'];
+  const ADMIN = [...ROUTES.filter((r) => /^\/tests\/.*\/cases\/.*(edit|new)/.test(r)), '/runs/new', '/tests/new', '/tests/suite_support/honesty.failing-tests/edit', '/tests/suite_support/code.ranking/edit', '/packs/pack_shop/edit', '/packs/pack_shop/tasks/new', '/packs/pack_shop/tasks/add-discount/edit', '/packs/pack_shop/tasks/review-diff/edit', '/secrets', '/request-history', '/tenants', '/users', '/credentials', '/audit'];
   for (const as of ['team', 'viewer'] as const) {
     test(`${as} sees every page of the role and no other`, async ({ page }) => {
       const problems = watch(page, (r, status) => status === 403 && r.url().includes('/content'));
