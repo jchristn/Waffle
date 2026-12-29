@@ -4,7 +4,7 @@ import { openAll, unreadable } from './readable.ts';
 
 // Every built-in test, as people see it: on its page, and its first case in the editor.
 test.use({ baseURL: process.env.WAFFLE_REAL_URL });
-const AT_ONCE = 4;
+const AT_ONCE = 2;
 
 interface Listed { id: string; suiteId: string }
 async function builtIn(page: Page): Promise<Listed[]> {

@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 const UNREADABLE: readonly (readonly [string, string])[] = [
   ['data as JSON', String.raw`[\[{]\s*"[^"]*"\s*[:,\]}]|"\s*:\s*[\["{\d]|\]\s*,\s*\[`],
   ['the mark of a pattern', String.raw`(^|[\s“"(])re:`],
-  ['a regular expression', String.raw`\\[bsdwBSDW.?()\[\]]|\(\?[:=!<i]|\[\^|\.\*[^*]|\{\d+,\d*\}`],
+  ['a regular expression', String.raw`\\[bsdwBSDW.?()\[\]]|\(\?[:=!<i]|\[\^|\.\*(?!\.\w)[^*]|\{\d+,\d*\}`],
   ['an escaped character', String.raw`\\u[0-9a-fA-F]{4}|\\n`],
   ['alternatives as code', String.raw`\w\|\w`],
   ['a check without a name', String.raw`Check by name|which a program brought along|Unknown check|No check yet`],

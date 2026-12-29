@@ -97,7 +97,7 @@ export default function CaseTable({ test, seed, onSeed, version, onOpen, onChang
     searchFilter(), { name: 'origin', label: t('testField.caseOrigin'), help: t('testHint.caseOrigin'), type: 'select', choices: options('testCaseOrigin', ['generated', 'changed', 'own']) },
     { name: 'enabled', label: t('testField.state'), help: t('testHint.filterCaseState'), type: 'select', choices: [{ value: 'true', label: t('testState.on') }, { value: 'false', label: t('testState.off') }] },
   ], [t]);
-  const text = (value: string | null) => (value ? <span className="cell-text" dir="auto">{value.replace(/\s+/g, ' ')}</span> : <span className="muted">-</span>);
+  const text = (value: string | null) => (value ? <span className="cell-text" dir="auto" data-model-text="">{value.replace(/\s+/g, ' ')}</span> : <span className="muted">-</span>);
   let columns = columnsFor<TestCaseInfo>('!key', 'enabled', 'origin', 'message', 'reference', '-kind', '-checks', '-messages', '-conversations');
   columns = withCell(columns, 'key', (x) => <button type="button" className="btn btn-link nowrap" {...hint(t('testHint.openCase'), caseTitle(t, x.key, x.name))} onClick={() => onOpen(x.key)}><bdi>{caseTitle(t, x.key, x.name)}</bdi></button>, { label: t('testCase.case'), help: t('testHint.caseColumn') });
   columns = withCell(columns, 'enabled', (x) => <Tag help={t(x.enabled ? 'testHint.caseIsOn' : 'testHint.caseIsOff')}>{t(x.enabled ? 'testState.on' : 'testState.off')}</Tag>, { label: t('testField.state'), help: t('testHint.filterCaseState'), numeric: false });

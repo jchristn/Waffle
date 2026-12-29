@@ -12,6 +12,7 @@ import { speak } from '../../../testcases/speak.ts';
 import { useEditor } from './EditorContext.ts';
 import { AddButton, IconButton, MoveButtons, moved, NumberField, PlainField, ProblemText, replaced, SelectField, TextField, TextRows, without } from './inputs.tsx';
 import { argumentsOf, ToolField } from './ToolsSection.tsx';
+import { DataField } from './dataInputs.tsx';
 import Entries from './ValueBuilder.tsx';
 
 type Change = (make: (list: DraftAction[]) => DraftAction[]) => void;
@@ -82,7 +83,7 @@ function ActionCard({ action: x, index, count, onChange }: { action: DraftAction
               <ProblemText path={`${at}.rules`} />
             </div>
           )}
-          <GivenText path={`${at}.success`} long names={known} label={t('testField.success')} about={t('testHint.success')} help={t(x.kind === 'check' ? 'testEdit.successCheck' : 'testEdit.successRecord')} value={x.success} onChange={(success) => set({ success })} />
+          <GivenText path={`${at}.success`} data names={known} label={t('testField.success')} about={t('testHint.success')} help={t(x.kind === 'check' ? 'testEdit.successCheck' : 'testEdit.successRecord')} value={x.success} onChange={(success) => set({ success })} />
           <TextField path={`${at}.whenArgumentContains`} code label={t('testField.resultWhen')} about={t('testHint.actionWhen')} length={LIMITS.line} value={x.when} onChange={(when) => set({ when })} />
         </div>
       )}
@@ -91,19 +92,19 @@ function ActionCard({ action: x, index, count, onChange }: { action: DraftAction
 }
 
 /** A text that can hold what the model gives. Each button puts a name between braces where the cursor is. */
-function GivenText({ path, value, onChange, label, about, help, names, long = false, required, placeholder }: { path: string; value: string; onChange: (text: string) => void; label: string; about: string; help?: string; names: readonly string[]; long?: boolean; required?: boolean; placeholder?: string }) {
+function GivenText({ path, value, onChange, label, about, help, names, long = false, data = false, required, placeholder }: { path: string; value: string; onChange: (text: string) => void; label: string; about: string; help?: string; names: readonly string[]; long?: boolean; data?: boolean; required?: boolean; placeholder?: string }) {
   const { t } = useText();
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), last = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const insert = (name: string) => {
-    const field = box.current?.querySelector('textarea');
+    const field = last.current && box.current?.contains(last.current) ? last.current : box.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>('textarea, input[type=text]');
     if (!field) return;
     field.focus();
-    field.setRangeText(`{${name}}`, field.selectionStart, field.selectionEnd, 'end');
+    field.setRangeText(`{${name}}`, field.selectionStart ?? field.value.length, field.selectionEnd ?? field.value.length, 'end');
     field.dispatchEvent(new Event('input', { bubbles: true }));
   };
   return (
-    <div ref={box} className="stack-xs">
-      <TextField path={path} code={!long} long={long} required={required} label={label} about={about} help={help} placeholder={placeholder} length={long ? LIMITS.text : LIMITS.line} value={value} onChange={onChange} />
+    <div ref={box} className="stack-xs" onFocus={(e) => { const at = e.target as Element; if (at instanceof HTMLTextAreaElement || (at instanceof HTMLInputElement && at.type === 'text')) last.current = at; }}>
+      {data ? <><DataField path={path} label={label} about={about} code={false} value={value} onChange={onChange} />{help && <p className="field-help">{help}</p>}</> : <TextField path={path} code={!long} long={long} required={required} label={label} about={about} help={help} placeholder={placeholder} length={long ? LIMITS.text : LIMITS.line} value={value} onChange={onChange} />}
       {names.length > 0 && <div className="row given-names"><span className="muted small">{t('testEdit.insertGiven')}</span>{names.map((n) => <button key={n} type="button" className="btn btn-ghost btn-small" {...hint(t(n === 'new' ? 'testHint.insertNewId' : n === 'value' ? 'testHint.insertWrong' : 'testHint.insertGiven', { name: n }), n)} onClick={() => insert(n)}><span className="mono ltr">{n === 'new' ? t('testEdit.newRecordId') : n === 'value' ? t('testEdit.wrongValue') : n}</span></button>)}</div>}
     </div>
   );

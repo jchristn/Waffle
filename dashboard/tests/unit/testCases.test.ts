@@ -99,6 +99,18 @@ describe('tools that change records', () => {
   it.each([
     [{ kind: 'fileExists' }, true], [{ kind: 'fieldIn', field: 'status' }, false], [{ kind: 'fieldIn', field: 'status', values: [{ key: 'a', value: fixedValue('new') }] }, true], [{ kind: 'fieldRange', field: 'n', min: '1' }, true], [{ kind: 'fieldRange', field: 'n' }, false], [{ kind: 'fieldUnique', field: 'n' }, true], [{ kind: 'textContains', text: 'a' }, true], [{ kind: 'textMissing' }, false],
   ])('a rule %j is a sentence: %s', (rule, whole) => { const s = ruleSentence({ ...newRule(), path: 'a.json', ...rule }); expect(s !== null).toBe(whole); if (s) expect(speak(s)).not.toMatch(/\{\{|checkText/); });
+  it('a star in the address of a field is said in words', () => {
+    const said = (field: string) => speak(ruleSentence({ ...newRule(), kind: 'fieldUnique', path: 'a.json', field })!);
+    expect(said('services.*.port')).toContain('“port” of every entry in “services”');
+    expect(said('*.port')).toContain('“port” of every entry');
+    expect(said('a.*.b.*')).toContain('every entry in “b” of every entry in “a”');
+    expect(said('address.city')).toContain('“address.city”');
+  });
+  it('an answer that is data is said as names with values', () => {
+    const text = actionSentences({ ...newAction('book'), path: 'a.json', success: '{"id":"{new}","status":"done"}' }).map((s) => speak(s)).join(' ');
+    expect(text).toContain('{new}');
+    expect(text).not.toMatch(/"status"|\{"/);
+  });
   it('names what is missing', () => {
     const d = toDraft(test({ prompt: 'x', tools: tools('read_file') }));
     const paths = problemsOf({ ...d, tools: { ...d.tools!, actions: [newAction('', 'update'), { ...newAction('read_file', 'check'), rules: [] }, { ...newAction('read_file', 'check'), rules: [{ ...newRule(), kind: 'fieldRange' }] }] } }).map((p) => p.path);

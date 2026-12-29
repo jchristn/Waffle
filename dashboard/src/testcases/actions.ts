@@ -1,5 +1,5 @@
 import type { DraftAction, DraftField, DraftRule, FieldValue } from './draft.ts';
-import type { ValueNode } from './jsonValue.ts';
+import { readData, type ValueNode } from './jsonValue.ts';
 import { asNumber, quote, tell, type Part, type Sentence } from './sentenceParts.ts';
 
 /** What a tool can do with the simulated files, and the rules of one that checks them. The order is the one of the form. */
@@ -19,6 +19,20 @@ function nodePart(node: ValueNode): Part {
 /** A value in words. A named one comes from the call. */
 export const valuePart = (v: FieldValue): Part => (v.from === 'argument' ? { say: tell('valueGiven', { name: quote(v.name) }) } : nodePart(v.node));
 
+/** A field of a record in words. A star in its address stands for every entry of a list. */
+function fieldPart(address: string): Part {
+  const steps = address.trim().split('.'), star = steps.lastIndexOf('*');
+  if (star < 0) return quote(address);
+  const list = steps.slice(0, star).join('.'), field = steps.slice(star + 1).join('.');
+  const every: Part = { say: list === '' ? tell('everyEntry') : tell('everyEntryIn', { list: fieldPart(list) }) };
+  return field === '' ? every : { say: tell('fieldOfEvery', { field: quote(field), entry: every }) };
+}
+/** What a tool answers: data as names with values, and any other text as it is. */
+function answerPart(text: string): Part {
+  const node = readData(text);
+  return node ? nodePart(node) : quote(text.length > 200 ? `${text.slice(0, 200)}...` : text);
+}
+
 const written = (list: readonly DraftField[] | null) => (list ?? []).filter((x) => x.name.trim() !== '');
 
 /** What a tool does, one sentence for each effect. Empty while something needed is missing. */
@@ -34,13 +48,13 @@ export function actionSentences(a: DraftAction): Sentence[] {
     for (const x of written(a.append)) said.push(tell('actionAppend', { field: quote(x.name), value: valuePart(x.value) }));
   }
   if (a.kind === 'check') said.push(tell('actionCheck', { tool, count: (a.rules ?? []).length }));
-  if (a.success !== '') said.push(tell('actionAnswer', { text: quote(a.success.length > 200 ? `${a.success.slice(0, 200)}...` : a.success) }));
+  if (a.success !== '') said.push(tell('actionAnswer', { text: answerPart(a.success) }));
   return said;
 }
 
 /** A rule as one sentence, or null while something needed is missing. */
 export function ruleSentence(r: DraftRule): Sentence | null {
-  const path = quote(r.path), field = quote(r.field), text = quote(r.text), aboutField = r.kind.startsWith('field');
+  const path = quote(r.path), field = fieldPart(r.field), text = quote(r.text), aboutField = r.kind.startsWith('field');
   if (r.path.trim() === '' || (aboutField && r.field.trim() === '')) return null;
   switch (r.kind) {
     case 'fileExists': case 'fileMissing': return tell(`rule.${r.kind}`, { path });
