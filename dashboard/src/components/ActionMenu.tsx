@@ -13,6 +13,8 @@ export interface Action {
   disabled?: boolean;
   /** Why the action is not possible. The item stays reachable by keyboard, so that the reason can be read. */
   reason?: string;
+  /** Shown as a button of its own beside the menu of a row, for what people look for most. */
+  quick?: boolean;
   onSelect: () => void;
 }
 

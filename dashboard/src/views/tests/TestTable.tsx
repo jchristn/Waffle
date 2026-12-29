@@ -55,7 +55,7 @@ export default function TestTable({ suiteId, title, about, version, onChanged }:
   ], [dimensions, suites, all, t, label]);
   const actions = (x: TemplateInfo): Action[] => [
     { label: t('common.view'), hint: t('testHint.open'), icon: 'eye', onSelect: () => open(x) },
-    ...(admin && (x.editable || x.casesEditable) ? [{ label: t('common.edit'), hint: t(x.builtIn ? 'testHint.editFactory' : 'testHint.edit'), icon: 'edit' as const, onSelect: () => void navigate(`${testAddress(x)}/edit`) }] : []),
+    ...(admin && (x.editable || x.casesEditable) ? [{ label: t('common.edit'), quick: true, hint: t(x.builtIn ? 'testHint.editFactory' : 'testHint.edit'), icon: 'edit' as const, onSelect: () => void navigate(`${testAddress(x)}/edit`) }] : []),
     ...(admin && x.casesEditable ? [x.enabled ? { label: t('tests.turnOff'), hint: t('testHint.turnOff'), icon: 'pause' as const, onSelect: () => void act('disable', [x]) } : { label: t('tests.turnOn'), hint: t('testHint.turnOn'), icon: 'check' as const, onSelect: () => void act('enable', [x]) }] : []),
     ...(admin ? [{ label: t('tests.run'), hint: t('testHint.run'), icon: 'run' as const, onSelect: () => void navigate(runAddress(x)) }, { label: t('tests.copy'), hint: t('testHint.copy'), icon: 'copy' as const, onSelect: () => (x.generator === null ? void navigate(copyAddress(x)) : setTransfer({ action: 'copy', tests: [x], done: () => undefined })) }] : []),
     ...(admin && x.changed ? [{ label: t('tests.restore'), hint: t('testHint.restore'), icon: 'refresh' as const, danger: true, onSelect: () => void restore([x]) }] : []),

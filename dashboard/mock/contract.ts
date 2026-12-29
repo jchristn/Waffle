@@ -28,7 +28,7 @@ export function record(kind: string, values: Record<string, unknown>, now = '202
   if (unknown.length > 0) throw new Error(`${kind} has no field ${unknown.join(', ')}`);
   for (const f of about.fields) {
     const v = values[f.name];
-    const list = contract.codes[/^A code of `(\w+)`/.exec(f.text)?.[1] ?? ''];
+    const list = contract.codes[/\b[Aa] code of `(\w+)`/.exec(f.text)?.[1] ?? ''];
     const allowed = list ? list.values : f.type === 'string' && /^(status|outcome|kind|severity|confidence|purpose|operation|sensitivity|tokensSource|streamingMode|retryDecision|lineEndings|probe|telemetryLevel|name)$/.test(f.name) && !/for example|such as/.test(f.text) ? [...f.text.matchAll(/`(\w+)`/g)].map((m) => m[1]) : [];
     if (allowed.length > 1 && typeof v === 'string' && !allowed.includes(v)) throw new Error(`${kind}.${f.name} cannot be ${v}. The contract lists ${allowed.join(', ')}.`);
   }

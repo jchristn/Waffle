@@ -1,4 +1,5 @@
 import type { TemplatePreviewCase, TemplatePreviewSession, TestCaseDefinition, TestCaseDetail, TestToolCall, TestTurn } from '../../api/types.ts';
+import { formatNumber } from '../../i18n/formatters.ts';
 import type { useText } from '../../i18n/useText.ts';
 
 /** The place of a generated case in its test, from its key: `v0` or `d10-l4000/v0`. Null for one of your own. */
@@ -7,12 +8,19 @@ export function placeOfKey(key: string): { level: string; variant: number } | nu
   return found ? { level: found[1] ?? '', variant: Number(found[2]) } : null;
 }
 
+/** The part of a key that says how large or how hard a case is, in words. */
+function levelName(t: ReturnType<typeof useText>['t'], level: string): string {
+  const needle = /^d(\d+)-l(\d+)$/.exec(level), rules = /^r(\d+)$/.exec(level);
+  if (needle) return t('testLevel.place', { depth: Number(needle[1]), length: formatNumber(Number(needle[2])) });
+  return rules ? t('testLevel.rules', { count: Number(rules[1]) }) : level;
+}
+
 /** How people call a case: by its name, else by its number. */
 export function caseTitle(t: ReturnType<typeof useText>['t'], key: string, name: string | null): string {
   if (name) return name;
   const place = placeOfKey(key);
   if (!place) return t('testCase.own', { name: key.replace(/^c-/, '') });
-  return place.level === '' ? t('testCase.number', { number: place.variant + 1 }) : t('testCase.numberAt', { number: place.variant + 1, level: place.level });
+  return place.level === '' ? t('testCase.number', { number: place.variant + 1 }) : t('testCase.numberAt', { number: place.variant + 1, level: levelName(t, place.level) });
 }
 
 const turnOf = (x: TestTurn) => ({ user: x.user, tag: x.tag, reference: x.reference ?? '', referenceToolCalls: x.referenceToolCalls ?? [] });

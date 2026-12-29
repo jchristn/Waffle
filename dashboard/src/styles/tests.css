@@ -228,7 +228,7 @@ details.edit-card > div { padding-top: 10px; }
 .change-list { display: grid; gap: 2px; list-style: disc; padding-inline-start: 20px; }
 .case-pane { outline: none; }
 .case-pane, .scroll-place { scroll-margin-top: 80px; }
-.cell-text { display: block; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell-text { display: block; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seed-field { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .seed-field input { width: 130px; }
 .number-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -237,3 +237,11 @@ details.edit-card > div { padding-top: 10px; }
 .test-settings textarea { max-width: none; width: 100%; }
 .tag-button { cursor: pointer; font: inherit; font-size: var(--fs-xs); }
 .tag-button:hover { border-color: var(--accent); }
+td:has(> .cell-text) ~ td > .cell-text { max-width: 170px; }
+@media (min-width: 1500px) { .cell-text { max-width: 480px; } td:has(> .cell-text) ~ td > .cell-text { max-width: 320px; } }
+.seed-field label { display: inline-flex; gap: 8px; align-items: center; }
+.editor-side .panel + .compare-panel, .compare-panel { margin-top: var(--sp-4); }
+.row-actions { display: inline-flex; gap: 2px; align-items: center; }
+.cards tr:has(> .cell-actions .row-actions) { padding-inline-end: 110px; }
+.data.cards td:has(> .cell-text) { grid-column: 1 / -1; }
+.data.cards td > .cell-text { max-width: 100%; }

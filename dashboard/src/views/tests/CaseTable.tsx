@@ -69,7 +69,7 @@ export default function CaseTable({ test, seed, onSeed, version, onOpen, onChang
   const actions = (x: TestCaseInfo): Action[] => [
     { label: t('common.view'), hint: t('testHint.openCase'), icon: 'eye', onSelect: () => onOpen(x.key) },
     ...(admin ? [
-      { label: t('common.edit'), hint: t('testHint.editCase'), icon: 'edit' as const, onSelect: () => void navigate(editCaseAddress(test, x.key, seed)) },
+      { label: t('common.edit'), quick: true, hint: t('testHint.editCase'), icon: 'edit' as const, onSelect: () => void navigate(editCaseAddress(test, x.key, seed)) },
       x.enabled ? { label: t('tests.turnOff'), hint: t('testHint.caseOff'), icon: 'pause' as const, onSelect: () => void act('disable', [x]) } : { label: t('tests.turnOn'), hint: t('testHint.caseOn'), icon: 'check' as const, onSelect: () => void act('enable', [x]) },
       { label: t('common.duplicate'), hint: t('testHint.duplicateCase'), icon: 'copy' as const, onSelect: () => void act('duplicate', [x]) },
       ...(x.origin === 'generated' ? [{ label: t('testCase.write'), hint: t('testHint.writeCase'), icon: 'pin' as const, onSelect: () => void write([x]) }] : []),

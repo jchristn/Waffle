@@ -280,7 +280,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
                   <tr key={key} role={cards ? 'row' : undefined} className={onOpen ? 'clickable' : undefined} aria-selected={bulk ? selected.has(key) : undefined} onClick={(e) => open(e, row)}>
                     {bulk && <td role={cards ? 'cell' : undefined} className="cell-check" data-hint={t('hint.selectRow')}><input type="checkbox" aria-label={t('table.select', { name: rowName(row) })} checked={selected.has(key)} onChange={() => toggle(row)} /></td>}
                     {visible.map((c) => <td key={c.key} {...hint(c.help, c.label)} role={cards ? 'cell' : undefined} data-label={cards && !c.pinned ? c.label : undefined} className={cards ? (c.pinned ? 'cell-main' : undefined) : c.numeric ? 'end num' : undefined}>{c.pinned && onOpen ? <PrimaryCell onOpen={() => onOpen(row)}>{c.render(row)}</PrimaryCell> : c.render(row)}</td>)}
-                    {actions && <td role={cards ? 'cell' : undefined} className="cell-actions"><ActionMenu name={rowName(row)} actions={actions(row)} /></td>}
+                    {actions && <td role={cards ? 'cell' : undefined} className="cell-actions"><RowActions name={rowName(row)} actions={actions(row)} /></td>}
                   </tr>
                 );
               })}
@@ -294,6 +294,13 @@ export default function DataTable<T>(props: DataTableProps<T>) {
 }
 
 /** Rows open with a click. This button gives the keyboard the same thing. */
+/** The menu of a row, and beside it a button for the action that people look for most. */
+function RowActions({ name, actions }: { name: string; actions: readonly Action[] }) {
+  const quick = actions.find((a) => a.quick);
+  if (!quick) return <ActionMenu name={name} actions={actions} />;
+  return <span className="row-actions"><button type="button" className="btn btn-small" aria-label={`${quick.label}: ${name}`} {...hint(quick.hint, quick.label)} onClick={quick.onSelect}>{quick.label}</button><ActionMenu name={name} actions={actions} /></span>;
+}
+
 function PrimaryCell({ children, onOpen }: { children: ReactNode; onOpen: () => void }) {
   return typeof children === 'string' || typeof children === 'number' ? <button type="button" className="btn btn-link" onClick={onOpen}><bdi>{children}</bdi></button> : <>{children}</>;
 }

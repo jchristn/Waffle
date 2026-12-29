@@ -161,6 +161,7 @@ table.data .btn-link { min-width: 96px; justify-content: flex-start; }
 .cell-actions { width: 44px; text-align: end !important; }
 /* The row menu stays in reach while a wide table scrolls sideways. */
 .data .cell-actions { position: sticky; inset-inline-end: 0; }
+.data td.cell-actions:has(.row-actions) { width: auto; }
 .data td.cell-actions { background: var(--surface); }
 /* A total with the part of it that is named below. */
 .with-part .muted { display: inline-block; max-width: 110px; white-space: normal; }
