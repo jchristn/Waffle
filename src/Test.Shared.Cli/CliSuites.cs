@@ -23,6 +23,7 @@ namespace Test.Shared
                 CliExitCodesTests.Suite(),
                 CliProfileTests.Suite(),
                 CliUserTestingTests.Suite(),
+                CliOwnCaseTests.Suite(),
                 CliPerfTests.Suite(),
                 CliBenchmarkTests.Suite(),
                 CliPackTests.Suite(),

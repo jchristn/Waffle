@@ -583,7 +583,11 @@ namespace Waffle
             {
                 SuiteInfo? now = loaded.Infos.FirstOrDefault(x => x.Id == s.Id);
                 if (now == null) MessageLog.Add(warnings, ReportMessages.SuiteMissing(s.Id));
-                else if (s.ChangesHash != null && now.ChangesHash == null) MessageLog.Add(warnings, ReportMessages.SuiteChangesMissing(s.Id));
+                else if (s.ChangesHash != null && now.ChangesHash == null)
+                {
+                    MessageLog.Add(warnings, ReportMessages.SuiteChangesMissing(s.Id));
+                    if (now.Version != s.Version) MessageLog.Add(warnings, ReportMessages.SuiteChanged(s.Id, s.Version.ToString(CultureInfo.InvariantCulture), now.Version.ToString(CultureInfo.InvariantCulture)));
+                }
                 else if (now.Sha256 != s.Sha256) MessageLog.Add(warnings, ReportMessages.SuiteChanged(s.Id, s.Version.ToString(CultureInfo.InvariantCulture), now.Version.ToString(CultureInfo.InvariantCulture)));
             }
 
