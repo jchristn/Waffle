@@ -396,7 +396,9 @@
     "casesAboveWindow",
     "promptsCut",
     "suiteChangesVersion",
-    "suiteChangesMissing"
+    "suiteChangesMissing",
+    "suitePhrasesAdded",
+    "suitePhrasesMissing"
    ]
   },
   "planMessage": {
@@ -2641,6 +2643,12 @@
      "text": "Suite id to its version. Empty for a run that was stored before the server kept them."
     },
     {
+     "name": "suitePhrases",
+     "type": "map of string",
+     "nullable": false,
+     "text": "Id of a suite that ships with Waffle to the hash of the entries that phrase lists of your own add to its lists. Its scores are not ranked with those of the original lists. Empty for most runs."
+    },
+    {
      "name": "quantization",
      "type": "string",
      "nullable": true,
@@ -3581,6 +3589,12 @@
      "text": "Case id inside the run, stable across runs with the same seed."
     },
     {
+     "name": "caseName",
+     "type": "string",
+     "nullable": true,
+     "text": "Name that a person gave a case of their own, or null. At most 200 characters."
+    },
+    {
      "name": "template",
      "type": "string",
      "nullable": false,
@@ -3746,6 +3760,12 @@
      "type": "string",
      "nullable": false,
      "text": "Case id inside the run."
+    },
+    {
+     "name": "caseName",
+     "type": "string",
+     "nullable": true,
+     "text": "Name that a person gave the case, or null. At most 200 characters."
     },
     {
      "name": "template",

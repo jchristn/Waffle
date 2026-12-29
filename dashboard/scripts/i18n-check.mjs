@@ -109,7 +109,8 @@ export function check() {
       const mine = placeholders(value).join();
       // A plural form may leave the number out: "one run" needs no digit.
       const full = placeholders(source).join();
-      const known = placeholders(english[`${baseKey(key)}_other`] ?? source);
+      // The form for one may name the thing instead of counting it: "Shop order is off" beside "3 tests are off".
+      const known = placeholders(`${english[`${baseKey(key)}_other`] ?? source} ${english[`${baseKey(key)}_one`] ?? ''}`);
       if (PLURAL.test(key) && plurals.has(baseKey(key)) ? placeholders(value).some((p) => !known.includes(p) && p !== 'count') : mine !== full) problems.push(`${code}: placeholders of ${key} are [${mine}], English has [${full}]`);
       if (codeWords(value).join('|') !== codeWords(source).join('|') || value.split('`').length % 2 === 0) problems.push(`${code}: words between backticks of ${key} are [${codeWords(value).join('|')}], English has [${codeWords(source).join('|')}]`);
       if (value.includes('\u2014')) problems.push(`${code}: em dash in ${key}`);

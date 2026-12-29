@@ -647,6 +647,8 @@ export interface Run {
   suiteHashes: Record<string, string>;
   /** Suite id to its version. Empty for a run that was stored before the server kept them. */
   suiteVersions: Record<string, string>;
+  /** Id of a suite that ships with Waffle to the hash of the entries that phrase lists of your own add to its lists. Its scores are not ranked with those of the original lists. Empty for most runs. */
+  suitePhrases: Record<string, string>;
   /** How the weights of the model were made smaller, such as `Q4_K_M`. Null when the endpoint does not tell. */
   quantization: string | null;
   /** Number of parameters of the model as the endpoint writes it, such as `30.5B`. Null when it does not tell. */
@@ -979,6 +981,8 @@ export interface RunCase {
   position: number;
   /** Case id inside the run, stable across runs with the same seed. */
   caseKey: string;
+  /** Name that a person gave a case of their own, or null. At most 200 characters. */
+  caseName: string | null;
   /** Template id. */
   template: string;
   /** Dimension id. */
@@ -1037,6 +1041,8 @@ export interface Trial {
   caseId: string;
   /** Case id inside the run. */
   caseKey: string;
+  /** Name that a person gave the case, or null. At most 200 characters. */
+  caseName: string | null;
   /** Template id. */
   template: string;
   /** Dimension id. */

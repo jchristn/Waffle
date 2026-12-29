@@ -51,7 +51,7 @@ export default function TestTable({ suiteId, title, about, version, onChanged }:
     { name: 'enabled', label: t('testField.state'), help: t('testHint.filterState'), type: 'select', choices: [{ value: 'true', label: t('testState.on') }, { value: 'false', label: t('testState.off') }] },
     { name: 'changed', label: label('field', 'changed'), help: t('testHint.filterChanged'), type: 'select', choices: [{ value: 'true', label: t('testState.changed') }, { value: 'false', label: t('testState.asShipped') }] },
     ...(all ? [{ name: 'origin', label: label('field', 'origin'), help: t('testHint.filterOrigin'), type: 'select' as const, choices: options('testOrigin', ['builtIn', 'own']) }, { name: 'suiteId', label: label('field', 'suiteId'), help: t('testHint.filterSuite'), type: 'select' as const, choices: suites.map((s) => ({ value: s.id, label: s.name })) }] : []),
-    textFilter('subDimension'), { ...numberFilter('minCases', 0, 1_000_000, true), label: t('testField.minCases'), help: t('testHint.minCases') }, { ...numberFilter('maxCases', 0, 1_000_000, true), label: t('testField.maxCases'), help: t('testHint.maxCases') },
+    textFilter('subDimension'), ...['minCases', 'maxCases'].map((name) => ({ ...numberFilter(name, 0, 1_000_000, true), label: label('testField', name), help: label('testHint', name) })),
   ], [dimensions, suites, all, t, label]);
   const actions = (x: TemplateInfo): Action[] => [
     { label: t('common.view'), hint: t('testHint.open'), icon: 'eye', onSelect: () => open(x) },

@@ -82,14 +82,14 @@ export default function CaseTable({ test, seed, onSeed, version, onOpen, onChang
   const bulk = useMemo<BulkAction<TestCaseInfo>[]>(() => {
     const most = (rows: TestCaseInfo[]) => (rows.length > AT_ONCE ? t('testCase.tooMany', { count: AT_ONCE }) : null);
     const named = (list: TestCaseInfo[]) => list.slice(0, 3).map((x) => caseTitle(t, x.key, x.name)).join(', ') + (list.length > 3 ? ', ...' : '');
-    const fits = (key: string, fit: (x: TestCaseInfo) => boolean) => (rows: TestCaseInfo[]) => { const other = rows.filter((x) => !fit(x)); return other.length > 0 ? t(key, { count: other.length, names: named(other) }) : most(rows); };
+    const fits = (words: (values: { count: number; names: string }) => string, fit: (x: TestCaseInfo) => boolean) => (rows: TestCaseInfo[]) => { const other = rows.filter((x) => !fit(x)); return other.length > 0 ? words({ count: other.length, names: named(other) }) : most(rows); };
     const then = (clear: () => void) => (ok: boolean) => { if (ok) clear(); };
     return [
       { label: t('tests.turnOn'), hint: t('testHint.caseOn'), icon: 'check', problem: (rows) => (rows.every((x) => x.enabled) ? t('tests.allOn') : most(rows)), onSelect: (rows, clear) => void act('enable', rows).then(then(clear)) },
       { label: t('tests.turnOff'), hint: t('testHint.caseOff'), icon: 'pause', problem: (rows) => (rows.every((x) => !x.enabled) ? t('tests.allOff') : most(rows)), onSelect: (rows, clear) => void act('disable', rows).then(then(clear)) },
       { label: t('common.duplicate'), hint: t('testHint.duplicateCase'), icon: 'copy', problem: most, onSelect: (rows, clear) => void act('duplicate', rows).then(then(clear)) },
-      { label: t('testCase.write'), hint: t('testHint.writeCase'), icon: 'pin', problem: fits('testCase.onlyGenerated', (x) => x.origin === 'generated'), onSelect: (rows, clear) => void write(rows).then(then(clear)) },
-      { label: t('testCase.restore'), hint: t('testHint.restoreCase'), icon: 'refresh', problem: fits('testCase.onlyChanged', (x) => x.origin === 'changed' || (x.origin === 'generated' && !x.enabled)), onSelect: (rows, clear) => void restore(rows).then(then(clear)) },
+      { label: t('testCase.write'), hint: t('testHint.writeCase'), icon: 'pin', problem: fits((v) => t('testCase.onlyGenerated', v), (x) => x.origin === 'generated'), onSelect: (rows, clear) => void write(rows).then(then(clear)) },
+      { label: t('testCase.restore'), hint: t('testHint.restoreCase'), icon: 'refresh', problem: fits((v) => t('testCase.onlyChanged', v), (x) => x.origin === 'changed' || (x.origin === 'generated' && !x.enabled)), onSelect: (rows, clear) => void restore(rows).then(then(clear)) },
       { label: t('common.remove'), hint: t('testHint.removeCase'), icon: 'trash', danger: true, problem: most, onSelect: (rows, clear) => void act('delete', rows).then(then(clear)) },
     ];
   }, [t, act, write, restore]);

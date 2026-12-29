@@ -189,9 +189,9 @@ function NewRunForm({ start: given, from }: { start: RunStart; from?: Pick<Run, 
             <fieldset className="kind-cards">
               <legend className="sr-only">{t('newRun.factoryTests')}</legend>
               {(['changed', 'original'] as const).map((x) => (
-                <label key={x} className="kind-card" {...hint(t(`testHint.run_${x}`), t(`newRun.tests_${x}`))}>
+                <label key={x} className="kind-card" {...hint(t(`testHint.run_${x}`), t(x === 'original' ? 'newRun.tests_original' : 'newRun.tests_changed'))}>
                   <input type="radio" name="factoryTests" value={x} checked={factory === x} onChange={() => setFactory(x)} />
-                  <span><strong>{t(`newRun.tests_${x}`)}</strong><span className="muted small">{x === 'original' ? t('newRun.testsOriginalHelp') : `${t('tests.changedCount', { count: changed.changedTests })}${changed.testsOff > 0 ? ` ${t('tests.offNow', { count: changed.testsOff })}` : ''} ${t('testChange.notRanked')}`}</span></span>
+                  <span><strong>{t(x === 'original' ? 'newRun.tests_original' : 'newRun.tests_changed')}</strong><span className="muted small">{x === 'original' ? t('newRun.testsOriginalHelp') : `${t('tests.changedCount', { count: changed.changedTests })}${changed.testsOff > 0 ? ` ${t('tests.offNow', { count: changed.testsOff })}` : ''} ${t('testChange.notRanked')}`}</span></span>
                 </label>
               ))}
             </fieldset>

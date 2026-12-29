@@ -150,7 +150,7 @@ function Rule({ rule: r, index, count, path, names, onChange, onMove, onRemove }
       <div className="row spread"><strong {...hint(t('testHint.rules'), name)}>{name}</strong><span className="row-tight"><MoveButtons index={index} count={count} name={name} onMove={onMove} /><IconButton icon="trash" danger label={t('testEdit.removeNamed', { name })} about={t('testHint.removeEntry')} onClick={onRemove} /></span></div>
       {sentence && <p className="check-sentence" dir="auto">{speak(sentence)}</p>}
       <SelectField path={`${path}.kind`} required label={t('testField.ruleKind')} about={t('testHint.ruleKind')} choices={RULE_KINDS.map((k) => ({ value: k, label: label('testToolRule', k) }))} value={r.kind} onChange={setKind} />
-      <GivenText path={`${path}.path`} required names={names} label={t('testField.fileName')} about={t('testHint.ruleFile')} placeholder="orders/{order_id}.json" value={r.path} onChange={(text) => onChange({ path: text })} />
+      <GivenText path={`${path}.path`} required names={names} label={t('testField.fileName')} about={t('testHint.ruleFile')} placeholder={'orders/{order_id}.json'} value={r.path} onChange={(text) => onChange({ path: text })} />
       {FIELD_RULES.includes(r.kind) && <PlainField path={`${path}.field`} code required label={t('testField.recordField')} about={t('testHint.ruleField')} help={t('testEdit.ruleFieldHelp')} length={LIMITS.line} value={r.field} onChange={(field) => onChange({ field })} />}
       {picks && (
         <div className="field" role="group" aria-label={t('testField.ruleValues')}>
