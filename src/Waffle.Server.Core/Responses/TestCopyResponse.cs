@@ -10,6 +10,7 @@ namespace Waffle.Server.Core.Responses
         private string _TemplateId = "";
         private string _CaseId = "";
         private int _Variant = 0;
+        private int? _FittingCases = null;
         private int _CaseCount = 0;
 
         /// <summary>
@@ -58,6 +59,15 @@ namespace Waffle.Server.Core.Responses
         /// The test without an <c>id</c>. Null when it cannot be copied.
         /// </summary>
         public TestDefinition? Definition { get; set; }
+
+        /// <summary>
+        /// With <c>copyBlock</c> <c>tooLarge</c>: how many of the cases fit into one test. Ask for that <c>count</c> to copy them. Otherwise null.
+        /// </summary>
+        public int? FittingCases
+        {
+            get { return _FittingCases; }
+            set { _FittingCases = Require.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Cases in the definition.
