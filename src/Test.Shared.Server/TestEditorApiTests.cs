@@ -642,6 +642,13 @@ namespace Test.Shared.Server
             CoreAssert.True(own.Pool != entries.Single(e => e.Model == "plain 0").Pool || own.RankFrom == null, "not in the ranking of the others");
             CoreAssert.True(own.Reasons.Any(r => r.Code == "rankSuitesDiffer"), "with the reason: " + ServerJson.Serialize(own.Reasons));
             CoreAssert.True(own.Dimensions.Count > 0 && own.Dimensions.All(d => !d.Comparable) && entries.Where(e => e.Model != "own").All(e => e.RankFrom != null && e.Dimensions.All(d => d.Comparable)), "its scores have own tests in them, so they are not comparable");
+            // A list of a suite that ships with Waffle was extended, so its replies were graded in another way. The hash of the suite covers it.
+            await RankedRuns.AddAsync(db, tenant, "phrases", start.AddDays(6), 0.9, r => { r.SuiteHashes["output"] = "sha of output with phrases"; r.SuitePhrases["output"] = "added"; }, ct).ConfigureAwait(false);
+            entries = (await host.OtherViewer.GetAsync("/api/v1/analytics/leaderboard?maxResults=100", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<LeaderboardEntry>>().Objects;
+            LeaderboardEntry phrases = entries.Single(e => e.Model == "phrases");
+            CoreAssert.True((phrases.RankFrom == null || phrases.Pool != entries.Single(e => e.Model == "plain 0").Pool) && phrases.Reasons.Any(r => r.Code == "rankSuitesDiffer"), "own phrases stand apart: " + ServerJson.Serialize(phrases.Reasons));
+            CoreAssert.True(phrases.Dimensions.All(d => d.Comparable == (d.Dimension != "output")), "only the dimension with the list is not comparable");
+            CoreAssert.True(entries.Where(e => e.Model.StartsWith("plain", StringComparison.Ordinal)).All(e => e.RankFrom != null && e.Dimensions.All(d => d.Comparable)), "the others stay as they were");
         }
     }
 }

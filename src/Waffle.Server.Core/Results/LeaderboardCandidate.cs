@@ -64,7 +64,7 @@ namespace Waffle.Server.Core.Results
                 Id = Run.Id, Model = Key, StartedUtc = Run.StartedUtc ?? Run.CreatedUtc, Complete = Run.Complete, Seed = Run.Seed, Trials = Run.Trials,
                 MaxContextTokens = Leaderboard.Whole(this, "maxContextTokens") ?? 0, MaxToolIterations = Leaderboard.Whole(this, "maxToolIterations") ?? 0, MaxOutputTokens = Leaderboard.Whole(this, "maxTokens"), Temperature = Leaderboard.Number(this, "temperature"), TopP = Leaderboard.Number(this, "topP"),
                 // A run from before the server kept versions has none. They count as 0, which is older than any.
-                Suites = Run.SuiteHashes.Select(h => new SuiteInfo { Id = h.Key, Sha256 = h.Value, Version = System.Int32.TryParse(Run.SuiteVersions.GetValueOrDefault(h.Key), NumberStyles.Integer, CultureInfo.InvariantCulture, out int version) ? version : 0, ChangesHash = Run.ChangesHash }).ToList()
+                Suites = Run.SuiteHashes.Select(h => new SuiteInfo { Id = h.Key, Sha256 = h.Value, Version = System.Int32.TryParse(Run.SuiteVersions.GetValueOrDefault(h.Key), NumberStyles.Integer, CultureInfo.InvariantCulture, out int version) ? version : 0, ChangesHash = Run.ChangesHash, PhrasesHash = Run.SuitePhrases.GetValueOrDefault(h.Key) }).ToList()
             };
         }
 
@@ -83,8 +83,9 @@ namespace Waffle.Server.Core.Results
         internal string Coverage(string dimension)
         {
             Require.NotNull(dimension, nameof(dimension));
-            // The tests of an own suite count in the score of their dimension, so only runs with the same own suites cover the same.
-            IEnumerable<string> own = Ranking.Suites.Where(s => DimensionCatalog.Get(s.Id) == null).Select(s => s.Id + " " + s.Sha256).Order(System.StringComparer.Ordinal);
+            // The tests of an own suite count in the score of their dimension, so only runs with the same own suites cover the same. So do
+            // entries that own phrase lists add to the lists of the dimension.
+            IEnumerable<string> own = Ranking.Suites.Where(s => DimensionCatalog.Get(s.Id) == null || (s.Id == dimension && s.PhrasesHash != null)).Select(s => s.Id + " " + s.Sha256).Order(System.StringComparer.Ordinal);
             IEnumerable<string> covered = SubDimensions.TryGetValue(dimension, out SortedSet<string>? found) ? found : new List<string>();
             return System.String.Join('\n', covered.Concat(own));
         }

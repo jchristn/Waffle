@@ -31,6 +31,7 @@ namespace Waffle.Server.Core.Runs
         private string? _LastId = null;
         private bool _Closed = false;
         private bool _HasCases = false;
+        private Dictionary<string, string>? _CaseNames = null;
 
         /// <summary>
         /// Whether another attempt took over the run. Records are ignored from then on.
@@ -73,7 +74,8 @@ namespace Waffle.Server.Core.Runs
                 _Ended.Clear();
             }
             PayloadBatch payloads = _Execution.NewPayloads();
-            TelemetryRows rows = new TelemetryRows(_Execution.Run, payloads, _Trials, _Cases, _IsContinued) { ReplacesPlan = !_HasCases };
+            if (_CaseNames == null && records.Any(r => !String.IsNullOrWhiteSpace(r.CaseId))) _CaseNames = await _Execution.CaseNamesAsync(token).ConfigureAwait(false);
+            TelemetryRows rows = new TelemetryRows(_Execution.Run, payloads, _Trials, _Cases, _IsContinued) { ReplacesPlan = !_HasCases, CaseNames = _CaseNames ?? new Dictionary<string, string>() };
             foreach (TelemetryRecord record in records) await rows.AddAsync(record, token).ConfigureAwait(false);
             Follow(records);
             WriteBatch batch = new WriteBatch();

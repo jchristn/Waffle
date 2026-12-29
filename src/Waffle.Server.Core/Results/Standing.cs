@@ -44,7 +44,7 @@ namespace Waffle.Server.Core.Results
             {
                 cases.Add(new RunCase
                 {
-                    Id = ResultIds.Case(run.Id, planned.Case.CaseId), TenantId = run.TenantId, RunId = run.Id, Position = cases.Count, CaseKey = planned.Case.CaseId, Template = planned.Case.TemplateId, Dimension = planned.Case.Dimension,
+                    Id = ResultIds.Case(run.Id, planned.Case.CaseId), TenantId = run.TenantId, RunId = run.Id, Position = cases.Count, CaseKey = planned.Case.CaseId, CaseName = planned.Case.Name, Template = planned.Case.TemplateId, Dimension = planned.Case.Dimension,
                     SubDimension = planned.Case.SubDimension, Kind = ServerJson.EnumText(planned.Case.Kind), Variant = planned.Case.Variant, ParaphraseIndex = planned.Case.ParaphraseIndex,
                     Parameters = new Dictionary<string, string>(planned.Case.Parameters, StringComparer.Ordinal), Status = planned.Applicable ? "notRun" : "notApplicable", Reason = planned.Reason, TrialCount = planned.Trials
                 });

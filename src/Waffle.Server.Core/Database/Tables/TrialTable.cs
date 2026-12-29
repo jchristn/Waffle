@@ -14,6 +14,7 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<Trial>("position", x => x.Position, (x, r, i) => x.Position = r.Int(i)),
             new Column<Trial>("case_id", x => x.CaseId, (x, r, i) => x.CaseId = r.Text(i)),
             new Column<Trial>("case_key", x => x.CaseKey, (x, r, i) => x.CaseKey = r.Text(i)),
+            new Column<Trial>("case_name", x => x.CaseName, (x, r, i) => x.CaseName = r.TextOrNull(i)),
             new Column<Trial>("template", x => x.Template, (x, r, i) => x.Template = r.Text(i)),
             new Column<Trial>("dimension", x => x.Dimension, (x, r, i) => x.Dimension = r.Text(i)),
             new Column<Trial>("sub_dimension", x => x.SubDimension, (x, r, i) => x.SubDimension = r.Text(i)),
@@ -53,7 +54,7 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<Trial>("created_utc", x => x.CreatedUtc, (x, r, i) => x.CreatedUtc = r.Time(i))
         })
         {
-            Search = new List<string> { "case_key", "template", "error" },
+            Search = new List<string> { "case_key", "template", "case_name", "error" },
             SearchesContent = true,
             Parent = "run_id",
             Sorts = new Dictionary<SortKeyEnum, SortColumn>

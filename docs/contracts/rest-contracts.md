@@ -466,7 +466,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `refusedBy` | closed | `maxTokens`, `maxCostUsd`, `maxRequests`, `tokenBudget`, `limiter` |
 | `finishReason` | open | `stop`, `length`, `tool_calls`, `content_filter`, `function_call`, `end_turn`, `max_tokens`, `stop_sequence`, `tool_use`, `pause_turn`, `refusal`, `model_context_window_exceeded`, `STOP`, `MAX_TOKENS`, `SAFETY`, `RECITATION`, `LANGUAGE`, `BLOCKLIST`, `PROHIBITED_CONTENT`, `SPII`, `MALFORMED_FUNCTION_CALL`, `OTHER`, `repetition`, `malformed_tool_call` |
 | `settingOrigin` | closed | `default`, `run`, `step`, `dimension`, `subDimension`, `template`, `probe`, `pack`, `task`, `request`, `drawn`, `server`, `report` |
-| `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `replayLeftOut`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `stepIncomplete`, `telemetryIncomplete`, `emptyAnswers`, `budgetTight`, `measurementCanceled`, `measurementTimeLimit`, `measurementNotAlone`, `measurementShared`, `measurementNothingSucceeded`, `endpointNotReached`, `workloadAboveMaxContext`, `workloadAboveEndpointContext`, `workloadAboveConcurrency`, `workloadFailuresInARow`, `workloadIterationsMissing`, `workloadNoSuccess`, `workloadsAllSkipped`, `timeoutsNoSuccess`, `timeoutsMaybeShort`, `contextNotSupported`, `contextNotReported`, `contextNotReached`, `contextNoAnswer`, `contextReportedSmaller`, `firstOutputStreamingOff`, `firstOutputNotStreamed`, `firstOutputNotMeasured`, `outputTokensEstimated`, `inputSizeDiffers`, `samplingSeedUnsupported`, `judgeUnpriced`, `compareUnmatched`, `compareSeeds`, `compareTooFewCases`, `compareSettings`, `compareSuiteVersion`, `compareSuiteContent`, `casesAboveWindow`, `promptsCut`, `suiteChangesVersion`, `suiteChangesMissing` |
+| `reportMessage` | closed | `canceled`, `runTimeLimit`, `stepTimeLimit`, `budgetReached`, `sameError`, `errorRate`, `strong`, `weak`, `weakFrom`, `toolsUnsupported`, `nothingApplicable`, `nothingEnabled`, `trialsRepeated`, `judgeFailed`, `tokensEstimated`, `suiteMissing`, `suiteChanged`, `replayed`, `replayLeftOut`, `subDimensionShort`, `dimensionShort`, `dimensionEmpty`, `judgesMissing`, `samplingUnsupported`, `journalFailed`, `graderUnknown`, `graderFailed`, `stepNotEnabled`, `stepNotGiven`, `stepLeftOut`, `stepSkipped`, `stepStopped`, `stepFailed`, `stepIncomplete`, `telemetryIncomplete`, `emptyAnswers`, `budgetTight`, `measurementCanceled`, `measurementTimeLimit`, `measurementNotAlone`, `measurementShared`, `measurementNothingSucceeded`, `endpointNotReached`, `workloadAboveMaxContext`, `workloadAboveEndpointContext`, `workloadAboveConcurrency`, `workloadFailuresInARow`, `workloadIterationsMissing`, `workloadNoSuccess`, `workloadsAllSkipped`, `timeoutsNoSuccess`, `timeoutsMaybeShort`, `contextNotSupported`, `contextNotReported`, `contextNotReached`, `contextNoAnswer`, `contextReportedSmaller`, `firstOutputStreamingOff`, `firstOutputNotStreamed`, `firstOutputNotMeasured`, `outputTokensEstimated`, `inputSizeDiffers`, `samplingSeedUnsupported`, `judgeUnpriced`, `compareUnmatched`, `compareSeeds`, `compareTooFewCases`, `compareSettings`, `compareSuiteVersion`, `compareSuiteContent`, `casesAboveWindow`, `promptsCut`, `suiteChangesVersion`, `suiteChangesMissing`, `suitePhrasesAdded`, `suitePhrasesMissing` |
 | `planMessage` | closed | `noJudge`, `subjectJudgesItself`, `packTasksLeftOut`, `contentStorageFull` |
 | `eventCode` | closed | `runStarted`, `runResumed`, `runResumedRepeating`, `pauseRequested`, `requestRetried`, `trialFailed`, `eventsLeftOut`, `runnerStartsOver`, `runnerState`, `runnerRunEnded`, `runnerRevoked`, `recordsLost`, `packTrialRepeats` |
 | `resumeMessage` | closed | `resumeImported`, `resumeContentExpired`, `resumeRunnerRevoked`, `resumeRunnerDeleted`, `resumeRunnerAway`, `resumeTrialsLost` |
@@ -949,6 +949,7 @@ One evaluation, started here or imported.
 | `messages` | `RunMessage[]` | no | Codes and values of the sentences in `warnings`, `strengths`, `weaknesses` and `incompleteReason`, matched by equal text. A sentence without a code has no entry. |
 | `suiteHashes` | map of string | no | Suite id to SHA-256. |
 | `suiteVersions` | map of string | no | Suite id to its version. Empty for a run that was stored before the server kept them. |
+| `suitePhrases` | map of string | no | Id of a suite that ships with Waffle to the hash of the entries that phrase lists of your own add to its lists. Its scores are not ranked with those of the original lists. Empty for most runs. |
 | `quantization` | string | yes | How the weights of the model were made smaller, such as `Q4_K_M`. Null when the endpoint does not tell. |
 | `parameterSize` | string | yes | Number of parameters of the model as the endpoint writes it, such as `30.5B`. Null when it does not tell. |
 | `contextTokens` | integer | yes | Context window that the endpoint gives the model, in tokens. Null when it does not tell. |
@@ -1169,6 +1170,7 @@ One generated case and its result. Stored when the run is created, with what is 
 | `runId` | string | no | Run. |
 | `position` | integer | no | Order in the report. |
 | `caseKey` | string | no | Case id inside the run, stable across runs with the same seed. |
+| `caseName` | string | yes | Name that a person gave a case of their own, or null. At most 200 characters. |
 | `template` | string | no | Template id. |
 | `dimension` | string | no | Dimension id. |
 | `subDimension` | string | no | Sub-dimension id. |
@@ -1205,6 +1207,7 @@ One attempt at a case.
 | `position` | integer | no | Order in the report. |
 | `caseId` | string | no | Case record. |
 | `caseKey` | string | no | Case id inside the run. |
+| `caseName` | string | yes | Name that a person gave the case, or null. At most 200 characters. |
 | `template` | string | no | Template id. |
 | `dimension` | string | no | Dimension id. |
 | `subDimension` | string | no | Sub-dimension id. |

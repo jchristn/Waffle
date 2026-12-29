@@ -190,7 +190,8 @@ namespace Test.Shared.Server
                         await sql.ExecuteAsync("ALTER TABLE run_cases DROP COLUMN prompt_too_long").ConfigureAwait(false);
                         foreach (string column in new string[] { "suite_versions", "quantization", "parameter_size", "context_tokens" }) await sql.ExecuteAsync("ALTER TABLE runs DROP COLUMN " + column).ConfigureAwait(false);
                         foreach (string table in new string[] { "run_test_sets", "test_change_sets", "test_changes" }) await sql.ExecuteAsync("DROP TABLE " + table).ConfigureAwait(false);
-                        foreach (string column in new string[] { "factory_tests", "changes_hash", "changed_tests", "tests_stored" }) await sql.ExecuteAsync("ALTER TABLE runs DROP COLUMN " + column).ConfigureAwait(false);
+                        foreach (string column in new string[] { "factory_tests", "changes_hash", "changed_tests", "tests_stored", "suite_phrases" }) await sql.ExecuteAsync("ALTER TABLE runs DROP COLUMN " + column).ConfigureAwait(false);
+                        foreach (string table in new string[] { "run_cases", "trials" }) await sql.ExecuteAsync("ALTER TABLE " + table + " DROP COLUMN case_name").ConfigureAwait(false);
                         return await sql.ExecuteAsync("DELETE FROM schema_migrations WHERE version >= 2").ConfigureAwait(false);
                     }, ct).ConfigureAwait(false);
                     // Two servers that start at the same time upgrade it once.
@@ -212,9 +213,12 @@ namespace Test.Shared.Server
                     CoreAssert.True(scored.SuiteVersions.Count == 0 && scored.Quantization == null && scored.ContextTokens == null, "what an old run did not record");
                     RunCase upgraded = (await second.RunCases.EnumerateAsync(TenantScope.All, new RunCaseFilter { ParentId = counted.Id }, false, ct).ConfigureAwait(false)).Objects.First();
                     CoreAssert.True(!upgraded.PromptTooLong, "an old run says nothing about prompts that did not fit");
+                    CoreAssert.True(upgraded.CaseName == null && scored.SuitePhrases.Count == 0, "an old run has no names of cases");
                     upgraded.PromptTooLong = true;
+                    upgraded.CaseName = "named";
                     await first.RunCases.UpdateAsync(upgraded, ct).ConfigureAwait(false);
                     CoreAssert.True((await second.RunCases.ReadAsync(TenantScope.All, upgraded.Id, ct).ConfigureAwait(false))!.PromptTooLong, "a prompt that did not fit can be written");
+                    CoreAssert.Equal("named", (await second.RunCases.ReadAsync(TenantScope.All, upgraded.Id, ct).ConfigureAwait(false))!.CaseName, "the columns of version 6 can be written");
                     b.SuiteVersions["code"] = "5";
                     b.Quantization = "Q8_0";
                     b.EarlierJudgeRequests = 5;
@@ -233,7 +237,7 @@ namespace Test.Shared.Server
             {
                 { 2, new string[] { "earlier_judge_requests", "earlier_judge_input_tokens", "earlier_judge_output_tokens", "earlier_cost_without_judge_usd" } },
                 { 5, new string[] { "suite_versions", "quantization", "parameter_size", "context_tokens" } },
-                { 6, new string[] { "factory_tests", "changes_hash", "changed_tests", "tests_stored" } }
+                { 6, new string[] { "factory_tests", "changes_hash", "changed_tests", "tests_stored", "suite_phrases" } }
             };
             for (int version = 1; version <= 5; version++)
             {
