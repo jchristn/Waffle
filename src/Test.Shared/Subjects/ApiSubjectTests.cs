@@ -72,6 +72,8 @@ namespace Test.Shared.Subjects
             {
                 cases.Add(SuiteHelper.Case(suite, "OllamaRepetition", "A model that Ollama stops for repeating itself gave an empty answer", ct => OllamaFault("prediction aborted, token repeat limit reached", "repetition", 0, ct)));
                 cases.Add(SuiteHelper.Case(suite, "OllamaMalformedCall", "A tool call that Ollama cannot read is a malformed call", ct => OllamaFault("error parsing tool call: raw='{\\\"path\\\": a.txt', err=invalid character 'a'", "malformed_tool_call", 1, ct)));
+                cases.Add(SuiteHelper.Case(suite, "OllamaMalformedXml", "A tool call in XML that Ollama cannot read is a malformed call", ct => OllamaFault("XML syntax error on line 2: element \\u003cfunction\\u003e closed by \\u003c/parameter\\u003e", "malformed_tool_call", 1, ct)));
+                cases.Add(SuiteHelper.Case(suite, "OllamaCallTexts", "The wording of every parser of Ollama, and texts that say nothing about the model", ct => OllamaCallTexts()));
                 cases.Add(SuiteHelper.Case(suite, "OllamaServerErrors", "Every other error stays an error, also with other providers", ct => OllamaServerErrors(ct)));
                 cases.Add(SuiteHelper.Case(suite, "OllamaFaultKinds", "Errors within a stream, failed connections and a missing failure", ct => OllamaFaultKinds()));
             }
@@ -363,6 +365,39 @@ namespace Test.Shared.Subjects
                     TestAssert.Equal(500, resp.Exchange?.StatusCode, "the exchange is kept, " + mode);
                     TestAssert.Equal(1, server.Requests.Count, "requests, " + mode);
                 }
+        }
+
+        private static Task OllamaCallTexts()
+        {
+            string[] calls = new string[]
+            {
+                "error parsing tool call: invalid character 'a'", "XML syntax error on line 12: unexpected EOF", "expected element type <function> but have <parameter>",
+                "failed to parse XML: EOF", "failed to parse JSON: unexpected end of JSON input", "incomplete GLM tool call: read", "mismatched arg_key and arg_value counts: 2 keys, 1 values",
+                "empty function name", "invalid arguments in call to tool \"read\": x", "expected 'call:' prefix", "expected '{' in tool call", "tool 'read' not found",
+                "llama-server returned invalid tool call arguments for \"read\": x", "ripple: unterminated tool call", "nemochonk: the response ended inside a tool call",
+                "failed to parse Laguna JSON tool call: x", "empty Laguna tool call name", "incomplete DeepSeek V4.1 tool call", "invalid DeepSeek V4.1 parameter", "DeepSeek V4.1 parameter \"k\": x",
+                "invalid Inkling2 tool call: x", "missing Inkling2 tool name", "parse Glimmer call to \"read\": x"
+            };
+            string[] others = new string[]
+            {
+                "EOF", "unexpected end of JSON input", "invalid character 'a' looking for beginning of value", "json: cannot unmarshal string", "DeepSeek V4.1 does not support role x",
+                "Failed to parse tool call arguments as JSON", "The model produced output that does not match the expected peg-native format", "cannot load model: failed to parse JSON: x",
+                "model runner has unexpectedly stopped", "empty function name in the request"
+            };
+            using (FaultSubject subject = new FaultSubject())
+            {
+                foreach (string text in calls.Concat(others))
+                {
+                    bool call = calls.Contains(text);
+                    string json = "{\"error\":{\"message\":" + System.Text.Json.Nodes.JsonValue.Create(text)!.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "}}";
+                    SubjectResponse? reply = subject.Ask(new SubjectException("ollama returned HTTP 500: " + json, 500, true) { Failure = SubjectFailureEnum.HttpStatus });
+                    TestAssert.True(call ? reply?.FinishReason == "malformed_tool_call" && reply.MalformedToolCalls == 1 : reply == null, "a reply: " + text);
+                    SubjectResponse? late = subject.Ask(new SubjectException("ollama reported an error in the stream: " + text, null, true) { Failure = SubjectFailureEnum.StreamError });
+                    TestAssert.True(call == (late != null), "a stream: " + text);
+                    TestAssert.True(subject.Ask(new SubjectException("ollama returned HTTP 400: " + json, 400, false) { Failure = SubjectFailureEnum.HttpStatus }) == null, "another status: " + text);
+                }
+            }
+            return Task.CompletedTask;
         }
 
         private static async Task OllamaServerErrors(CancellationToken ct)

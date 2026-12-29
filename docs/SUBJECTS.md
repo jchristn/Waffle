@@ -376,7 +376,9 @@ which is graded like any other, in `waffle run` and in `waffle benchmark`:
 | Text in the reply of Ollama | Finish reason | What happened |
 |---|---|---|
 | `token repeat limit reached` | `repetition` | The model repeated the same token without end, and Ollama stopped it |
-| `error parsing tool call` | `malformed_tool_call` | The model wrote a tool call that is not valid |
+| `error parsing tool call`, `XML syntax error on line`, `failed to parse XML` and the other texts of its tool call parsers | `malformed_tool_call` | The model wrote a tool call that is not valid |
+
+A text that a wrong request or a damaged installation can cause too, such as a bare JSON error, stays an error.
 
 The wait before a retry follows the server's `Retry-After` header when there is one (at most two minutes). Otherwise it
 is exponential: one second, doubled on each attempt, multiplied by a random factor from 0.5 to 1.5, at most 60 seconds.

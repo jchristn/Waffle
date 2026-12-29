@@ -162,7 +162,7 @@ These options are shared by `run`, `check` and `profile save`.
 | `--sub-cases <n>` | from depth | Minimum distinct applicable cases per sub-dimension, 0 to 1000. Overrides depth. |
 | `--variants <n>` | case targets | Give every template exactly n variants (1 to 50) instead of generating up to the case targets; repeated cases are kept. Cannot be combined with `--cases` or `--sub-cases`. |
 | `--trials <n>` | from depth | Trials per case, 1 to 50. Overrides depth. |
-| `--seed <n>` | random, recorded | Seed for every random choice. Also sent to providers that accept a sampling seed; for the others the run warns that answers can differ. |
+| `--seed <n>` | random, recorded | Seed for every random choice. Also sent to providers that accept a sampling seed, counted up by one for each further trial of a case; for the others the run warns that answers can differ. |
 | `--temperature <t>` | provider default | 0 to 2. |
 | `--top-p <p>` | provider default | 0 to 1. |
 | `--max-tokens <n>` | provider default | Maximum output tokens per response, at least 1. |

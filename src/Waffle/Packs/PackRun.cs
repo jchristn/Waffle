@@ -489,7 +489,7 @@ namespace Waffle.Packs
 
         private async Task<EpisodeResult> EpisodeAsync(PackRunUnit unit, PreparedTask prepared, IWorkspace workspace, RequestContext context, int attempt, double rateWaitMs, double limiterWaitMs, CancellationToken trialTime, CancellationToken run)
         {
-            EpisodeRequest request = new EpisodeRequest { Prompt = prepared.Prompt, System = prepared.System, Workspace = workspace, SandboxDirectory = workspace.LocalPath ?? "", Sampling = _Request.Sampling, Context = context };
+            EpisodeRequest request = new EpisodeRequest { Prompt = prepared.Prompt, System = prepared.System, Workspace = workspace, SandboxDirectory = workspace.LocalPath ?? "", Sampling = _Request.Sampling.ForTrial((context.Trial ?? 0) + 1), Context = context };
             AttemptTelemetry started = new AttemptTelemetry { Number = attempt + 1, RateLimitWaitMs = rateWaitMs, LimiterWaitMs = limiterWaitMs };
             using TelemetryScope<RequestTelemetry> sent = TelemetryScope.Current.Begin(RequestMapper.From(request, _Subject.Info));
             using (TelemetryScope<AttemptTelemetry> tried = sent.Begin(started))

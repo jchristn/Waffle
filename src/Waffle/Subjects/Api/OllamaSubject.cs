@@ -20,6 +20,17 @@ namespace Waffle.Subjects.Api
     public class OllamaSubject : OpenAiCompatibleSubject, IModelDescriber
     {
         private static readonly Regex _Weights = new Regex(@"^FROM [^\r\n]*sha256[-:]([0-9a-f]{64})", RegexOptions.Multiline | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+        // How the parsers of Ollama word a tool call of the model that they cannot read. Every text comes only from those parsers, and is matched
+        // only where the message starts. Bare JSON errors, "EOF" and "does not match the expected format" are missing on purpose: a wrong request
+        // or a damaged installation gives them too.
+        private static readonly Regex _UnreadableToolCall = new Regex(
+            "(?:\"|in the stream: )(?:error parsing tool call: |XML syntax error on line [0-9]+: |expected element type |failed to parse XML: |failed to parse JSON: |"
+            + "incomplete GLM tool call: |mismatched arg_key and arg_value counts: |empty function name(?:\"|$)|invalid arguments in call to tool |"
+            + "expected 'call:' prefix|expected '\\{' in tool call|tool '[^']*' not found|llama-server returned invalid tool call arguments for |"
+            + "ripple: |nemochonk: the response ended inside a tool call|failed to parse Laguna JSON tool call|empty Laguna tool call name|"
+            + "(?:incomplete|invalid) DeepSeek V4\\.1 (?:tool|parameter)|DeepSeek V4\\.1 parameter |(?:invalid|missing) Inkling2 tool |parse Glimmer call)",
+            RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
         private static readonly TimeSpan _DescribeTimeout = TimeSpan.FromSeconds(5);
 
         /// <summary>
@@ -85,7 +96,7 @@ namespace Waffle.Subjects.Api
             bool status = failure.Failure == SubjectFailureEnum.HttpStatus && failure.StatusCode == 500;
             if (!status && failure.Failure != SubjectFailureEnum.StreamError) return null;
             if (failure.Message.Contains("token repeat limit reached", StringComparison.OrdinalIgnoreCase)) return new SubjectResponse { FinishReason = RepetitionFinish };
-            if (failure.Message.Contains("error parsing tool call", StringComparison.OrdinalIgnoreCase)) return new SubjectResponse { FinishReason = MalformedToolCallFinish, MalformedToolCalls = 1 };
+            if (_UnreadableToolCall.IsMatch(failure.Message)) return new SubjectResponse { FinishReason = MalformedToolCallFinish, MalformedToolCalls = 1 };
             return null;
         }
 

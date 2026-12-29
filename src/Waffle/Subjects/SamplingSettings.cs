@@ -47,9 +47,26 @@ namespace Waffle.Subjects
         public string? ReasoningEffort { get; set; }
 
         /// <summary>
-        /// Sampling seed sent to providers that accept one.
+        /// Sampling seed sent to providers that accept one. The first trial of a case gets this seed, and every further trial its own,
+        /// counted up from it: with the same seed a provider would give the same answer again.
         /// Any value is valid.
         /// </summary>
         public int? Seed { get; set; }
+
+        /// <summary>
+        /// The settings for one trial.
+        /// </summary>
+        /// <param name="trial">Trial number. Minimum 1.</param>
+        /// <returns>These settings for the first trial or without a seed, otherwise a copy with the seed of the trial.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Trial is less than 1.</exception>
+        internal SamplingSettings ForTrial(int trial)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(trial, 1);
+            if (trial == 1 || Seed == null) return this;
+            int step = trial - 1;
+            // The largest seeds count down, because a sum above the range of an integer would become negative.
+            int seed = Seed.Value > Int32.MaxValue - step ? Seed.Value - step : Seed.Value + step;
+            return new SamplingSettings { Temperature = Temperature, TopP = TopP, MaxTokens = MaxTokens, ReasoningEffort = ReasoningEffort, Seed = seed };
+        }
     }
 }

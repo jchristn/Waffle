@@ -1,5 +1,6 @@
 namespace Waffle.Execution
 {
+    using System;
     using Waffle.Hosting;
     using Waffle.Subjects;
 
@@ -62,6 +63,7 @@ namespace Waffle.Execution
         {
             TrialRunSettings ret = WithMaxToolIterations(MaxToolIterations);
             ret.Context = Guard.NotNull(context, nameof(context));
+            ret.Sampling = Sampling.ForTrial(Math.Max(1, context.Trial ?? 1));
             return ret;
         }
 

@@ -245,7 +245,10 @@ namespace Test.Shared.Cli
                             EvaluationReport report = JsonReportWriter.Deserialize(r.Stdout);
                             CliHarness.Assert(report.Complete && (!seeded || report.Settings.Seed == 7) && server.Requests.Count > 0, what + ": " + r.Stderr);
                             CliHarness.Assert(report.Warnings.Count(w => w.StartsWith("The sampling seed is not sent to m,", StringComparison.Ordinal)) == (seeded && provider == "anthropic" ? 1 : 0), what + ": " + String.Join("; ", report.Warnings));
-                            CliHarness.Assert(server.Requests.Where(q => q.Provider != "models").All(q => q.RawBody.Contains("\"seed\":7", StringComparison.Ordinal) == (seeded && provider == "openai")), what + ": " + server.Requests[0].RawBody);
+                            CliHarness.Assert(server.Requests.Where(q => q.Provider != "models").All(q => q.RawBody.Contains("\"seed\":", StringComparison.Ordinal) == (seeded && provider == "openai")), what + ": " + server.Requests[0].RawBody);
+                            // The first trial has the given seed, and each further one its own.
+                            foreach (int trial in Enumerable.Range(0, seeded && provider == "openai" ? report.Settings.Trials : 0))
+                                CliHarness.Assert(server.Requests.Any(q => q.RawBody.Contains("\"seed\":" + (7 + trial).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)), what + ", no request with the seed of trial " + (trial + 1));
                         }
                     }
                 }

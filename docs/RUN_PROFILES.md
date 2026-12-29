@@ -176,6 +176,9 @@ limit given for a run describe the subject, so they never change how the judge i
 | `reasoningEffort` | text | none | behavior, judging, performance | run, step, dimension, sub-dimension, template, probe | yes | Reasoning effort, passed through to providers that support it. |
 | `samplingSeed` | any whole number | none | behavior, judging, performance | run, step, dimension, sub-dimension, template, probe | yes | Seed sent to providers that support one. |
 
+`samplingSeed` is the seed of the first trial of a case. Every further trial sends the next number, because with the same seed a provider can give the
+same answer again. Without it no seed is sent.
+
 #### Tools
 
 | Setting | Values | Default | Steps | Scopes | Result | Meaning |

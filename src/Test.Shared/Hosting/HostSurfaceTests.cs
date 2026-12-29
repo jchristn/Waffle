@@ -42,6 +42,7 @@ namespace Test.Shared.Hosting
         {
             return new TestSuiteDescriptor(_Suite, "Parts for hosts", new List<TestCaseDescriptor>
             {
+                new TestCaseDescriptor(_Suite, "TrialSeeds", "Every trial of a case gets its own sampling seed", TrialSeedsAsync),
                 new TestCaseDescriptor(_Suite, "Discovery", "Context discovery works with a host's own client", DiscoveryAsync),
                 new TestCaseDescriptor(_Suite, "DiscoveryFailures", "A missing route is passed over, an unreachable host ends the search and other failures escape", DiscoveryFailuresAsync),
                 new TestCaseDescriptor(_Suite, "DiscoveryReuse", "One discovery can be used again and at the same time", DiscoveryReuseAsync),
@@ -197,6 +198,31 @@ namespace Test.Shared.Hosting
             }
             CoreAssert.True(new SubjectCapabilities().SamplingSeed, "default");
             return Task.CompletedTask;
+        }
+
+        private static async Task TrialSeedsAsync(CancellationToken token)
+        {
+            foreach (int? seed in new int?[] { null, 5, -1, Int32.MinValue, Int32.MaxValue - 1, Int32.MaxValue })
+            {
+                RecordingSubject subject = new RecordingSubject();
+                EvaluationRequest r = RunFixture.Request(subject);
+                r.Trials = 3;
+                r.Sampling.Seed = seed;
+                r.Sampling.MaxTokens = 77;
+                EvaluationReport report = await RunFixture.RunAsync(r, token).ConfigureAwait(false);
+                CoreAssert.True(report.Cases.Any(c => c.Trials.Count == 3), "three trials ran");
+                CoreAssert.True(subject.Received.All(q => q.Sampling.MaxTokens == 77), "the other settings stay");
+                List<int?> sent = subject.Received.Select(q => q.Sampling.Seed).Distinct().ToList();
+                if (seed == null)
+                {
+                    CoreAssert.True(sent.Count == 1 && sent[0] == null, "no seed is made up");
+                    continue;
+                }
+                CoreAssert.True(sent.Count == 3 && sent.Contains(seed), "every trial has its own seed and the first one the given: " + String.Join(" ", sent));
+                CoreAssert.True(sent.All(s => Math.Abs((long)s!.Value - seed.Value) <= 2), "counted from the given seed: " + String.Join(" ", sent));
+                CoreAssert.True(report.Subject.Sampling.Seed == seed, "the report shows the given seed");
+            }
+            CoreAssert.Throws<ArgumentOutOfRangeException>(() => new SamplingSettings { Seed = 1 }.ForTrial(0), "trial 0");
         }
 
         private static async Task SeedWarningsAsync(CancellationToken token)
