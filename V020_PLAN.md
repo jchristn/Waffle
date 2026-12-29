@@ -1049,7 +1049,12 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 - [x] Replies are read fairly: cases that do not fit the context window of a model are left out and counted, a right result in `\boxed{}` counts where the form is not tested, and an approval that lists what was checked is no list of findings.
 - [x] Viewer and editor for tests in the dashboard (`/tests`), without JSON, with own copies of built-in tests, a trial of a reply, and the same operations in the REST and MCP APIs.
 - [x] Viewer and editor of the same kind for task packs (`/packs`). Shipped packs can be copied, commands are shown before anybody approves them, and an edited pack needs a new approval by the runner.
-- [ ] Editor support for tools that change records, which 24 built-in tests need before they can be copied.
+- [ ] Full control of tests in the dashboard, at Joel's request of 2026-12-29:
+  - [ ] Factory tests can be edited and switched off, as a layer of the tenant with "Restore original". The shipped files stay as they are, a run keeps the tests it was created with, and scores of changed tests are not ranked with those of the originals.
+  - [ ] A list of every case of a test, with add, edit, duplicate, switch off, remove and restore.
+  - [ ] Copies with all cases instead of one example.
+  - [ ] Forms for tools that change records, several conversations and long tool loops, so that all 161 built-in tests can be copied and edited.
+  - [ ] Bulk actions on tests, and moving them between suites.
 - [ ] Comparison of Waffle's dimensions with public benchmarks over several models, by the plan in `docs/BENCHMARK_PLAN.md`. The sets and `waffle benchmark correlate` are done, the measurements are not.
 - [ ] All models evaluated again with the reviewed tests.
 - [ ] Publish the images again for the release, from the released commit.
