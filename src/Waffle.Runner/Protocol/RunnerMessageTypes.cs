@@ -16,6 +16,11 @@ namespace Waffle.Runner.Protocol
         public const string RunOffer = "runOffer";
 
         /// <summary>
+        /// Carries a part of a suite file ahead of the offer that names it.
+        /// </summary>
+        public const string SuitePart = "suitePart";
+
+        /// <summary>
         /// Finishes active trials and starts no new ones.
         /// </summary>
         public const string RunPause = "runPause";

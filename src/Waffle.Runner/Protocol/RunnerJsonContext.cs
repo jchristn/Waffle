@@ -9,6 +9,7 @@ namespace Waffle.Runner.Protocol
     [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonSerializable(typeof(RunnerHandshakeAck))]
     [JsonSerializable(typeof(RunnerRunOffer))]
+    [JsonSerializable(typeof(RunnerSuitePart))]
     [JsonSerializable(typeof(RunnerRunPause))]
     [JsonSerializable(typeof(RunnerRunResume))]
     [JsonSerializable(typeof(RunnerRunCancel))]
