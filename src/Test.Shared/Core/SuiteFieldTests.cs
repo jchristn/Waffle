@@ -116,12 +116,17 @@ namespace Test.Shared.Core
                     JsonElement schema = Schema();
                     JsonElement parts = schema.GetProperty("$defs");
                     JsonElement template = parts.GetProperty("template").GetProperty("properties");
+                    Same(ChangesSchema(), typeof(SuiteChanges), "$schema");
                     Same(schema, typeof(SuiteFile), "$schema");
                     Same(parts.GetProperty("template"), typeof(CaseTemplate));
-                    Same(template.GetProperty("turns").GetProperty("items"), typeof(TemplateTurn));
+                    Same(parts.GetProperty("turn"), typeof(TemplateTurn));
+                    Same(parts.GetProperty("session"), typeof(TemplateSession));
+                    Same(parts.GetProperty("case"), typeof(TemplateCase));
+                    Same(parts.GetProperty("toolAction"), typeof(ToolAction));
+                    Same(parts.GetProperty("toolRule"), typeof(ToolRule));
                     Same(template.GetProperty("parameters").GetProperty("additionalProperties"), typeof(ParameterSpec));
-                    Same(template.GetProperty("tools"), typeof(TemplateTools));
-                    Same(template.GetProperty("referenceToolCalls").GetProperty("items"), typeof(ToolCallPlan));
+                    Same(parts.GetProperty("tools"), typeof(TemplateTools));
+                    Same(parts.GetProperty("toolCall"), typeof(ToolCallPlan));
                     Same(parts.GetProperty("toolDefinition"), typeof(ToolDefinition));
                     Same(parts.GetProperty("scripted"), typeof(ScriptedToolResult));
                     Same(parts.GetProperty("grader"), typeof(GraderSpec));
@@ -138,8 +143,13 @@ namespace Test.Shared.Core
                     string document = File.ReadAllText(Path.Combine(RepoPaths.FindRoot()!, "docs", "CASE_FORMAT.md"));
                     Table(document, "## Suite file", schema, true);
                     Table(document, "## Template", parts.GetProperty("template"), true);
-                    Table(document, "## Turns", parts.GetProperty("template").GetProperty("properties").GetProperty("turns").GetProperty("items"), true);
-                    Table(document, "## Tool environment", parts.GetProperty("template").GetProperty("properties").GetProperty("tools"), false);
+                    Table(document, "## Turns", parts.GetProperty("turn"), true);
+                    Table(document, "### Sessions", parts.GetProperty("session"), true);
+                    Table(document, "## Own cases", parts.GetProperty("case"), true);
+                    Table(document, "## Changes of built-in tests", ChangesSchema(), true);
+                    Table(document, "standard behavior. Only subjects with simulated tools can run a case with actions.", parts.GetProperty("toolAction"), true);
+                    Table(document, "A rule of a `check`:", parts.GetProperty("toolRule"), true);
+                    Table(document, "## Tool environment", parts.GetProperty("tools"), false);
                     Table(document, "A scripted result:", parts.GetProperty("scripted"), true);
                     foreach (string part in new string[] { "check", "grader", "review", "seededItem", "seededLocation", "toolDefinition" })
                     {
@@ -185,6 +195,11 @@ namespace Test.Shared.Core
         private static JsonElement Schema()
         {
             using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepoPaths.FindRoot()!, "schemas", "waffle-suite-1.0.schema.json")))) return doc.RootElement.Clone();
+        }
+
+        private static JsonElement ChangesSchema()
+        {
+            using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepoPaths.FindRoot()!, "schemas", "waffle-suite-changes-1.0.schema.json")))) return doc.RootElement.Clone();
         }
 
         private static JsonElement Resolve(JsonElement root, JsonElement schema)

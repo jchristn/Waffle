@@ -316,7 +316,8 @@ waffle list harnesses
 ```
 
 `list dimensions` prints every dimension with its description, sub-dimensions and access needs, then the presets.
-`list cases` prints each template with its kind, graders and access needs, limited by `--dimensions` (default `full`).
+`list cases` prints each template with its kind, graders and access needs, limited by `--dimensions` (default `full`). For a template with own cases or
+changes it adds in parentheses whether it is off or changed, how many own cases it has and how many generated ones it leaves out.
 `list harnesses` prints each adapter, its default executable, whether it supports multi-turn resume, and where it was
 found on PATH.
 
@@ -329,7 +330,7 @@ waffle validate [--suite-dir <dir>]...
 Validates each folder (positional paths are accepted too), or the built-in suites when none is given: the format,
 references, and a self-test that every generated case's reference response passes its own checks. Prints `VALID` or
 `INVALID` per target; `VALID` lines go to stdout, and `INVALID` lines, errors and warnings go to stderr. A folder that
-holds no suite file is invalid. Exits 1 when any target is invalid.
+holds no suite file is invalid. A folder can also [change built-in tests](CASE_FORMAT.md#changes-of-built-in-tests); these are then tested too. Exits 1 when any target is invalid.
 
 ## compare
 

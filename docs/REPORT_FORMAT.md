@@ -49,7 +49,7 @@ The JSON follows `schemas/waffle-report-1.1.schema.json` (JSON Schema draft 2020
 | `repeatedTrials` | Trials that had ended with an error and ran again because the run was resumed with that choice, over every resume. Null when there were none. A warning says so too, and `usage` includes the first attempts. Since 1.1. |
 | `selection` | `requested`, `dimensions`, `subDimensions`. |
 | `settings` | `variants` (0 when the run used case targets), `minCasesPerDimension` and `minCasesPerSubDimension` (the case targets, or null for a fixed-variant run), `trials`, `seed`, `bootstrapResamples`, `maxErrorRate`, `maxContextTokens`, `maxToolIterations`, `concurrency`, `capacityThreshold`, `transcripts`, `label`, `streaming` (since 1.1), and `contextWindow` (since 1.1): the context window that decided which cases fit, with `tokens`, `kind` (`Served`, `Setting` or `ModelMaximum`) and `source`, or null when the subject could not tell. |
-| `suites` | `id`, `version`, `sha256`, `source` for each suite used. |
+| `suites` | `id`, `version`, `sha256`, `source` for each suite used. When [built-in tests were changed](CASE_FORMAT.md#changes-of-built-in-tests), also `changedTests` (their ids), `changesHash` (SHA-256 of the changes, which `sha256` covers too) and `changesSources` (where the changes came from). These three are left out when nothing was changed. Since 1.1. |
 | `configurationHash` | FNV-1a 64 hash of the settings and suite hashes. |
 | `overall` | `score`, `low`, `high`, `dimensions`. |
 | `dimensions` | One entry per dimension, in catalog order (below). |
@@ -130,6 +130,8 @@ reasons in the performance result; there the parameter `workload` names the work
 | `tokensEstimated` | Warning: the subject reports no usage, so token counts are estimates. No parameters. |
 | `suiteMissing` | Warning of a replay: a suite is gone. Parameter `suite`. |
 | `suiteChanged` | Warning of a replay: a suite is not the one of the run. Parameters `suite`, `from` and `to`, its versions. |
+| `suiteChangesVersion` | Warning: changes of a built-in suite were made for another version of it. Parameters `suite`, `from` and `to`. |
+| `suiteChangesMissing` | Warning of a replay: the changes of a built-in suite are gone, so its changed tests keep their original grades. Parameter `suite`. |
 | `replayed` | Warning: stored conversations were graded again. Parameter `runId`. |
 | `replayLeftOut` | Warning of a replay: judged cases of the run have no reply to grade. Parameter `cases`. |
 | `subDimensionShort` | Warning: too few distinct cases. Parameters `subDimension`, `cases` and `target`. |
