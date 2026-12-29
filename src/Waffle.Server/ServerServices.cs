@@ -92,6 +92,16 @@ namespace Waffle.Server
         public TestService Tests { get; }
 
         /// <summary>
+        /// Cases of tests.
+        /// </summary>
+        public TestCaseService TestCases { get; }
+
+        /// <summary>
+        /// Actions on several tests.
+        /// </summary>
+        public TestBulkService TestBulk { get; }
+
+        /// <summary>
         /// Reading, changing, trying and copying task packs.
         /// </summary>
         public PackService Packs { get; }
@@ -175,6 +185,8 @@ namespace Waffle.Server
             _Shipped = new ShippedPacks(options.PacksFolder);
             Catalog = new CatalogService(Database, Content, current.Rest, changes, _Shipped);
             Tests = new TestService(Catalog);
+            TestCases = new TestCaseService(Catalog, Tests);
+            TestBulk = new TestBulkService(Catalog, Tests);
             Packs = new PackService(Catalog, RunnerHub);
             Profiles = new ProfileService(Database, changes);
             Contents = new ContentService(Database, Content, Audit);

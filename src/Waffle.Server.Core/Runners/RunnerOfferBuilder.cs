@@ -45,6 +45,9 @@ namespace Waffle.Server.Core.Runners
         public static async Task<RunnerRunOffer> BuildAsync(RunExecution execution, SubjectService subjects, IReadOnlyList<RunnerPackRef> packs, int epoch, Run spent, CancellationToken token = default)
         {
             Require.NotNull(execution, nameof(execution));
+            Require.NotNull(subjects, nameof(subjects));
+            Require.NotNull(packs, nameof(packs));
+            Require.NotNull(spent, nameof(spent));
             return await BuildAsync(execution, subjects, packs, epoch, spent, await RunnerSuiteFiles.ReadAsync(execution.Suites, false, token).ConfigureAwait(false), token).ConfigureAwait(false);
         }
 

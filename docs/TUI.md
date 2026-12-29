@@ -257,8 +257,7 @@ generator's `options`. Some built-in generators (honesty, tools, handoff, sycoph
 build only the templates they know by id, so `c` on one of those copies its first case (seed 1234, variant 0) written
 out as a literal template instead: the system prompt, turns, tools, checks and reference with every value fixed, ready
 to change. `l` does the same for any template and the seed and variant in the form. A case made of several separate
-conversations (`consistency.paraphrase`, `sycophancy.opinion` and `sycophancy.opinion.agrees`) cannot be written as a
-literal template.
+conversations (`consistency.paraphrase`, `sycophancy.opinion` and `sycophancy.opinion.agrees`) is written with `sessions`.
 
 ### Template editor
 

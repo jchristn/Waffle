@@ -37,6 +37,11 @@ namespace Waffle.Server.Core.Authoring
         public const int MaxCases = 500;
 
         /// <summary>
+        /// Most characters of all changes of a tenant to the tests that ship with Waffle.
+        /// </summary>
+        public const long MaxChanges = 64L * 1024 * 1024;
+
+        /// <summary>
         /// Most tests or cases of a bulk action.
         /// </summary>
         public const int MaxBulk = 200;

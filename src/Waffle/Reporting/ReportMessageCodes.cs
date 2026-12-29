@@ -103,6 +103,17 @@ namespace Waffle.Reporting
         public const string SuiteChangesMissing = "suiteChangesMissing";
 
         /// <summary>
+        /// Warning: other sources add entries to phrase lists that a built-in suite uses, so its replies can be graded differently.
+        /// Parameters `suite` and `lists`, the ids of the lists with commas between them.
+        /// </summary>
+        public const string SuitePhrasesAdded = "suitePhrasesAdded";
+
+        /// <summary>
+        /// Replay: the added entries of phrase lists are gone, so the cases of the built-in suite keep their grades. Parameter `suite`.
+        /// </summary>
+        public const string SuitePhrasesMissing = "suitePhrasesMissing";
+
+        /// <summary>
         /// Warning: stored conversations were graded again. Parameter `runId`.
         /// </summary>
         public const string Replayed = "replayed";
@@ -395,7 +406,7 @@ namespace Waffle.Reporting
             TimeoutsNoSuccess, TimeoutsMaybeShort, ContextNotSupported, ContextNotReported, ContextNotReached, ContextNoAnswer, ContextReportedSmaller,
             FirstOutputStreamingOff, FirstOutputNotStreamed, FirstOutputNotMeasured, OutputTokensEstimated, InputSizeDiffers, SamplingSeedUnsupported, JudgeUnpriced,
             CompareUnmatched, CompareSeeds, CompareTooFewCases, CompareSettings, CompareSuiteVersion, CompareSuiteContent,
-            CasesAboveWindow, PromptsCut, SuiteChangesVersion, SuiteChangesMissing
+            CasesAboveWindow, PromptsCut, SuiteChangesVersion, SuiteChangesMissing, SuitePhrasesAdded, SuitePhrasesMissing
         };
     }
 }

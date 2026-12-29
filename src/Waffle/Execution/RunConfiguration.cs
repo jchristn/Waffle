@@ -61,7 +61,6 @@ namespace Waffle.Execution
         {
             _Request = Guard.NotNull(request, nameof(request));
             ArgumentNullException.ThrowIfNull(loaded);
-            foreach (ReportMessage message in loaded.Messages) MessageLog.Add(Warnings, message);
             _Profile = request.Profile ?? new RunProfile { Name = "none" };
             Check(loaded);
             _RequestBehavior = request.ExplicitSettings(RunStepEnum.Behavior);
@@ -76,6 +75,9 @@ namespace Waffle.Execution
             IEnumerable<string> items = request.DimensionsGiven || _Profile.Selection == null || _Profile.Selection.Count < 1 ? request.Dimensions : _Profile.Selection;
             Selection selected = WaffleEvaluator.Select(loaded, items);
             HashSet<string> wanted = new HashSet<string>(selected.Templates, StringComparer.Ordinal);
+            // A note about the phrases of a suite that the run does not use would only distract.
+            HashSet<string> unused = new HashSet<string>(loaded.Suites.Where(s => !s.Suite.Templates.Any(t => wanted.Contains(t.Id))).Select(s => s.Suite.Id), StringComparer.Ordinal);
+            foreach (ReportMessage message in loaded.Messages.Where(m => m.Code != ReportMessageCodes.SuitePhrasesAdded || !unused.Contains(m.Parameters["suite"]))) MessageLog.Add(Warnings, message);
             List<ResolvedSettingInfo> judgingRows = new List<ResolvedSettingInfo>();
             Rows.AddRange(ResolvedSettingTable.StepRows(RunStepEnum.Behavior, behavior));
             judgingRows.AddRange(ResolvedSettingTable.StepRows(RunStepEnum.Judging, judging));

@@ -387,7 +387,7 @@ namespace Waffle
             if (request.IncludeBuiltInSuites) sources.Add(new EmbeddedSuiteSource());
             foreach (string dir in request.SuiteDirectories) sources.Add(new DirectorySuiteSource(dir));
             sources.AddRange(request.SuiteSources);
-            return SuiteLoader.LoadAsync(sources, Generators, Graders, token);
+            return SuiteLoader.LoadAsync(sources, Generators, Graders, Checkers, token);
         }
 
         /// <summary>
@@ -573,18 +573,30 @@ namespace Waffle
             EvaluationRequest request = new EvaluationRequest();
             foreach (SuiteInfo s in report.Suites.Where(x => !String.Equals(x.Source, "embedded", StringComparison.Ordinal)))
                 if (Directory.Exists(s.Source) && !request.SuiteDirectories.Contains(s.Source)) request.SuiteDirectories.Add(s.Source);
-            foreach (string source in report.Suites.SelectMany(s => s.ChangesSources ?? new List<string>()))
+            foreach (string source in report.Suites.SelectMany(s => (s.ChangesSources ?? new List<string>()).Concat(s.PhrasesSources ?? new List<string>())))
                 if (Directory.Exists(source) && !request.SuiteDirectories.Contains(source)) request.SuiteDirectories.Add(source);
             if (suiteSources != null) request.SuiteSources.AddRange(suiteSources);
             LoadedSuites loaded = await LoadSuitesAsync(request, token).ConfigureAwait(false);
 
             MessageLog warnings = new MessageLog();
+            // Suites whose phrases are gone. The lists that are left would grade their replies by another rule.
+            HashSet<string> ungraded = new HashSet<string>(StringComparer.Ordinal);
             foreach (SuiteInfo s in report.Suites)
             {
                 SuiteInfo? now = loaded.Infos.FirstOrDefault(x => x.Id == s.Id);
+                bool phrasesGone = now != null && s.PhrasesHash != null && now.PhrasesHash == null;
+                if (phrasesGone)
+                {
+                    MessageLog.Add(warnings, ReportMessages.SuitePhrasesMissing(s.Id));
+                    ungraded.Add(s.Id);
+                }
                 if (now == null) MessageLog.Add(warnings, ReportMessages.SuiteMissing(s.Id));
-                else if (s.ChangesHash != null && now.ChangesHash == null) MessageLog.Add(warnings, ReportMessages.SuiteChangesMissing(s.Id));
-                else if (now.Sha256 != s.Sha256) MessageLog.Add(warnings, ReportMessages.SuiteChanged(s.Id, s.Version.ToString(CultureInfo.InvariantCulture), now.Version.ToString(CultureInfo.InvariantCulture)));
+                else if (s.ChangesHash != null && now.ChangesHash == null)
+                {
+                    MessageLog.Add(warnings, ReportMessages.SuiteChangesMissing(s.Id));
+                    if (now.Version != s.Version) MessageLog.Add(warnings, ReportMessages.SuiteChanged(s.Id, s.Version.ToString(CultureInfo.InvariantCulture), now.Version.ToString(CultureInfo.InvariantCulture)));
+                }
+                else if (now.Sha256 != s.Sha256 && (!phrasesGone || now.Version != s.Version)) MessageLog.Add(warnings, ReportMessages.SuiteChanged(s.Id, s.Version.ToString(CultureInfo.InvariantCulture), now.Version.ToString(CultureInfo.InvariantCulture)));
             }
 
             Selection selection = Select(loaded, new List<string> { report.Selection.Requested });
@@ -600,7 +612,8 @@ namespace Waffle
             List<CaseInstance> cases = Rebuild(loaded, selection, recorded, report.Settings.Seed, r => RecordedInt(rows, RunStepEnum.Behavior, "maxContextTokens", r.Suite.Suite.Dimension, r.Template.SubDimension, r.Template.Id) ?? report.Settings.MaxContextTokens);
             // The originals of tests whose changes are gone would grade replies to other questions.
             HashSet<string> gone = new HashSet<string>(report.Suites.Where(s => s.ChangesHash != null && loaded.Infos.Any(n => n.Id == s.Id && n.ChangesHash == null)).SelectMany(s => s.ChangedTests ?? new List<string>()), StringComparer.Ordinal);
-            Dictionary<string, CaseInstance> byId = cases.Where(c => !gone.Contains(c.TemplateId)).ToDictionary(c => c.CaseId, StringComparer.Ordinal);
+            Dictionary<string, string> suiteOf = loaded.Suites.SelectMany(s => s.Suite.Templates.Select(t => new KeyValuePair<string, string>(t.Id, s.Suite.Id))).ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+            Dictionary<string, CaseInstance> byId = cases.Where(c => !gone.Contains(c.TemplateId) && !ungraded.Contains(suiteOf[c.TemplateId])).ToDictionary(c => c.CaseId, StringComparer.Ordinal);
 
             EvaluationReport replay = Clone(report);
             replay.RunId = "wfr_" + _Ids.Generate();
@@ -608,6 +621,14 @@ namespace Waffle
             replay.Performance = null;
             replay.Packs = null;
             replay.Replay = new ReplayInfo { RunId = report.RunId };
+            // With other phrases than the run had, the new grades belong to the suite as it is now, not to the one of the run.
+            for (int i = 0; i < replay.Suites.Count; i++)
+            {
+                LoadedSuite? now = loaded.Suites.FirstOrDefault(x => x.Suite.Id == replay.Suites[i].Id);
+                if (now == null || now.PhrasesHash == null || now.PhrasesHash == replay.Suites[i].PhrasesHash) continue;
+                replay.Suites[i] = now.ToInfo();
+                foreach (ReportMessage added in loaded.Messages.Where(m => m.Code == ReportMessageCodes.SuitePhrasesAdded && m.Parameters["suite"] == now.Suite.Id)) MessageLog.Add(warnings, added);
+            }
             long asked = judge?.Requests ?? 0;
             object counting = new object();
             // Suites may have changed, so only what the run itself left out counts.
@@ -1540,6 +1561,7 @@ namespace Waffle
                 CaseResult cr = new CaseResult
                 {
                     CaseId = c.CaseId,
+                    Name = c.Name,
                     Template = c.TemplateId,
                     Dimension = c.Dimension,
                     SubDimension = c.SubDimension,

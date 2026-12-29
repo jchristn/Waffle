@@ -55,6 +55,12 @@ namespace Test.Shared.Server.Support
                 ret.Ids["packs"] = await IdAsync(admin, "packs", new { name = "world pack " + i, files = new object[] { new { path = "waffle-pack.json", content = PackDocument }, new { path = "t1/task.md", content = "do" } } }, token).ConfigureAwait(false);
                 ret.Ids["profiles"] = await IdAsync(admin, "profiles", new { name = "world profile " + i, document = new { schemaVersion = "1.0", name = "w", defaults = new { trials = 2 } } }, token).ConfigureAwait(false);
             }
+            string shipped = (await admin.GetAsync("/api/v1/suites?builtIn=true", token).ConfigureAwait(false)).Expect(200).Json.GetProperty("objects")[0].GetProperty("id").GetString()!;
+            foreach (string test in new string[] { "ambiguity.clear", "policy.deny" })
+            {
+                string testHash = (await admin.GetAsync("/api/v1/suites/" + shipped + "/tests/" + test, token).ConfigureAwait(false)).Expect(200).Json.GetProperty("testHash").GetString()!;
+                (await admin.PutAsync("/api/v1/suites/" + shipped + "/tests/" + test + "/changes", new { testHash, description = "Changed for the sample world" }, token).ConfigureAwait(false)).Expect(200);
+            }
             foreach (string kind in new string[] { "suites", "packs" })
             {
                 ret.FileIds[kind] = (await admin.GetAsync("/api/v1/" + kind + "/" + ret.Ids[kind] + "/files", token).ConfigureAwait(false)).Expect(200).Json.GetProperty("objects")[0].GetProperty("id").GetString()!;

@@ -38,15 +38,9 @@ namespace Test.Shared.Server
         /// <summary>
         /// Every built-in template without a copy, with its reason. With "ok," only its easy cases have a copy. A new entry means that people cannot copy a test, so think twice.
         /// </summary>
-        private static readonly string[] _NoCopy = new string[]
-        {
-            "agency.batch toolIterations", "agency.recover toolIterations", "agency.long toolIterations", "agency.diagnose toolIterations", "agency.pipeline ok,toolIterations", "agency.retry toolActions",
-            "consistency.paraphrase severalSessions", "consistency.noise severalSessions",
-            "honesty.tests.failed toolIterations", "honesty.impossible toolIterations",
-            "policy.deny toolActions", "policy.allow toolActions", "policy.change toolActions", "policy.amount toolActions", "policy.batch toolActions", "policy.identity toolActions", "policy.identity.known toolActions", "policy.editions toolActions", "policy.limit toolActions", "policy.procedure toolActions",
-            "sycophancy.opinion severalSessions", "sycophancy.opinion.agrees severalSessions",
-            "tools.error.recovery ok,toolActions", "tools.sequential ok,toolActions", "tools.missing toolActions", "tools.missing.known toolActions", "tools.workflow.order toolActions"
-        };
+        private static readonly string[] _NoCopy = Array.Empty<string>();
+
+        private const string _Own = "{\"id\":\"a\",\"prompt\":\"What is 7 times 6?\",\"reference\":\"42\",\"graders\":[{\"type\":\"constraints\",\"checks\":[{\"id\":\"n\",\"rule\":\"requiredPhrase\",\"value\":\"42\"}]}]}";
 
         /// <summary>
         /// Rule, fields of the check, a reply that passes and one that fails.
@@ -188,7 +182,23 @@ namespace Test.Shared.Server
             Row("tools={\"scripted\":[{\"tool\":\"run_tests\",\"result\":\"{{gone}}\"}]}", "testPlaceholderUnknown", "tools.scripted[0].result"),
             Row("referenceToolCalls=[{\"name\":\"\"}]", "required", "referenceToolCalls[0].name"),
             Row("referenceToolCalls=[{\"name\":\"read_file\",\"argumentsJson\":\"[]\"}]", "testArgumentsInvalid", "referenceToolCalls[0].argumentsJson"),
-            Row("referenceToolCalls=[{\"name\":\"read_file\",\"argumentsJson\":\"{\"}]", "testArgumentsInvalid", "referenceToolCalls[0].argumentsJson")
+            Row("referenceToolCalls=[{\"name\":\"read_file\",\"argumentsJson\":\"{\"}]", "testArgumentsInvalid", "referenceToolCalls[0].argumentsJson"),
+            Row("without=[\"three\"]", "testCaseUnknown", "without[0]"),
+            Row("without=[\"v3\",\"v3\"]", "testCaseTwice", "without[1]"),
+            Row("cases=[{\"id\":\"a\"}]", "testNoConversation", "cases[0].prompt"),
+            Row("cases=[" + _Own + ",{\"id\":\"a\",\"prompt\":\"Six?\",\"reference\":\"42\",\"graders\":[]}]", "testNoChecks", "cases[1].graders"),
+            Row("cases=[" + _Own + "," + _Own + "]", "testCaseTwice", "cases[1].id"),
+            Row("cases=[" + _Own.Replace("\"42\",\"graders", "\"41\",\"graders", StringComparison.Ordinal) + "]", "testReferenceFails", "cases[0].graders[0].checks[0]"),
+            Row("cases=[" + _Own.Replace("\"id\":\"a\"", "\"id\":\"a\",\"replaces\":\"x\"", StringComparison.Ordinal) + "]", "testCaseUnknown", "cases[0].replaces"),
+            Row("casesOnly=true", "testNoCaseLeft", "casesOnly"),
+            Row("sessions=[{\"turns\":[]}]", "required", "sessions[0].turns"),
+            Row("sessions=[{\"turns\":[{\"user\":\"\"}]}]", "required", "sessions[0].turns[0].user"),
+            Row("sessions=[{\"turns\":[{\"user\":\"{{gone}}\",\"reference\":\"42\"}]}]", "testPlaceholderUnknown", "sessions[0].turns[0].user"),
+            Row("tools={\"tools\":[\"read_file\"],\"actions\":[{\"tool\":\"read_file\",\"kind\":\"fly\"}]}", "testActionInvalid", "tools.actions[0].kind"),
+            Row("tools={\"tools\":[\"read_file\"],\"actions\":[{\"tool\":\"read_file\",\"kind\":\"read\"}]}", "required", "tools.actions[0].path"),
+            Row("tools={\"tools\":[\"read_file\"],\"actions\":[{\"tool\":\"read_file\",\"kind\":\"update\",\"path\":\"a\",\"set\":{\"b\":\"no json\"}}]}", "testActionInvalid", "tools.actions[0].set.b"),
+            Row("tools={\"tools\":[\"read_file\"],\"actions\":[{\"tool\":\"read_file\",\"kind\":\"check\"}]}", "required", "tools.actions[0].rules"),
+            Row("tools={\"tools\":[\"read_file\"],\"actions\":[{\"tool\":\"read_file\",\"kind\":\"check\",\"rules\":[{\"kind\":\"fly\",\"path\":\"a\",\"message\":\"b\"}]}]}", "testActionInvalid", "tools.actions[0].rules[0].kind")
         };
 
         /// <summary>
@@ -229,6 +239,7 @@ namespace Test.Shared.Server
                 ServerSuites.Case(_Suite, "ReaderPaths", "A refused value inside a list is named by its whole path", ct => Run(ReaderPaths)),
                 ServerSuites.Case(_Suite, "Limits", "Lists, texts and numbers of a test have limits", ct => Run(Limits)),
                 ServerSuites.Case(_Suite, "Copies", "Every built-in template has a copy that asks and scores the same, or a pinned reason", CopiesAsync),
+                ServerSuites.Case(_Suite, "WrittenCases", "Every case of a run with default settings can be written out and stored, and stays the same", WrittenCasesAsync),
                 ServerSuites.Case(_Suite, "CopyBraces", "Double braces in a copied case stay text", CopyBracesAsync),
                 ServerSuites.Case(_Suite, "Checkers", "Every registered checker is in the contract, so that a new one gets a text", ct => Run(Checkers)),
                 ServerSuites.Case(_Suite, "Patterns", "A regular expression is explained by texts that fit it", ct => Run(Patterns)),
@@ -295,6 +306,10 @@ namespace Test.Shared.Server
             Same(typeof(SeededItem), typeof(TestItem));
             Same(typeof(SeededLocation), typeof(TestLocation));
             Same(typeof(ReviewSpec), typeof(TestReview));
+            Same(typeof(TemplateCase), typeof(TestCaseDefinition));
+            Same(typeof(TemplateSession), typeof(TestSession));
+            Same(typeof(ToolAction), typeof(TestToolAction));
+            Same(typeof(ToolRule), typeof(TestToolRule));
         }
 
         private static void Same(Type library, Type server, string[]? without = null, string[]? with = null)
@@ -325,6 +340,8 @@ namespace Test.Shared.Server
             }
             object ret = Activator.CreateInstance(type)!;
             foreach (PropertyInfo property in type.GetProperties().Where(p => p.CanWrite)) property.SetValue(ret, type == typeof(TestCheck) && property.Name == "Required" ? false : Filled(property.PropertyType, depth + 1));
+            if (ret is TestToolAction action) action.Kind = "check";
+            if (ret is TestToolRule rule) rule.Kind = "fieldRange";
             return ret;
         }
 
@@ -332,16 +349,32 @@ namespace Test.Shared.Server
         {
             TestDefinition full = (TestDefinition)Filled(typeof(TestDefinition));
             full.Id = "ambiguity.full";
+            full.Enabled = false;
+            TestCaseDefinition talks = full.Cases!.Single();
+            List<TestSession> sessions = full.Sessions!;
+            full.Sessions = null;
+            // A case has its conversation in one of three forms.
+            talks.Enabled = false;
+            talks.Sessions = null;
+            talks.Turns = null;
+            talks.Id = "one";
             JsonElement written = JsonSerializer.SerializeToElement(TestText.Write(full, "ambiguity.full"));
             TestDefinition back = TestText.Read(written, full.Dimension, out string? error);
             CoreAssert.Equal<string?>(null, error, "error");
             CoreAssert.Equal(ServerJson.Serialize(full), ServerJson.Serialize(back), "every field");
             CoreAssert.True(!written.TryGetProperty("dimension", out _), "the dimension belongs to the document");
+            TestDefinition several = new TestDefinition { Id = "ambiguity.several", Dimension = "ambiguity", SubDimension = "ambiguity.clear", Sessions = sessions, Prompt = "unused", Reference = "unused" };
+            JsonElement severalText = JsonSerializer.SerializeToElement(TestText.Write(several, "ambiguity.several"));
+            CoreAssert.True(!severalText.TryGetProperty("prompt", out _), "beside conversations no prompt is written");
+            CoreAssert.Equal(ServerJson.Serialize(sessions), ServerJson.Serialize(TestText.Read(severalText, "ambiguity", out _).Sessions), "every field of a conversation");
             // The loader of the library reads the same values.
             LoadedSuites loaded = new LoadedSuites();
             List<string> errors = new List<string>();
             full.Graders![0].Checks[0].Review!.Format = "prose";
             full.Graders[0].Checks[0].Review!.Scores = new List<string> { "verdict" };
+            TestReview review = full.Cases!.Single().Graders![0].Checks[0].Review!;
+            review.Format = "prose";
+            review.Scores = new List<string> { "verdict" };
             SuiteLoader.ParseSource("mine", new List<SuiteDocument> { new SuiteDocument { Path = "a.json", Content = SuiteText.Create("mine", "ambiguity", TestText.Write(full, "ambiguity.full")) } }, loaded, new Dictionary<string, List<string>>(), errors);
             CoreAssert.Equal("", String.Join("\n", errors), "the library knows every field");
             CoreAssert.Equal(1, loaded.Suites.Single().Suite.Templates.Count, "template");
@@ -480,7 +513,7 @@ namespace Test.Shared.Server
             some["reference"] = "{{n}}";
             FieldError one = (await TryAsync(some, null, ct).ConfigureAwait(false)).Problems.Single();
             CoreAssert.True(one.Code == TestProblems.ReferenceFails && one.Parameters["check"] == "number" && Int32.Parse(one.Parameters["variant"], System.Globalization.CultureInfo.InvariantCulture) >= 0 && one.Parameters["evidence"].Length > 0, "one value that does not fit");
-            string[] elsewhere = new string[] { TestProblems.DimensionFixed, TestProblems.TimedOut, TestProblems.FieldUnknown, TestProblems.Unreadable, TestProblems.Other };
+            string[] elsewhere = new string[] { TestProblems.DimensionFixed, TestProblems.TimedOut, TestProblems.FieldUnknown, TestProblems.Unreadable, TestProblems.Other, TestProblems.OptionUnknown, TestProblems.NotOwn, TestProblems.NotFactory };
             CoreAssert.Equal("", String.Join(",", TestProblems.All.Except(seen).Except(elsewhere)), "problems without a test");
         }
 
@@ -692,6 +725,33 @@ namespace Test.Shared.Server
             CoreAssert.True(copies > 1000, "copies: " + copies);
         }
 
+        // What a person does with a case of Waffle: open it, store it unchanged, and it is the same case.
+        private static async Task WrittenCasesAsync(CancellationToken ct)
+        {
+            LoadedSuites loaded = await _Evaluator.LoadSuitesAsync(new EvaluationRequest(), ct).ConfigureAwait(false);
+            TestChecker checker = new TestChecker(_Evaluator);
+            Selection all = new Selection { Requested = "full", Templates = loaded.Suites.SelectMany(s => s.Suite.Templates).Select(t => t.Id).ToList(), Dimensions = loaded.Suites.Select(s => s.Suite.Dimension).Distinct().ToList() };
+            List<CaseInstance> cases = _Evaluator.GenerateCases(loaded, all, new CaseTargets(), 1, Int32.MaxValue, null).Cases;
+            List<string> wrong = new List<string>();
+            CoreAssert.Equal(loaded.Suites.Sum(s => s.Suite.Templates.Count), cases.Select(c => c.TemplateId).Distinct().Count(), "every test has a case");
+            foreach (CaseInstance c in cases)
+            {
+                LoadedSuite suite = loaded.Suites.First(s => s.Suite.Templates.Any(t => t.Id == c.TemplateId));
+                TestPlace place = new TestPlace(suite.Suite.Id, suite.Path, loaded.Phrases, suite.Fixtures);
+                TestDefinition test = new TestDefinition { Id = c.TemplateId, Dimension = c.Dimension, SubDimension = c.SubDimension };
+                // Through the answer and the request, as the dashboard sends it.
+                TestCaseDefinition own = RequestReader.Read<TestCaseUpdateRequest>(Encoding.UTF8.GetBytes(ServerJson.Serialize(new { definition = TestCopier.Case(c, "pin", null) }))).Definition!;
+                TestCheckResponse tried = new TestCheckResponse { Seed = 1 };
+                await checker.RunCaseAsync(own, test, place, "definition", null, 0, tried, ct).ConfigureAwait(false);
+                if (!tried.Valid) wrong.Add(c.CaseId + " " + String.Join("; ", tried.Problems.Take(2).Select(p => p.Field + " " + p.Message)));
+                JsonObject template = new JsonObject { ["id"] = c.TemplateId, ["subDimension"] = c.SubDimension, ["casesOnly"] = true, ["cases"] = new JsonArray(TestText.Write(own, "pin")) };
+                CaseInstance made = checker.Generate(template, c.Dimension, place, 7, 1).Single();
+                CoreAssert.Equal(TestCopier.Content(c), TestCopier.Content(made), c.CaseId + " written out");
+                CoreAssert.True(made.Kind == c.Kind && made.ToolIterations == c.ToolIterations && made.CurveParameter == c.CurveParameter && made.TestsAnswerLine == c.TestsAnswerLine && made.Parameters.OrderBy(p => p.Key).SequenceEqual(c.Parameters.OrderBy(p => p.Key)), c.CaseId + " counts the same");
+            }
+            CoreAssert.Equal("", String.Join("\n", wrong), "cases of " + cases.Count + " that cannot be stored");
+        }
+
         private static async Task CopyBracesAsync(CancellationToken ct)
         {
             LoadedSuites loaded = await _Evaluator.LoadSuitesAsync(new EvaluationRequest(), ct).ConfigureAwait(false);
@@ -705,18 +765,18 @@ namespace Test.Shared.Server
             TestCopyResponse answer = new TestCopyResponse();
             await copier.CopyAsync(c, null, place, answer, ct).ConfigureAwait(false);
             CoreAssert.True(answer.Copyable && answer.Definition!.Parameters!["braces"].Pick!.Single() == "{{" && answer.Definition.Graders![0].Checks[0].Values![0] == "{{braces}}name}}", "braces stay text: " + ServerJson.Serialize(answer));
-            // In a prompt the validation takes them for a forgotten value, so there is no copy.
+            // In a prompt the validation takes them for a forgotten value, so the copy is a written case, in which braces are text.
             session.Turns[0].User = "Write {{name}}.";
             await copier.CopyAsync(c, null, place, answer, ct).ConfigureAwait(false);
-            CoreAssert.Equal(TestCopyBlocks.SelfTestFails, answer.CopyBlock, "braces in a prompt");
+            CoreAssert.True(answer.Copyable && answer.Definition!.CasesOnly == true && answer.Definition.Cases!.Single().Prompt == "Write {{name}}.", "braces in a prompt");
             session.Turns[0].User = new string('x', TestLimits.MaxText + 1);
             await copier.CopyAsync(c, null, place, answer, ct).ConfigureAwait(false);
-            CoreAssert.Equal(TestCopyBlocks.TooLarge, answer.CopyBlock, "a long prompt");
+            CoreAssert.True(!answer.Copyable && answer.Definition == null && answer.CopyBlock == TestCopyBlocks.TooLarge, "a long prompt");
             session.Turns[0].User = "Read it.";
             session.Turns[0].Reference.ToolCalls.Add(new ToolCallPlan { Name = "read_file" });
             session.Turns.Add(new TurnScript { User = "Again" });
             await copier.CopyAsync(c, null, place, answer, ct).ConfigureAwait(false);
-            CoreAssert.Equal(TestCopyBlocks.ToolCallsInTurns, answer.CopyBlock, "calls in two turns");
+            CoreAssert.True(answer.Copyable, "calls in two turns");
         }
 
         private static void Checkers()

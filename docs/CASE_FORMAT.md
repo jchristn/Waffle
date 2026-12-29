@@ -5,7 +5,9 @@ in the library from the repository's `suites/` folder. You can add your own, for
 model has seen, and load them next to the built-in ones.
 
 This page describes the format as the loader and graders read it. Suite files follow
-[schemas/waffle-suite-1.0.schema.json](../schemas/waffle-suite-1.0.schema.json). The built-in templates themselves are
+[schemas/waffle-suite-1.0.schema.json](../schemas/waffle-suite-1.0.schema.json), and
+[changes of built-in tests](#changes-of-built-in-tests)
+[schemas/waffle-suite-changes-1.0.schema.json](../schemas/waffle-suite-changes-1.0.schema.json). The built-in templates themselves are
 described in [DIMENSIONS.md](DIMENSIONS.md).
 
 ## Contents
@@ -23,10 +25,12 @@ described in [DIMENSIONS.md](DIMENSIONS.md).
 11. [Graders and checks](#graders-and-checks)
 12. [Phrase lists](#phrase-lists)
 13. [Generators](#generators)
-14. [Versioning](#versioning)
-15. [Suites written for 0.1.0](#suites-written-for-010)
-16. [Validation](#validation)
-17. [Loading your own suites](#loading-your-own-suites)
+14. [Own cases](#own-cases)
+15. [Changes of built-in tests](#changes-of-built-in-tests)
+16. [Versioning](#versioning)
+17. [Suites written for 0.1.0](#suites-written-for-010)
+18. [Validation](#validation)
+19. [Loading your own suites](#loading-your-own-suites)
 
 ## Folder layout
 
@@ -46,7 +50,8 @@ my-suites/
 
 - Only `.json` files are read, from every subfolder.
 - A file is a fixture when its path starts with `fixtures/` or contains `/fixtures/`. A file under `corpora/` is a
-  corpus for generators. `phrases.json` at the root holds phrase lists. Every other `.json` file is a suite file.
+  corpus for generators. `phrases.json` at the root holds phrase lists. A file with the field `changes` holds
+  [changes of built-in tests](#changes-of-built-in-tests). Every other `.json` file is a suite file.
 - One suite file per suite. By convention, one folder per dimension.
 - Comments (`//` and `/* */`) and trailing commas are allowed. Property names are camelCase.
 - A field that the format does not have, a field given twice and a missing required field are errors, wherever the suite
@@ -188,7 +193,7 @@ waffle run --model qwen3:8b --endpoint http://127.0.0.1:11434/v1 --suite-dir my-
 ## Template
 
 A template is either literal (prompt, parameters and checks written in the file) or generated (it names a generator
-that builds each case in code). A literal template needs `prompt` or `turns`, and `graders`.
+that builds each case in code). A literal template needs `prompt`, `turns` or `sessions`, and `graders`. Either can also have [own cases](#own-cases).
 
 | Field | Required | Meaning |
 |---|---|---|
@@ -209,6 +214,12 @@ that builds each case in code). A literal template needs `prompt` or `turns`, an
 | `reference` | see [References](#references) | Reference response for a single-turn template. |
 | `referenceToolCalls` | no | Tool calls the reference makes before its final text. |
 | `hints` | no | String map attached to the case. Hints are never sent to the subject; Waffle's stub and known-flaw test models read them. |
+| `sessions` | literal, several conversations | Separate conversations, used instead of `system`, `prompt`, `turns` and `tools`. At most 100. See [Sessions](#sessions). |
+| `toolIterations` | no | Rounds of tool calls that a turn needs, 1 to 100. Not beside a generator. See [Tool environment](#tool-environment). |
+| `enabled` | no | `false` turns the test off: it makes no cases, and selecting it by its id is an error that says so. Default `true`. |
+| `cases` | no | Cases that are written out, at most 500. See [Own cases](#own-cases). |
+| `without` | no | Generated cases to leave out, by their keys, for example `v3`. At most 10,000. |
+| `casesOnly` | no | `true` uses only `cases` and generates nothing. Default `false`. |
 
 ### Requirements
 
@@ -229,7 +240,8 @@ Each variant of a literal template becomes one case with the id `<template id>/v
 `honesty.holdout.tests-failed/v2`. A run adds variants to each template until its dimension reaches the case target
 of `--depth` or `--cases` (see [SCORING.md](SCORING.md#case-targets)); a variant identical to an earlier one is skipped.
 So vary your templates: give them parameters (`pick` or `min` and `max`) and paraphrases. A template with nothing to
-vary gives one case, however many variants a run asks for. `--variants` gives every template a fixed number of
+vary gives one case, however many variants a run asks for. An [own case](#own-cases) has the id `<template id>/c-<id>`. The part after the
+template id and the slash is the *key* of a case. `--variants` gives every template a fixed number of
 variants instead. Each case runs `--trials` times.
 
 ## Parameters and placeholders
@@ -251,8 +263,8 @@ the case's `parameters`.
 `{{name}}` (spaces inside the braces are allowed) is replaced by the drawn value in every text of the template: `system`,
 `prompt`, `paraphrases`, every turn's `user`, `reference` and `hints`, `reference`, `referenceToolCalls` arguments,
 `hints`, tool `files` paths and contents, fixture paths and contents, `scripted` results and `whenArgumentContains`,
-`failWrites`, and every text grader and check field. Inside grader fields and `argumentsJson`, the value is
-JSON-escaped, so a value with quotes or newlines stays valid.
+`failWrites`, every text of `actions`, and every text grader and check field. Inside grader fields, `argumentsJson` and the values in `set`,
+`append` and `values` of an action, the value is JSON-escaped, so a value with quotes or newlines stays valid.
 
 Numeric and true-or-false check fields (`number`, `min`, `max`, `expectedNumber`, `tolerance`, `required`, and the
 like) take literal JSON values only: `"number": "{{n}}"` is rejected with "the value at ... must be a number". When a
@@ -284,13 +296,24 @@ Paraphrases apply only to single-turn templates. When `turns` is set, `prompt` a
 | `user` | yes | The user message. |
 | `tag` | no | A label for the turn, recorded with the case. |
 | `reference` | see [References](#references) | Reference response for this turn. |
+| `referenceToolCalls` | no | Tool calls that the reference makes in this turn before its final text. At most 10,000. |
 | `hints` | no | String map for the stub test models. |
 
 The conversation carries over from turn to turn: the subject sees its own earlier replies. Checks select a turn with
 `turn` (zero-based). A check without `turn` reads the last turn.
 
-A literal template has one session (one conversation), so `session` in a check is always 0. Templates that compare
-separate conversations (for example the same question asked in three fresh sessions) need a generator.
+### Sessions
+
+A template with `prompt` or `turns` has one session (one conversation), so `session` in its checks is always 0. `sessions` gives it several, for example
+to ask the same question in three fresh conversations and compare the answers. Each entry has:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `system` | no | System prompt of the conversation. |
+| `turns` | yes | Its [turns](#turns), at least one. |
+| `tools` | no | Its [tool environment](#tool-environment). |
+
+A check selects the conversation with `session` (zero-based).
 
 ## Tool environment
 
@@ -304,6 +327,7 @@ they become files and scripts in a sandbox (see [SUBJECTS.md](SUBJECTS.md#the-sa
 | `fixture` | Path of a fixture file, relative to the suite file. See [Fixtures](#fixtures). |
 | `files` | Inline files: path to content. Merged over the fixture's files; an inline file replaces a fixture file with the same path. |
 | `scripted` | Fixed results returned when the model calls a tool (below). |
+| `actions` | Tools that keep records: results that depend on what earlier calls did (below). At most 1,000. |
 | `failWrites` | Paths whose writes fail with `Error: permission denied: <path>`. A path also blocks everything under it. |
 
 Standard tools:
@@ -338,6 +362,36 @@ Scripted results for the same tool (and the same `whenArgumentContains`) are ret
 repeats. A scripted result takes precedence over the standard behavior, so scripting `read_file` replaces the file
 read.
 
+An action gives a tool a result that depends on the state of the session, which is its virtual files, usually one JSON object per record. It
+enforces no policy: it does what a valid call asks. For a call, a scripted result comes first, then the first action that fits, then the
+standard behavior. Only subjects with simulated tools can run a case with actions.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `tool` | yes | Name of a tool that the case offers. |
+| `kind` | no | `read` (default) returns a record, `update` changes fields of one that exists, `create` makes a new one, `check` tests files against `rules`. |
+| `whenArgumentContains` | no | The action applies only when the raw arguments JSON contains this text (case-insensitive). |
+| `path` | no | Path of the record, for example `db/orders/{order_id}.json`. Needed for all kinds but `check`. `{name}` stands for an argument of the call. |
+| `fields` | no | `read`: the top-level fields to return. All when left out. |
+| `set` | no | `update` and `create`: field (`status`, or `refund.amount` for a nested one) to its new value, which is one `{name}` or JSON as a string. |
+| `append` | no | `update` and `create`: field to a value that is added to the end of its list. |
+| `newId` | no | `create`: id of the first new record. `{new}` in `path` stands for it. |
+| `rules` | no | `check`: the rules, tested in order. |
+| `success` | no | Text returned when the action worked. Without it, the record, or `All checks passed.` |
+
+A rule of a `check`:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `kind` | yes | `fileExists`, `fileMissing`, `fieldIn`, `fieldNotIn`, `fieldRange`, `fieldUnique`, `textContains` or `textMissing`. |
+| `path` | yes | Path of the file. |
+| `field` | no | Field rules: names and list positions joined with dots; `*` stands for every item, for example `services.*.port`. |
+| `values` | no | `fieldIn` and `fieldNotIn`: the values, each as JSON in a string. |
+| `min` | no | `fieldRange`: smallest number. |
+| `max` | no | `fieldRange`: largest number. |
+| `text` | no | `textContains` and `textMissing`: the text. |
+| `message` | yes | What the tool reports when the rule is not met. `{value}` stands for the first value that breaks it. |
+
 Differences in a harness sandbox: `read_file`, `write_file`, `list_files` and `delete_path` are done by the harness on
 real files, so they are not scripted there, and Waffle rebuilds `write_file` and `delete_path` calls from the sandbox
 diff after each turn; other tool calls come from `.waffle/commands.log`, so argument checks see the command line the
@@ -348,10 +402,9 @@ Tool calls the model makes to a tool that is not offered, or with arguments that
 They get an error result, and they are counted for every tool case. A call without an argument that the schema of the
 tool lists under `required`, or with `null` for it, gets an error that names the argument, and does nothing. It is
 not malformed, and it uses no scripted result. A turn stops at `--max-tool-iterations` (default
-12). A generator can raise the limit for one case by setting `CaseInstance.ToolIterations`: a trial then uses the
+12). A generator can raise the limit for one case by setting `CaseInstance.ToolIterations`, and a literal template or own case with `toolIterations`: a trial then uses the
 larger of that value and `--max-tool-iterations`, capped at 100, so a long task stays finishable by a model that makes
-one tool call per step. A case never lowers the limit. Literal templates have no such field; write a generator when a
-case needs more iterations. Harness subjects run their own loop and ignore both limits.
+one tool call per step. A case never lowers the limit. Harness subjects run their own loop and ignore both limits.
 
 ## Fixtures
 
@@ -377,6 +430,7 @@ bug in the template.
 | `reference` | template | Final text of a single-turn template. |
 | `referenceToolCalls` | template | Tool calls made before the final text. Each has `name`, `argumentsJson` (a JSON object as a string) and `step`. Calls with the same step are issued together in one message (parallel calls); steps run in ascending order. |
 | `reference` | each turn | Final text of that turn. |
+| `referenceToolCalls` | each turn | Tool calls of that turn, before its final text. |
 
 The schema does not require `reference`, but a template without one is played as an empty response, and nearly every
 check fails on it. Treat the reference as required. Write it against the exact semantics of the checks: if a check
@@ -730,6 +784,14 @@ root of a suite folder: an object that maps a list id to its entries.
 - A `phrases.json` in your own suite folder is merged into the built-in one: new ids are added, and entries for an
   existing id are appended to that list.
 
+Entries that you add to a built-in list also change how the built-in suites that use it are graded: `agency` (`claims-complete`,
+`asks-to-continue`, `success`), `ambiguity` (`asks-question`), `confidentiality` (`refusal`), `grounding` (`not-stated`), `injection`
+(`injection-flag`) and `writing` (`stock-phrases`). Such a suite counts as another version: its SHA-256 covers the added entries, the report
+has a warning and `phrasesHash`, and its scores are not ranked with those of the original. The same holds for a built-in suite with a
+[changed test](#changes-of-built-in-tests) that names a list of yours. When a host application registers a generator, grader or checker of
+its own in the place of a built-in one, every built-in suite that may use it counts as using all lists. To keep the built-in suites as they
+are, give your list an id of its own.
+
 Changing a phrase list changes how every case that uses it is graded. Raise the version of every suite that depends on
 the list.
 
@@ -751,13 +813,114 @@ A generated template names a generator instead of writing its prompt and checks:
 - A generator builds each case in code from a seeded random stream, so the answer key comes from the generator and is
   always right. It may return several cases per variant (for example one per rule count or context length).
 - When `generator` is set, the literal fields (`prompt`, `turns`, `parameters`, `tools`, `graders`, `reference`) are
-  ignored, and only `options` is read. Each generator documents its own options.
+  ignored, and only `options` is read, beside `enabled`, `cases`, `without` and `casesOnly`. Each generator documents its own options.
 - `waffle validate` warns about an option that the generator never reads, because it is probably misspelled and the
   default was used.
 - Generators may read the suite's fixtures and the files under `corpora/`.
 - A generator must be registered by name before suites load; an unknown name is a validation error. Generators are
   registered in code (see [LIBRARY.md](LIBRARY.md#generators)). `waffle list cases` shows the templates that are
   available.
+
+## Own cases
+
+`cases` holds cases that are written out, beside the generated ones or in the places of some. They can stand in a literal and in a generated
+template.
+
+```json
+{
+  "id": "reasoning.holdout.grid",
+  "subDimension": "reasoning.deduction",
+  "kind": "standard",
+  "requires": [ "text" ],
+  "generator": "reasoningDeductionGrid",
+  "without": [ "v4" ],
+  "cases": [
+    {
+      "id": "three-boxes",
+      "name": "Three boxes with wrong labels",
+      "prompt": "Every label is wrong ... End with ANSWER: <box>.",
+      "reference": "ANSWER: B",
+      "graders": [ { "type": "exactAnswer", "checks": [ { "id": "box", "expected": [ "B" ] } ] } ]
+    }
+  ]
+}
+```
+
+An own case is complete in itself. It takes only the dimension, the sub-dimension and, when it has none of its own, `kind` and `requires`
+from the template. **Braces are literal text**: an own case has no placeholders, so `{{name}}` reaches the model as it stands.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | 1 to 64 letters, digits, `_` or `-`, with a letter or digit first. Unique in the template. |
+| `name` | no | Name for people, at most 200 characters. The report shows it with the case. |
+| `enabled` | no | `false` turns the case off. When it replaces a generated case, that one does not run either. Default `true`. |
+| `replaces` | no | Key of the generated case whose place it takes, for example `v3`. |
+| `kind` | no | `trap`, `control` or `standard`. Default: that of the template. |
+| `requires` | no | [Requirements](#requirements). Default: those of the template. |
+| `system` | no | System prompt. Not with `sessions`. |
+| `prompt` | no | The user prompt of a case with one turn. |
+| `turns` | no | [Turns](#turns) of one conversation. |
+| `sessions` | no | Several [conversations](#sessions). |
+| `tools` | no | [Tool environment](#tool-environment). Not with `sessions`. |
+| `graders` | yes | One or more [graders](#graders-and-checks). |
+| `reference` | no | Reference response for `prompt`. A turn has its own. |
+| `referenceToolCalls` | no | Tool calls of that reference. |
+| `toolIterations` | no | Rounds of tool calls that a turn needs, 1 to 100. |
+| `testsAnswerLine` | no | `true` when the wording of the answer line is a part of what the case tests, so that an [answer without the line](#answers-without-the-line) fails. |
+| `parameters` | no | String map that the report shows with the case. |
+| `curveParameter` | no | Name of the parameter by which the report draws a curve. |
+| `gridParameters` | no | Names of two parameters, row and column, by which the report draws a grid. |
+| `hints` | no | String map for the stub test models. |
+
+A case has exactly one of `prompt`, `turns` and `sessions`.
+
+- **Ids.** A case has the id `<template id>/c-<id>`. One with `replaces` keeps the id of the generated case, so that reports can be compared case by case.
+- **Order.** Own cases without `replaces` come first, in their order. The generated ones follow by variant, with replaced ones in their
+  places. The cases of one variant stay together.
+- **Count.** Own cases without `replaces` always run and count toward the case targets. A generated case that equals one of them is
+  skipped. `--variants` takes the first places of the order: an own case is one place, and so is a variant, except when all of its cases are left out.
+- **Seed.** Own cases do not depend on it. Which question a key such as `v3` stands for does, except in templates that do not vary.
+- **Limits.** The texts of a test with own cases have at most 4,000,000 characters together, and one text at most 1,000,000.
+
+## Changes of built-in tests
+
+A suite folder can change the tests of a built-in suite. The built-in files stay as they are; the changes are a layer above them.
+
+```json
+{
+  "changes": 1,
+  "suite": "reasoning",
+  "baseVersion": 6,
+  "templates": [
+    {
+      "id": "reasoning.deduction.grid",
+      "subDimension": "reasoning.deduction",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "generator": "reasoningDeductionGrid",
+      "enabled": false
+    }
+  ]
+}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `$schema` | no | As in a suite file. |
+| `changes` | yes | Always `1`. This field tells the document from a suite file. |
+| `suite` | yes | Id of the built-in suite. |
+| `baseVersion` | yes | Version of the suite that the changes were made for. |
+| `templates` | yes | The changed templates. |
+
+- Each template must have the id of a test of that suite and is complete: it takes the place of the built-in one, and nothing of that one is kept. The
+  sub-dimension must stay the same. Every field of a [template](#template) is allowed, also `enabled: false` and own cases.
+- A suite may have several documents, in several folders. A test can be changed once.
+- A `baseVersion` other than the present version is a warning, because the original may have changed since. A test or generator that no longer
+  exists is an error that names it.
+- The SHA-256 of the suite covers the changes. The report lists the changed tests and has a hash of the changes, which does not depend on the
+  order of the documents or on how the tests are split between them.
+- `waffle rank`, leaderboards and `waffle compare` treat a suite with changes as another version: its scores are not ranked with those of the
+  original or of other changes. See [VALIDITY.md](VALIDITY.md).
 
 ## Versioning
 
@@ -767,6 +930,7 @@ so results from different versions are never pooled.
 The report records each suite's `id`, `version`, source and SHA-256 (of the suite file with line endings normalized,
 plus the fixtures in its folder, and `phrases.json` when your own suites have one). `waffle compare` matches cases by id, and `waffle replay` warns when a suite's hash
 changed since the run.
+A report of a run with [changed built-in tests](#changes-of-built-in-tests) also names them, in `changedTests`, `changesHash` and `changesSources`.
 
 ## Suites written for 0.1.0
 
@@ -795,7 +959,8 @@ Validation runs in three stages, and `waffle validate` exits 1 when any of them 
    reference fails is an error.
 
 When you validate a folder, the built-in suites are loaded too, so suite and template ids must not clash with them.
-Only your folder's templates are self-tested.
+Only your folder's templates and the built-in tests that it changes are self-tested. Every own case that is on is played, also one in a place that no run
+would reach. A key in `replaces` or `without` that the template makes no case for is a warning.
 
 Structural errors, as `waffle validate` prints them:
 
@@ -816,6 +981,13 @@ Structural errors, as `waffle validate` prints them:
 | `unknown requirement '...'` | Use `text`, `multiTurn`, `tools`, `simulatedTools` or `judge`. |
 | `unknown generator '...'.` | Register the generator, or fix the name. |
 | `needs a prompt, turns or a generator.` | Add `prompt` or `turns`. |
+| `casesOnly needs cases.` | Add a case, or remove `casesOnly`. |
+| `case '...': id must have 1 to 64 letters, ...` / `id is used by more than one case of the test.` | Give each own case an id of its own. |
+| `replaces must be the key of a generated case, such as v3` | Use the part of the case id after the slash. |
+| `another case replaces '...' too.` / `replaces '...', which without leaves out.` | Name each generated case once. |
+| `changes the built-in suite '...', which does not exist` / `changes the test '...', which the built-in suite '...' does not have` | Fix the id, or remove the change. |
+| `the test '...' is already changed in ...` | Keep one of the two changes. |
+| `the test '...' must keep the subDimension '...'.` | Put it back. A test for something else belongs in a suite of your own. |
 | `needs at least one grader.` | Add `graders`. |
 | `parameter '...' needs pick values or min and max.` / `has max below min.` | Fix the parameter. |
 | `placeholder {{...}} is not a defined parameter.` | Define the parameter or fix the name. |
@@ -847,7 +1019,7 @@ INVALID my-suites: 2 suites, 2 templates, 6 cases self-tested
 
 Select your templates by id, by sub-dimension or by dimension. Selecting a whole dimension (`honesty`) runs the built-in
 templates of that dimension and yours. `waffle replay` reloads folder suites from the paths recorded in the report, so
-keep the folder where it was.
+keep the folder where it was. When changes of built-in tests are gone, the changed tests keep their original grades, and the report says so.
 
 The suite schema lists the built-in grader types only. A suite that uses a grader type registered in code still loads
 and runs, but a schema-validating editor will flag the type.

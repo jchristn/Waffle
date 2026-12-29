@@ -15,6 +15,8 @@ namespace Waffle.Suites
         private string _Source = "embedded";
         private string _Sha256 = "";
         private string? _ChangesHash = null;
+        private string? _PhrasesHash = null;
+        private List<string> _PhrasesSources = new List<string>();
         private Dictionary<string, string> _Fixtures = new Dictionary<string, string>();
 
         /// <summary>
@@ -45,7 +47,8 @@ namespace Waffle.Suites
         }
 
         /// <summary>
-        /// SHA-256 of the normalized suite file and its fixtures, lowercase hex. When tests were changed, it covers the changes too.
+        /// SHA-256 of the normalized suite file and its fixtures, lowercase hex. It covers the changes
+        /// and the added phrases too, when there are any.
         /// </summary>
         public string Sha256
         {
@@ -79,6 +82,25 @@ namespace Waffle.Suites
             internal set { _ChangesHash = value; }
         }
 
+        /// <summary>
+        /// SHA-256 of the entries that other sources added to phrase lists which this built-in suite uses, or null when there are
+        /// none. They change how its replies are graded.
+        /// </summary>
+        public string? PhrasesHash
+        {
+            get { return _PhrasesHash; }
+            internal set { _PhrasesHash = value; }
+        }
+
+        /// <summary>
+        /// Sources of those entries, in ordinal order. Empty when there are none.
+        /// </summary>
+        public List<string> PhrasesSources
+        {
+            get { return new List<string>(_PhrasesSources); }
+            internal set { _PhrasesSources = Guard.NotNull(value, nameof(value)); }
+        }
+
         // The document of each changed test, by the id of the test.
         internal Dictionary<string, SuiteDocument> Changed { get; } = new Dictionary<string, SuiteDocument>(StringComparer.Ordinal);
 
@@ -91,7 +113,8 @@ namespace Waffle.Suites
             return new SuiteInfo
             {
                 Id = Suite.Id, Version = Suite.Version, Sha256 = Sha256, Source = Source, ChangedTests = ChangedTests, ChangesHash = ChangesHash,
-                ChangesSources = Changed.Values.Select(d => d.Source).Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToList()
+                ChangesSources = Changed.Values.Select(d => d.Source).Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToList(),
+                PhrasesHash = PhrasesHash, PhrasesSources = PhrasesSources
             };
         }
 

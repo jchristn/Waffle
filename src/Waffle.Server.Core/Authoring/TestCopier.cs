@@ -13,14 +13,14 @@ namespace Waffle.Server.Core.Authoring
     using Waffle.Serialization;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Responses;
+    using Waffle.Server.Core.Services;
+    using Waffle.Suites;
 
     /// <summary>
     /// Turns a generated case into a written test that asks and scores the same.
     /// </summary>
     internal sealed class TestCopier
     {
-        // A written test has no field for more rounds of tool calls than the default of a run.
-        private const int _ToolIterations = 12;
         private const string _Braces = "braces";
         private static readonly Regex _Placeholder = new Regex(@"\{\{(\s*[A-Za-z0-9_]+\s*\}\})", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
         private readonly TestChecker _Checker;
@@ -69,10 +69,81 @@ namespace Waffle.Server.Core.Authoring
             Require.NotNull(answer, nameof(answer));
             answer.Copyable = false;
             answer.Definition = null;
-            answer.CopyBlock = Block(c);
-            if (answer.CopyBlock != null) return;
-            TestDefinition definition;
+            answer.CopyBlock = TestCopyBlocks.TooLarge;
+            try
+            {
+                answer.Definition = await WrittenAsync(c, description, place, token).ConfigureAwait(false) ?? Several(new List<CaseInstance> { c }, description);
+            }
+            catch (FieldException)
+            {
+                return;
+            }
+            answer.CopyBlock = null;
+            answer.Copyable = true;
+        }
+
+        /// <summary>
+        /// Cases as a test that has only them.
+        /// </summary>
+        /// <param name="cases">Cases of one test, 1 or more.</param>
+        /// <param name="description">Description, or null.</param>
+        /// <returns>Definition without an id.</returns>
+        /// <exception cref="FieldException">It is beyond the limits of a written test.</exception>
+        internal static TestDefinition Several(IReadOnlyList<CaseInstance> cases, string? description)
+        {
+            Require.NotNull(cases, nameof(cases));
+            CaseInstance first = cases[0];
+            TestDefinition ret = new TestDefinition
+            {
+                Dimension = first.Dimension, SubDimension = first.SubDimension, Kind = ServerJson.EnumText(first.Kind), Requires = first.Requires.Select(r => ServerJson.EnumText(r)).ToList(), Description = description,
+                CasesOnly = true, Cases = new List<TestCaseDefinition>()
+            };
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            List<TestCaseDefinition> written = new List<TestCaseDefinition>();
+            foreach (CaseInstance c in cases)
+            {
+                string id = NewId(CaseKeys.Of(c.TemplateId, c.CaseId) ?? "case", ids.Contains);
+                ids.Add(id);
+                written.Add(Case(c, id, null));
+            }
+            ret.Cases = written;
+            return ret;
+        }
+
+        /// <summary>
+        /// Write a case out.
+        /// </summary>
+        /// <param name="c">Case.</param>
+        /// <param name="id">Id of the written case.</param>
+        /// <param name="replaces">Key of the generated case whose place it takes, or null.</param>
+        /// <returns>Definition.</returns>
+        /// <exception cref="FieldException">It is beyond the limits of a written case.</exception>
+        internal static TestCaseDefinition Case(CaseInstance c, string id, string? replaces)
+        {
+            Require.NotNull(c, nameof(c));
+            Require.NotBlank(id, nameof(id));
+            return TestText.ReadCase(JsonSerializer.SerializeToNode(TemplateCase.From(c, id, replaces), WaffleJsonContext.Default.TemplateCase)!);
+        }
+
+        /// <summary>
+        /// A free id for a written case.
+        /// </summary>
+        /// <param name="wanted">Text to make it from, for example the key of a generated case.</param>
+        /// <param name="taken">Whether an id is in use.</param>
+        /// <returns>Id.</returns>
+        internal static string NewId(string wanted, Func<string, bool> taken)
+        {
+            Require.NotNull(wanted, nameof(wanted));
+            Require.NotNull(taken, nameof(taken));
+            string start = wanted.StartsWith(CaseKeys.OwnPrefix, StringComparison.Ordinal) ? wanted.Substring(CaseKeys.OwnPrefix.Length) : wanted;
+            return NewIds.Free(NewIds.Slug(start, "case"), "", taken);
+        }
+
+        // As a test of its own with the usual fields. Null when these cannot say the same.
+        private async Task<TestDefinition?> WrittenAsync(CaseInstance c, string? description, TestPlace place, CancellationToken token)
+        {
             JsonObject template;
+            TestDefinition definition;
             List<CaseInstance> copies;
             try
             {
@@ -81,42 +152,21 @@ namespace Waffle.Server.Core.Authoring
                 if (error != null) throw new FieldException("definition", "tooLong", error);
                 copies = _Checker.Generate(template, c.Dimension, place, 1, 1);
             }
-            catch (FieldException)
-            {
-                answer.CopyBlock = TestCopyBlocks.TooLarge;
-                return;
-            }
             catch (WaffleException)
             {
-                answer.CopyBlock = TestCopyBlocks.SelfTestFails;
-                return;
+                return null;
             }
             TestCheckResponse tried = new TestCheckResponse { Seed = 1 };
             await _Checker.RunAsync(definition, template, place, null, 0, tried, token).ConfigureAwait(false);
             // The copy must also be the same test, not only one that agrees with itself.
-            bool same = copies.Count == 1 && Content(copies[0]) == Content(c);
-            if (!tried.Valid || !same)
-            {
-                answer.CopyBlock = TestCopyBlocks.SelfTestFails;
-                return;
-            }
+            if (!tried.Valid || copies.Count != 1 || Content(copies[0]) != Content(c)) return null;
             definition.Id = null;
-            answer.Definition = definition;
-            answer.Copyable = true;
+            return definition;
         }
 
         private static string Id(CaseInstance c)
         {
             return c.Dimension + ".copy";
-        }
-
-        private static string? Block(CaseInstance c)
-        {
-            if (c.Sessions.Count != 1) return TestCopyBlocks.SeveralSessions;
-            SessionScript session = c.Sessions[0];
-            if (session.Tools?.Actions.Count > 0) return TestCopyBlocks.ToolActions;
-            if ((session.Turns.Count > 1 || session.Turns[0].Tag != null) && session.Turns.Any(t => t.Reference.ToolCalls.Count > 0)) return TestCopyBlocks.ToolCallsInTurns;
-            return c.ToolIterations > _ToolIterations ? TestCopyBlocks.ToolIterations : null;
         }
 
         private static TestDefinition Definition(CaseInstance c, string? description)
@@ -129,19 +179,30 @@ namespace Waffle.Server.Core.Authoring
                 Kind = ServerJson.EnumText(c.Kind),
                 Requires = c.Requires.Select(r => ServerJson.EnumText(r)).ToList(),
                 Description = description,
-                System = session.System,
-                Tools = Tools(session.Tools),
-                Graders = TestText.Graders(c.Graders)
+                Graders = TestText.Graders(c.Graders),
+                ToolIterations = c.ToolIterations
             };
+            if (c.Sessions.Count > 1)
+            {
+                ret.Sessions = c.Sessions.Select(s => new TestSession { System = s.System, Turns = Turns(s), Tools = Tools(s.Tools) }).ToList();
+                return ret;
+            }
+            ret.System = session.System;
+            ret.Tools = Tools(session.Tools);
             if (session.Turns.Count > 1 || session.Turns[0].Tag != null)
             {
-                ret.Turns = session.Turns.Select(t => new TestTurn { User = t.User, Tag = t.Tag, Reference = t.Reference.Text }).ToList();
+                ret.Turns = Turns(session);
                 return ret;
             }
             ret.Prompt = session.Turns[0].User;
             ret.Reference = session.Turns[0].Reference.Text;
             if (session.Turns[0].Reference.ToolCalls.Count > 0) ret.ReferenceToolCalls = TestText.Calls(session.Turns[0].Reference.ToolCalls);
             return ret;
+        }
+
+        private static List<TestTurn> Turns(SessionScript session)
+        {
+            return session.Turns.Select(t => new TestTurn { User = t.User, Tag = t.Tag, Reference = t.Reference.Text, ReferenceToolCalls = t.Reference.ToolCalls.Count < 1 ? null : TestText.Calls(t.Reference.ToolCalls) }).ToList();
         }
 
         // Without the lists that are empty.
@@ -153,6 +214,7 @@ namespace Waffle.Server.Core.Authoring
             if (ret.CustomTools?.Count < 1) ret.CustomTools = null;
             if (ret.Files?.Count < 1) ret.Files = null;
             if (ret.Scripted?.Count < 1) ret.Scripted = null;
+            if (ret.Actions?.Count < 1) ret.Actions = null;
             if (ret.FailWrites?.Count < 1) ret.FailWrites = null;
             return ret;
         }

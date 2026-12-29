@@ -40,7 +40,13 @@ namespace Waffle.Suites
         /// <returns>Loaded suites.</returns>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
         /// <exception cref="SuiteValidationException">A document cannot be parsed or a suite fails validation; the message lists every error.</exception>
-        public static async Task<LoadedSuites> LoadAsync(IEnumerable<ISuiteSource> sources, GeneratorRegistry generators, GraderRegistry graders, CancellationToken token)
+        public static Task<LoadedSuites> LoadAsync(IEnumerable<ISuiteSource> sources, GeneratorRegistry generators, GraderRegistry graders, CancellationToken token)
+        {
+            return LoadAsync(sources, generators, graders, null, token);
+        }
+
+        // With the checkers of the run, or null for the built-in ones.
+        internal static async Task<LoadedSuites> LoadAsync(IEnumerable<ISuiteSource> sources, GeneratorRegistry generators, GraderRegistry graders, CheckerRegistry? checkers, CancellationToken token)
         {
             sources = Guard.NoNulls(sources, nameof(sources));
             ArgumentNullException.ThrowIfNull(generators);
@@ -56,7 +62,7 @@ namespace Waffle.Suites
                 ParseSource(source.Name, docs, loaded, phrases, errors);
             }
 
-            ApplyChanges(loaded, errors);
+            Apply(loaded, errors, new PhraseUse(generators, graders, checkers));
             loaded.Phrases = new PhraseBook(phrases);
             errors.AddRange(SuiteValidator.Validate(loaded, generators, graders));
             if (errors.Count > 0)
@@ -98,6 +104,7 @@ namespace Waffle.Suites
                     {
                         Dictionary<string, List<string>>? lists = JsonSerializer.Deserialize(doc.Content, WaffleJsonContext.Default.DictionaryStringListString);
                         if (lists == null) throw new JsonException("phrases.json is empty.");
+                        loaded.AddedPhrases.Add(sourceName, String.Equals(sourceName, _Embedded, StringComparison.Ordinal), lists);
                         foreach (KeyValuePair<string, List<string>> kvp in lists)
                         {
                             List<string>? existing;
@@ -196,12 +203,18 @@ namespace Waffle.Suites
 
         /// <summary>
         /// Apply the changes that <see cref="ParseSource"/> read to the built-in suites: each changed template takes the place of the
-        /// one with its id, and the hash of the suite covers the changes. Does nothing without changes. Errors are appended.
+        /// one with its id, and the hash of the suite covers the changes. It covers added entries of the phrase lists that a built-in
+        /// suite uses too, and a message names them. Does nothing without changes and added entries. Errors are appended.
         /// </summary>
         /// <param name="loaded">Suites of every source. Not null.</param>
         /// <param name="errors">Errors. Not null.</param>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
         public static void ApplyChanges(LoadedSuites loaded, List<string> errors)
+        {
+            Apply(loaded, errors, null);
+        }
+
+        private static void Apply(LoadedSuites loaded, List<string> errors, PhraseUse? use)
         {
             ArgumentNullException.ThrowIfNull(loaded);
             ArgumentNullException.ThrowIfNull(errors);
@@ -243,6 +256,25 @@ namespace Waffle.Suites
             {
                 suite.Key.ChangesHash = Digest(String.Join("\n", suite.Value.Select(t => t.Key + "\n" + t.Value)));
                 suite.Key.Sha256 = Digest(suite.Key.Sha256 + "\nchanges\n" + suite.Key.ChangesHash);
+            }
+            ApplyPhrases(loaded, builtIn, use);
+        }
+
+        // After the changes, because a changed test can use other lists than the original.
+        private static void ApplyPhrases(LoadedSuites loaded, List<LoadedSuite> builtIn, PhraseUse? use)
+        {
+            List<string> added = loaded.AddedPhrases.Lists();
+            if (added.Count < 1) return;
+            use ??= new PhraseUse(null, null, null);
+            foreach (LoadedSuite suite in builtIn.Where(s => s.PhrasesHash == null))
+            {
+                HashSet<string>? used = use.Of(suite.Suite);
+                List<string> lists = used == null ? added : added.Where(used.Contains).ToList();
+                if (lists.Count < 1) continue;
+                suite.PhrasesHash = loaded.AddedPhrases.Hash(lists);
+                suite.PhrasesSources = loaded.AddedPhrases.Sources(lists);
+                suite.Sha256 = Digest(suite.Sha256 + "\nphrases\n" + suite.PhrasesHash);
+                loaded.Messages.Add(ReportMessages.SuitePhrasesAdded(suite.Suite.Id, String.Join(", ", lists)));
             }
         }
 

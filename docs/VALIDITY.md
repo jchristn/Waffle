@@ -49,6 +49,10 @@ A run gets a rank when all of this holds. Otherwise it is listed without one, wi
 | The cases are the same | `rankCasesDiffer` |
 | Another model has scores for the same dimensions | `rankNothingToCompare` |
 
+A suite with [changed built-in tests](CASE_FORMAT.md#changes-of-built-in-tests) counts as another version of the suite. Its runs are never ranked, compared as equals or pooled for test quality with runs of
+the original or with runs that have other changes. Runs with the same changes can be ranked among themselves.
+The same rule holds for a built-in suite whose replies are graded with [phrase lists that you extended](CASE_FORMAT.md#phrase-lists), and the report warns about it.
+
 "The same as in the other runs" means the setup that most models share. Of several runs of a model the newest that qualifies counts, not the
 best one, because that would reward trying often. Reasoning effort belongs to the model that is measured. It may
 differ, and the leaderboard shows it.

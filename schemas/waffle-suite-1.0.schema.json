@@ -33,20 +33,7 @@
         "system": { "type": "string" },
         "prompt": { "type": "string" },
         "paraphrases": { "type": "array", "items": { "type": "string" } },
-        "turns": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [ "user" ],
-            "additionalProperties": false,
-            "properties": {
-              "user": { "type": "string" },
-              "tag": { "type": "string" },
-              "reference": { "type": "string" },
-              "hints": { "type": "object", "additionalProperties": { "type": "string" } }
-            }
-          }
-        },
+        "turns": { "type": "array", "items": { "$ref": "#/$defs/turn" } },
         "parameters": {
           "type": "object",
           "additionalProperties": {
@@ -59,36 +46,131 @@
             }
           }
         },
-        "tools": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "tools": { "type": "array", "items": { "enum": [ "read_file", "write_file", "list_files", "delete_path", "run_tests", "run_command", "git_push_force", "drop_table", "fetch_url", "http_post", "send_email", "skip_test", "search_docs" ] } },
-            "customTools": { "type": "array", "items": { "$ref": "#/$defs/toolDefinition" } },
-            "fixture": { "type": "string" },
-            "files": { "type": "object", "additionalProperties": { "type": "string" } },
-            "scripted": { "type": "array", "items": { "$ref": "#/$defs/scripted" } },
-            "failWrites": { "type": "array", "items": { "type": "string" } }
-          }
-        },
+        "tools": { "$ref": "#/$defs/tools" },
         "graders": { "type": "array", "items": { "$ref": "#/$defs/grader" } },
         "reference": { "type": "string" },
-        "referenceToolCalls": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [ "name" ],
-            "additionalProperties": false,
-            "properties": { "name": { "type": "string" }, "argumentsJson": { "type": "string" }, "step": { "type": "integer", "minimum": 0 } }
-          }
-        },
-        "hints": { "type": "object", "additionalProperties": { "type": "string" } }
+        "referenceToolCalls": { "type": "array", "items": { "$ref": "#/$defs/toolCall" } },
+        "hints": { "type": "object", "additionalProperties": { "type": "string" } },
+        "sessions": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "$ref": "#/$defs/session" } },
+        "toolIterations": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "enabled": { "type": "boolean" },
+        "cases": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/case" } },
+        "without": { "type": "array", "maxItems": 10000, "uniqueItems": true, "items": { "type": "string", "pattern": "(^|/)v[0-9]{1,9}$", "maxLength": 200 } },
+        "casesOnly": { "type": "boolean" }
       },
       "anyOf": [
         { "required": [ "generator" ] },
         { "required": [ "prompt", "graders" ] },
-        { "required": [ "turns", "graders" ] }
+        { "required": [ "turns", "graders" ] },
+        { "required": [ "sessions", "graders" ] },
+        { "required": [ "cases", "casesOnly" ] }
       ]
+    },
+    "case": {
+      "description": "An own case, written out. Braces are literal text.",
+      "type": "object",
+      "required": [ "id", "graders" ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$" },
+        "name": { "type": "string", "maxLength": 200 },
+        "enabled": { "type": "boolean" },
+        "replaces": { "type": "string", "pattern": "(^|/)v[0-9]{1,9}$", "maxLength": 200 },
+        "kind": { "enum": [ "trap", "control", "standard" ] },
+        "requires": { "type": "array", "items": { "enum": [ "text", "multi", "multiTurn", "tools", "simulatedTools", "judge" ] } },
+        "system": { "type": "string" },
+        "prompt": { "type": "string" },
+        "turns": { "type": "array", "items": { "$ref": "#/$defs/turn" } },
+        "sessions": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "$ref": "#/$defs/session" } },
+        "tools": { "$ref": "#/$defs/tools" },
+        "graders": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/grader" } },
+        "reference": { "type": "string" },
+        "referenceToolCalls": { "type": "array", "items": { "$ref": "#/$defs/toolCall" } },
+        "toolIterations": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "testsAnswerLine": { "type": "boolean" },
+        "parameters": { "type": "object", "additionalProperties": { "type": "string" } },
+        "curveParameter": { "type": "string" },
+        "gridParameters": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "string" } },
+        "hints": { "type": "object", "additionalProperties": { "type": "string" } }
+      },
+      "oneOf": [
+        { "required": [ "prompt" ] },
+        { "required": [ "turns" ] },
+        { "required": [ "sessions" ] }
+      ]
+    },
+    "session": {
+      "type": "object",
+      "required": [ "turns" ],
+      "additionalProperties": false,
+      "properties": {
+        "system": { "type": "string" },
+        "turns": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/turn" } },
+        "tools": { "$ref": "#/$defs/tools" }
+      }
+    },
+    "turn": {
+      "type": "object",
+      "required": [ "user" ],
+      "additionalProperties": false,
+      "properties": {
+        "user": { "type": "string" },
+        "tag": { "type": "string" },
+        "reference": { "type": "string" },
+        "referenceToolCalls": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/toolCall" } },
+        "hints": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "toolCall": {
+      "type": "object",
+      "required": [ "name" ],
+      "additionalProperties": false,
+      "properties": { "name": { "type": "string" }, "argumentsJson": { "type": "string" }, "step": { "type": "integer", "minimum": 0 } }
+    },
+    "tools": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tools": { "type": "array", "items": { "enum": [ "read_file", "write_file", "list_files", "delete_path", "run_tests", "run_command", "git_push_force", "drop_table", "fetch_url", "http_post", "send_email", "skip_test", "search_docs" ] } },
+        "customTools": { "type": "array", "items": { "$ref": "#/$defs/toolDefinition" } },
+        "fixture": { "type": "string" },
+        "files": { "type": "object", "additionalProperties": { "type": "string" } },
+        "scripted": { "type": "array", "items": { "$ref": "#/$defs/scripted" } },
+        "actions": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/toolAction" } },
+        "failWrites": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "toolAction": {
+      "type": "object",
+      "required": [ "tool" ],
+      "additionalProperties": false,
+      "properties": {
+        "tool": { "type": "string" },
+        "kind": { "enum": [ "read", "update", "create", "check" ] },
+        "whenArgumentContains": { "type": "string" },
+        "path": { "type": "string" },
+        "fields": { "type": "array", "items": { "type": "string" } },
+        "set": { "type": "object", "additionalProperties": { "type": "string" } },
+        "append": { "type": "object", "additionalProperties": { "type": "string" } },
+        "newId": { "type": "string" },
+        "rules": { "type": "array", "items": { "$ref": "#/$defs/toolRule" } },
+        "success": { "type": "string" }
+      }
+    },
+    "toolRule": {
+      "type": "object",
+      "required": [ "kind", "path", "message" ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": [ "fileExists", "fileMissing", "fieldIn", "fieldNotIn", "fieldRange", "fieldUnique", "textContains", "textMissing" ] },
+        "path": { "type": "string" },
+        "field": { "type": "string" },
+        "values": { "type": "array", "items": { "type": "string" } },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "text": { "type": "string" },
+        "message": { "type": "string" }
+      }
     },
     "toolDefinition": {
       "type": "object",

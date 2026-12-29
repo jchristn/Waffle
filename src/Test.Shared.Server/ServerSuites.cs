@@ -31,6 +31,7 @@ namespace Test.Shared.Server
                     ret.Add(SecretKeyTests.Suite(kind));
                     ret.Add(ResourceApiTests.Suite(kind));
                     ret.Add(TestEditorApiTests.Suite(kind));
+                    ret.Add(TestCasesApiTests.Suite(kind));
                     ret.Add(PackEditorApiTests.Suite(kind));
                     ret.Add(RunApiTests.Suite(kind));
                     ret.Add(ExecutorApiTests.Suite(kind));

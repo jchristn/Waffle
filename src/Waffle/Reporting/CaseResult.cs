@@ -1,6 +1,9 @@
 namespace Waffle.Reporting
 {
+    using System;
     using System.Collections.Generic;
+    using System.Text.Json.Serialization;
+    using Waffle.Suites;
 
     /// <summary>
     /// All trials of one case.
@@ -8,6 +11,7 @@ namespace Waffle.Reporting
     public class CaseResult
     {
         private string _CaseId = "";
+        private string? _Name = null;
         private string _Template = "";
         private string _Dimension = "";
         private string _SubDimension = "";
@@ -26,6 +30,23 @@ namespace Waffle.Reporting
         {
             get { return _CaseId; }
             set { _CaseId = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Name that a person gave an own case, or null (default) when it has none. Blank becomes null, and a longer one is cut after
+        /// <see cref="TemplateCase.MaxNameLength"/> characters.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Name
+        {
+            get { return _Name; }
+            set
+            {
+                _Name = String.IsNullOrWhiteSpace(value) ? null : value;
+                if (_Name == null || _Name.Length <= TemplateCase.MaxNameLength) return;
+                // Not between the two halves of a character.
+                _Name = _Name.Substring(0, TemplateCase.MaxNameLength - (Char.IsHighSurrogate(_Name[TemplateCase.MaxNameLength - 1]) ? 1 : 0));
+            }
         }
 
         /// <summary>
