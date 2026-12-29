@@ -15,8 +15,7 @@ namespace Waffle.Cli.Tui.Editor
     /// <summary>
     /// Writes one generated case out as a literal template: its system prompt, turns, tools, checks and reference, with
     /// every value fixed. Used to start a template from a built-in generated case, since most generators build only
-    /// their own templates. A case with more than one session, with reference tool calls in a multi-turn case, or with tool
-    /// actions cannot be written as a literal template.
+    /// their own templates.
     /// </summary>
     public static class LiteralCase
     {
@@ -64,7 +63,7 @@ namespace Waffle.Cli.Tui.Editor
 
             JsonNode? node = JsonSerializer.SerializeToNode(t, WaffleJsonContext.Default.CaseTemplate);
             if (node is not JsonObject root) throw new InvalidOperationException("The case could not be written as JSON.");
-            Prune(root);
+            Prune(root, false);
             if (ProtectBraces(root))
             {
                 JsonObject parameters = new JsonObject();
@@ -80,16 +79,17 @@ namespace Waffle.Cli.Tui.Editor
             return Char.ToLowerInvariant(name[0]) + name.Substring(1);
         }
 
-        private static void Prune(JsonNode? node)
+        // An empty list of a check says something: with no allowed paths, no file may change.
+        private static void Prune(JsonNode? node, bool inCheck)
         {
             if (node is JsonObject obj)
             {
                 foreach (string key in obj.Select(p => p.Key).ToList())
                 {
                     JsonNode? value = obj[key];
-                    Prune(value);
+                    Prune(value, inCheck || key == "checks");
                     bool empty = value == null
-                        || (value is JsonArray a && a.Count == 0)
+                        || (value is JsonArray a && a.Count == 0 && !inCheck)
                         || (value is JsonObject o && o.Count == 0)
                         || (key == "required" && value is JsonValue rv && rv.TryGetValue<bool>(out bool required) && required)
                         || (key == "session" && value is JsonValue sv && sv.TryGetValue<int>(out int sessionIndex) && sessionIndex == 0);
@@ -98,7 +98,7 @@ namespace Waffle.Cli.Tui.Editor
             }
             else if (node is JsonArray array)
             {
-                foreach (JsonNode? item in array) Prune(item);
+                foreach (JsonNode? item in array) Prune(item, inCheck);
             }
         }
 
