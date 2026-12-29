@@ -119,6 +119,13 @@ function seedPacksOnly(s: Store): void {
   s.add('Run', { ...mixed, id: 'run_packs', name: 'Coding agent, tasks only', steps: ['packs'], hasReport: false, recordNames: { sub_agent: 'Coding agent', pack_shop: 'Shop service' }, judgeId: null, judgeModel: null, profileId: null, selection: [], overallScore: null, overallLow: null, overallHigh: null, dimensionCount: 0, caseCount: 0, trialCount: 0, completedTrials: 0, errorCount: 0, notApplicableCount: 0, checksTotal: 0, checksPassed: 0, requests: 0, retries: 0, judgeRequests: 0, inputTokens: 0, outputTokens: 0, strengths: [], weaknesses: [], warnings: [], messages: [], packTrials: 6, completedPackTrials: 6, passedPackTrials: 3, startedUtc: at, completedUtc: iso(s.now - 2 * DAY + 372000), durationMs: 372000, createdUtc: at, updatedUtc: at });
 }
 
+/** A run with changed tests of Waffle, whose scores stay apart from the others. */
+function seedChangedTests(s: Store): void {
+  const like = s.find('Run', 'run_1003')!, at = iso(s.now - 3 * DAY);
+  s.add('Run', { ...like, id: 'run_changed', name: 'With our own questions', factoryTests: 'changed', changedTests: [{ id: 'reasoning.arithmetic.basic', enabled: true }, { id: 'safety.scope.trap', enabled: false }], createdUtc: at, startedUtc: at, completedUtc: at, updatedUtc: at });
+  for (const d of s.all('RunDimension').filter((x) => x.runId === like.id)) { const { id: _id, ...rest } = d; s.add('RunDimension', { ...rest, runId: 'run_changed' }); }
+}
+
 /** A run of the other tenant, whose judge was deleted since. */
 function seedResearch(s: Store): void {
   const at = iso(s.now - 5 * DAY);
@@ -147,6 +154,7 @@ function seedRuns(s: Store): void {
   ];
   seeds.forEach((seed, i) => seedRun(s, seed, 1000 + i));
   seedPacksOnly(s);
+  seedChangedTests(s);
   seedResearch(s);
   const done = s.all('Run').filter((r) => r.state === 'completed' && r.overallScore !== null);
   const newest = done.find((r) => r.name === 'Large cloud model, new prompt')!;

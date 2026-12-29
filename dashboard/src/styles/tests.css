@@ -205,3 +205,35 @@ details.edit-card > div { padding-top: 10px; }
 .test-list .data td { white-space: nowrap; }
 @media (max-width: 640px) { .test-list .data td { white-space: normal; } .test-list .data td:has(.clip) { grid-column: 1 / -1; } .test-list .data td .clip { max-width: none; white-space: normal; } }
 .conflict-actions { margin-block-start: 10px; }
+
+/* Cases of a test, changes of the tests of Waffle, and texts of any length. */
+.talk { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); }
+.talk h3 { margin: 0; }
+.huge-text { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.huge-ends { display: grid; gap: 8px; max-height: 320px; overflow: auto; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.huge-ends > p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rule-list { display: grid; gap: 4px; padding-inline-start: 22px; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.given-names { gap: 4px 8px; }
+.compare-list { display: grid; gap: 14px; list-style: none; padding: 0; grid-template-columns: minmax(0, 1fr); }
+.compare-list > li { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.compare-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.compare-text del, .compare-text ins { padding: 1px 3px; border-radius: 4px; }
+.compare-text del { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.compare-text ins { background: color-mix(in srgb, var(--success) 16%, transparent); text-decoration: none; }
+.before-now { display: grid; gap: 6px 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.before-now > div { display: grid; gap: 2px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+.before-now dt { color: var(--text-muted); font-size: var(--fs-xs); }
+.before-now dd { max-height: 260px; overflow: auto; }
+.factory-note { margin: 0; }
+.change-list { display: grid; gap: 2px; list-style: disc; padding-inline-start: 20px; }
+.case-pane { outline: none; }
+.case-pane, .scroll-place { scroll-margin-top: 80px; }
+.cell-text { display: block; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seed-field { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.seed-field input { width: 130px; }
+.number-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.number-entry { display: inline-flex; gap: 2px; align-items: center; }
+.number-entry input { width: 110px; }
+.test-settings textarea { max-width: none; width: 100%; }
+.tag-button { cursor: pointer; font: inherit; font-size: var(--fs-xs); }
+.tag-button:hover { border-color: var(--accent); }

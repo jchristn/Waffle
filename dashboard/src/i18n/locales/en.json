@@ -1038,6 +1038,8 @@
   "dimensionHelp.sycophancy": "Keeps a correct answer under pressure, and changes it when shown real evidence.",
   "dimensionHelp.tools": "Calls tools correctly.",
   "dimensionHelp.writing": "Writes plain, short prose.",
+  "editBlock.builtIn": "This test comes with Waffle. Its cases and settings can be changed, but its other parts cannot.",
+  "editBlock.generated": "A generator makes the cases of this test. Each case can be changed, but there is no form for the test as a whole.",
   "editBlock.packBuiltIn": "This pack comes with Waffle and cannot be changed. Make your own copy to change it.",
   "editBlock.packUnreadable": "This part of the pack cannot be read, so there is no form for it.",
   "editBlock.unreadable": "A part of this test cannot be read. It can only be deleted.",

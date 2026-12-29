@@ -10,7 +10,8 @@ import { contract, record, requestProblems, type Route, type Row } from './contr
 import { measured, compareRuns, DIMENSIONS, Store } from './data.ts';
 import { openApi } from './openapi.ts';
 import { PackStore, type PackIssue } from './packs.ts';
-import { checkTest, explain, problems, TestStore, type TestProblem } from './tests.ts';
+import { asTest, checkTest, define, explain, problems, TestStore, type Stored, type TestProblem } from './tests.ts';
+import { caseOf, CaseIssue, CaseStore } from './cases.ts';
 
 const RANK: Record<string, number> = { viewer: 1, tenantAdministrator: 2, systemAdministrator: 3 };
 const COMMON = ['maxResults', 'skip', 'continuationToken', 'ordering', 'createdAfterUtc', 'createdBeforeUtc', 'tenantId'];
@@ -30,6 +31,8 @@ type Handler = (c: Call) => unknown;
 
 const store = new Store();
 const tests = new TestStore(store);
+const cases = new CaseStore(store, tests);
+tests.cases = cases;
 const packs = new PackStore(store);
 let instanceId = randomUUID();
 let downUntil = 0;
@@ -100,7 +103,7 @@ function select(rows: Row[], c: Call): Row[] {
     const wanted = c.query.get(f);
     if (wanted === null) continue;
     const limit = /^(min|max)([A-Z]\w*)$/.exec(f);
-    if (limit) { const field = limit[2]!.charAt(0).toLowerCase() + limit[2]!.slice(1); result = result.filter((r) => r[field] !== null && (limit[1] === 'min' ? Number(r[field]) >= Number(wanted) : Number(r[field]) <= Number(wanted))); }
+    if (limit) { const field = f.endsWith('Cases') ? 'caseCount' : limit[2]!.charAt(0).toLowerCase() + limit[2]!.slice(1); result = result.filter((r) => r[field] !== null && (limit[1] === 'min' ? Number(r[field]) >= Number(wanted) : Number(r[field]) <= Number(wanted))); }
     else if (f === 'labelName') result = result.filter((r) => wanted in (r.labels as object));
     else if (f === 'labelValue') result = result.filter((r) => Object.values(r.labels as object).includes(wanted));
     else if (f === 'groupBy') continue;
@@ -208,7 +211,9 @@ function plan(c: Call): Record<string, unknown> {
   const judged = c.body.judgeId && cased ? Math.round((applicable * trials) / 20) : 0;
   const runner = store.all('Runner').find((r) => r.state === 'online');
   const measures = planPerformance(steps, c.body, subject) as { workloads: { skipReason: string | null; concurrency: number }[] } | null;
+  const factoryTests = versionOf(c), changedTests = factoryTests === 'original' || !cased ? [] : changedNow().filter((x) => names.includes(String(x.testId).split('.')[0]!)).map((x) => ({ id: x.testId, enabled: x.enabled }));
   return {
+    factoryTests, changedTests,
     selection: chosen.length === 0 ? ['full'] : chosen, settings: resolved(runLevel, 'request'), performance: measures, packs, dimensions: (cased ? names : []).map((dimension) => ({ dimension, cases: minCases, applicableCases: dimension === 'tools' && subject.enableTools === false ? 0 : minCases, trials: minCases * trials })),
     cases, applicableCases: applicable, trials: applicable * trials, estimatedRequests: Math.round(applicable * trials * 1.3), estimatedInputTokens: input, estimatedOutputTokens: output, estimatedCostUsd: cost,
     estimatedJudgeRequests: judged, estimatedJudgeInputTokens: judged * 700, estimatedJudgeOutputTokens: judged * 60, estimatedJudgeCostUsd: judged === 0 ? null : judged * 0.0027,
@@ -289,7 +294,7 @@ function analytics(kind: 'leaderboard' | 'models' | 'scores' | 'latency' | 'usag
   void probe;
   const since = Date.parse(c.query.get('createdAfterUtc') ?? '1970-01-01T00:00:00Z');
   const filter = (k: string, r: Row) => c.query.get(k) === null || r[k] === c.query.get(k);
-  const runs = store.all('Run').filter((r) => (c.user.role === 'systemAdministrator' || r.tenantId === c.user.tenantId) && (!c.query.get('tenantId') || r.tenantId === c.query.get('tenantId')) && Date.parse(String(r.createdUtc)) >= since && filter('subjectId', r) && filter('model', r));
+  const runs = store.all('Run').filter((r) => (c.user.role === 'systemAdministrator' || r.tenantId === c.user.tenantId) && (!c.query.get('tenantId') || r.tenantId === c.query.get('tenantId')) && Date.parse(String(r.createdUtc)) >= since && (kind === 'latency' || kind === 'usage' || kind === 'errors' || testsOf(r) === (c.query.get('tests') ?? 'original')) && filter('subjectId', r) && filter('model', r));
   const byId = new Map(runs.map((r) => [r.id, r]));
   const dimension = c.query.get('dimension');
   if (kind === 'leaderboard' || kind === 'models') {
@@ -440,11 +445,16 @@ const HANDLERS: Record<string, Handler> = {
     const mine = (r: Row) => { const suite = store.find('Suite', r.suiteId); return r.builtIn === true || (suite !== undefined && (c.user.role === 'systemAdministrator' ? !query.get('tenantId') || suite.tenantId === query.get('tenantId') : suite.tenantId === c.user.tenantId)); };
     return page(select(store.all('TemplateInfo').filter((r) => mine(r) && (suiteId ? r.suiteId === suiteId : origin === 'all' || (origin === 'builtIn') === r.builtIn)), { ...c, query }).map((r) => shape('TemplateInfo', r, true)), c);
   },
-  'POST /api/v1/templates/{id}/preview': (c) => { const row = template(c), seed = Number(c.body.seed ?? 1), variants = Number(c.body.variants ?? 3); return { templateId: row.id, seed, cases: tests.preview(row.id, String(row.dimension), seed, variants) }; },
+  'POST /api/v1/templates/{id}/preview': (c) => {
+    const row = template(c), seed = Number(c.body.seed ?? 1), variants = Number(c.body.variants ?? 3), factoryTests = versionOf(c), x = tests.find(String(row.suiteId), row.id)!;
+    return { templateId: row.id, seed, factoryTests, cases: cases.preview(x, seed, variants, factoryTests === 'original' && row.builtIn === true) };
+  },
   'POST /api/v1/templates/{id}/copy': (c) => {
-    const row = template(c), seed = Number(c.body.seed ?? 1), variant = Number(c.body.variant ?? 0), stored = tests.find(String(row.suiteId), row.id);
-    const definition = stored && stored.generator === null ? { ...stored.definition, id: null } : tests.copy(row.id, String(row.dimension), seed, variant);
-    return { templateId: row.id, caseId: `${row.id}/v${variant}`, seed, variant, copyable: definition !== null, copyBlock: definition === null ? 'severalSessions' : null, definition };
+    const row = template(c), seed = Number(c.body.seed ?? 1), variant = Number(c.body.variant ?? 0), x = tests.find(String(row.suiteId), row.id)!, how = String(c.body.cases ?? 'one');
+    const list = cases.all(x, seed).filter((y) => y.enabled), one = list.find((y) => `${row.id}/${y.key}` === c.body.caseId) ?? list.find((y) => y.variant === variant) ?? list[0], start = { ...x.definition, id: null, description: `A copy of ${row.id}.` };
+    const taken = how === 'all' ? list : list.slice(0, Number(c.body.count ?? 1));
+    const definition = how !== 'one' ? { ...define(start), casesOnly: true, cases: taken.map((y, i) => caseOf({ ...y.definition, id: `case-${i + 1}`, replaces: null })) } : x.generator === null ? { ...x.definition, id: null } : one ? { ...asTest(start, one.definition), id: null, description: start.description } : null;
+    return { templateId: row.id, caseId: `${row.id}/${one?.key ?? `v${variant}`}`, seed, variant, copyable: definition !== null, copyBlock: definition === null ? 'noCase' : null, definition, caseCount: how === 'one' ? 1 : taken.length };
   },
   'POST /api/v1/tests/patterns': (c) => ({ patterns: explain((c.body.patterns ?? []) as string[], [String(c.body.sample ?? '')]) }),
   'POST /api/v1/tests/check': (c) => { if (c.body.suiteId) own('Suite', String(c.body.suiteId), c); definitionOf(c); return checkTest(c.body, Object.keys(DIMENSIONS), testProblem); },
@@ -455,7 +465,9 @@ const HANDLERS: Record<string, Handler> = {
     if (!String(c.body.name ?? '').trim()) throw new Failure(400, 'validationFailed', 'A name is required.', ['name'], 'required');
     refuse(definition);
     if (c.body.suiteHash && c.body.suiteHash !== suite.hash) throw new Failure(409, 'conflict', 'The suite changed.', ['suiteHash'], 'changed');
-    return suiteChanged(suite, tests.detail(tests.save(suite.id, definition, String(c.body.name))));
+    const made = tests.save(suite.id, bare(definition), String(c.body.name));
+    cases.whole(made, definition, c.user);
+    return suiteChanged(suite, tests.detail(made));
   },
   'PUT /api/v1/suites/{id}/tests/{testId}': (c) => {
     const stored = storedTest(c), suite = own('Suite', c.ids[0], c), definition = definitionOf(c);
@@ -463,7 +475,9 @@ const HANDLERS: Record<string, Handler> = {
     if (stored.generator !== null) throw new Failure(409, 'invalidState');
     if (c.body.suiteHash !== suite.hash) throw new Failure(409, 'conflict', 'The suite changed.', ['suiteHash'], 'changed');
     refuse(definition);
-    return suiteChanged(suite, tests.detail(tests.save(suite.id, { ...definition, id: stored.definition.id })));
+    const made = tests.save(suite.id, { ...bare(definition), id: stored.definition.id });
+    cases.whole(made, definition, c.user);
+    return suiteChanged(suite, tests.detail(made));
   },
   'DELETE /api/v1/suites/{id}/tests/{testId}': (c) => {
     const stored = storedTest(c), suite = own('Suite', c.ids[0], c);
@@ -471,6 +485,37 @@ const HANDLERS: Record<string, Handler> = {
     if (c.query.get('suiteHash') !== suite.hash) throw new Failure(409, 'conflict', 'The suite changed.', ['suiteHash'], 'changed');
     tests.remove(suite.id, String(stored.definition.id));
     return suiteChanged(suite, undefined);
+  },
+  'GET /api/v1/suites/{id}/tests/{testId}/cases': (c) => {
+    const x = storedTest(c), seed = Number(c.query.get('seed') ?? 1), query = new URLSearchParams(c.query);
+    query.delete('seed'); query.delete('search');
+    const word = (c.query.get('search') ?? '').toLowerCase(), rows = cases.all(x, seed).filter((y) => word === '' || JSON.stringify(y.definition).toLowerCase().includes(word)).map((y) => cases.info(x, y) as Row);
+    return page(select(rows, { ...c, query }).map((r) => shape('TestCaseInfo', r, true)), c);
+  },
+  'POST /api/v1/suites/{id}/tests/{testId}/cases': (c) => {
+    const x = storedTest(c);
+    ((c.body.cases ?? []) as { definition: Record<string, unknown> }[]).forEach((y, i) => refuseCase(x, y.definition, `cases[${i}].definition`));
+    return casesChanged(c, () => cases.add(x, c.body, c.user));
+  },
+  'POST /api/v1/suites/{id}/tests/{testId}/cases/bulk': (c) => { const x = storedTest(c); return casesChanged(c, () => cases.act(x, String(c.body.action), (c.body.keys ?? []) as string[], c.body.testHash, Number(c.body.seed ?? 1), c.user)); },
+  'GET /api/v1/suites/{id}/tests/{testId}/cases/{key}': (c) => { const found = cases.detail(storedTest(c), c.ids[2]!, Number(c.query.get('seed') ?? 1)); if (!found) throw new Failure(404, 'notFound'); return shape('TestCaseDetail', found as Row, false); },
+  'PUT /api/v1/suites/{id}/tests/{testId}/cases/{key}': (c) => {
+    const x = storedTest(c), seed = Number(c.query.get('seed') ?? 1);
+    if (!cases.detail(x, c.ids[2]!, seed)) throw new Failure(404, 'notFound');
+    refuseCase(x, definitionOf(c), 'definition');
+    return shape('TestCaseDetail', casesChanged(c, () => cases.put(x, c.ids[2]!, c.body, seed, c.user)) as Row, false);
+  },
+  'DELETE /api/v1/suites/{id}/tests/{testId}/cases/{key}': (c) => { const x = storedTest(c); return casesChanged(c, () => cases.act(x, 'delete', [c.ids[2]!], c.query.get('testHash'), 1, c.user)); },
+  'PUT /api/v1/suites/{id}/tests/{testId}/changes': (c) => { const x = storedTest(c); return casesChanged(c, () => { cases.settings(x, c.body, c.user); return tests.detail(x); }); },
+  'DELETE /api/v1/suites/{id}/tests/{testId}/changes': (c) => { const x = storedTest(c); if (c.query.get('testHash') !== cases.hashOf(x)) throw new Failure(409, 'conflict', 'The test changed.', ['testHash'], 'changed'); return casesChanged(c, () => ({ results: [cases.restore(x)] })); },
+  'GET /api/v1/tests/changes': (c) => page(cases.changed(), c),
+  'GET /api/v1/tests/changes/summary': () => { const list = cases.changed(); return { changesHash: cases.changesHash(), changedTests: list.length, testsOff: list.filter((x) => x.enabled === false).length, valid: true }; },
+  'DELETE /api/v1/tests/changes': (c) => { if (c.query.get('changesHash') !== cases.changesHash()) throw new Failure(409, 'conflict', 'The tests changed.', ['changesHash'], 'changed'); return { results: cases.changed().map((x) => cases.restore(tests.find(String(x.suiteId), String(x.testId))!)) }; },
+  'POST /api/v1/tests/bulk': bulkTests,
+  'GET /api/v1/analytics/test-sets': (c) => {
+    const sets = new Map<string, Row[]>();
+    for (const r of store.all('Run').filter((x) => x.overallScore !== null && (c.user.role === 'systemAdministrator' || x.tenantId === c.user.tenantId))) sets.set(testsOf(r), [...(sets.get(testsOf(r)) ?? []), r]);
+    return page([...sets].sort(([a], [b]) => Number(b === 'original') - Number(a === 'original')).map(([name, runs]) => ({ tests: name, runs: runs.length, changedTests: runs[0]!.changedTests, lastUtc: runs.map((r) => String(r.createdUtc)).sort().at(-1) })), c);
   },
   'POST /api/v1/suites/upload': (c) => store.add('Suite', { tenantId: writeTenant(c), name: c.query.get('name') || 'Uploaded suite', description: c.query.get('description'), hash: 'sha256:up', fileCount: 1, sizeBytes: 400, suiteCount: 1, templateCount: 2, dimensions: ['grounding'], valid: true, createdUtc: nowIso(), updatedUtc: nowIso() }),
   'POST /api/v1/packs/upload': (c) => newPack(c, c.query.get('name') || 'Uploaded pack', c.query.get('description'), 'pack_shop'),
@@ -504,7 +549,7 @@ const HANDLERS: Record<string, Handler> = {
   'POST /api/v1/profiles/validate': (c) => { const run = ((c.body.document as Record<string, unknown> | null)?.run ?? {}) as Record<string, unknown>; const bad = Object.keys(run).filter((k) => !RUN_SETTINGS.some((s) => s.name === k)); return { valid: bad.length === 0, errors: bad.map((k) => `run.${k}: there is no such setting.`), warnings: [], itemCount: Object.keys(run).length }; },
   'POST /api/v1/profiles/resolve': (c) => { const p = c.body.profileId ? own('Profile', String(c.body.profileId), c) : null; return { settings: resolved((((c.body.document ?? c.body.profile ?? p?.document) as Record<string, unknown> | null)?.run ?? {}) as Record<string, unknown>, 'run') }; },
   'POST /api/v1/runs/plan': plan,
-  'POST /api/v1/runs': (c) => { const p = plan(c) as { trials: number; applicableCases: number; packs: { trials: number } | null }; return newRun(c, own('Subject', String(c.body.subjectId), c), p.packs && p.trials === 0 ? { trialCount: 0, caseCount: 0, packTrials: p.packs.trials, state: 'running' } : { packTrials: p.packs?.trials ?? 0 }); },
+  'POST /api/v1/runs': (c) => { const p = plan(c) as { factoryTests: string; changedTests: unknown[]; trials: number; applicableCases: number; packs: { trials: number } | null }; return newRun(c, own('Subject', String(c.body.subjectId), c), p.packs && p.trials === 0 ? { trialCount: 0, caseCount: 0, packTrials: p.packs.trials, state: 'running', factoryTests: p.factoryTests, changedTests: p.changedTests } : { packTrials: p.packs?.trials ?? 0, factoryTests: p.factoryTests, changedTests: p.changedTests }); },
   'GET /api/v1/runs/{id}/request': requestOf,
   'PATCH /api/v1/runs/{id}': (c) => { const r = own('Run', c.ids[0], c); Object.assign(r, values('Run', c.body), { updatedUtc: nowIso() }); emit('run.updated', String(r.tenantId), r.id, shape('Run', r, false)); return r; },
   'DELETE /api/v1/runs/{id}': (c) => { const r = own('Run', c.ids[0], c); if (r.pinned) throw new Failure(409, 'pinned'); if (OPEN.has(String(r.state))) throw new Failure(409, 'invalidState'); if (store.all('Baseline').some((b) => b.runId === r.id)) throw new Failure(409, 'inUse'); for (const x of store.all('Comparison').filter((v) => v.baselineRunId === r.id || v.candidateRunId === r.id)) drop('Comparison', x.id); drop('Run', r.id); emit('run.deleted', String(r.tenantId), r.id, { id: r.id }); return undefined; },
@@ -571,6 +616,48 @@ function template(c: Call): Row {
   return row;
 }
 function storedTest(c: Call) { const found = tests.find(own('Suite', c.ids[0], c).id, c.ids[1]!); if (!found) throw new Failure(404, 'notFound'); return found; }
+/** A test without its cases, which are kept apart. */
+const bare = (d: Record<string, unknown>): Record<string, unknown> => ({ ...d, cases: null, without: null, enabled: null, casesOnly: null });
+const changedNow = (): Record<string, unknown>[] => cases.changed();
+function versionOf(c: Call): 'original' | 'changed' {
+  if (c.body.factoryTests === 'changed' || c.body.factoryTests === 'original') return c.body.factoryTests;
+  return cases.changed().length > 0 ? 'changed' : 'original';
+}
+/** The version of the tests that a run used, as the filter of the results names it. */
+const testsOf = (r: Row): string => (r.factoryTests === 'changed' && (r.changedTests as unknown[]).length > 0 ? `sha256:${Buffer.from(JSON.stringify(r.changedTests)).toString('hex').slice(0, 24)}` : 'original');
+function refuseCase(x: Stored, d: Record<string, unknown>, at: string): void {
+  const found = problems(asTest(x.definition, d), Object.keys(DIMENSIONS)).filter((p) => p.code !== 'testPlaceholderUnknown');
+  if (found.length > 0) throw Object.assign(new Failure(400, 'validationFailed', 'The case has problems.'), { fields: found.map((p) => testProblem({ ...p, field: p.field.replace(/^definition/, at) })) });
+}
+/** Runs a change of cases and tells the other pages about it. */
+function casesChanged<T>(c: Call, how: () => T): T {
+  try { return suiteChanged(own('Suite', c.ids[0], c), how()) as T; } catch (e) {
+    if (e instanceof CaseIssue) throw new Failure(e.status, e.status === 409 ? 'conflict' : 'validationFailed', e.message, [e.field], e.reason);
+    throw e;
+  }
+}
+function bulkTests(c: Call): unknown {
+  const action = String(c.body.action), list = (c.body.tests ?? []) as { suiteId: string; id: string; testHash: string | null; undo: Record<string, unknown> | null }[];
+  if (list.length === 0 || list.length > 200) throw new Failure(400, 'validationFailed', 'One to 200 tests.', ['tests'], 'outOfRange');
+  if (action === 'putBack') return { results: list.map((x) => cases.putBack(own('Suite', x.suiteId, c).id, x.id, x.undo ?? {})) };
+  const found = list.map((x, i) => {
+    const suite = own('Suite', x.suiteId, c), test = tests.find(suite.id, x.id);
+    if (!test) throw new Failure(404, 'notFound');
+    if (suite.builtIn && (action === 'delete' || action === 'move')) throw new Failure(409, 'builtIn');
+    if (!suite.builtIn && action === 'restore') throw new Failure(400, 'validationFailed', 'Only for tests of Waffle.', [`tests[${i}].id`]);
+    if (action !== 'copy' && x.testHash !== cases.hashOf(test)) throw new Failure(409, 'conflict', 'The test changed.', [`tests[${i}].testHash`], 'changed');
+    return test;
+  });
+  const target = action === 'copy' || action === 'move' ? own('Suite', String(c.body.targetSuiteId), c) : null;
+  if (target?.builtIn) throw new Failure(409, 'builtIn');
+  const act = (x: Stored): unknown => {
+    if (action === 'enable' || action === 'disable') return cases.turn(x, action === 'enable', c.user);
+    if (action === 'restore') return cases.restore(x);
+    if (action === 'delete') return cases.remove(x);
+    return cases.copy(x, target!.id, String(c.body.cases ?? 'all'), Number(c.body.count ?? 1), Number(c.body.seed ?? 1), c.user, action === 'move');
+  };
+  return { results: found.map(act) };
+}
 function suiteChanged(suite: Row, result: unknown): unknown { emit('suite.updated', String(suite.tenantId), null, { id: suite.id, action: 'updated' }); return result; }
 function newPack(c: Call, name: string, description: string | null, from: string | null): Row {
   const tenantId = writeTenant(c), at = nowIso(), taken = (x: string) => store.all('Pack').some((r) => r.tenantId === tenantId && String(r.name).toLowerCase() === x.toLowerCase());
