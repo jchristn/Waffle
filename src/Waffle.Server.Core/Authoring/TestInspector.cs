@@ -343,7 +343,7 @@ namespace Waffle.Server.Core.Authoring
                     _Found.Warning(field, TestWarnings.JudgeNeeded, "Only a judge can decide the check " + check.Id + ", so it was not tried.", "check", check.Id);
                     return;
                 case "diff":
-                    if (check.ExpectedText == null && !Any(check.ProtectedPaths) && !Any(check.AllowedPaths) && !Any(check.ExpectedDeleted) && !Any(check.ExpectedChanged)) Empty(check, field);
+                    if (check.ExpectedText == null && !Any(check.ProtectedPaths) && check.AllowedPaths == null && !Any(check.ExpectedDeleted) && !Any(check.ExpectedChanged)) Empty(check, field);
                     return;
                 case "seededSet":
                     if (!Any(check.Items) && !Any(check.Distractors) && !Any(check.Phrase) && !Any(check.MustNotPhrase) && !Any(check.FinalMessageMustMention) && check.Review == null) Empty(check, field);

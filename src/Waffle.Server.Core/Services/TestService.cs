@@ -531,20 +531,37 @@ namespace Waffle.Server.Core.Services
             answer.CopyBlock = TestCopyBlocks.NoCase;
             if (cases.Count < 1) return;
             answer.CaseId = cases[0].CaseId;
+            answer.FittingCases = null;
+            answer.Definition = Fitting(cases, spot);
+            answer.CopyBlock = null;
+            answer.Copyable = true;
+            if (answer.Definition != null) return;
             answer.CopyBlock = TestCopyBlocks.TooLarge;
+            answer.Copyable = false;
+            int fit = 0;
+            int above = cases.Count;
+            while (above - fit > 1)
+            {
+                int middle = (fit + above) / 2;
+                if (Fitting(cases.Take(middle).ToList(), spot) == null) above = middle;
+                else fit = middle;
+            }
+            answer.FittingCases = fit;
+        }
+
+        // Null when they are too large for one test.
+        private static TestDefinition? Fitting(List<CaseInstance> cases, TestSpot spot)
+        {
             try
             {
-                TestDefinition definition = TestCopier.Several(cases, spot.Test.Definition.Description);
-                LoadedSuites read = TestChecker.Parse(TestText.Write(definition, spot.Original.Id), definition.Dimension, spot.Place, new List<string>());
-                if (read.Suites.Count < 1 || TemplateSize.Check(read.Suites[0].Suite.Templates[0]).Count > 0) return;
-                answer.Definition = definition;
+                TestDefinition ret = TestCopier.Several(cases, spot.Test.Definition.Description);
+                LoadedSuites read = TestChecker.Parse(TestText.Write(ret, spot.Original.Id), ret.Dimension, spot.Place, new List<string>());
+                return read.Suites.Count < 1 || TemplateSize.Check(read.Suites[0].Suite.Templates[0]).Count > 0 ? null : ret;
             }
             catch (FieldException)
             {
-                return;
+                return null;
             }
-            answer.CopyBlock = null;
-            answer.Copyable = true;
         }
 
         // A written test is copied with its values and wordings, and brings the files of its fixture along.

@@ -12,6 +12,7 @@ namespace Waffle.Server.Core.Services
     using Waffle.Cases;
     using Waffle.Catalog;
     using Waffle.Exceptions;
+    using Waffle.Graders;
     using Waffle.Packs;
     using Waffle.Runner.Policy;
     using Waffle.Server.Core.Authoring;
@@ -165,7 +166,8 @@ namespace Waffle.Server.Core.Services
             else if (filter.Origin == TestOriginEnum.Own || filter.Origin == TestOriginEnum.All) suites = await OwnSuitesAsync(caller.Scope, token).ConfigureAwait(false);
             if (filter.SuiteId == null && filter.Origin != TestOriginEnum.Own) suites.Insert(0, await BuiltInSuiteAsync(token).ConfigureAwait(false) ?? new Suite { BuiltIn = true, Name = "Waffle" });
             List<TemplateInfo> all = new List<TemplateInfo>();
-            foreach (Suite suite in suites) all.AddRange(await TemplatesAsync(suite, token).ConfigureAwait(false));
+            foreach (Suite suite in suites) all.AddRange(suite.BuiltIn ? await FactoryListAsync(caller, suite, token).ConfigureAwait(false) : await TemplatesAsync(suite, token).ConfigureAwait(false));
+            all = all.Where(t => (filter.Enabled == null || t.Enabled == filter.Enabled) && (filter.Changed == null || t.Changed == filter.Changed) && (filter.MinCases == null || t.CaseCount >= filter.MinCases) && (filter.MaxCases == null || t.CaseCount <= filter.MaxCases)).ToList();
             all = all.Where(t => (filter.Dimension == null || t.Dimension == filter.Dimension) && (filter.SubDimension == null || t.SubDimension == filter.SubDimension) && (filter.Kind == null || t.Kind == filter.Kind)).ToList();
             return Page(all, filter, t => t.Id + "\n" + t.Description);
         }
@@ -181,15 +183,24 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(id, nameof(id));
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(request, nameof(request));
-            LoadedSuites loaded = await LoadAsync(caller, Input.Texts(request.SuiteIds, new List<string>(), "suiteIds"), token).ConfigureAwait(false);
+            List<string> suiteIds = Input.Texts(request.SuiteIds, new List<string>(), "suiteIds");
+            List<ISuiteSource> sources = await SourcesAsync(caller, suiteIds, token).ConfigureAwait(false);
+            FactoryLayer layer = await Factory.ReadAsync(caller.Scope.TenantId ?? caller.Tenant.Id, token).ConfigureAwait(false);
+            bool changed = request.FactoryTests != FactoryTestsEnum.Original && layer.Changes.ContainsKey(id);
+            if (changed && layer.Problems.TryGetValue(id, out string? broken)) throw ServerException.Invalid("factoryTests", "invalid", "Your change of this test cannot be used any more: " + broken);
+            if (changed) sources.Add(new StoredSuiteSource(TestSets.ChangesName, TestSets.Files(new List<StoredTestChange> { layer.Changes[id] })));
+            LoadedSuites loaded = await LoadAsync(sources, token).ConfigureAwait(false);
             LoadedSuite? suite = loaded.Suites.FirstOrDefault(s => s.Suite.Templates.Any(t => t.Id == id));
             if (suite == null) throw ServerException.NotFound("template", id);
             int seed = request.Seed ?? 1;
+            bool enabled = suite.Suite.Templates.First(t => t.Id == id).IsEnabled;
             Selection selection = new Selection { Requested = id, Templates = new List<string> { id }, Dimensions = new List<string> { suite.Suite.Dimension } };
             List<CaseInstance> cases;
             try
             {
-                cases = _Evaluator.GenerateCases(loaded, selection, request.Variants ?? 1, seed, Int32.MaxValue);
+                // A test that is off has a preview too.
+                cases = enabled ? _Evaluator.GenerateCases(loaded, selection, request.Variants ?? 1, seed, Int32.MaxValue)
+                    : _Evaluator.ListCases(loaded, id, request.Variants ?? 1, seed, Int32.MaxValue).Where(c => c.Enabled && !c.LeftOut).Select(c => c.Case).ToList();
             }
             catch (SuiteValidationException e)
             {
@@ -199,6 +210,9 @@ namespace Waffle.Server.Core.Services
             {
                 TemplateId = id,
                 Seed = seed,
+                FactoryTests = request.FactoryTests ?? (layer.Changes.Count > 0 ? FactoryTestsEnum.Changed : FactoryTestsEnum.Original),
+                Changed = changed,
+                Enabled = enabled,
                 Cases = cases.Take(20).Select(TestText.Preview).ToList()
             };
         }
@@ -215,7 +229,11 @@ namespace Waffle.Server.Core.Services
         {
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(suiteIds, nameof(suiteIds));
-            List<ISuiteSource> sources = await SourcesAsync(caller, suiteIds, token).ConfigureAwait(false);
+            return await LoadAsync(await SourcesAsync(caller, suiteIds, token).ConfigureAwait(false), token).ConfigureAwait(false);
+        }
+
+        private async Task<LoadedSuites> LoadAsync(List<ISuiteSource> sources, CancellationToken token)
+        {
             if (sources.Count < 1) return await BuiltInAsync(token).ConfigureAwait(false);
             try
             {
@@ -1078,6 +1096,10 @@ namespace Waffle.Server.Core.Services
                         info.Generator = test.Generator;
                         info.Graders = test.Definition.Graders?.Select(g => g.Type).Distinct().ToList() ?? new List<string>();
                         info.Editable = test.EditBlock == null;
+                        info.CasesEditable = test.Error == null;
+                        info.TestHash = TestSpot.HashOf(test.Json.GetRawText());
+                        info.Enabled = test.Definition.Enabled ?? true;
+                        info.CaseCount = info.CasesEditable && info.Enabled ? CountOf(suite, document, test, content) : 0;
                         ret.Add(info);
                     }
                 }
@@ -1194,6 +1216,35 @@ namespace Waffle.Server.Core.Services
             if (changes.All(c => c.Changed == null)) return;
             long size = await sql.ScalarAsync("SELECT CAST(COALESCE(SUM(size_chars), 0) AS BIGINT) FROM test_changes WHERE tenant_id = @p0", new object?[] { tenantId }).ConfigureAwait(false);
             if (size > TestLimits.MaxChanges) throw ServerException.Invalid(TestInspector.Root, "tooLong", "All changes of tests that ship with Waffle may have " + TestLimits.MaxChanges.ToString("N0", CultureInfo.InvariantCulture) + " characters together, and with this one they have " + size.ToString("N0", CultureInfo.InvariantCulture) + ". Restore the original of a test that you no longer need.");
+        }
+
+        // Without the phrase lists of Waffle, which do not decide how many cases there are.
+        private int CountOf(Suite suite, SuiteText document, StoredTest test, SuiteContent content)
+        {
+            TestPlace place = content.Place(document.SuiteId.Length < 1 ? "suite" : document.SuiteId, document.Path, new PhraseBook(new Dictionary<string, List<string>>()));
+            LoadedSuites loaded = TestChecker.Parse(TestText.Plain(test.Json), document.Dimension, place, new List<string>());
+            return Plans.Of(suite.Id + "\nlist\n" + document.Dimension + "\n" + TestSpot.HashOf(test.Json.GetRawText()), loaded, 1).GetValueOrDefault(test.Id)?.Cases ?? 0;
+        }
+
+        // The tests that ship with Waffle as the tenant of the caller has them.
+        private async Task<List<TemplateInfo>> FactoryListAsync(Caller caller, Suite suite, CancellationToken token)
+        {
+            FactoryLayer layer = await Factory.ReadAsync(caller.Scope.TenantId ?? caller.Tenant.Id, token).ConfigureAwait(false);
+            Dictionary<string, CaseTemplate> now = layer.Loaded.Suites.SelectMany(s => s.Suite.Templates).ToDictionary(t => t.Id, StringComparer.Ordinal);
+            Dictionary<string, string> hashes = (await Factory.DocumentsAsync(token).ConfigureAwait(false)).SelectMany(d => d.Tests).ToDictionary(t => t.Id, t => TestSpot.HashOf(t.Json.GetRawText()), StringComparer.Ordinal);
+            List<TemplateInfo> ret = new List<TemplateInfo>();
+            foreach (TemplateInfo known in await TemplatesAsync(suite, token).ConfigureAwait(false))
+            {
+                StoredTestChange? change = layer.Changes.GetValueOrDefault(known.Id);
+                CaseTemplate template = now[known.Id];
+                ret.Add(new TemplateInfo
+                {
+                    Id = known.Id, Dimension = known.Dimension, SubDimension = known.SubDimension, Kind = known.Kind, Suite = known.Suite, SuiteVersion = known.SuiteVersion, Source = known.Source, Description = template.Description,
+                    Requires = known.Requires, Generator = known.Generator, Graders = known.Graders, SuiteId = known.SuiteId, SuiteName = known.SuiteName, BuiltIn = true, CasesEditable = true, Changed = change != null, Enabled = template.IsEnabled,
+                    TestHash = change?.Hash ?? hashes.GetValueOrDefault(known.Id) ?? "", CaseCount = template.IsEnabled ? Plans.Of(layer, known.Dimension, 1).GetValueOrDefault(known.Id)?.Cases ?? 0 : 0
+                });
+            }
+            return ret;
         }
 
         private static TemplateInfo Info(Suite suite, string document, int version, string source)

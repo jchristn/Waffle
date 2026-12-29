@@ -32,6 +32,7 @@ namespace Waffle.Server.Core.Services
         private readonly HashSet<string> _Receivers = new HashSet<string>(StringComparer.Ordinal);
         private Suite? _BuiltIn = null;
         private long _Undo = 0;
+        private bool _Writes = false;
 
         /// <summary>
         /// The tests that ship with Waffle as they are stored, with the changes of the tenant.
@@ -75,12 +76,12 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(catalog, nameof(catalog));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Require.NotNull(work, nameof(work));
-            string tenantId = await catalog.WriteTenantAsync(caller, token).ConfigureAwait(false);
+            string tenantId = caller.Scope.TenantId ?? caller.Tenant.Id;
             for (int attempt = 1; ; attempt++)
             {
                 try
                 {
-                    return await work(new TestDraft(catalog, caller, tenantId, await catalog.Factory.ReadAsync(tenantId, token).ConfigureAwait(false))).ConfigureAwait(false);
+                    return await work(new TestDraft(catalog, caller, tenantId, await catalog.Factory.ReadAsync(tenantId, token).ConfigureAwait(false)) { _Writes = true }).ConfigureAwait(false);
                 }
                 catch (ServerException e) when (attempt < 10 && e.Code == ErrorCodes.Conflict && e.Fields.Any(f => f.Field == "suiteHash"))
                 {
@@ -127,6 +128,8 @@ namespace Waffle.Server.Core.Services
                 }
             }
             SuiteText document = (await _Catalog.Factory.DocumentsAsync(token).ConfigureAwait(false)).FirstOrDefault(d => d.Tests.Any(t => t.Id == testId)) ?? throw ServerException.NotFound("test", testId);
+            // Own suites say whose they are. A change of a test that ships with Waffle needs a tenant.
+            if (_Writes) await _Catalog.WriteTenantAsync(_Caller, token).ConfigureAwait(false);
             LoadedSuites loaded = await _Catalog.BuiltInAsync(token).ConfigureAwait(false);
             LoadedSuite? original = loaded.Suites.FirstOrDefault(s => s.Suite.Id == document.SuiteId);
             TestPlace place = new TestPlace(document.SuiteId, document.Path, loaded.Phrases, original?.Fixtures ?? new Dictionary<string, string>());

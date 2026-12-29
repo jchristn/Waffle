@@ -69,6 +69,8 @@ namespace Waffle.Server.Core.Authoring
                 ret.Requires = ret.Requires.Select(Requirement).ToList();
                 foreach (TestCaseDefinition own in ret.Cases ?? new List<TestCaseDefinition>()) Known(own);
                 Words(ret.Graders);
+                Words(ret.Tools);
+                foreach (TestSession session in ret.Sessions ?? new List<TestSession>()) Words(session.Tools);
                 return ret;
             }
             catch (Exception e) when (e is JsonException || e is FieldException)
@@ -100,6 +102,7 @@ namespace Waffle.Server.Core.Authoring
             ret.Remove("id");
             ret.Insert(0, "id", id);
             Tidy(ret);
+            if (ret["cases"] is JsonArray cases) foreach (JsonNode? own in cases) TidyCase((JsonObject)own!);
             Keep(ret, old, "enabled", test.Enabled != null);
             Keep(ret, old, "casesOnly", test.CasesOnly != null);
             Keep(ret, old, "cases", test.Cases != null);
@@ -158,8 +161,7 @@ namespace Waffle.Server.Core.Authoring
             JsonObject ret = (JsonObject)JsonSerializer.SerializeToNode(own, _Write)!;
             ret.Remove("id");
             ret.Insert(0, "id", id);
-            Tidy(ret);
-            if (ret["turns"] is JsonArray) foreach (string name in new string[] { "prompt", "reference", "referenceToolCalls" }) ret.Remove(name);
+            TidyCase(ret);
             return ret;
         }
 
@@ -230,15 +232,39 @@ namespace Waffle.Server.Core.Authoring
             else if (test["turns"] is JsonArray turns && turns.Count < 1) test.Remove("turns");
         }
 
+        private static void TidyCase(JsonObject own)
+        {
+            Tidy(own);
+            if (own["turns"] is JsonArray) foreach (string name in new string[] { "prompt", "reference", "referenceToolCalls" }) own.Remove(name);
+        }
+
         private static TestToolAction Action(ToolAction action)
         {
-            return JsonSerializer.Deserialize<TestToolAction>(JsonSerializer.Serialize(action, WaffleJsonContext.Default.ToolAction), _Read)!;
+            TestToolAction ret = JsonSerializer.Deserialize<TestToolAction>(JsonSerializer.Serialize(action, WaffleJsonContext.Default.ToolAction), _Read)!;
+            Words(new TestTools { Actions = new List<TestToolAction> { ret } });
+            return ret;
         }
 
         private static void Known(TestCaseDefinition own)
         {
             own.Requires = own.Requires?.Select(Requirement).ToList();
             Words(own.Graders);
+            Words(own.Tools);
+            foreach (TestSession session in own.Sessions ?? new List<TestSession>()) Words(session.Tools);
+        }
+
+        private static void Words(TestTools? tools)
+        {
+            foreach (TestToolAction action in tools?.Actions ?? new List<TestToolAction>())
+            {
+                action.Kind = Word(action.Kind, "testToolAction");
+                foreach (TestToolRule rule in action.Rules ?? new List<TestToolRule>()) rule.Kind = Word(rule.Kind, "testToolRule");
+            }
+        }
+
+        private static string Word(string value, string list)
+        {
+            return CodeLists.All[list].FirstOrDefault(w => String.Equals(w, value, StringComparison.OrdinalIgnoreCase)) ?? value;
         }
 
         private static void Words(List<TestGrader>? graders)

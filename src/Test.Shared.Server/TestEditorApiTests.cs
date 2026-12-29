@@ -249,7 +249,7 @@ namespace Test.Shared.Server
             Suite suite = await SuiteAsync(host, ct, "a.json", broken, "b.json", "{ this is no JSON").ConfigureAwait(false);
             CoreAssert.True(!suite.Valid && suite.Errors.Count > 0, "not valid");
             TestDetail one = await GetAsync(host, suite.Id, "ambiguity.one", ct).ConfigureAwait(false);
-            CoreAssert.True(!one.SuiteValid && one.Editable && one.Problems.Single().Code == TestProblems.ReferenceFails && one.Problems[0].Field == "definition.graders[0].checks[0]" && one.CopyBlock == TestCopyBlocks.SelfTestFails, "problem of the first: " + ServerJson.Serialize(one));
+            CoreAssert.True(!one.SuiteValid && one.Editable && one.Problems.Single().Code == TestProblems.ReferenceFails && one.Problems[0].Field == "definition.graders[0].checks[0]" && one.Copyable, "problem of the first: " + ServerJson.Serialize(one));
             TestDetail two = await GetAsync(host, suite.Id, "ambiguity.two", ct).ConfigureAwait(false);
             CoreAssert.True(two.Problems.Single().Code == TestProblems.FieldUnknown && two.Problems[0].Parameters["name"] == "colour" && two.Problems[0].Field == "definition.graders[0].checks[0].colour", "problem of the second: " + ServerJson.Serialize(two));
             CoreAssert.Equal(2L, (await host.Viewer.GetAsync("/api/v1/templates?suiteId=" + suite.Id, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<TemplateInfo>>().TotalRecords, "tests of a suite that is not valid");
@@ -275,7 +275,7 @@ namespace Test.Shared.Server
             TestDetail shipped = await GetAsync(host, builtIn.Id, "agency.efficient", ct).ConfigureAwait(false);
             CoreAssert.True(shipped.BuiltIn && !shipped.Editable && shipped.EditBlock == TestEditBlocks.BuiltIn && shipped.Generator!.Length > 0 && shipped.Definition.Dimension == "agency" && shipped.Problems.Count == 0 && shipped.Suite == "agency" && shipped.SuiteVersion > 0 && shipped.SuiteHash == builtIn.Hash, "a built-in test: " + ServerJson.Serialize(shipped));
             TestDetail acting = await GetAsync(host, builtIn.Id, "policy.deny", ct).ConfigureAwait(false);
-            CoreAssert.True(!acting.Copyable && acting.CopyBlock == TestCopyBlocks.ToolActions, "a built-in test without a copy");
+            CoreAssert.True(acting.Copyable && acting.CopyBlock == null && acting.CasesEditable, "a built-in test with tool actions has a copy");
             (await PutAsync(host.System, builtIn.Id, "agency.efficient", builtIn.Hash, Definition(), ct).ConfigureAwait(false)).Fails(409, "builtIn");
             (await host.System.DeleteAsync("/api/v1/suites/" + builtIn.Id + "/tests/agency.efficient?suiteHash=" + builtIn.Hash, ct).ConfigureAwait(false)).Fails(409, "builtIn");
             (await host.Admin.PostAsync("/api/v1/suites/" + builtIn.Id + "/tests", new { name = "x", definition = Definition() }, ct).ConfigureAwait(false)).Fails(409, "builtIn");
@@ -460,8 +460,8 @@ namespace Test.Shared.Server
             CoreAssert.True(stored >= 20, "dimensions with a copy: " + stored);
             CoreAssert.True((await ReadAsync(host, suite.Id, ct).ConfigureAwait(false)).Valid, "the suite of copies is valid");
 
-            TestCopyResponse blocked = await CopyAsync(host, "policy.deny", new { }, ct).ConfigureAwait(false);
-            CoreAssert.True(!blocked.Copyable && blocked.CopyBlock == TestCopyBlocks.ToolActions && blocked.Definition == null, "no copy");
+            TestCopyResponse acting = await CopyAsync(host, "policy.deny", new { }, ct).ConfigureAwait(false);
+            CoreAssert.True(acting.Copyable && acting.CopyBlock == null && acting.Definition!.Tools!.Actions!.Count > 0, "a copy with tool actions");
             CoreAssert.Equal(TestCopyBlocks.NoCase, (await CopyAsync(host, "agency.efficient", new { caseId = "gone" }, ct).ConfigureAwait(false)).CopyBlock, "no such case");
             (await host.Viewer.PostAsync("/api/v1/templates/gone/copy", new { }, ct).ConfigureAwait(false)).Fails(404, "notFound");
             (await host.Viewer.PostAsync("/api/v1/templates/agency.efficient/copy", new { suiteIds = new string[] { "gone" } }, ct).ConfigureAwait(false)).Fails(404, "notFound");

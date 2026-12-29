@@ -91,12 +91,12 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(suiteId, nameof(suiteId));
             Require.NotNull(testId, nameof(testId));
             Require.NotNull(request, nameof(request));
-            int given = (request.Cases == null ? 0 : 1) + (request.From == null ? 0 : 1) + (request.Count == null ? 0 : 1);
-            if (given != 1) throw ServerException.Invalid("cases", given < 1 ? "required" : "invalid", "Give one of `cases`, `from` and `count`.");
-            if (request.Cases?.Count < 1 || request.From?.Count < 1) throw ServerException.Invalid(request.Cases == null ? "from" : "cases", "required", "The list is empty.");
             return TestDraft.ChangeAsync(_Catalog, caller, async draft =>
             {
                 TestSpot spot = await draft.FindAsync(suiteId, testId, token).ConfigureAwait(false);
+                int given = (request.Cases == null ? 0 : 1) + (request.From == null ? 0 : 1) + (request.Count == null ? 0 : 1);
+                if (given != 1) throw ServerException.Invalid("cases", given < 1 ? "required" : "invalid", "Give one of `cases`, `from` and `count`.");
+                if (request.Cases?.Count < 1 || request.From?.Count < 1) throw ServerException.Invalid(request.Cases == null ? "from" : "cases", "required", "The list is empty.");
                 TestDraft.Demand(spot, request.TestHash);
                 JsonObject json = spot.Json();
                 List<string> keys = request.Cases != null ? await PlaceAsync(draft, spot, json, request.Cases, token).ConfigureAwait(false) : await PinAsync(draft, spot, json, request, token).ConfigureAwait(false);
@@ -119,10 +119,10 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(testId, nameof(testId));
             Require.NotNull(key, nameof(key));
             Require.NotNull(request, nameof(request));
-            TestCaseDefinition definition = request.Definition ?? throw ServerException.Invalid("definition", "required", "`definition` is required.");
             return TestDraft.ChangeAsync(_Catalog, caller, async draft =>
             {
                 TestSpot spot = await draft.FindAsync(suiteId, testId, token).ConfigureAwait(false);
+                TestCaseDefinition definition = request.Definition ?? throw ServerException.Invalid("definition", "required", "`definition` is required.");
                 TestDraft.Demand(spot, request.TestHash);
                 JsonObject json = spot.Json();
                 JsonArray cases = TestJson.Cases(json);
@@ -197,11 +197,11 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(suiteId, nameof(suiteId));
             Require.NotNull(testId, nameof(testId));
             Require.NotNull(request, nameof(request));
-            if (request.Keys == null || request.Keys.Count < 1) throw ServerException.Invalid("keys", "required", "`keys` is required.");
-            TestCaseActionEnum action = request.Action ?? throw ServerException.Invalid("action", "required", "`action` is required.");
             return TestDraft.ChangeAsync(_Catalog, caller, async draft =>
             {
                 TestSpot spot = await draft.FindAsync(suiteId, testId, token).ConfigureAwait(false);
+                if (request.Keys == null || request.Keys.Count < 1) throw ServerException.Invalid("keys", "required", "`keys` is required.");
+                TestCaseActionEnum action = request.Action ?? throw ServerException.Invalid("action", "required", "`action` is required.");
                 TestDraft.Demand(spot, request.TestHash);
                 JsonObject json = spot.Json();
                 JsonArray cases = TestJson.Cases(json);
@@ -221,7 +221,6 @@ namespace Waffle.Server.Core.Services
                     if (action == TestCaseActionEnum.Duplicate) keys.Add(Duplicate(cases, key, made.GetValueOrDefault(key)));
                     else if (Act(json, key, action, removed)) keys.Add(key);
                 }
-                // The places are those before the action, so that all of them can go back at once.
                 return await StoreAsync(draft, spot, json, keys, removed, request.Seed ?? 1, token).ConfigureAwait(false);
             }, token);
         }
@@ -325,8 +324,10 @@ namespace Waffle.Server.Core.Services
             {
                 // A case of one's own has no original to go back to.
                 if (action == TestCaseActionEnum.Restore && !changed) return false;
-                int before = removed.Count(r => r.Position <= index);
-                removed.Add(new TestCasePlacement { Position = index + before, Definition = TestText.ReadCase(cases[index]!) });
+                // The place before the action, so that all of them can go back at once.
+                int place = index;
+                foreach (int gone in removed.Select(r => r.Position ?? 0).Order()) if (gone <= place) place++;
+                removed.Add(new TestCasePlacement { Position = place, Definition = TestText.ReadCase(cases[index]!) });
                 cases.RemoveAt(index);
                 if (action == TestCaseActionEnum.Delete && changed) TestJson.LeaveOut(json, key, true);
                 return true;
