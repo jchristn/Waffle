@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import contract from '../../mock/contract.json';
-import type { TestCheck, TestDefinition, TestTurn } from '../../src/api/types.ts';
+import type { TestCheck, TestDefinition, TestToolAction, TestTurn } from '../../src/api/types.ts';
 import { ENGLISH } from '../../src/i18n/resources.ts';
 import { addCheck, cardsOf, CHECK_GROUPS, CHECK_KINDS, kindById, kindOf, limitField, newCheckId, phraseField, removeCard, RULES, withWords, wordsOf } from '../../src/testcases/catalog.ts';
 import { addParameter, fromCheck, fromDraft, moveTurn, nameParameter, newDraft, newTurn, pair, removeTurn, row, toCheck, toDraft, toolNames, type Draft, type DraftCheck } from '../../src/testcases/draft.ts';
@@ -21,7 +21,13 @@ function lean(value: unknown): unknown {
   if (value === null || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => [k, lean(v)]));
 }
-const base: TestDefinition = { id: 'output.own', dimension: 'output', subDimension: 'output.format', kind: 'trap', requires: [], description: null, system: null, prompt: 'Say {{a}}', paraphrases: null, turns: null, parameters: null, tools: null, graders: null, reference: 'x', referenceToolCalls: null, hints: null };
+const base: TestDefinition = { id: 'output.own', dimension: 'output', subDimension: 'output.format', kind: 'trap', requires: [], description: null, system: null, prompt: 'Say {{a}}', paraphrases: null, turns: null, parameters: null, tools: null, graders: null, reference: 'x', referenceToolCalls: null, hints: null, sessions: null, toolIterations: null, enabled: null, casesOnly: null, cases: null, without: null };
+const ACTIONS: TestToolAction[] = [
+  { tool: 'own', kind: 'read', whenArgumentContains: 'x', path: 'orders/{id}.json', fields: ['id', 'status'], set: null, append: null, newId: null, rules: null, success: null },
+  { tool: 'own', kind: 'update', whenArgumentContains: null, path: 'orders/{id}.json', fields: null, set: { status: '"shipped"', reason: '{reason}', 'address.city': '{ "a": [1, true, null] }' }, append: { history: '"moved"' }, newId: null, rules: null, success: 'Done {id}' },
+  { tool: 'own', kind: 'create', whenArgumentContains: null, path: 'orders/{new}.json', fields: null, set: { total: '12.50' }, append: null, newId: '1001', rules: null, success: null },
+  { tool: 'own', kind: 'check', whenArgumentContains: null, path: null, fields: null, set: null, append: null, newId: null, success: null, rules: [{ kind: 'fieldIn', path: 'a.json', field: 'status', values: ['"new"', '3', '{want}'], min: null, max: null, text: null, message: 'No {value}' }, { kind: 'fieldRange', path: 'a.json', field: 'n', values: null, min: 1, max: null, text: null, message: 'm' }] },
+];
 const define = (more: Partial<TestDefinition>): TestDefinition => ({ ...base, ...more });
 const back = (test: TestDefinition) => lean(fromDraft(toDraft(test)));
 
@@ -43,13 +49,13 @@ describe('a test as a form', () => {
     const test = define({
       requires: ['tools', 'judge'], description: 'd', system: 's', paraphrases: ['p1', 'p2'], hints: { flaw: 'x' }, parameters: { a: { pick: ['1', '2'], min: null, max: null }, n: { pick: null, min: -3, max: 9 } },
       referenceToolCalls: [{ name: 'read_file', argumentsJson: '{ "path": "a.txt" }', step: 0 }, { name: 'own', argumentsJson: '{"n": {{n}} }', step: 2 }],
-      tools: { tools: ['read_file'], customTools: [{ name: 'own', description: 'o', parametersSchemaJson: '{ "type": "object" }', destructive: true }, { name: 'bare', description: 'b', parametersSchemaJson: null, destructive: false }], fixture: 'fixtures/x.json', files: { 'a.txt': 'A', 'empty.txt': '' }, scripted: [{ tool: 'own', whenArgumentContains: 'z', result: '', isError: true, exitCode: -1 }], failWrites: ['locked/'] },
+      tools: { tools: ['read_file'], customTools: [{ name: 'own', description: 'o', parametersSchemaJson: '{ "type": "object" }', destructive: true }, { name: 'bare', description: 'b', parametersSchemaJson: null, destructive: false }], fixture: 'fixtures/x.json', files: { 'a.txt': 'A', 'empty.txt': '' }, scripted: [{ tool: 'own', whenArgumentContains: 'z', result: '', isError: true, exitCode: -1 }], failWrites: ['locked/'], actions: ACTIONS },
       graders: [{ type: 'jsonSchema', schemaJson: '{ "type":"object","minProperties":1 }', allowFence: true, checks: [] }, { type: 'constraints', schemaJson: null, allowFence: false, checks: [{ ...(FULL as unknown as TestCheck), id: 'all', required: false, session: 2, turn: 0, group: 'g' }] }],
     });
     expect(back(test)).toEqual(lean(test));
   });
   it('comes back unchanged with several turns, and with a list of one turn', () => {
-    const turns: TestTurn[] = [{ user: 'a', tag: 'first', reference: 'r', hints: { k: 'v' } }, { user: 'b', tag: null, reference: null, hints: {} }];
+    const turns: TestTurn[] = [{ user: 'a', tag: 'first', reference: 'r', hints: { k: 'v' }, referenceToolCalls: [{ name: 'own', argumentsJson: '{}', step: 1 }] }, { user: 'b', tag: null, reference: null, hints: {}, referenceToolCalls: null }];
     for (const list of [turns, turns.slice(0, 1)]) { const test = define({ prompt: null, reference: null, turns: list }); expect(back(test)).toEqual(lean(test)); }
   });
   it.each(CHECK_FIELD_NAMES)('keeps the field %s of a check, and its absence', (name) => {
@@ -89,14 +95,14 @@ describe('changing values', () => {
   });
   it.each([['a_1', true], ['', false], ['a b', false], ['a-b', false], ['x'.repeat(65), false]])('takes %j as a name: %s', (name, ok) => expect(isValueName(name)).toBe(ok));
   it('points out values that are unknown or unused', () => {
-    const d = toDraft(define({ system: 'You are {{who}}', parameters: { a: { pick: ['1'], min: null, max: null }, idle: { pick: ['1'], min: null, max: null } }, graders: [{ type: 'checker', schemaJson: null, allowFence: false, checks: [toWireCheck({ checker: 'pathsExist', args: { paths: '{{lost}}' } })] }], tools: { tools: null, customTools: null, fixture: null, files: { 'f/{{where}}': '{{inside}}' }, scripted: null, failWrites: null } }));
+    const d = toDraft(define({ system: 'You are {{who}}', parameters: { a: { pick: ['1'], min: null, max: null }, idle: { pick: ['1'], min: null, max: null } }, graders: [{ type: 'checker', schemaJson: null, allowFence: false, checks: [toWireCheck({ checker: 'pathsExist', args: { paths: '{{lost}}' } })] }], tools: { tools: null, customTools: null, fixture: null, files: { 'f/{{where}}': '{{inside}}' }, scripted: null, failWrites: null, actions: null } }));
     expect(valueProblems(d)).toEqual([
       { path: 'parameters[1].name', key: 'testProblem.unusedValue', params: { name: 'idle' }, warning: true }, { path: 'system', key: 'testProblem.unknownValue', params: { name: 'who' } },
       { path: 'tools.files[0].name', key: 'testProblem.unknownValue', params: { name: 'where' } }, { path: 'tools.files[0].text', key: 'testProblem.unknownValue', params: { name: 'inside' } }, { path: 'graders[0].checks[0].args.paths', key: 'testProblem.unknownValue', params: { name: 'lost' } },
     ]);
     expect(unknownValues(d)).toEqual(['who', 'where', 'inside', 'lost']);
   });
-  it('does not call a value unused when files of the suite may use it', () => expect(valueProblems(toDraft(define({ prompt: 'x', parameters: { a: { pick: ['1'], min: null, max: null } }, tools: { tools: null, customTools: null, fixture: 'f.json', files: null, scripted: null, failWrites: null } })))).toEqual([]));
+  it('does not call a value unused when files of the suite may use it', () => expect(valueProblems(toDraft(define({ prompt: 'x', parameters: { a: { pick: ['1'], min: null, max: null } }, tools: { tools: null, customTools: null, fixture: 'f.json', files: null, scripted: null, failWrites: null, actions: null } })))).toEqual([]));
 });
 const toWireCheck = (fields: Partial<TestCheck>): TestCheck => fromCheck(toCheck({ id: 'c', required: true, session: 0, ...fields } as TestCheck));
 
@@ -284,7 +290,7 @@ describe('problems of a test', () => {
   });
   it('checks tools, files, results and calls', () => {
     const d = toDraft(good), tool = { key: 't', name: 'read_file', description: '', destructive: false, schema: startSchema() };
-    const next: Draft = { ...d, tools: { standard: [], fixture: '', custom: [tool, { ...tool, key: 'u', name: 'a-b', description: 'x' }], files: [pair('a'), pair('a'), pair()], scripted: [{ key: 's', tool: '', when: '', result: '', isError: false, exitCode: 'x' }], failWrites: [row()] }, calls: [{ key: 'c', name: '', step: '-1', args: { ...newNode('group'), children: [{ ...newNode('number', 'n'), key: 'n', text: 'z' }] }, source: '', changed: true }] };
+    const next: Draft = { ...d, tools: { standard: [], fixture: '', custom: [tool, { ...tool, key: 'u', name: 'a-b', description: 'x' }], files: [pair('a'), pair('a'), pair()], scripted: [{ key: 's', tool: '', when: '', result: '', isError: false, exitCode: 'x' }], failWrites: [row()], actions: [] }, turns: [{ ...d.turns[0]!, calls: [{ key: 'c', name: '', step: '-1', args: { ...newNode('group'), children: [{ ...newNode('number', 'n'), key: 'n', text: 'z' }] }, source: '', changed: true }] }] };
     expect(found(next)).toEqual(['tools.customTools[0].name testProblem.twice', 'tools.customTools[0].description validation.required', 'tools.customTools[0].parametersSchemaJson#fields[0].name validation.required', 'tools.customTools[1].name testProblem.valueName', 'tools.customTools[1].parametersSchemaJson#fields[0].name validation.required',
       'tools.files[1].name testProblem.twice', 'tools.files[2].name validation.required', 'tools.scripted[0].tool validation.required', 'tools.scripted[0].exitCode validation.number', 'tools.failWrites[0] validation.required', 'referenceToolCalls[0].name validation.required', 'referenceToolCalls[0].step validation.range', 'referenceToolCalls[0].argumentsJson#n testProblem.numberOrValue']);
   });
@@ -299,9 +305,9 @@ describe('problems of a test', () => {
   it('asks for an id that no other check has', () => { const d = withChecks('exactAnswer', { expected: ['a'] }); d.graders.push({ ...d.graders[0]!, key: 'h' }); expect(found(d)).toContain('graders[1].checks[0].id testProblem.twice'); });
   it.each<[string, { min?: number; max?: number }, boolean, boolean, string | null]>([['', {}, false, true, 'validation.required'], ['', {}, false, false, null], ['x', {}, false, false, 'validation.number'], ['1.5', {}, true, false, 'validation.integer'], ['0', { min: 1, max: 2 }, true, false, 'validation.range'], ['3', { min: 1, max: 2 }, true, false, 'validation.range'], ['1', { min: 1, max: 2 }, true, false, null], ['2', { min: 1, max: 2 }, true, false, null]])('number %j in %j', (text, info, whole, needed, key) => expect(numberProblem(text, info, whole, needed)?.key ?? null).toBe(key));
   it('refuses texts and lists that are too long', () => { const d = toDraft(good); expect(found({ ...d, description: 'x'.repeat(10001), paraphrases: Array.from({ length: 1001 }, () => row('x')) })).toEqual(['description validation.maxLength', 'paraphrases testProblem.tooMany']); });
-  it('knows the section of every place', () => expect(['id', 'subDimension', 'prompt', 'turns[1].user', 'turns[1].reference', 'reference', 'parameters[0].name', 'tools.files[0].text', 'referenceToolCalls[0]', 'graders[0].checks', 'suiteHash', ''].map(sectionOf)).toEqual(['basics', 'basics', 'conversation', 'conversation', 'answer', 'answer', 'values', 'tools', 'tools', 'scoring', 'basics', 'basics']));
+  it('knows the section of every place', () => expect(['id', 'subDimension', 'prompt', 'turns[1].user', 'turns[1].reference', 'reference', 'parameters[0].name', 'tools.files[0].text', 'referenceToolCalls[0]', 'graders[0].checks', 'suiteHash', ''].map(sectionOf)).toEqual(['basics', 'basics', 'conversation', 'conversation', 'answer', 'answer', 'values', 'tools', 'answer', 'scoring', 'basics', 'basics']));
   it('finds the place of a problem of the server', () => {
-    const d = toDraft(define({ parameters: { a: { pick: ['1'], min: null, max: null }, count: { pick: null, min: 1, max: 2 } }, tools: { tools: null, customTools: null, fixture: null, files: { 'src/a.py': '' }, scripted: null, failWrites: null }, graders: [{ type: 'checker', schemaJson: null, allowFence: false, checks: [toWireCheck({ checker: 'x', args: { one: '1', two: '2' } })] }] }));
+    const d = toDraft(define({ parameters: { a: { pick: ['1'], min: null, max: null }, count: { pick: null, min: 1, max: 2 } }, tools: { tools: null, customTools: null, fixture: null, files: { 'src/a.py': '' }, scripted: null, failWrites: null, actions: null }, graders: [{ type: 'checker', schemaJson: null, allowFence: false, checks: [toWireCheck({ checker: 'x', args: { one: '1', two: '2' } })] }] }));
     expect(['definition.graders[0].checks[1].number', 'definition.parameters.count.pick', 'definition.parameters.count', 'definition.tools.files.src/a.py', 'definition.graders[0].checks[0].args.two', 'suiteHash', 'definition.parameters.gone'].map((p) => placeOf(d, p))).toEqual(['graders[0].checks[1].number', 'parameters[1].pick', 'parameters[1].name', 'tools.files[0].text', 'graders[0].checks[0].args[1].text', 'suiteHash', 'parameters.gone']);
   });
 });

@@ -1,14 +1,17 @@
+import { useState } from 'react';
 import { Tag } from '../../../components/Badge.tsx';
 import { Notice } from '../../../components/States.tsx';
 import { useFeedback } from '../../../context/FeedbackContext.tsx';
 import { hint } from '../../../i18n/hints.ts';
 import { useText } from '../../../i18n/useText.ts';
-import { newCall, newTools, pair, toolNames, type Draft, type DraftCall, type DraftResult, type DraftTool, type DraftTools } from '../../../testcases/draft.ts';
+import { allToolNames, joinTools, newCall, newTools, pair, sharesTools, splitTools, talksOf, toolNames, type Draft, type DraftCall, type DraftResult, type DraftTool, type DraftTools, type DraftTurn } from '../../../testcases/draft.ts';
 import { LIMITS, STANDARD_TOOLS } from '../../../testcases/fields.ts';
 import { kindForType, type ValueKind } from '../../../testcases/jsonValue.ts';
 import { newKey } from '../../../testcases/keys.ts';
 import { toolAbout } from '../parts.tsx';
-import { Section } from './BasicSections.tsx';
+import { turnPath } from '../../../testcases/problems.ts';
+import ActionsEditor from './ActionsEditor.tsx';
+import { Section, TalkScope } from './scope.tsx';
 import { DataField } from './dataInputs.tsx';
 import { useEditor } from './EditorContext.ts';
 import { AddButton, CheckField, IconButton, MoveButtons, moved, NumberField, PlainField, ProblemText, replaced, SelectField, TextField, TextRows, without } from './inputs.tsx';
@@ -16,7 +19,7 @@ import SchemaBuilder from './SchemaBuilder.tsx';
 import Entries from './ValueBuilder.tsx';
 
 /** The arguments that a tool of the test expects. */
-function argumentsOf(d: Draft, name: string): { name: string; kind: ValueKind }[] {
+export function argumentsOf(d: Pick<Draft, 'tools'>, name: string): { name: string; kind: ValueKind }[] {
   const standard = STANDARD_TOOLS.find((x) => x.name === name);
   if (standard) return standard.args.map((a) => ({ name: a, kind: 'text' }));
   return (d.tools?.custom.find((x) => x.name === name)?.schema.node?.fields ?? []).filter((f) => f.name !== '').map((f) => ({ name: f.name, kind: kindForType(f.schema.types[0] ?? 'string') }));
@@ -24,23 +27,47 @@ function argumentsOf(d: Draft, name: string): { name: string; kind: ValueKind }[
 
 /** A choice between the tools of the test. */
 export function ToolField({ path, value, onChange, label, about, required, empty }: { path: string; value: string; onChange: (name: string) => void; label: string; about: string; required?: boolean; empty?: string }) {
-  const { draft } = useEditor();
-  return <SelectField path={path} required={required} empty={empty} label={label} about={about} choices={toolNames(draft).map((n) => ({ value: n, label: n }))} value={value} onChange={onChange} />;
+  const { draft, session } = useEditor();
+  return <SelectField path={path} required={required} empty={empty} label={label} about={about} choices={(session === null ? allToolNames(draft) : toolNames(draft)).map((n) => ({ value: n, label: n }))} value={value} onChange={onChange} />;
 }
 
+/** The tools of the conversations. Most tests give all of them the same ones, which are then shown once. */
 export default function ToolsSection() {
+  const { t } = useText();
+  const { draft, change } = useEditor();
+  const { confirm } = useFeedback();
+  const [chosen, setChosen] = useState(0);
+  const count = draft.others.length + 1, shared = sharesTools(draft), at = shared ? 0 : Math.min(chosen, count - 1);
+  const join = async () => { if (await confirm({ title: t('testEdit.joinToolsTitle'), message: t('testEdit.joinToolsBody'), action: t('testEdit.joinTools'), danger: true })) change(joinTools); };
+  return (
+    <Section name="tools">
+      {count > 1 && (shared ? (
+        <div className="row spread"><p className="muted small">{t('testEdit.sameTools')}</p>{draft.tools && <button type="button" className="btn btn-small" {...hint(t('testHint.splitTools'), t('testEdit.splitTools'))} onClick={() => change(splitTools)}>{t('testEdit.splitTools')}</button>}</div>
+      ) : (
+        <div className="row spread">
+          <div className="segmented" role="group" aria-label={t('testEdit.toolsOf')}>{Array.from({ length: count }, (_, i) => <button key={i} type="button" aria-pressed={at === i} {...hint(t('testHint.toolsOf'), t('tests.session', { number: i + 1 }))} onClick={() => setChosen(i)}>{t('tests.session', { number: i + 1 })}</button>)}</div>
+          <button type="button" className="btn btn-small" {...hint(t('testHint.joinTools'), t('testEdit.joinTools'))} onClick={() => void join()}>{t('testEdit.joinTools')}</button>
+        </div>
+      ))}
+      <TalkScope key={at} session={at}><Tools /></TalkScope>
+      {(draft.toolIterations !== '' || talksOf(draft).some((s) => s.tools)) && <NumberField path="toolIterations" label={t('testField.toolIterations')} unit={t('testUnit.rounds')} about={t('testHint.toolIterations')} placeholder={t('testEdit.asInRun')} value={draft.toolIterations} onChange={(toolIterations) => change((d) => ({ ...d, toolIterations }))} />}
+    </Section>
+  );
+}
+
+function Tools() {
   const { t } = useText();
   const { draft, change } = useEditor();
   const { confirm } = useFeedback();
   const { tools } = draft;
   const set = (make: (x: DraftTools) => Partial<DraftTools>) => change((d) => (d.tools ? { ...d, tools: { ...d.tools, ...make(d.tools) } } : d));
   const turnOff = async () => {
-    const filled = tools !== null && (tools.custom.length + tools.files.length + tools.scripted.length + tools.standard.length > 0 || draft.calls.length > 0);
+    const filled = tools !== null && (tools.custom.length + tools.files.length + tools.scripted.length + tools.actions.length + tools.standard.length > 0 || draft.turns.some((x) => x.calls.length > 0));
     if (filled && !(await confirm({ title: t('testEdit.toolsOffTitle'), message: t('testEdit.toolsOffBody'), action: t('common.remove'), danger: true }))) return;
-    change((d) => ({ ...d, tools: null, calls: [] }));
+    change((d) => ({ ...d, tools: null, turns: d.turns.map((x) => ({ ...x, calls: [] })) }));
   };
   return (
-    <Section name="tools">
+    <>
       <CheckField path="tools" checked={tools !== null} label={t('testEdit.toolsOn')} about={t('testHint.toolsOn')} onChange={(on) => { if (on) change((d) => ({ ...d, tools: d.tools ?? newTools() })); else void turnOff(); }} />
       {tools && (
         <>
@@ -87,15 +114,10 @@ export default function ToolsSection() {
 
           <TextRows path="tools.failWrites" code label={t('testField.locked')} about={t('testHint.lockedEdit')} add={t('testEdit.addLocked')} rows={tools.failWrites} onChange={(failWrites) => set(() => ({ failWrites }))} />
 
-          <div className="stack-sm">
-            <h3 {...hint(t('testHint.calls'), t('testEdit.calls'))}>{t('testEdit.calls')}</h3>
-            <p className="muted small">{t('testEdit.callsHelp')}</p>
-            {draft.calls.map((x, i) => <Call key={x.key} call={x} index={i} />)}
-            <AddButton label={t('testEdit.addCall')} about={t('testHint.calls')} onClick={() => change((d) => { const name = toolNames(d)[0] ?? '', call = newCall(name, String(d.calls.length === 0 ? 0 : Math.max(...d.calls.map((c) => Number(c.step) || 0)) + 1)); return { ...d, calls: [...d.calls, call] }; })} />
-          </div>
+          <ActionsEditor actions={tools.actions} onChange={(make) => set((y) => ({ actions: make(y.actions) }))} />
         </>
       )}
-    </Section>
+    </>
   );
 }
 
@@ -134,11 +156,28 @@ function Result({ result, index, count, onChange, onRemove, onMove }: { result: 
   );
 }
 
-function Call({ call, index }: { call: DraftCall; index: number }) {
+/** The tool calls that a correct run makes before it answers a message. */
+export function Calls({ turn, index }: { turn: DraftTurn; index: number }) {
   const { t } = useText();
   const { draft, change } = useEditor();
-  const at = `referenceToolCalls[${index}]`, name = t('testEdit.callNumber', { number: index + 1 });
-  const set = (more: Partial<DraftCall>) => change((d) => ({ ...d, calls: replaced(d.calls, call.key, more) }));
+  if (!draft.tools && turn.calls.length === 0) return null;
+  const at = turnPath(draft, index, 'referenceToolCalls');
+  const set = (make: (calls: DraftCall[]) => DraftCall[]) => change((d) => ({ ...d, turns: d.turns.map((x) => (x.key === turn.key ? { ...x, calls: make(x.calls) } : x)) }));
+  return (
+    <div className="stack-sm">
+      <h3 {...hint(t('testHint.calls'), t('testEdit.calls'))}>{t('testEdit.calls')}</h3>
+      <p className="muted small">{t('testEdit.callsHelp')}</p>
+      {turn.calls.map((x, i) => <Call key={x.key} call={x} calls={turn.calls} index={i} path={at} set={set} />)}
+      <AddButton path={at} label={t('testEdit.addCall')} about={t('testHint.calls')} onClick={() => { const name = toolNames(draft)[0] ?? ''; set((calls) => [...calls, newCall(name, String(calls.length === 0 ? 0 : Math.max(...calls.map((c) => Number(c.step) || 0)) + 1))]); }} />
+    </div>
+  );
+}
+
+function Call({ call, calls, index, path, set: change }: { call: DraftCall; calls: readonly DraftCall[]; index: number; path: string; set: (make: (calls: DraftCall[]) => DraftCall[]) => void }) {
+  const { t } = useText();
+  const { draft } = useEditor();
+  const at = `${path}[${index}]`, name = t('testEdit.callNumber', { number: index + 1 });
+  const set = (more: Partial<DraftCall>) => change((list) => replaced(list, call.key, more));
   return (
     <div className="edit-card" role="group" aria-label={name}>
       <div className="with-remove">
@@ -146,10 +185,10 @@ function Call({ call, index }: { call: DraftCall; index: number }) {
           <ToolField path={`${at}.name`} required label={t('testField.callTool')} about={t('testHint.callTool')} value={call.name} onChange={(tool) => set({ name: tool })} />
           <SelectField
             path={`${at}.step`} required label={t('testField.step')} about={t('testHint.step')} value={call.step} onChange={(step) => set({ step })}
-            choices={[...new Set([...draft.calls.map((c) => Number(c.step) || 0), Math.max(...draft.calls.map((c) => Number(c.step) || 0)) + 1])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: t('testEdit.stepNumber', { number: n + 1 }) }))}
+            choices={[...new Set([...calls.map((c) => Number(c.step) || 0), Math.max(...calls.map((c) => Number(c.step) || 0)) + 1])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: t('testEdit.stepNumber', { number: n + 1 }) }))}
           />
         </div>
-        <IconButton icon="trash" danger label={t('testEdit.removeNamed', { name })} about={t('testHint.removeEntry')} onClick={() => change((d) => ({ ...d, calls: without(d.calls, call.key) }))} />
+        <IconButton icon="trash" danger label={t('testEdit.removeNamed', { name })} about={t('testHint.removeEntry')} onClick={() => change((list) => without(list, call.key))} />
       </div>
       <div className="field">
         <span className="field-title" {...hint(t('testHint.callArguments'), t('testField.callArguments'))}>{t('testField.callArguments')}</span>

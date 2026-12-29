@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { TestCheckResult } from '../../../api/types.ts';
-import type { Problem } from '../../../testcases/problems.ts';
+import type { Problem, SectionName } from '../../../testcases/problems.ts';
 import type { Draft } from '../../../testcases/draft.ts';
 
 /** What the fields of any form need: the problems of its places, and the changing values that its texts may use. */
@@ -14,6 +14,8 @@ export interface FieldState {
   values: readonly string[] | null;
   /** Adds a changing value without a name conflict and returns its name. */
   addValue: () => string;
+  /** The whole place of a field that stands in one of several conversations. */
+  placed: (path: string) => string;
 }
 
 export const FieldContext = createContext<FieldState | null>(null);
@@ -35,6 +37,10 @@ export interface EditorState extends FieldState {
   toggle: (key: string, open: boolean) => void;
   /** The dimension of a stored test cannot change. */
   stored: boolean;
+  /** The conversation that this part of the form is about, or null for the whole test. */
+  session: number | null;
+  /** The parts of this form, in order. */
+  sections: readonly SectionName[];
 }
 
 export const EditorContext = createContext<EditorState | null>(null);

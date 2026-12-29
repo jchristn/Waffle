@@ -18,7 +18,8 @@ import CaseView, { CaseTools } from './CaseView.tsx';
 import Scoring from './Scoring.tsx';
 import { PatternContext, useExplained } from './patternBook.ts';
 import { problemText } from './problemText.ts';
-import { copyAddress, runAddress, testAddress, useDeleteTest } from './TestTable.tsx';
+import { copyAddress, runAddress, testAddress } from './address.ts';
+import { useDeleteTest } from './TestTable.tsx';
 
 /** What not every model can do. Both words for tools mean the same to a reader, and every model reads text. */
 const needsOf = (requires: readonly string[]): string[] => [...new Set(requires.filter((x) => x !== 'text').map((x) => (x === 'tools' ? 'simulatedTools' : x)))];

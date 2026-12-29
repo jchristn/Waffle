@@ -54,6 +54,36 @@
    "builtIn",
    "own"
   ],
+  "FactoryTests": [
+   "original",
+   "changed"
+  ],
+  "TestCaseOrigin": [
+   "generated",
+   "own",
+   "changed"
+  ],
+  "TestCaseAction": [
+   "enable",
+   "disable",
+   "delete",
+   "restore",
+   "duplicate"
+  ],
+  "TestAction": [
+   "enable",
+   "disable",
+   "delete",
+   "restore",
+   "copy",
+   "move",
+   "putBack"
+  ],
+  "TestCopyCases": [
+   "one",
+   "count",
+   "all"
+  ],
   "PackOrigin": [
    "own",
    "builtIn",
@@ -581,6 +611,28 @@
     "search_docs"
    ]
   },
+  "testToolAction": {
+   "open": false,
+   "values": [
+    "read",
+    "update",
+    "create",
+    "check"
+   ]
+  },
+  "testToolRule": {
+   "open": false,
+   "values": [
+    "fileExists",
+    "fileMissing",
+    "fieldIn",
+    "fieldNotIn",
+    "fieldRange",
+    "fieldUnique",
+    "textContains",
+    "textMissing"
+   ]
+  },
   "testChecker": {
    "open": true,
    "values": [
@@ -702,7 +754,14 @@
     "testTimedOut",
     "testFieldUnknown",
     "testUnreadable",
-    "testOther"
+    "testOther",
+    "testCaseUnknown",
+    "testCaseTwice",
+    "testActionInvalid",
+    "testOptionUnknown",
+    "testNotOwn",
+    "testNotFactory",
+    "testNoCaseLeft"
    ]
   },
   "testWarning": {
@@ -728,14 +787,21 @@
   "testCopyBlock": {
    "open": false,
    "values": [
-    "severalSessions",
-    "toolActions",
-    "toolCallsInTurns",
-    "toolIterations",
     "tooLarge",
-    "selfTestFails",
     "noCase",
     "unreadable"
+   ]
+  },
+  "testDifference": {
+   "open": false,
+   "values": [
+    "off",
+    "casesOnly",
+    "description",
+    "options",
+    "casesAdded",
+    "casesChanged",
+    "casesRemoved"
    ]
   },
   "packCheckType": {
@@ -2703,6 +2769,24 @@
      "type": "time",
      "nullable": false,
      "text": "When the record was created."
+    },
+    {
+     "name": "factoryTests",
+     "type": "FactoryTests",
+     "nullable": false,
+     "text": "Version of the tests that ship with Waffle that it uses. Later changes of a test do not reach a run."
+    },
+    {
+     "name": "changesHash",
+     "type": "string",
+     "nullable": true,
+     "text": "Hash of the changes, or null with `original`. Only runs with the same value are ranked with each other."
+    },
+    {
+     "name": "changedTests",
+     "type": "ChangedTest[]",
+     "nullable": false,
+     "text": "The changed tests. Empty with `original`."
     }
    ]
   },
@@ -6835,6 +6919,36 @@
      "type": "boolean",
      "nullable": false,
      "text": "Whether a role that may can change it. False for built-in and generated templates and for one that cannot be read."
+    },
+    {
+     "name": "testHash",
+     "type": "string",
+     "nullable": false,
+     "text": "Hash of the test now. Send it back with a change."
+    },
+    {
+     "name": "enabled",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether runs use it."
+    },
+    {
+     "name": "changed",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the tenant changed it. Always false for own tests."
+    },
+    {
+     "name": "caseCount",
+     "type": "integer",
+     "nullable": false,
+     "text": "Cases that a run with default settings uses. 0 for a test that is off."
+    },
+    {
+     "name": "casesEditable",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether its cases and settings can be changed by a role that may."
     }
    ]
   },
@@ -6858,6 +6972,12 @@
      "type": "string[]",
      "nullable": true,
      "text": "Stored suites to load beside the built-in ones, at most 32."
+    },
+    {
+     "name": "factoryTests",
+     "type": "FactoryTests",
+     "nullable": true,
+     "text": "Version of a test that ships with Waffle. Default `changed` when the tenant has changes, otherwise `original`."
     }
    ]
   },
@@ -6881,6 +7001,24 @@
      "type": "TemplatePreviewCase[]",
      "nullable": false,
      "text": "Cases, at most 20."
+    },
+    {
+     "name": "factoryTests",
+     "type": "FactoryTests",
+     "nullable": false,
+     "text": "Version of the tests that ship with Waffle that the cases come from."
+    },
+    {
+     "name": "changed",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the test differs from its original in this version."
+    },
+    {
+     "name": "enabled",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether runs use the test. The cases of a test that is off are shown all the same."
     }
    ]
   },
@@ -7047,6 +7185,190 @@
      "type": "map of string",
      "nullable": true,
      "text": "Notes for the test models of Waffle. No model sees them. At most 1,000 entries."
+    },
+    {
+     "name": "sessions",
+     "type": "TestSession[]",
+     "nullable": true,
+     "text": "Conversations of a test with several. `system`, `prompt`, `turns`, `tools`, `reference` and `referenceToolCalls` are not used beside them. At most 1,000 entries."
+    },
+    {
+     "name": "toolIterations",
+     "type": "integer",
+     "nullable": true,
+     "text": "Most rounds of tool calls in a turn. 1 to 100. Null for the setting of the run."
+    },
+    {
+     "name": "enabled",
+     "type": "boolean",
+     "nullable": true,
+     "text": "Whether runs use the test. Null means yes for a new test and keeps the stored value in a change."
+    },
+    {
+     "name": "casesOnly",
+     "type": "boolean",
+     "nullable": true,
+     "text": "Whether only the cases in `cases` run, and the rest of the test makes none. Null means no for a new test and keeps the stored value in a change."
+    },
+    {
+     "name": "cases",
+     "type": "TestCaseDefinition[]",
+     "nullable": true,
+     "text": "Cases that are written out. Null means none for a new test and keeps the stored ones in a change, and an empty list removes them. `TestDetail` leaves them out, because the list of cases has them. At most 500 entries."
+    },
+    {
+     "name": "without",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Keys of the generated cases that are left out. Null means none for a new test and keeps the stored ones in a change. At most 1,000 entries."
+    }
+   ]
+  },
+  "TestCaseDefinition": {
+   "about": "A case that is written out. It is complete in itself: only the dimension, the sub-dimension and, when they are absent, `kind` and `requires` come from the test. Braces are plain text here.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": true,
+     "text": "Id of a case of your own: lowercase letters, digits and dashes, different from the others of the test. The server makes one when it is absent. At most 256 characters."
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": true,
+     "text": "Name for people. At most 256 characters."
+    },
+    {
+     "name": "enabled",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether runs use the case. Default true."
+    },
+    {
+     "name": "replaces",
+     "type": "string",
+     "nullable": true,
+     "text": "Key of the generated case whose place it takes, or null. The server sets it when a generated case is changed. At most 256 characters."
+    },
+    {
+     "name": "kind",
+     "type": "string",
+     "nullable": true,
+     "text": "A code of `testKind`. Null for the kind of the test. At most 256 characters."
+    },
+    {
+     "name": "requires",
+     "type": "string[]",
+     "nullable": true,
+     "text": "What the model needs, codes of `testRequirement`. Null for what the test needs. At most 1,000 entries."
+    },
+    {
+     "name": "system",
+     "type": "string",
+     "nullable": true,
+     "text": "System prompt. Null for none. At most 1,000,000 characters."
+    },
+    {
+     "name": "prompt",
+     "type": "string",
+     "nullable": true,
+     "text": "User message of a case with one turn. Not used when there are `turns`. At most 1,000,000 characters."
+    },
+    {
+     "name": "turns",
+     "type": "TestTurn[]",
+     "nullable": true,
+     "text": "User messages of a case with several turns, in order. At most 1,000 entries."
+    },
+    {
+     "name": "sessions",
+     "type": "TestSession[]",
+     "nullable": true,
+     "text": "Conversations of a case with several. `system`, `prompt`, `turns`, `tools`, `reference` and `referenceToolCalls` are not used beside them. At most 1,000 entries."
+    },
+    {
+     "name": "tools",
+     "type": "TestTools",
+     "nullable": true,
+     "text": "Tools, files and prepared results. Null for a case without tools."
+    },
+    {
+     "name": "graders",
+     "type": "TestGrader[]",
+     "nullable": true,
+     "text": "How the answer is scored. At most 1,000 entries."
+    },
+    {
+     "name": "reference",
+     "type": "string",
+     "nullable": true,
+     "text": "Correct answer of a case with one turn. At most 1,000,000 characters."
+    },
+    {
+     "name": "referenceToolCalls",
+     "type": "TestToolCall[]",
+     "nullable": true,
+     "text": "Tool calls that a correct run of a case with one turn makes before its answer. At most 1,000 entries."
+    },
+    {
+     "name": "toolIterations",
+     "type": "integer",
+     "nullable": true,
+     "text": "Most rounds of tool calls in a turn. 1 to 100. Null for the setting of the run."
+    },
+    {
+     "name": "testsAnswerLine",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the case tests that the model keeps to the form of the answer line. Default false."
+    },
+    {
+     "name": "parameters",
+     "type": "map of string",
+     "nullable": true,
+     "text": "Values recorded with the case, such as its size. They change nothing in the texts. At most 1,000 entries."
+    },
+    {
+     "name": "curveParameter",
+     "type": "string",
+     "nullable": true,
+     "text": "Name of the parameter by which reports draw a curve. At most 256 characters."
+    },
+    {
+     "name": "gridParameters",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Names of the parameters by which reports draw a table. At most 1,000 entries."
+    },
+    {
+     "name": "hints",
+     "type": "map of string",
+     "nullable": true,
+     "text": "Notes for the test models of Waffle. No model sees them. At most 1,000 entries."
+    }
+   ]
+  },
+  "TestSession": {
+   "about": "One conversation of a test that has several. They do not see each other.",
+   "fields": [
+    {
+     "name": "system",
+     "type": "string",
+     "nullable": true,
+     "text": "System prompt. Null for none. At most 1,000,000 characters."
+    },
+    {
+     "name": "turns",
+     "type": "TestTurn[]",
+     "nullable": false,
+     "text": "User messages in order, at least one. At most 1,000 entries."
+    },
+    {
+     "name": "tools",
+     "type": "TestTools",
+     "nullable": true,
+     "text": "Tools of this conversation. Null for none."
     }
    ]
   },
@@ -7076,6 +7398,12 @@
      "type": "map of string",
      "nullable": true,
      "text": "Notes for the test models of Waffle. No model sees them. At most 1,000 entries."
+    },
+    {
+     "name": "referenceToolCalls",
+     "type": "TestToolCall[]",
+     "nullable": true,
+     "text": "Tool calls that a correct run makes in this turn before its answer. At most 1,000 entries."
     }
    ]
   },
@@ -7140,6 +7468,130 @@
      "type": "string[]",
      "nullable": true,
      "text": "Paths that cannot be written. At most 1,000 entries."
+    },
+    {
+     "name": "actions",
+     "type": "TestToolAction[]",
+     "nullable": true,
+     "text": "What tools do with the files, for tools without a prepared result. At most 1,000 entries."
+    }
+   ]
+  },
+  "TestToolAction": {
+   "about": "What a tool does with the simulated files, for a tool whose result depends on them. A prepared result comes first.",
+   "fields": [
+    {
+     "name": "tool",
+     "type": "string",
+     "nullable": false,
+     "text": "Tool. At most 256 characters."
+    },
+    {
+     "name": "kind",
+     "type": "string",
+     "nullable": false,
+     "text": "What it does with the simulated files, a code of `testToolAction`. Default `read`. At most 256 characters."
+    },
+    {
+     "name": "whenArgumentContains",
+     "type": "string",
+     "nullable": true,
+     "text": "Use it only when the arguments contain this text. At most 10,000 characters."
+    },
+    {
+     "name": "path",
+     "type": "string",
+     "nullable": true,
+     "text": "Path of the record. `{name}` stands for an argument of the call, `{new}` for the id of a new record. Needed for all but `check`. At most 10,000 characters."
+    },
+    {
+     "name": "fields",
+     "type": "string[]",
+     "nullable": true,
+     "text": "`read`: the fields to return, in order. Null for the whole file. At most 1,000 entries."
+    },
+    {
+     "name": "set",
+     "type": "map of string",
+     "nullable": true,
+     "text": "`update` and `create`: field to its new value. A value is one `{name}`, which copies the argument, or JSON. Dots reach into nested objects. At most 1,000 entries."
+    },
+    {
+     "name": "append",
+     "type": "map of string",
+     "nullable": true,
+     "text": "`update` and `create`: field to a value that is added to the end of its list, written as in `set`. At most 1,000 entries."
+    },
+    {
+     "name": "newId",
+     "type": "string",
+     "nullable": true,
+     "text": "`create`: id of the first new record. Null when the path comes from the arguments. At most 256 characters."
+    },
+    {
+     "name": "rules",
+     "type": "TestToolRule[]",
+     "nullable": true,
+     "text": "`check`: the rules in order. The first one that is not met decides the answer. At most 1,000 entries."
+    },
+    {
+     "name": "success",
+     "type": "string",
+     "nullable": true,
+     "text": "Answer when it worked, with `{name}` for arguments. Null returns the record, or a fixed sentence for `check`. At most 1,000,000 characters."
+    }
+   ]
+  },
+  "TestToolRule": {
+   "about": "One rule of a tool that checks the simulated files.",
+   "fields": [
+    {
+     "name": "kind",
+     "type": "string",
+     "nullable": false,
+     "text": "What the rule tests, a code of `testToolRule`. Default `fileExists`. At most 256 characters."
+    },
+    {
+     "name": "path",
+     "type": "string",
+     "nullable": false,
+     "text": "Path of the file. `{name}` stands for an argument of the call. At most 10,000 characters."
+    },
+    {
+     "name": "field",
+     "type": "string",
+     "nullable": true,
+     "text": "Rules about a field: names and list positions from 0, joined with dots. `*` stands for every item. At most 10,000 characters."
+    },
+    {
+     "name": "values",
+     "type": "string[]",
+     "nullable": true,
+     "text": "`fieldIn` and `fieldNotIn`: the values, each written as JSON, so a text needs its quotes. At most 1,000 entries."
+    },
+    {
+     "name": "min",
+     "type": "number",
+     "nullable": true,
+     "text": "`fieldRange`: smallest allowed number, or null for no lower limit."
+    },
+    {
+     "name": "max",
+     "type": "number",
+     "nullable": true,
+     "text": "`fieldRange`: largest allowed number, or null for no upper limit."
+    },
+    {
+     "name": "text",
+     "type": "string",
+     "nullable": true,
+     "text": "`textContains` and `textMissing`: the text to look for. At most 1,000,000 characters."
+    },
+    {
+     "name": "message",
+     "type": "string",
+     "nullable": false,
+     "text": "What the tool answers when the rule is not met. `{value}` stands for the value that breaks it, `{name}` for an argument. At most 1,000,000 characters."
     }
    ]
   },
@@ -7815,6 +8267,535 @@
      "type": "FieldError[]",
      "nullable": false,
      "text": "What is wrong with the stored test, at most 100, as in `TestCheckResponse`. Empty for built-in tests."
+    },
+    {
+     "name": "testHash",
+     "type": "string",
+     "nullable": false,
+     "text": "Hash of the test now. Send it back with a change of its cases or settings."
+    },
+    {
+     "name": "enabled",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether runs use the test."
+    },
+    {
+     "name": "casesOnly",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether only the written cases run."
+    },
+    {
+     "name": "casesEditable",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the cases and settings can be changed by a role that may, also when `editable` is false. False only for a test that cannot be read."
+    },
+    {
+     "name": "caseCount",
+     "type": "integer",
+     "nullable": false,
+     "text": "Cases that a run with default settings uses."
+    },
+    {
+     "name": "ownCases",
+     "type": "integer",
+     "nullable": false,
+     "text": "Written cases, those that are off included."
+    },
+    {
+     "name": "options",
+     "type": "TestOption[]",
+     "nullable": false,
+     "text": "Numbers that the generator uses and that can be changed. Empty for a written test."
+    },
+    {
+     "name": "change",
+     "type": "TestChange",
+     "nullable": true,
+     "text": "What the tenant changed in a test that ships with Waffle. Null for the original and for own tests."
+    }
+   ]
+  },
+  "TestCaseInfo": {
+   "about": "A case of a test in a list.",
+   "fields": [
+    {
+     "name": "key",
+     "type": "string",
+     "nullable": false,
+     "text": "Key in its test: `v3` or the like for a generated case and for one that takes its place, `c-` and its id for one of your own."
+    },
+    {
+     "name": "caseId",
+     "type": "string",
+     "nullable": false,
+     "text": "Case id, as in results: the test id, a slash and the key."
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": true,
+     "text": "Name for people, or null."
+    },
+    {
+     "name": "variant",
+     "type": "integer",
+     "nullable": true,
+     "text": "Number of the generated case, or null for one of your own."
+    },
+    {
+     "name": "origin",
+     "type": "TestCaseOrigin",
+     "nullable": false,
+     "text": "Where it comes from."
+    },
+    {
+     "name": "enabled",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether runs use it. A generated case that was removed stays in the list and is off."
+    },
+    {
+     "name": "kind",
+     "type": "string",
+     "nullable": false,
+     "text": "A code of `testKind`."
+    },
+    {
+     "name": "message",
+     "type": "string",
+     "nullable": false,
+     "text": "Start of the last user message, at most 200 characters."
+    },
+    {
+     "name": "reference",
+     "type": "string",
+     "nullable": true,
+     "text": "Start of the correct answer to it, at most 200 characters."
+    },
+    {
+     "name": "checks",
+     "type": "integer",
+     "nullable": false,
+     "text": "Checks that score it."
+    },
+    {
+     "name": "conversations",
+     "type": "integer",
+     "nullable": false,
+     "text": "Conversations."
+    },
+    {
+     "name": "messages",
+     "type": "integer",
+     "nullable": false,
+     "text": "User messages in all of them."
+    }
+   ]
+  },
+  "TestCaseDetail": {
+   "about": "A case of a test as a definition that can be changed.",
+   "fields": [
+    {
+     "name": "testId",
+     "type": "string",
+     "nullable": false,
+     "text": "Test id."
+    },
+    {
+     "name": "suiteId",
+     "type": "string",
+     "nullable": false,
+     "text": "Record id of the stored suite."
+    },
+    {
+     "name": "testHash",
+     "type": "string",
+     "nullable": false,
+     "text": "Hash of the test now. Send it back with a change."
+    },
+    {
+     "name": "key",
+     "type": "string",
+     "nullable": false,
+     "text": "Key in its test."
+    },
+    {
+     "name": "caseId",
+     "type": "string",
+     "nullable": false,
+     "text": "Case id, as in results."
+    },
+    {
+     "name": "seed",
+     "type": "integer",
+     "nullable": false,
+     "text": "Seed of the generated case. A case of your own does not depend on it."
+    },
+    {
+     "name": "origin",
+     "type": "TestCaseOrigin",
+     "nullable": false,
+     "text": "Where it comes from."
+    },
+    {
+     "name": "enabled",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether runs use it."
+    },
+    {
+     "name": "dimension",
+     "type": "string",
+     "nullable": false,
+     "text": "Dimension of the test."
+    },
+    {
+     "name": "subDimension",
+     "type": "string",
+     "nullable": false,
+     "text": "Sub-dimension of the test."
+    },
+    {
+     "name": "definition",
+     "type": "TestCaseDefinition",
+     "nullable": false,
+     "text": "The case, ready to change, whatever its origin."
+    },
+    {
+     "name": "original",
+     "type": "TestCaseDefinition",
+     "nullable": true,
+     "text": "The generated case that a changed one takes the place of, with the seed of the request. Null for others, or when the test does not make it any more."
+    },
+    {
+     "name": "editable",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the case can be changed by a role that may."
+    },
+    {
+     "name": "editBlock",
+     "type": "string",
+     "nullable": true,
+     "text": "A code of `testCopyBlock` that says why a generated case cannot be written out. Null when it can be changed."
+    },
+    {
+     "name": "patterns",
+     "type": "TestPattern[]",
+     "nullable": false,
+     "text": "The regular expressions of the case, explained by examples."
+    }
+   ]
+  },
+  "TestCasePlacement": {
+   "about": "A written case with its place in the test.",
+   "fields": [
+    {
+     "name": "position",
+     "type": "integer",
+     "nullable": true,
+     "text": "Place among the written cases of the test, from 0. Null for the end. 0 to 500."
+    },
+    {
+     "name": "definition",
+     "type": "TestCaseDefinition",
+     "nullable": false,
+     "text": "The case."
+    }
+   ]
+  },
+  "TestCasesResponse": {
+   "about": "What a change of the cases of a test did.",
+   "fields": [
+    {
+     "name": "testHash",
+     "type": "string",
+     "nullable": false,
+     "text": "Hash of the test after the change. Send it back with the next one."
+    },
+    {
+     "name": "suiteHash",
+     "type": "string",
+     "nullable": false,
+     "text": "Hash of the suite after the change."
+    },
+    {
+     "name": "cases",
+     "type": "TestCaseInfo[]",
+     "nullable": false,
+     "text": "The cases that are new or different now."
+    },
+    {
+     "name": "removed",
+     "type": "TestCasePlacement[]",
+     "nullable": false,
+     "text": "Written cases that are gone. Send them as `cases` of a `TestCaseRequest` to undo it."
+    }
+   ]
+  },
+  "TestOption": {
+   "about": "A number, or a list of them, that a generator uses to make its cases, such as the levels of difficulty.",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": false,
+     "text": "Name."
+    },
+    {
+     "name": "list",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether it takes several numbers. The cases use them in turn."
+    },
+    {
+     "name": "values",
+     "type": "integer[]",
+     "nullable": false,
+     "text": "Numbers now. One when `list` is false."
+    },
+    {
+     "name": "original",
+     "type": "integer[]",
+     "nullable": false,
+     "text": "Numbers as the test shipped or was uploaded."
+    }
+   ]
+  },
+  "TestChange": {
+   "about": "A change of a test that ships with Waffle. It belongs to one tenant.",
+   "fields": [
+    {
+     "name": "testId",
+     "type": "string",
+     "nullable": false,
+     "text": "Test id."
+    },
+    {
+     "name": "suiteId",
+     "type": "string",
+     "nullable": false,
+     "text": "Record id of the suite that ships with Waffle."
+    },
+    {
+     "name": "suite",
+     "type": "string",
+     "nullable": false,
+     "text": "Suite id, as reports show it."
+    },
+    {
+     "name": "testHash",
+     "type": "string",
+     "nullable": false,
+     "text": "Hash of the test now. Send it back with a change."
+    },
+    {
+     "name": "baseVersion",
+     "type": "integer",
+     "nullable": false,
+     "text": "Version of the suite that the change was made from."
+    },
+    {
+     "name": "suiteVersion",
+     "type": "integer",
+     "nullable": false,
+     "text": "Version of the suite now. When it differs, Waffle was updated since, so have a look at the change."
+    },
+    {
+     "name": "enabled",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether runs use the test."
+    },
+    {
+     "name": "differences",
+     "type": "string[]",
+     "nullable": false,
+     "text": "What differs from the original, codes of `testDifference`."
+    },
+    {
+     "name": "casesAdded",
+     "type": "integer",
+     "nullable": false,
+     "text": "Cases that were added."
+    },
+    {
+     "name": "casesChanged",
+     "type": "integer",
+     "nullable": false,
+     "text": "Generated cases that were changed."
+    },
+    {
+     "name": "casesRemoved",
+     "type": "integer",
+     "nullable": false,
+     "text": "Generated cases that are left out."
+    },
+    {
+     "name": "changedByUserId",
+     "type": "string",
+     "nullable": true,
+     "text": "User that changed it last."
+    },
+    {
+     "name": "changedByName",
+     "type": "string",
+     "nullable": true,
+     "text": "Name of that user at the time."
+    },
+    {
+     "name": "createdUtc",
+     "type": "time",
+     "nullable": false,
+     "text": "When it was changed first."
+    },
+    {
+     "name": "updatedUtc",
+     "type": "time",
+     "nullable": false,
+     "text": "When it was changed last."
+    },
+    {
+     "name": "problems",
+     "type": "FieldError[]",
+     "nullable": false,
+     "text": "Why no run can use the change any more, for example because an update of Waffle removed the test. Usually empty."
+    }
+   ]
+  },
+  "TestChangesSummary": {
+   "about": "How many tests that ship with Waffle a tenant changed.",
+   "fields": [
+    {
+     "name": "changesHash",
+     "type": "string",
+     "nullable": true,
+     "text": "Hash of all changes together, or null without any. Send it back to restore all originals."
+    },
+    {
+     "name": "changedTests",
+     "type": "integer",
+     "nullable": false,
+     "text": "Tests that differ from the original, those that are off included."
+    },
+    {
+     "name": "testsOff",
+     "type": "integer",
+     "nullable": false,
+     "text": "Tests that are off."
+    },
+    {
+     "name": "valid",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether runs can use the changes."
+    }
+   ]
+  },
+  "TestBulkResult": {
+   "about": "What a bulk action did with one test.",
+   "fields": [
+    {
+     "name": "suiteId",
+     "type": "string",
+     "nullable": false,
+     "text": "Suite of the request."
+    },
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": false,
+     "text": "Test of the request."
+    },
+    {
+     "name": "changed",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether anything is different now. False for a test that was already so."
+    },
+    {
+     "name": "newSuiteId",
+     "type": "string",
+     "nullable": true,
+     "text": "Suite that the copy, the moved test or the one put back is in."
+    },
+    {
+     "name": "newId",
+     "type": "string",
+     "nullable": true,
+     "text": "Its test id there. When it differs from `id`, the old one was taken."
+    },
+    {
+     "name": "testHash",
+     "type": "string",
+     "nullable": true,
+     "text": "Hash of the test after the change. Null when it is gone."
+    },
+    {
+     "name": "undo",
+     "type": "JSON",
+     "nullable": true,
+     "text": "What was deleted or restored. Send it back unchanged with the action `putBack`."
+    }
+   ]
+  },
+  "TestBulkResponse": {
+   "about": "What a bulk action did. When it cannot be done for every test, it is done for none, and the error names each problem as `tests[0]` and so on.",
+   "fields": [
+    {
+     "name": "results",
+     "type": "TestBulkResult[]",
+     "nullable": false,
+     "text": "One for each test, in the order of the request."
+    }
+   ]
+  },
+  "ChangedTest": {
+   "about": "A test that ships with Waffle and was changed for a run.",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": false,
+     "text": "Test id."
+    },
+    {
+     "name": "enabled",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the run could use it. False when it was off."
+    }
+   ]
+  },
+  "TestSetInfo": {
+   "about": "A version of the tests that ship with Waffle and that finished runs used. Only runs of the same version are compared.",
+   "fields": [
+    {
+     "name": "tests",
+     "type": "string",
+     "nullable": false,
+     "text": "Value for the filter `tests`: `original`, or the hash of the changes."
+    },
+    {
+     "name": "runs",
+     "type": "integer",
+     "nullable": false,
+     "text": "Finished runs with a score."
+    },
+    {
+     "name": "changedTests",
+     "type": "ChangedTest[]",
+     "nullable": false,
+     "text": "What was changed. Empty for the originals."
+    },
+    {
+     "name": "lastUtc",
+     "type": "time",
+     "nullable": true,
+     "text": "Start of the newest run, or null without one."
     }
    ]
   },
@@ -7838,6 +8819,209 @@
      "type": "string",
      "nullable": true,
      "text": "`suiteHash` of the test or `hash` of the suite as you read it. Required to change a test. A suite that changed since answers `conflict`. At most 256 characters."
+    }
+   ]
+  },
+  "TestCaseRequest": {
+   "about": "Cases to add to a test. Give one of `cases`, `from` and `count`.",
+   "fields": [
+    {
+     "name": "testHash",
+     "type": "string",
+     "nullable": true,
+     "text": "`testHash` of the test as you read it. Required. A test that changed since answers `conflict`. At most 256 characters."
+    },
+    {
+     "name": "cases",
+     "type": "TestCasePlacement[]",
+     "nullable": true,
+     "text": "Cases to add, at most 200. A free id is kept. One with `replaces` takes the place of that generated case."
+    },
+    {
+     "name": "from",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Keys of generated cases to write out, at most 200. Each written case takes the place of its original, so it no longer depends on the seed."
+    },
+    {
+     "name": "count",
+     "type": "integer",
+     "nullable": true,
+     "text": "Write out this many generated cases, the first ones that are not written yet. 1 to 500."
+    },
+    {
+     "name": "seed",
+     "type": "integer",
+     "nullable": true,
+     "text": "Seed of the generated cases in `from` and `count`. Default 1."
+    }
+   ]
+  },
+  "TestCaseUpdateRequest": {
+   "about": "Change of one case.",
+   "fields": [
+    {
+     "name": "testHash",
+     "type": "string",
+     "nullable": true,
+     "text": "`testHash` of the test as you read it. Required. A test that changed since answers `conflict`. At most 256 characters."
+    },
+    {
+     "name": "definition",
+     "type": "TestCaseDefinition",
+     "nullable": true,
+     "text": "The whole case. A null field is left out of it. Its `id` and `replaces` cannot change. Required."
+    }
+   ]
+  },
+  "TestCaseBulkRequest": {
+   "about": "Action on several cases of a test. It is done for all of them or for none.",
+   "fields": [
+    {
+     "name": "testHash",
+     "type": "string",
+     "nullable": true,
+     "text": "`testHash` of the test as you read it. Required. A test that changed since answers `conflict`. At most 256 characters."
+    },
+    {
+     "name": "keys",
+     "type": "string[]",
+     "nullable": true,
+     "text": "Keys of the cases, at most 200. Required."
+    },
+    {
+     "name": "action",
+     "type": "TestCaseAction",
+     "nullable": true,
+     "text": "What to do. Required."
+    },
+    {
+     "name": "seed",
+     "type": "integer",
+     "nullable": true,
+     "text": "Seed of the generated cases that `duplicate` writes out. Default 1."
+    }
+   ]
+  },
+  "TestChangeRequest": {
+   "about": "Change of a test as a whole. The text of a written test is changed with `TestRequest`.",
+   "fields": [
+    {
+     "name": "testHash",
+     "type": "string",
+     "nullable": true,
+     "text": "`testHash` of the test as you read it. Required. A test that changed since answers `conflict`. At most 256 characters."
+    },
+    {
+     "name": "enabled",
+     "type": "boolean",
+     "nullable": true,
+     "text": "Whether runs use the test. Null keeps it."
+    },
+    {
+     "name": "casesOnly",
+     "type": "boolean",
+     "nullable": true,
+     "text": "Whether only the written cases run. Null keeps it. Needs at least one written case."
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "nullable": true,
+     "text": "What the test finds out. Null keeps it, and an empty text removes it. At most 10,000 characters."
+    },
+    {
+     "name": "options",
+     "type": "TestOptionValue[]",
+     "nullable": true,
+     "text": "Options to change, at most 100. Others keep their value."
+    }
+   ]
+  },
+  "TestOptionValue": {
+   "about": "New value of an option of a generator.",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string",
+     "nullable": false,
+     "text": "Name from `TestDetail.options`. At most 256 characters."
+    },
+    {
+     "name": "values",
+     "type": "integer[]",
+     "nullable": false,
+     "text": "The numbers, 0 to 1,000,000 each. One when `list` of the option is false. At most 100 entries."
+    }
+   ]
+  },
+  "TestBulkRequest": {
+   "about": "Action on several tests. It is done for all of them or for none.",
+   "fields": [
+    {
+     "name": "tests",
+     "type": "TestReference[]",
+     "nullable": true,
+     "text": "The tests, at most 200, each once. Required."
+    },
+    {
+     "name": "action",
+     "type": "TestAction",
+     "nullable": true,
+     "text": "What to do. Required. `delete` and `move` are for own tests, `restore` for those that ship with Waffle, the others for both."
+    },
+    {
+     "name": "targetSuiteId",
+     "type": "string",
+     "nullable": true,
+     "text": "Own suite for `copy` and `move`. Required for them. At most 512 characters."
+    },
+    {
+     "name": "cases",
+     "type": "TestCopyCases",
+     "nullable": true,
+     "text": "`copy`: how many cases a copy of a generated test gets. Default `all`."
+    },
+    {
+     "name": "count",
+     "type": "integer",
+     "nullable": true,
+     "text": "`copy` with `cases` `count`: the number. 1 to 500."
+    },
+    {
+     "name": "seed",
+     "type": "integer",
+     "nullable": true,
+     "text": "`copy`: seed of the cases. Default 1."
+    }
+   ]
+  },
+  "TestReference": {
+   "about": "A test for a bulk action.",
+   "fields": [
+    {
+     "name": "suiteId",
+     "type": "string",
+     "nullable": true,
+     "text": "Record id of the suite. Required. At most 512 characters."
+    },
+    {
+     "name": "id",
+     "type": "string",
+     "nullable": true,
+     "text": "Test id. Required. At most 256 characters."
+    },
+    {
+     "name": "testHash",
+     "type": "string",
+     "nullable": true,
+     "text": "`testHash` of the test as you read it. Required for every action but `copy` and `putBack`. At most 256 characters."
+    },
+    {
+     "name": "undo",
+     "type": "JSON",
+     "nullable": true,
+     "text": "`putBack`: the `undo` of the answer, unchanged."
     }
    ]
   },
@@ -7873,6 +9057,12 @@
      "type": "integer",
      "nullable": true,
      "text": "Example that the reply answers, from 0 to 4. Default 0."
+    },
+    {
+     "name": "case",
+     "type": "TestCaseDefinition",
+     "nullable": true,
+     "text": "A case to try instead of the test. `definition` then gives only its dimension, sub-dimension, `kind` and `requires`, and the places in `problems` start with `case`."
     }
    ]
   },
@@ -8071,6 +9261,24 @@
      "type": "string[]",
      "nullable": true,
      "text": "Stored suites to load beside the built-in ones, at most 32."
+    },
+    {
+     "name": "cases",
+     "type": "TestCopyCases",
+     "nullable": true,
+     "text": "How many cases to take over. Default `one`, the case of `variant` or `caseId`. The others give a test with that many written cases."
+    },
+    {
+     "name": "count",
+     "type": "integer",
+     "nullable": true,
+     "text": "Number of cases for `count`. 1 to 500."
+    },
+    {
+     "name": "factoryTests",
+     "type": "FactoryTests",
+     "nullable": true,
+     "text": "Version of a test that ships with Waffle. Default `changed` when the tenant has changes, otherwise `original`."
     }
    ]
   },
@@ -8118,6 +9326,12 @@
      "type": "TestDefinition",
      "nullable": true,
      "text": "The test without an `id`. Null when it cannot be copied."
+    },
+    {
+     "name": "caseCount",
+     "type": "integer",
+     "nullable": false,
+     "text": "Cases in the definition."
     }
    ]
   },
@@ -9491,6 +10705,12 @@
      "type": "string",
      "nullable": true,
      "text": "Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters."
+    },
+    {
+     "name": "factoryTests",
+     "type": "FactoryTests",
+     "nullable": true,
+     "text": "Version of the tests that ship with Waffle. Default `changed` when the tenant has changes, otherwise `original`. A stored request always names it."
     }
    ]
   },
@@ -9795,6 +11015,18 @@
      "type": "RunExecutorOption[]",
      "nullable": false,
      "text": "Executors, at most 100."
+    },
+    {
+     "name": "factoryTests",
+     "type": "FactoryTests",
+     "nullable": false,
+     "text": "Version of the tests that ship with Waffle that the run would use."
+    },
+    {
+     "name": "changedTests",
+     "type": "ChangedTest[]",
+     "nullable": false,
+     "text": "Tests that ship with Waffle, are part of the selection and are changed or off. Empty with `original`."
     }
    ]
   },
@@ -12156,6 +13388,53 @@
      "type": "string",
      "nullable": true,
      "text": "Only `trap`, `control` or `standard`. At most 512 characters."
+    },
+    {
+     "name": "enabled",
+     "type": "boolean",
+     "nullable": true,
+     "text": "Only tests that are on, or only those that are off."
+    },
+    {
+     "name": "changed",
+     "type": "boolean",
+     "nullable": true,
+     "text": "Only tests that the tenant changed, or only the others."
+    },
+    {
+     "name": "minCases",
+     "type": "integer",
+     "nullable": true,
+     "text": "Only tests with at least this `caseCount`. 0 to 1,000,000."
+    },
+    {
+     "name": "maxCases",
+     "type": "integer",
+     "nullable": true,
+     "text": "Only tests with at most this `caseCount`. 0 to 1,000,000."
+    }
+   ]
+  },
+  "TestCaseFilter": {
+   "about": "Filter and paging for the cases of a test. `search` looks at the key, the name, the messages and the correct answers.",
+   "fields": [
+    {
+     "name": "seed",
+     "type": "integer",
+     "nullable": true,
+     "text": "Seed of the generated cases. Default 1."
+    },
+    {
+     "name": "origin",
+     "type": "TestCaseOrigin",
+     "nullable": true,
+     "text": "Only cases of this origin."
+    },
+    {
+     "name": "enabled",
+     "type": "boolean",
+     "nullable": true,
+     "text": "Only cases that are on, or only those that are off."
     }
    ]
   },
@@ -12196,6 +13475,12 @@
      "type": "string",
      "nullable": true,
      "text": "`model` (default) or `day`. For usage. At most 512 characters."
+    },
+    {
+     "name": "tests",
+     "type": "string",
+     "nullable": true,
+     "text": "`original` (default), or a hash from the list of test sets: only runs with this version of the tests that ship with Waffle. For scores, the leaderboard, the profiles of models and the quality of tests. At most 512 characters."
     }
    ]
   },
@@ -12237,6 +13522,12 @@
      "type": "string",
      "nullable": true,
      "text": "Only tests with this flag, from the list `testFlag`, or `review` for every template that needs a look. At most 512 characters."
+    },
+    {
+     "name": "tests",
+     "type": "string",
+     "nullable": true,
+     "text": "`original` (default), or a hash from the list of test sets: only runs with this version of the tests that ship with Waffle. For scores, the leaderboard, the profiles of models and the quality of tests. At most 512 characters."
     }
    ]
   },
@@ -13711,6 +15002,169 @@
   },
   {
    "method": "GET",
+   "path": "/api/v1/suites/{id}/tests/{testId}/cases",
+   "role": "viewer",
+   "request": null,
+   "query": "TestCaseFilter",
+   "status": 200,
+   "response": "EnumerationResult<TestCaseInfo>",
+   "errors": [
+    "notFound"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/suites/{id}/tests/{testId}/cases",
+   "role": "tenantAdministrator",
+   "request": "TestCaseRequest",
+   "query": null,
+   "status": 201,
+   "response": "TestCasesResponse",
+   "errors": [
+    "validationFailed",
+    "notFound",
+    "conflict",
+    "invalidState"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/suites/{id}/tests/{testId}/cases/bulk",
+   "role": "tenantAdministrator",
+   "request": "TestCaseBulkRequest",
+   "query": null,
+   "status": 200,
+   "response": "TestCasesResponse",
+   "errors": [
+    "validationFailed",
+    "notFound",
+    "conflict",
+    "invalidState"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/suites/{id}/tests/{testId}/cases/{key}",
+   "role": "viewer",
+   "request": null,
+   "query": null,
+   "status": 200,
+   "response": "TestCaseDetail",
+   "errors": [
+    "validationFailed",
+    "notFound"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/suites/{id}/tests/{testId}/cases/{key}",
+   "role": "tenantAdministrator",
+   "request": "TestCaseUpdateRequest",
+   "query": null,
+   "status": 200,
+   "response": "TestCaseDetail",
+   "errors": [
+    "validationFailed",
+    "notFound",
+    "conflict",
+    "invalidState"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/suites/{id}/tests/{testId}/cases/{key}",
+   "role": "tenantAdministrator",
+   "request": null,
+   "query": null,
+   "status": 200,
+   "response": "TestCasesResponse",
+   "errors": [
+    "validationFailed",
+    "notFound",
+    "conflict",
+    "invalidState"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/suites/{id}/tests/{testId}/changes",
+   "role": "tenantAdministrator",
+   "request": "TestChangeRequest",
+   "query": null,
+   "status": 200,
+   "response": "TestDetail",
+   "errors": [
+    "validationFailed",
+    "notFound",
+    "conflict",
+    "invalidState"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/suites/{id}/tests/{testId}/changes",
+   "role": "tenantAdministrator",
+   "request": null,
+   "query": null,
+   "status": 200,
+   "response": "TestBulkResponse",
+   "errors": [
+    "validationFailed",
+    "notFound",
+    "conflict",
+    "invalidState"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tests/changes",
+   "role": "viewer",
+   "request": null,
+   "query": "EnumerationQuery",
+   "status": 200,
+   "response": "EnumerationResult<TestChange>",
+   "errors": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tests/changes/summary",
+   "role": "viewer",
+   "request": null,
+   "query": null,
+   "status": 200,
+   "response": "TestChangesSummary",
+   "errors": []
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/tests/changes",
+   "role": "tenantAdministrator",
+   "request": null,
+   "query": null,
+   "status": 200,
+   "response": "TestBulkResponse",
+   "errors": [
+    "validationFailed",
+    "conflict"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tests/bulk",
+   "role": "tenantAdministrator",
+   "request": "TestBulkRequest",
+   "query": null,
+   "status": 200,
+   "response": "TestBulkResponse",
+   "errors": [
+    "validationFailed",
+    "notFound",
+    "conflict",
+    "builtIn"
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/v1/packs",
    "role": "viewer",
    "request": null,
@@ -14818,6 +16272,16 @@
    "errors": [
     "validationFailed"
    ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/analytics/test-sets",
+   "role": "viewer",
+   "request": null,
+   "query": "EnumerationQuery",
+   "status": 200,
+   "response": "EnumerationResult<TestSetInfo>",
+   "errors": []
   },
   {
    "method": "GET",

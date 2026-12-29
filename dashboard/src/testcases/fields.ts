@@ -3,7 +3,7 @@ export type FieldShape = 'text' | 'long' | 'number' | 'whole' | 'yesNo' | 'texts
 export interface CheckFieldInfo { shape: FieldShape; min?: number; max?: number; /** Longest text, or longest entry of a list. */ length?: number }
 
 /** Limits that hold for every test, checked before anything is sent. */
-export const LIMITS = { text: 1_000_000, line: 10_000, name: 256, entries: 1000, title: 128, calls: 100_000, whole: 2_147_483_647, number: 1e15, lineNumber: 10_000_000 } as const;
+export const LIMITS = { text: 1_000_000, line: 10_000, name: 256, entries: 1000, title: 128, calls: 100_000, rounds: 100, whole: 2_147_483_647, number: 1e15, lineNumber: 10_000_000 } as const;
 
 const line = (shape: FieldShape = 'text'): CheckFieldInfo => ({ shape, length: LIMITS.line });
 const name = (shape: FieldShape = 'text'): CheckFieldInfo => ({ shape, length: LIMITS.name });

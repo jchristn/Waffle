@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { hint } from '../../../i18n/hints.ts';
 import { useText } from '../../../i18n/useText.ts';
 import { columnsOf, isMatrix, isShortList, newNode, VALUE_KINDS, type ValueKind, type ValueNode } from '../../../testcases/jsonValue.ts';
+import { useFields } from './EditorContext.ts';
 import { AddButton, BareText, IconButton, PlainField, ProblemText, replaced, SelectField, without } from './inputs.tsx';
 
 interface Props { path: string; node: ValueNode; onChange: (node: ValueNode) => void; label: string }
@@ -33,9 +34,10 @@ const alike = (n: ValueNode): ValueNode => ({ ...newNode(n.kind, n.name), childr
 /** A plain value without a label of its own, in a table or a short list. */
 export function Cell({ path, node, label, onChange }: Props) {
   const { t } = useText();
+  const { placed } = useFields();
   const at = `${path}#${node.key}`;
   if (node.kind === 'nothing') return <span className="muted small">{t('dataKind.nothing')}</span>;
-  if (node.kind === 'yesNo') return <select data-path={at} value={node.text} aria-label={label} {...hint(t('testHint.argumentValue'), label)} onChange={(e) => onChange({ ...node, text: e.target.value })}><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option></select>;
+  if (node.kind === 'yesNo') return <select data-path={placed(at)} value={node.text} aria-label={label} {...hint(t('testHint.argumentValue'), label)} onChange={(e) => onChange({ ...node, text: e.target.value })}><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option></select>;
   return <><BareText path={at} long={node.kind === 'text'} compact label={label} about={t('testHint.argumentValue')} value={node.text} onChange={(text) => onChange({ ...node, text })} /><ProblemText path={at} /></>;
 }
 

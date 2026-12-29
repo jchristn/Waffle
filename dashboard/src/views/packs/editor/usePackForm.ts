@@ -75,7 +75,7 @@ export function usePackForm({ own, request, fresh, partOf, nameOf, mapPlace }: {
   const touch = useCallback((path: string) => setTouched((s) => (s.has(path) ? s : new Set(s).add(path))), []);
   const flag = useCallback((path: string, list: readonly Problem[]) => setFlags((now) => { if (list.length === 0 && !now.has(path)) return now; const next = new Map(now); if (list.length > 0) next.set(path, list); else next.delete(path); return next; }), []);
   const problem = useCallback((path: string) => { const found = problems.find((p) => p.path === path && !p.warning && isNews(p)) ?? problems.find((p) => p.path === path && isNews(p)); return found ? { text: found.text, warning: found.warning === true } : null; }, [problems, isNews]);
-  const fields = useMemo<FieldState>(() => ({ problem, touch, flag, values: null, addValue: () => '' }), [problem, touch, flag]);
+  const fields = useMemo<FieldState>(() => ({ problem, touch, flag, values: null, addValue: () => '', placed: (path) => path }), [problem, touch, flag]);
   const jump = useCallback((p: Pick<Shown, 'path'>) => { touch(p.path); showPlace(p.path, `part-${partOf(p.path)}`); }, [touch, partOf]);
   const refuse = (reason: ApiError): boolean => {
     if (reason.fields.length === 0 || reason.status >= 500) return false;

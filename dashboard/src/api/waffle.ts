@@ -11,6 +11,7 @@ export interface Lists {
   runs: T.Run; baselines: T.Baseline; comparisons: T.Comparison; jobs: T.Job; runners: T.Runner; 'request-history': T.RequestHistoryEntry;
   'telemetry/requests': T.ModelRequest; 'telemetry/tool-calls': T.ToolCallRecord; 'telemetry/commands': T.WorkspaceCommand; 'telemetry/checks': T.Check;
   'analytics/leaderboard': T.LeaderboardEntry; 'analytics/models': T.ModelProfile; 'analytics/test-quality': T.TestQualityEntry; 'analytics/scores': T.ScorePoint; 'analytics/latency': T.LatencyGroup; 'analytics/usage': T.UsageGroup; 'analytics/errors': T.ErrorGroup;
+  'tests/changes': T.TestChange; 'analytics/test-sets': T.TestSetInfo;
 }
 
 /** Lists that belong to a run. */
@@ -74,10 +75,10 @@ export class WaffleApi {
   subjectModels(key: string, signal?: AbortSignal): Promise<T.Page<T.ModelInfo>> { return this.http.get(`${V1}/subjects/${id(key)}/models`, { maxResults: 1000 }, signal); }
   /** Models of an endpoint that no subject is saved for yet. Nothing is stored. */
   endpointModels(body: T.SubjectModelsRequest, tenantId?: string | null, signal?: AbortSignal): Promise<T.Page<T.ModelInfo>> { return this.http.json('POST', `${V1}/subjects/models`, { body, query: this.scoped('subjects', undefined, tenantId), signal }); }
-  previewTemplate(key: string, body: T.TemplatePreviewRequest): Promise<T.TemplatePreviewResponse> { return this.http.post(`${V1}/templates/${id(key)}/preview`, body); }
+  previewTemplate(key: string, body: T.TemplatePreviewRequest): Promise<T.TemplatePreviewResponse> { return this.http.post(`${V1}/templates/${id(key)}/preview`, body, { query: this.ofTenant() }); }
   /** One case of a template as a written test. Stores nothing. */
-  copyTemplate(key: string, body: T.TestCopyRequest, signal?: AbortSignal): Promise<T.TestCopyResponse> { return this.http.json('POST', `${V1}/templates/${id(key)}/copy`, { body, signal }); }
-  test(suiteId: string, testId: string, signal?: AbortSignal): Promise<T.TestDetail> { return this.http.get(`${V1}/suites/${id(suiteId)}/tests/${id(testId)}`, undefined, signal); }
+  copyTemplate(key: string, body: T.TestCopyRequest, signal?: AbortSignal): Promise<T.TestCopyResponse> { return this.http.json('POST', `${V1}/templates/${id(key)}/copy`, { body, signal, query: this.ofTenant() }); }
+  test(suiteId: string, testId: string, signal?: AbortSignal): Promise<T.TestDetail> { return this.http.get(this.testPath(suiteId, testId), this.ofTenant(), signal); }
   createTest(suiteId: string, body: T.TestRequest): Promise<T.TestDetail> { return this.http.post(`${V1}/suites/${id(suiteId)}/tests`, body); }
   updateTest(suiteId: string, testId: string, body: T.TestRequest): Promise<T.TestDetail> { return this.http.json('PUT', `${V1}/suites/${id(suiteId)}/tests/${id(testId)}`, { body }); }
   /** `suiteHash` is the hash of the suite as the person saw it. */
@@ -86,6 +87,25 @@ export class WaffleApi {
   checkTest(body: T.TestCheckRequest, signal?: AbortSignal): Promise<T.TestCheckResponse> { return this.http.json('POST', `${V1}/tests/check`, { body, signal }); }
   /** Explains regular expressions by texts that fit them. */
   explainPatterns(body: T.TestPatternRequest, signal?: AbortSignal): Promise<T.TestPatternResponse> { return this.http.json('POST', `${V1}/tests/patterns`, { body, signal }); }
+  /** Every case of a test, those that it makes by itself with those that somebody wrote. */
+  testCases(suiteId: string, testId: string, query?: Query, signal?: AbortSignal): Promise<T.Page<T.TestCaseInfo>> { return this.http.get(`${this.testPath(suiteId, testId)}/cases`, this.ofTenant(query), signal); }
+  /** A key can hold a slash. `seed` chooses the question of a case that the test makes. */
+  testCase(suiteId: string, testId: string, key: string, seed: number, signal?: AbortSignal): Promise<T.TestCaseDetail> { return this.http.get(`${this.testPath(suiteId, testId)}/cases/${id(key)}`, this.ofTenant({ seed }), signal); }
+  addTestCases(suiteId: string, testId: string, body: T.TestCaseRequest): Promise<T.TestCasesResponse> { return this.http.post(`${this.testPath(suiteId, testId)}/cases`, body, { query: this.ofTenant() }); }
+  updateTestCase(suiteId: string, testId: string, key: string, body: T.TestCaseUpdateRequest): Promise<T.TestCaseDetail> { return this.http.json('PUT', `${this.testPath(suiteId, testId)}/cases/${id(key)}`, { body, query: this.ofTenant() }); }
+  /** Turns cases on or off, removes, restores or duplicates them: all of them or none. */
+  changeTestCases(suiteId: string, testId: string, body: T.TestCaseBulkRequest): Promise<T.TestCasesResponse> { return this.http.post(`${this.testPath(suiteId, testId)}/cases/bulk`, body, { query: this.ofTenant() }); }
+  /** Changes a test as a whole. For a test that comes with Waffle, the change is kept beside the original. */
+  changeTest(suiteId: string, testId: string, body: T.TestChangeRequest): Promise<T.TestDetail> { return this.http.json('PUT', `${this.testPath(suiteId, testId)}/changes`, { body, query: this.ofTenant() }); }
+  /** How many tests that come with Waffle are changed. The changes belong to a tenant. */
+  testChanges(tenantId?: string | null, signal?: AbortSignal): Promise<T.TestChangesSummary> { return this.http.get(`${V1}/tests/changes/summary`, this.scoped('tests/changes', undefined, tenantId), signal); }
+  /** Restores the originals of all tests that come with Waffle. */
+  restoreTests(changesHash: string): Promise<T.TestBulkResponse> { return this.http.json('DELETE', `${V1}/tests/changes`, { query: this.ofTenant({ changesHash }) }); }
+  /** Changes several tests: all of them or none. */
+  changeTests(body: T.TestBulkRequest): Promise<T.TestBulkResponse> { return this.http.post(`${V1}/tests/bulk`, body, { query: this.ofTenant() }); }
+  /** Tests that come with Waffle look different for each tenant, because the changes belong to one. */
+  private ofTenant(query?: Query): Query | undefined { return this.scoped('tests/changes', query); }
+  private testPath(suiteId: string, testId: string): string { return `${V1}/suites/${id(suiteId)}/tests/${id(testId)}`; }
   upload(kind: 'suites' | 'packs', file: Blob, name: string, description: string, tenantId?: string | null): Promise<T.Suite | T.Pack> {
     return this.http.json('POST', `${V1}/${kind}/upload`, { raw: new Blob([file], { type: 'application/zip' }), query: this.scoped(kind, { name, description }, tenantId) });
   }

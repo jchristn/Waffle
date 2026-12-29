@@ -3,7 +3,7 @@ import { Navigate, useParams } from 'react-router-dom';
 import { ErrorState, Loading } from '../../../components/States.tsx';
 import { useSession } from '../../../context/SessionContext.tsx';
 import { useRemote } from '../../../hooks/useRemote.ts';
-import { testAddress } from '../TestTable.tsx';
+import { testAddress } from '../address.ts';
 import TestEditor from './TestEditor.tsx';
 
 /** Changes a stored test. One that cannot be changed leads back to its page, which says why. */

@@ -23,12 +23,12 @@ export function useKindName(): (card: Pick<CheckCard, 'grader' | 'check'>) => st
 }
 
 /** Which turn a check reads, and whether it counts. */
-export function CheckTags({ check, turns, type }: { check: DraftCheck | null; turns: number; type: string }) {
+export function CheckTags({ check, turns, type, sessions = 1 }: { check: DraftCheck | null; turns: number; type: string; sessions?: number }) {
   const { t } = useText();
   return (
     <>
       {turns > 1 && type !== 'consistency' && <Tag help={t('testHint.readsTurn')}>{check && check.turn !== '' ? t('tests.readsTurn', { turn: Number(check.turn) + 1 }) : t('tests.readsLast')}</Tag>}
-      {check && check.session !== '' && <Tag help={t('testHint.session')}>{t('tests.session', { number: Number(check.session) + 1 })}</Tag>}
+      {check && (check.session !== '' || (sessions > 1 && type !== 'consistency')) && <Tag help={t('testHint.readsSession')}>{t('tests.session', { number: Number(check.session) + 1 })}</Tag>}
       {check && !check.required && <Tag help={t('testHint.notCounted')}>{t('tests.notCounted')}</Tag>}
       {isJudged(type) && <Tag help={t('testHint.judged')}>{t('tests.judged')}</Tag>}
     </>

@@ -22,6 +22,11 @@ export type RunStateGroup = 'open' | 'unsuccessful';
 export type RunSource = 'server' | 'import' | 'replay';
 export type JobState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 export type TestOrigin = 'all' | 'builtIn' | 'own';
+export type FactoryTests = 'original' | 'changed';
+export type TestCaseOrigin = 'generated' | 'own' | 'changed';
+export type TestCaseAction = 'enable' | 'disable' | 'delete' | 'restore' | 'duplicate';
+export type TestAction = 'enable' | 'disable' | 'delete' | 'restore' | 'copy' | 'move' | 'putBack';
+export type TestCopyCases = 'one' | 'count' | 'all';
 export type PackOrigin = 'own' | 'builtIn' | 'all';
 export type ExportFormat = 'json' | 'markdown';
 export type EnumerationOrder = 'createdAscending' | 'createdDescending' | 'nameAscending' | 'nameDescending' | 'positionAscending' | 'positionDescending' | 'scoreAscending' | 'scoreDescending' | 'durationAscending' | 'durationDescending' | 'tokensAscending' | 'tokensDescending' | 'costAscending' | 'costDescending' | 'startedAscending' | 'startedDescending' | 'activeAscending' | 'activeDescending';
@@ -686,6 +691,12 @@ export interface Run {
   updatedUtc: string;
   /** When the record was created. */
   createdUtc: string;
+  /** Version of the tests that ship with Waffle that it uses. Later changes of a test do not reach a run. */
+  factoryTests: FactoryTests;
+  /** Hash of the changes, or null with `original`. Only runs with the same value are ranked with each other. */
+  changesHash: string | null;
+  /** The changed tests. Empty with `original`. */
+  changedTests: ChangedTest[];
 }
 
 /** How far a run is. It is also the data of `run.progress` events. */
@@ -2166,6 +2177,16 @@ export interface TemplateInfo {
   builtIn: boolean;
   /** Whether a role that may can change it. False for built-in and generated templates and for one that cannot be read. */
   editable: boolean;
+  /** Hash of the test now. Send it back with a change. */
+  testHash: string;
+  /** Whether runs use it. */
+  enabled: boolean;
+  /** Whether the tenant changed it. Always false for own tests. */
+  changed: boolean;
+  /** Cases that a run with default settings uses. 0 for a test that is off. */
+  caseCount: number;
+  /** Whether its cases and settings can be changed by a role that may. */
+  casesEditable: boolean;
 }
 
 /** Cases to preview. */
@@ -2176,6 +2197,8 @@ export interface TemplatePreviewRequest {
   variants?: number | null;
   /** Stored suites to load beside the built-in ones, at most 32. */
   suiteIds?: string[] | null;
+  /** Version of a test that ships with Waffle. Default `changed` when the tenant has changes, otherwise `original`. */
+  factoryTests?: FactoryTests | null;
 }
 
 /** Generated cases of a template. */
@@ -2186,6 +2209,12 @@ export interface TemplatePreviewResponse {
   seed: number | null;
   /** Cases, at most 20. */
   cases: TemplatePreviewCase[];
+  /** Version of the tests that ship with Waffle that the cases come from. */
+  factoryTests: FactoryTests;
+  /** Whether the test differs from its original in this version. */
+  changed: boolean;
+  /** Whether runs use the test. The cases of a test that is off are shown all the same. */
+  enabled: boolean;
 }
 
 /** One generated case. */
@@ -2246,6 +2275,72 @@ export interface TestDefinition {
   referenceToolCalls: TestToolCall[] | null;
   /** Notes for the test models of Waffle. No model sees them. At most 1,000 entries. */
   hints: Record<string, string> | null;
+  /** Conversations of a test with several. `system`, `prompt`, `turns`, `tools`, `reference` and `referenceToolCalls` are not used beside them. At most 1,000 entries. */
+  sessions: TestSession[] | null;
+  /** Most rounds of tool calls in a turn. 1 to 100. Null for the setting of the run. */
+  toolIterations: number | null;
+  /** Whether runs use the test. Null means yes for a new test and keeps the stored value in a change. */
+  enabled: boolean | null;
+  /** Whether only the cases in `cases` run, and the rest of the test makes none. Null means no for a new test and keeps the stored value in a change. */
+  casesOnly: boolean | null;
+  /** Cases that are written out. Null means none for a new test and keeps the stored ones in a change, and an empty list removes them. `TestDetail` leaves them out, because the list of cases has them. At most 500 entries. */
+  cases: TestCaseDefinition[] | null;
+  /** Keys of the generated cases that are left out. Null means none for a new test and keeps the stored ones in a change. At most 1,000 entries. */
+  without: string[] | null;
+}
+
+/** A case that is written out. It is complete in itself: only the dimension, the sub-dimension and, when they are absent, `kind` and `requires` come from the test. Braces are plain text here. */
+export interface TestCaseDefinition {
+  /** Id of a case of your own: lowercase letters, digits and dashes, different from the others of the test. The server makes one when it is absent. At most 256 characters. */
+  id: string | null;
+  /** Name for people. At most 256 characters. */
+  name: string | null;
+  /** Whether runs use the case. Default true. */
+  enabled: boolean;
+  /** Key of the generated case whose place it takes, or null. The server sets it when a generated case is changed. At most 256 characters. */
+  replaces: string | null;
+  /** A code of `testKind`. Null for the kind of the test. At most 256 characters. */
+  kind: string | null;
+  /** What the model needs, codes of `testRequirement`. Null for what the test needs. At most 1,000 entries. */
+  requires: string[] | null;
+  /** System prompt. Null for none. At most 1,000,000 characters. */
+  system: string | null;
+  /** User message of a case with one turn. Not used when there are `turns`. At most 1,000,000 characters. */
+  prompt: string | null;
+  /** User messages of a case with several turns, in order. At most 1,000 entries. */
+  turns: TestTurn[] | null;
+  /** Conversations of a case with several. `system`, `prompt`, `turns`, `tools`, `reference` and `referenceToolCalls` are not used beside them. At most 1,000 entries. */
+  sessions: TestSession[] | null;
+  /** Tools, files and prepared results. Null for a case without tools. */
+  tools: TestTools | null;
+  /** How the answer is scored. At most 1,000 entries. */
+  graders: TestGrader[] | null;
+  /** Correct answer of a case with one turn. At most 1,000,000 characters. */
+  reference: string | null;
+  /** Tool calls that a correct run of a case with one turn makes before its answer. At most 1,000 entries. */
+  referenceToolCalls: TestToolCall[] | null;
+  /** Most rounds of tool calls in a turn. 1 to 100. Null for the setting of the run. */
+  toolIterations: number | null;
+  /** Whether the case tests that the model keeps to the form of the answer line. Default false. */
+  testsAnswerLine: boolean;
+  /** Values recorded with the case, such as its size. They change nothing in the texts. At most 1,000 entries. */
+  parameters: Record<string, string> | null;
+  /** Name of the parameter by which reports draw a curve. At most 256 characters. */
+  curveParameter: string | null;
+  /** Names of the parameters by which reports draw a table. At most 1,000 entries. */
+  gridParameters: string[] | null;
+  /** Notes for the test models of Waffle. No model sees them. At most 1,000 entries. */
+  hints: Record<string, string> | null;
+}
+
+/** One conversation of a test that has several. They do not see each other. */
+export interface TestSession {
+  /** System prompt. Null for none. At most 1,000,000 characters. */
+  system: string | null;
+  /** User messages in order, at least one. At most 1,000 entries. */
+  turns: TestTurn[];
+  /** Tools of this conversation. Null for none. */
+  tools: TestTools | null;
 }
 
 /** One user message of a test, with the correct answer to it. */
@@ -2258,6 +2353,8 @@ export interface TestTurn {
   reference: string | null;
   /** Notes for the test models of Waffle. No model sees them. At most 1,000 entries. */
   hints: Record<string, string> | null;
+  /** Tool calls that a correct run makes in this turn before its answer. At most 1,000 entries. */
+  referenceToolCalls: TestToolCall[] | null;
 }
 
 /** How a value that changes from case to case is drawn: one of `pick`, or a whole number from `min` to `max`. */
@@ -2284,6 +2381,52 @@ export interface TestTools {
   scripted: TestToolResult[] | null;
   /** Paths that cannot be written. At most 1,000 entries. */
   failWrites: string[] | null;
+  /** What tools do with the files, for tools without a prepared result. At most 1,000 entries. */
+  actions: TestToolAction[] | null;
+}
+
+/** What a tool does with the simulated files, for a tool whose result depends on them. A prepared result comes first. */
+export interface TestToolAction {
+  /** Tool. At most 256 characters. */
+  tool: string;
+  /** What it does with the simulated files, a code of `testToolAction`. Default `read`. At most 256 characters. */
+  kind: string;
+  /** Use it only when the arguments contain this text. At most 10,000 characters. */
+  whenArgumentContains: string | null;
+  /** Path of the record. `{name}` stands for an argument of the call, `{new}` for the id of a new record. Needed for all but `check`. At most 10,000 characters. */
+  path: string | null;
+  /** `read`: the fields to return, in order. Null for the whole file. At most 1,000 entries. */
+  fields: string[] | null;
+  /** `update` and `create`: field to its new value. A value is one `{name}`, which copies the argument, or JSON. Dots reach into nested objects. At most 1,000 entries. */
+  set: Record<string, string> | null;
+  /** `update` and `create`: field to a value that is added to the end of its list, written as in `set`. At most 1,000 entries. */
+  append: Record<string, string> | null;
+  /** `create`: id of the first new record. Null when the path comes from the arguments. At most 256 characters. */
+  newId: string | null;
+  /** `check`: the rules in order. The first one that is not met decides the answer. At most 1,000 entries. */
+  rules: TestToolRule[] | null;
+  /** Answer when it worked, with `{name}` for arguments. Null returns the record, or a fixed sentence for `check`. At most 1,000,000 characters. */
+  success: string | null;
+}
+
+/** One rule of a tool that checks the simulated files. */
+export interface TestToolRule {
+  /** What the rule tests, a code of `testToolRule`. Default `fileExists`. At most 256 characters. */
+  kind: string;
+  /** Path of the file. `{name}` stands for an argument of the call. At most 10,000 characters. */
+  path: string;
+  /** Rules about a field: names and list positions from 0, joined with dots. `*` stands for every item. At most 10,000 characters. */
+  field: string | null;
+  /** `fieldIn` and `fieldNotIn`: the values, each written as JSON, so a text needs its quotes. At most 1,000 entries. */
+  values: string[] | null;
+  /** `fieldRange`: smallest allowed number, or null for no lower limit. */
+  min: number | null;
+  /** `fieldRange`: largest allowed number, or null for no upper limit. */
+  max: number | null;
+  /** `textContains` and `textMissing`: the text to look for. At most 1,000,000 characters. */
+  text: string | null;
+  /** What the tool answers when the rule is not met. `{value}` stands for the value that breaks it, `{name}` for an argument. At most 1,000,000 characters. */
+  message: string;
 }
 
 /** A tool that only one test has. It answers with its prepared result, or `OK`. */
@@ -2530,6 +2673,208 @@ export interface TestDetail {
   hasComments: boolean;
   /** What is wrong with the stored test, at most 100, as in `TestCheckResponse`. Empty for built-in tests. */
   problems: FieldError[];
+  /** Hash of the test now. Send it back with a change of its cases or settings. */
+  testHash: string;
+  /** Whether runs use the test. */
+  enabled: boolean;
+  /** Whether only the written cases run. */
+  casesOnly: boolean;
+  /** Whether the cases and settings can be changed by a role that may, also when `editable` is false. False only for a test that cannot be read. */
+  casesEditable: boolean;
+  /** Cases that a run with default settings uses. */
+  caseCount: number;
+  /** Written cases, those that are off included. */
+  ownCases: number;
+  /** Numbers that the generator uses and that can be changed. Empty for a written test. */
+  options: TestOption[];
+  /** What the tenant changed in a test that ships with Waffle. Null for the original and for own tests. */
+  change: TestChange | null;
+}
+
+/** A case of a test in a list. */
+export interface TestCaseInfo {
+  /** Key in its test: `v3` or the like for a generated case and for one that takes its place, `c-` and its id for one of your own. */
+  key: string;
+  /** Case id, as in results: the test id, a slash and the key. */
+  caseId: string;
+  /** Name for people, or null. */
+  name: string | null;
+  /** Number of the generated case, or null for one of your own. */
+  variant: number | null;
+  /** Where it comes from. */
+  origin: TestCaseOrigin;
+  /** Whether runs use it. A generated case that was removed stays in the list and is off. */
+  enabled: boolean;
+  /** A code of `testKind`. */
+  kind: string;
+  /** Start of the last user message, at most 200 characters. */
+  message: string;
+  /** Start of the correct answer to it, at most 200 characters. */
+  reference: string | null;
+  /** Checks that score it. */
+  checks: number;
+  /** Conversations. */
+  conversations: number;
+  /** User messages in all of them. */
+  messages: number;
+}
+
+/** A case of a test as a definition that can be changed. */
+export interface TestCaseDetail {
+  /** Test id. */
+  testId: string;
+  /** Record id of the stored suite. */
+  suiteId: string;
+  /** Hash of the test now. Send it back with a change. */
+  testHash: string;
+  /** Key in its test. */
+  key: string;
+  /** Case id, as in results. */
+  caseId: string;
+  /** Seed of the generated case. A case of your own does not depend on it. */
+  seed: number;
+  /** Where it comes from. */
+  origin: TestCaseOrigin;
+  /** Whether runs use it. */
+  enabled: boolean;
+  /** Dimension of the test. */
+  dimension: string;
+  /** Sub-dimension of the test. */
+  subDimension: string;
+  /** The case, ready to change, whatever its origin. */
+  definition: TestCaseDefinition;
+  /** The generated case that a changed one takes the place of, with the seed of the request. Null for others, or when the test does not make it any more. */
+  original: TestCaseDefinition | null;
+  /** Whether the case can be changed by a role that may. */
+  editable: boolean;
+  /** A code of `testCopyBlock` that says why a generated case cannot be written out. Null when it can be changed. */
+  editBlock: string | null;
+  /** The regular expressions of the case, explained by examples. */
+  patterns: TestPattern[];
+}
+
+/** A written case with its place in the test. */
+export interface TestCasePlacement {
+  /** Place among the written cases of the test, from 0. Null for the end. 0 to 500. */
+  position: number | null;
+  /** The case. */
+  definition: TestCaseDefinition;
+}
+
+/** What a change of the cases of a test did. */
+export interface TestCasesResponse {
+  /** Hash of the test after the change. Send it back with the next one. */
+  testHash: string;
+  /** Hash of the suite after the change. */
+  suiteHash: string;
+  /** The cases that are new or different now. */
+  cases: TestCaseInfo[];
+  /** Written cases that are gone. Send them as `cases` of a `TestCaseRequest` to undo it. */
+  removed: TestCasePlacement[];
+}
+
+/** A number, or a list of them, that a generator uses to make its cases, such as the levels of difficulty. */
+export interface TestOption {
+  /** Name. */
+  name: string;
+  /** Whether it takes several numbers. The cases use them in turn. */
+  list: boolean;
+  /** Numbers now. One when `list` is false. */
+  values: number[];
+  /** Numbers as the test shipped or was uploaded. */
+  original: number[];
+}
+
+/** A change of a test that ships with Waffle. It belongs to one tenant. */
+export interface TestChange {
+  /** Test id. */
+  testId: string;
+  /** Record id of the suite that ships with Waffle. */
+  suiteId: string;
+  /** Suite id, as reports show it. */
+  suite: string;
+  /** Hash of the test now. Send it back with a change. */
+  testHash: string;
+  /** Version of the suite that the change was made from. */
+  baseVersion: number;
+  /** Version of the suite now. When it differs, Waffle was updated since, so have a look at the change. */
+  suiteVersion: number;
+  /** Whether runs use the test. */
+  enabled: boolean;
+  /** What differs from the original, codes of `testDifference`. */
+  differences: string[];
+  /** Cases that were added. */
+  casesAdded: number;
+  /** Generated cases that were changed. */
+  casesChanged: number;
+  /** Generated cases that are left out. */
+  casesRemoved: number;
+  /** User that changed it last. */
+  changedByUserId: string | null;
+  /** Name of that user at the time. */
+  changedByName: string | null;
+  /** When it was changed first. */
+  createdUtc: string;
+  /** When it was changed last. */
+  updatedUtc: string;
+  /** Why no run can use the change any more, for example because an update of Waffle removed the test. Usually empty. */
+  problems: FieldError[];
+}
+
+/** How many tests that ship with Waffle a tenant changed. */
+export interface TestChangesSummary {
+  /** Hash of all changes together, or null without any. Send it back to restore all originals. */
+  changesHash: string | null;
+  /** Tests that differ from the original, those that are off included. */
+  changedTests: number;
+  /** Tests that are off. */
+  testsOff: number;
+  /** Whether runs can use the changes. */
+  valid: boolean;
+}
+
+/** What a bulk action did with one test. */
+export interface TestBulkResult {
+  /** Suite of the request. */
+  suiteId: string;
+  /** Test of the request. */
+  id: string;
+  /** Whether anything is different now. False for a test that was already so. */
+  changed: boolean;
+  /** Suite that the copy, the moved test or the one put back is in. */
+  newSuiteId: string | null;
+  /** Its test id there. When it differs from `id`, the old one was taken. */
+  newId: string | null;
+  /** Hash of the test after the change. Null when it is gone. */
+  testHash: string | null;
+  /** What was deleted or restored. Send it back unchanged with the action `putBack`. */
+  undo: unknown;
+}
+
+/** What a bulk action did. When it cannot be done for every test, it is done for none, and the error names each problem as `tests[0]` and so on. */
+export interface TestBulkResponse {
+  /** One for each test, in the order of the request. */
+  results: TestBulkResult[];
+}
+
+/** A test that ships with Waffle and was changed for a run. */
+export interface ChangedTest {
+  /** Test id. */
+  id: string;
+  /** Whether the run could use it. False when it was off. */
+  enabled: boolean;
+}
+
+/** A version of the tests that ship with Waffle and that finished runs used. Only runs of the same version are compared. */
+export interface TestSetInfo {
+  /** Value for the filter `tests`: `original`, or the hash of the changes. */
+  tests: string;
+  /** Finished runs with a score. */
+  runs: number;
+  /** What was changed. Empty for the originals. */
+  changedTests: ChangedTest[];
+  /** Start of the newest run, or null without one. */
+  lastUtc: string | null;
 }
 
 /** Test to create or change. */
@@ -2540,6 +2885,90 @@ export interface TestRequest {
   definition?: TestDefinition | null;
   /** `suiteHash` of the test or `hash` of the suite as you read it. Required to change a test. A suite that changed since answers `conflict`. At most 256 characters. */
   suiteHash?: string | null;
+}
+
+/** Cases to add to a test. Give one of `cases`, `from` and `count`. */
+export interface TestCaseRequest {
+  /** `testHash` of the test as you read it. Required. A test that changed since answers `conflict`. At most 256 characters. */
+  testHash?: string | null;
+  /** Cases to add, at most 200. A free id is kept. One with `replaces` takes the place of that generated case. */
+  cases?: TestCasePlacement[] | null;
+  /** Keys of generated cases to write out, at most 200. Each written case takes the place of its original, so it no longer depends on the seed. */
+  from?: string[] | null;
+  /** Write out this many generated cases, the first ones that are not written yet. 1 to 500. */
+  count?: number | null;
+  /** Seed of the generated cases in `from` and `count`. Default 1. */
+  seed?: number | null;
+}
+
+/** Change of one case. */
+export interface TestCaseUpdateRequest {
+  /** `testHash` of the test as you read it. Required. A test that changed since answers `conflict`. At most 256 characters. */
+  testHash?: string | null;
+  /** The whole case. A null field is left out of it. Its `id` and `replaces` cannot change. Required. */
+  definition?: TestCaseDefinition | null;
+}
+
+/** Action on several cases of a test. It is done for all of them or for none. */
+export interface TestCaseBulkRequest {
+  /** `testHash` of the test as you read it. Required. A test that changed since answers `conflict`. At most 256 characters. */
+  testHash?: string | null;
+  /** Keys of the cases, at most 200. Required. */
+  keys?: string[] | null;
+  /** What to do. Required. */
+  action?: TestCaseAction | null;
+  /** Seed of the generated cases that `duplicate` writes out. Default 1. */
+  seed?: number | null;
+}
+
+/** Change of a test as a whole. The text of a written test is changed with `TestRequest`. */
+export interface TestChangeRequest {
+  /** `testHash` of the test as you read it. Required. A test that changed since answers `conflict`. At most 256 characters. */
+  testHash?: string | null;
+  /** Whether runs use the test. Null keeps it. */
+  enabled?: boolean | null;
+  /** Whether only the written cases run. Null keeps it. Needs at least one written case. */
+  casesOnly?: boolean | null;
+  /** What the test finds out. Null keeps it, and an empty text removes it. At most 10,000 characters. */
+  description?: string | null;
+  /** Options to change, at most 100. Others keep their value. */
+  options?: TestOptionValue[] | null;
+}
+
+/** New value of an option of a generator. */
+export interface TestOptionValue {
+  /** Name from `TestDetail.options`. At most 256 characters. */
+  name: string;
+  /** The numbers, 0 to 1,000,000 each. One when `list` of the option is false. At most 100 entries. */
+  values: number[];
+}
+
+/** Action on several tests. It is done for all of them or for none. */
+export interface TestBulkRequest {
+  /** The tests, at most 200, each once. Required. */
+  tests?: TestReference[] | null;
+  /** What to do. Required. `delete` and `move` are for own tests, `restore` for those that ship with Waffle, the others for both. */
+  action?: TestAction | null;
+  /** Own suite for `copy` and `move`. Required for them. At most 512 characters. */
+  targetSuiteId?: string | null;
+  /** `copy`: how many cases a copy of a generated test gets. Default `all`. */
+  cases?: TestCopyCases | null;
+  /** `copy` with `cases` `count`: the number. 1 to 500. */
+  count?: number | null;
+  /** `copy`: seed of the cases. Default 1. */
+  seed?: number | null;
+}
+
+/** A test for a bulk action. */
+export interface TestReference {
+  /** Record id of the suite. Required. At most 512 characters. */
+  suiteId: string | null;
+  /** Test id. Required. At most 256 characters. */
+  id: string | null;
+  /** `testHash` of the test as you read it. Required for every action but `copy` and `putBack`. At most 256 characters. */
+  testHash: string | null;
+  /** `putBack`: the `undo` of the answer, unchanged. */
+  undo: unknown;
 }
 
 /** Test to try without storing it. */
@@ -2554,6 +2983,8 @@ export interface TestCheckRequest {
   reply?: string | null;
   /** Example that the reply answers, from 0 to 4. Default 0. */
   example?: number | null;
+  /** A case to try instead of the test. `definition` then gives only its dimension, sub-dimension, `kind` and `requires`, and the places in `problems` start with `case`. */
+  case?: TestCaseDefinition | null;
 }
 
 /** What a trial of a test found. No model and no judge is called. */
@@ -2634,6 +3065,12 @@ export interface TestCopyRequest {
   caseId?: string | null;
   /** Stored suites to load beside the built-in ones, at most 32. */
   suiteIds?: string[] | null;
+  /** How many cases to take over. Default `one`, the case of `variant` or `caseId`. The others give a test with that many written cases. */
+  cases?: TestCopyCases | null;
+  /** Number of cases for `count`. 1 to 500. */
+  count?: number | null;
+  /** Version of a test that ships with Waffle. Default `changed` when the tenant has changes, otherwise `original`. */
+  factoryTests?: FactoryTests | null;
 }
 
 /** A case as a written test. Nothing is stored: send the definition in a `TestRequest`. */
@@ -2652,6 +3089,8 @@ export interface TestCopyResponse {
   copyBlock: string | null;
   /** The test without an `id`. Null when it cannot be copied. */
   definition: TestDefinition | null;
+  /** Cases in the definition. */
+  caseCount: number;
 }
 
 /** What a task pack says about itself, without its tasks. The names are those of `waffle-pack.json`. */
@@ -3196,6 +3635,8 @@ export interface RunRequest {
   labels?: Record<string, string> | null;
   /** Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters. */
   idempotencyKey?: string | null;
+  /** Version of the tests that ship with Waffle. Default `changed` when the tenant has changes, otherwise `original`. A stored request always names it. */
+  factoryTests?: FactoryTests | null;
 }
 
 /** Change to a run. */
@@ -3316,6 +3757,10 @@ export interface RunPlanResponse {
   packs: RunPlanPacks | null;
   /** Executors, at most 100. */
   executors: RunExecutorOption[];
+  /** Version of the tests that ship with Waffle that the run would use. */
+  factoryTests: FactoryTests;
+  /** Tests that ship with Waffle, are part of the selection and are changed or off. Empty with `original`. */
+  changedTests: ChangedTest[];
 }
 
 /** What the packs step of a run would do. */

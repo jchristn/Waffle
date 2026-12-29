@@ -30,6 +30,7 @@ function useNodeProblems(path: string, node: ValueNode | null): void {
 /** A text that may be data. Data is changed as names with values, and any other text as a text. */
 export function DataField({ path, value, onChange, label, about, code = true, length = LIMITS.text }: { path: string; value: string; onChange: (text: string) => void; label: string; about: string; code?: boolean; length?: number }) {
   const { t } = useText();
+  const { placed } = useFields();
   const [typing, setTyping] = useState(false);
   const [node, setNode] = useKept<ValueNode | null>(value, readData, (n) => (n ? writeLike(n, value) : ''), onChange);
   const shown = typing ? null : node;
@@ -37,7 +38,7 @@ export function DataField({ path, value, onChange, label, about, code = true, le
   // The field stays a text while somebody types in it, also when the text becomes data for a moment.
   if (!shown) return <div className="stack-sm" onFocus={() => setTyping(true)} onBlur={() => setTyping(false)}><TextField path={path} long code={code} label={label} about={about} length={length} value={value} onChange={onChange} />{value === '' && <AddButton label={t('testEdit.startData')} about={t('testHint.startData')} onClick={() => { setTyping(false); setNode(newNode('group')); }} />}</div>;
   return (
-    <div className="field" role="group" aria-label={label} data-path={path} tabIndex={-1}>
+    <div className="field" role="group" aria-label={label} data-path={placed(path)} tabIndex={-1}>
       <span className="field-title" {...hint(about, label)}>{label}</span>
       <Value path={path} node={shown} label={label} onChange={setNode} />
       <div><button type="button" className="btn btn-link small" {...hint(t('testHint.startText'), t('testEdit.startText'))} onClick={() => onChange('')}>{t('testEdit.startText')}</button></div>

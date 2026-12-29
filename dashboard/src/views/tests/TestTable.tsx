@@ -10,12 +10,7 @@ import { useSession } from '../../context/SessionContext.tsx';
 import { useChoices } from '../../hooks/useChoices.ts';
 import { hint } from '../../i18n/hints.ts';
 import { useText } from '../../i18n/useText.ts';
-
-export const testAddress = (x: { suiteId: string; id: string }): string => `/tests/${encodeURIComponent(x.suiteId)}/${encodeURIComponent(x.id)}`;
-/** Opens the editor with one case of a test as a new one. */
-export const copyAddress = (x: { suiteId: string; id: string }, seed = 1, variant = 0): string => `/tests/new?${new URLSearchParams({ from: x.id, suite: x.suiteId, seed: String(seed), variant: String(variant) }).toString()}`;
-/** Opens the form for a new run with only this test chosen. */
-export const runAddress = (x: { suiteId: string; id: string; builtIn: boolean }): string => `/runs/new?${new URLSearchParams({ ...(x.builtIn ? {} : { suiteIds: x.suiteId }), selection: x.id }).toString()}`;
+import { copyAddress, runAddress, testAddress } from './address.ts';
 
 /** Asks, then deletes a test. The answer says whether it is gone. */
 export function useDeleteTest(): (x: { suiteId: string; id: string }) => Promise<boolean> {

@@ -6,11 +6,11 @@ import type { TestCheckResult } from '../../../api/types.ts';
 import { hint } from '../../../i18n/hints.ts';
 import { useText } from '../../../i18n/useText.ts';
 import { addCheck, cardsOf, groupsOf, kindOf, removeCard, type CheckCard, type CheckKind } from '../../../testcases/catalog.ts';
-import type { DraftCheck } from '../../../testcases/draft.ts';
+import { talksOf, viewOf, type DraftCheck } from '../../../testcases/draft.ts';
 import { problemsOf } from '../../../testcases/problems.ts';
 import { sentencesOf } from '../../../testcases/sentences.ts';
 import { CheckDetails, CheckSentences, CheckTags, GROUP_ICONS, ManyChecks, useKindName } from '../Scoring.tsx';
-import { Section } from './BasicSections.tsx';
+import { Section } from './scope.tsx';
 import CheckCatalog from './CheckCatalog.tsx';
 import CheckForm from './CheckForm.tsx';
 import { useEditor } from './EditorContext.ts';
@@ -45,7 +45,7 @@ function Card({ card }: { card: CheckCard }) {
       <div className="check-head">
         <Icon name={kind ? GROUP_ICONS[kind.group] : 'info'} size={16} />
         <div className="stack-xs">
-          <div className="row"><strong {...hint(kind ? t(`checkAbout.${kind.id}`) : t('testHint.unknownCheck'), name)}>{name}</strong><CheckTags check={card.check} turns={draft.turns.length} type={card.grader.type} />{bad ? <Tag help={t('testHint.unfinished')}>{t('testEdit.unfinished')}</Tag> : shown && <ResultMark result={shown} />}</div>
+          <div className="row"><strong {...hint(kind ? t(`checkAbout.${kind.id}`) : t('testHint.unknownCheck'), name)}>{name}</strong><CheckTags check={card.check} turns={viewOf(draft, Number(card.check?.session ?? 0)).turns.length} sessions={draft.others.length + 1} type={card.grader.type} />{bad ? <Tag help={t('testHint.unfinished')}>{t('testEdit.unfinished')}</Tag> : shown && <ResultMark result={shown} />}</div>
           {empty ? <p className="muted small">{t('testEdit.fillIn')}</p> : <CheckSentences grader={card.grader} check={card.check} />}
           {!open && <CheckDetails grader={card.grader} check={card.check} />}
         </div>
@@ -68,12 +68,12 @@ export default function ScoringSection() {
   const choose = (kind: CheckKind) => {
     setChoosing(false);
     const added = addCheck(draft.graders, kind);
-    change((d) => ({ ...d, graders: added.graders, tools: d.tools ?? null }));
+    change((d) => ({ ...d, graders: added.graders }));
     toggle(added.key, true);
     // The dialog gives the focus back first.
     window.setTimeout(() => { const card = document.querySelector<HTMLElement>(`[data-check="${CSS.escape(added.key)}"]`); card?.scrollIntoView({ block: 'nearest' }); card?.querySelector<HTMLElement>('.check-body input, .check-body textarea, .check-body select')?.focus(); }, 30);
   };
-  const needTools = draft.tools === null && draft.graders.some((g) => g.type === 'transcript');
+  const needTools = talksOf(draft).every((s) => s.tools === null) && draft.graders.some((g) => g.type === 'transcript');
   return (
     <Section name="scoring">
       {needTools && <Notice tone="warning">{t('testEdit.needTools')}</Notice>}

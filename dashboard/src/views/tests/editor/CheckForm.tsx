@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { hint } from '../../../i18n/hints.ts';
 import { useText } from '../../../i18n/useText.ts';
 import { CALL_FIELDS, limitField, phraseField, wordsOf, withWords, type CheckCard, type CheckKind } from '../../../testcases/catalog.ts';
-import { newItem, newLocation, newReview, pair, row, type CheckValue, type DraftCheck, type DraftItem, type DraftReview, type PairRow, type TextRow } from '../../../testcases/draft.ts';
+import { newItem, newLocation, newReview, pair, row, viewOf, type CheckValue, type DraftCheck, type DraftItem, type DraftReview, type PairRow, type TextRow } from '../../../testcases/draft.ts';
 import { CHECK_FIELDS, LIMITS, PHRASE_LISTS, REVIEW_FORMATS, REVIEW_MEASURES, REVIEW_NUMBERS, REVIEW_WORDS, type CheckFieldName, type ReviewNumber } from '../../../testcases/fields.ts';
 import { checkerById } from '../../../testcases/checkers.ts';
 import { itemName } from '../../../testcases/sentences.ts';
@@ -264,7 +264,7 @@ export default function CheckForm({ card, kind, set }: { card: CheckCard; kind: 
   const { draft, change } = useEditor();
   const { grader, check } = card, path = `graders[${card.graderIndex}].checks[${card.checkIndex}]`;
   const props = check && { path, check, set };
-  const turns = draft.turns.length;
+  const sessions = draft.others.length + 1, read = viewOf(draft, Number(check?.session ?? 0)).turns, turns = read.length;
   const setGrader = (more: Partial<typeof grader>) => change((d) => ({ ...d, graders: replaced(d.graders, grader.key, more) }));
   return (
     <div className="check-fields">
@@ -276,8 +276,9 @@ export default function CheckForm({ card, kind, set }: { card: CheckCard; kind: 
       )}
       {props && kind.grader === 'transcript' && <Conditions {...props} kind={kind} />}
       {props && kind.grader !== 'transcript' && (kind.form.length > 1 && kind.form.every((n) => ['number', 'whole', 'text', 'choice'].includes(CHECK_FIELDS[n].shape)) ? <div className="pair-grid">{kind.form.map((n) => <One key={n} {...props} name={n} kind={kind} />)}</div> : kind.form.map((n) => <One key={n} {...props} name={n} kind={kind} />))}
+      {props && sessions > 1 && kind.grader !== 'consistency' && <SelectField path={`${path}.session`} required label={t('testField.session')} about={t('testHint.readsSession')} choices={Array.from({ length: sessions }, (_, i) => ({ value: String(i), label: t('tests.session', { number: i + 1 }) }))} value={check!.session || '0'} onChange={(session) => set((c) => ({ ...c, session: session === '0' ? '' : session, turn: '' }))} />}
       {props && turns > 1 && kind.grader !== 'consistency' && (
-        <SelectField path={`${path}.turn`} label={t('testField.turn')} about={t('testHint.readsTurn')} empty={t('testEdit.lastTurn')} choices={draft.turns.map((x, i) => ({ value: String(i), label: t('testEdit.turnChoice', { number: i + 1, text: x.user.replace(/\s+/g, ' ').slice(0, 60) }) }))} value={check!.turn} onChange={(turn) => set((c) => ({ ...c, turn }))} />
+        <SelectField path={`${path}.turn`} label={t('testField.turn')} about={t('testHint.readsTurn')} empty={t('testEdit.lastTurn')} choices={read.map((x, i) => ({ value: String(i), label: t('testEdit.turnChoice', { number: i + 1, text: x.user.replace(/\s+/g, ' ').slice(0, 60) }) }))} value={check!.turn} onChange={(turn) => set((c) => ({ ...c, turn }))} />
       )}
       {props && (
         <details>

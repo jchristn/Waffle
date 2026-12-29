@@ -6,6 +6,7 @@ import { useText } from '../../../i18n/useText.ts';
 import { newKey } from '../../../testcases/keys.ts';
 import { limitsFor, newField, newSchema, SCHEMA_TYPES, startSchema, withTypes, type SchemaDraft, type SchemaField, type SchemaNode, type SchemaType } from '../../../testcases/schema.ts';
 import { PatternField } from './patternInputs.tsx';
+import { useFields } from './EditorContext.ts';
 import { AddButton, CheckField, IconButton, MoveButtons, moved, NumberField, PlainField, ProblemText, replaced, SelectField, without } from './inputs.tsx';
 
 interface NodeProps { path: string; node: SchemaNode; onChange: (node: SchemaNode) => void }
@@ -93,6 +94,7 @@ function Inside({ path, node, onChange }: NodeProps) {
 /** Builds the shape of data as a list of fields. Rules that it has no form for are kept as they are and only named. */
 export default function SchemaBuilder({ path, schema, onChange, args = false }: { path: string; schema: SchemaDraft; onChange: (schema: SchemaDraft) => void; /** The fields are the arguments of a tool. */ args?: boolean }) {
   const { t } = useText();
+  const { placed } = useFields();
   const { node } = schema, at = `${path}#`;
   if (!node) {
     const kept = schema.source !== '';
@@ -106,7 +108,7 @@ export default function SchemaBuilder({ path, schema, onChange, args = false }: 
   }
   const set = (next: SchemaNode) => onChange({ source: schema.source, node: next, changed: true });
   return (
-    <div className="stack-sm" data-path={path}>
+    <div className="stack-sm" data-path={placed(path)}>
       {!args && <><TypeField path={at} node={node} onChange={set} />{!node.types.includes('object') && <Rules path={at} node={node} onChange={set} />}</>}
       <Inside path={at} node={node} onChange={set} />
       {args && <div><button type="button" className="btn btn-link small" {...hint(t('testHint.noArguments'), t('testEdit.noArguments'))} onClick={() => onChange({ source: '', node: null, changed: false })}><Icon name="close" size={12} />{t('testEdit.noArguments')}</button></div>}
