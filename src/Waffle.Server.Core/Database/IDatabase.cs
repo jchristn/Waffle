@@ -77,6 +77,16 @@ namespace Waffle.Server.Core.Database
         IEntityMethods<SuiteFile> SuiteFiles { get; }
 
         /// <summary>
+        /// Storage of changes of tests that ship with Waffle.
+        /// </summary>
+        IEntityMethods<StoredTestChange> TestChanges { get; }
+
+        /// <summary>
+        /// Storage of the suite files of runs.
+        /// </summary>
+        ITestSetMethods TestSets { get; }
+
+        /// <summary>
         /// Storage of packs.
         /// </summary>
         IEntityMethods<Pack> Packs { get; }

@@ -188,6 +188,13 @@ namespace Waffle.Server.Core.Database
             return this;
         }
 
+        internal WriteBatch UseTestSets(Run run, IReadOnlyList<TestSet> sets)
+        {
+            Require.NotNull(run, nameof(run));
+            Require.NotNull(sets, nameof(sets));
+            return sets.Count < 1 ? this : Step(sql => TestSetMethods.UseAsync(sql, run, sets));
+        }
+
         internal WriteBatch Step(Func<SqlSession, Task> step)
         {
             _Steps.Add(Require.NotNull(step, nameof(step)));

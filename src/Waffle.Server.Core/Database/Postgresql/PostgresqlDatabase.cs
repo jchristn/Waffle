@@ -15,7 +15,7 @@ namespace Waffle.Server.Core.Database.Postgresql
     internal sealed class PostgresqlDatabase : DatabaseBase
     {
         private const long _SchemaLock = 8408841842;
-        private static readonly List<Migration> _Migrations = new List<Migration> { new Migration(1, "Initial schema", SchemaV1.Statements), new Migration(2, "Use of the judge in earlier parts", SchemaV2.Statements), new Migration(3, "Checks that are scored", SchemaV3.Statements), new Migration(4, "Progress of cases", SchemaV4.Statements), new Migration(5, "What a leaderboard compares", SchemaV5.Statements) };
+        private static readonly List<Migration> _Migrations = new List<Migration> { new Migration(1, "Initial schema", SchemaV1.Statements), new Migration(2, "Use of the judge in earlier parts", SchemaV2.Statements), new Migration(3, "Checks that are scored", SchemaV3.Statements), new Migration(4, "Progress of cases", SchemaV4.Statements), new Migration(5, "What a leaderboard compares", SchemaV5.Statements), new Migration(6, "Changes of tests and the tests of each run", SchemaV6.Statements) };
         private readonly NpgsqlDataSource _Source;
         private readonly PostgresqlDialect _Dialect = new PostgresqlDialect();
 

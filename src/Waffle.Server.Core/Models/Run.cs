@@ -1169,5 +1169,11 @@ namespace Waffle.Server.Core.Models
             get { return _ChangedTests; }
             set { _ChangedTests = Require.NoNulls(value); }
         }
+
+        /// <summary>
+        /// Whether the server kept the suite files of the run when it was created. False for runs from before that, whose own suites are read when they start.
+        /// </summary>
+        [JsonIgnore]
+        public bool TestsStored { get; set; } = false;
     }
 }

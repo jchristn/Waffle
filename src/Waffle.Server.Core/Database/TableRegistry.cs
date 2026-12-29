@@ -20,6 +20,8 @@ namespace Waffle.Server.Core.Database
             { typeof(Profile), ProfileTable.Map },
             { typeof(Suite), SuiteTable.Map },
             { typeof(SuiteFile), SuiteFileTable.Map },
+            { typeof(StoredTestChange), StoredTestChangeTable.Map },
+            { typeof(TestSet), TestSetTable.Map },
             { typeof(Pack), PackTable.Map },
             { typeof(PackFile), PackFileTable.Map },
             { typeof(Runner), RunnerTable.Map },

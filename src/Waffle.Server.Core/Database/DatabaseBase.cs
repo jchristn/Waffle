@@ -43,6 +43,12 @@ namespace Waffle.Server.Core.Database
 
         public IEntityMethods<SuiteFile> SuiteFiles { get; }
 
+        /// <inheritdoc/>
+        public IEntityMethods<StoredTestChange> TestChanges { get; }
+
+        /// <inheritdoc/>
+        public ITestSetMethods TestSets { get; }
+
         public IEntityMethods<Pack> Packs { get; }
 
         public IEntityMethods<PackFile> PackFiles { get; }
@@ -132,6 +138,8 @@ namespace Waffle.Server.Core.Database
             Profiles = new EntityMethods<Profile>(this, Tables.ProfileTable.Map);
             Suites = new EntityMethods<Suite>(this, Tables.SuiteTable.Map);
             SuiteFiles = new EntityMethods<SuiteFile>(this, Tables.SuiteFileTable.Map);
+            TestChanges = new EntityMethods<StoredTestChange>(this, Tables.StoredTestChangeTable.Map);
+            TestSets = new TestSetMethods(this);
             Packs = new EntityMethods<Pack>(this, Tables.PackTable.Map);
             PackFiles = new EntityMethods<PackFile>(this, Tables.PackFileTable.Map);
             Runners = new EntityMethods<Runner>(this, Tables.RunnerTable.Map);
@@ -169,24 +177,36 @@ namespace Waffle.Server.Core.Database
             Analytics = new AnalyticsMethods(this);
         }
 
-        public async Task InitializeAsync(CancellationToken token = default)
+        public Task InitializeAsync(CancellationToken token = default)
         {
+            return InitializeAsync(Migrations.Max(m => m.Version), token);
+        }
+
+        // A lower version than the newest gives the tables of an earlier server, for tests of the upgrade.
+        internal async Task InitializeAsync(int version, CancellationToken token)
+        {
+            Require.Range(version, 1, Migrations.Max(m => m.Version), nameof(version));
             await PrepareAsync(token).ConfigureAwait(false);
             await WriteAsync(async sql =>
             {
                 await LockSchemaAsync(sql).ConfigureAwait(false);
                 await sql.ExecuteAsync(MigrationTable).ConfigureAwait(false);
                 List<int> applied = await sql.QueryAsync("SELECT version FROM schema_migrations ORDER BY version", Array.Empty<object?>(), r => r.Int(0)).ConfigureAwait(false);
-                int known = Migrations.Max(m => m.Version);
-                CheckVersion(applied, known);
-                foreach (Migration migration in Migrations.OrderBy(m => m.Version).Where(m => !applied.Contains(m.Version)))
+                CheckVersion(applied, Migrations.Max(m => m.Version));
+                foreach (Migration migration in Migrations.OrderBy(m => m.Version).Where(m => m.Version <= version && !applied.Contains(m.Version)))
                 {
                     foreach (string statement in migration.Statements) await sql.ExecuteAsync(statement).ConfigureAwait(false);
                     await sql.ExecuteAsync("INSERT INTO schema_migrations (version, name, applied_utc) VALUES (@p0, @p1, @p2)", migration.Version, migration.Name, Require.Now()).ConfigureAwait(false);
                 }
-                _SchemaVersion = known;
+                _SchemaVersion = Math.Max(version, applied.DefaultIfEmpty(0).Max());
                 return true;
             }, token).ConfigureAwait(false);
+        }
+
+        // The statements of each version, for the test that published ones never change.
+        internal IReadOnlyList<string> SchemaTexts()
+        {
+            return Migrations.OrderBy(m => m.Version).Select(m => String.Join("\n;\n", m.Statements)).ToList();
         }
 
         public Task CheckAsync(CancellationToken token = default)

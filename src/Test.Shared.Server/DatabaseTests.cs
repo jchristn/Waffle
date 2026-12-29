@@ -7,6 +7,7 @@ namespace Test.Shared.Server
     using System.Reflection;
     using System.Security.Cryptography;
     using System.Text;
+    using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
@@ -43,7 +44,8 @@ namespace Test.Shared.Server
             }
 
             Add("Upgrade", "A database of the published version 1 is upgraded and keeps its runs", UpgradeAsync);
-            Add("Released", "The published version 1 of the schema never changes", ReleasedAsync);
+            Add("UpgradeEach", "A database of each published version is upgraded, and its runs used the original tests", UpgradeEachAsync);
+            Add("Released", "The published versions of the schema never change", ReleasedAsync);
             Add("Migrations", "Migrations are recorded once and can be repeated, also by two servers at the same time", MigrationsAsync);
             Add("NewerSchema", "A server refuses a database from a newer version", NewerSchemaAsync);
             Add("RoundTrip", "Every field of every table comes back as it was stored, after create and after update", RoundTripAsync);
@@ -56,6 +58,8 @@ namespace Test.Shared.Server
             Add("Filters", "Filters combine, search ignores case and treats % and _ as text", FiltersAsync);
             Add("Conflicts", "Unique values and missing parents are conflicts and store nothing", ConflictsAsync);
             Add("Cascade", "Deleting a tenant or run deletes what belongs to it", CascadeAsync);
+            Add("TestSets", "The suite files of runs are stored once and go with the last run that uses them", TestSetsAsync);
+            Add("TestChanges", "A tenant has one change of a test, and lists leave out its text", TestChangesAsync);
             Add("Transitions", "Only one of many callers can move a run to a new state", TransitionsAsync);
             Add("Batches", "Batches are applied once, and an old execution attempt is refused", BatchesAsync);
             Add("BatchRollback", "A batch that fails leaves nothing behind", BatchRollbackAsync);
@@ -97,7 +101,7 @@ namespace Test.Shared.Server
 
         private static async Task MigrationsAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
         {
-            CoreAssert.Equal(5, db.SchemaVersion, "schema version");
+            CoreAssert.Equal(6, db.SchemaVersion, "schema version");
             await db.InitializeAsync(ct).ConfigureAwait(false);
             DatabaseHost fresh = await DatabaseHost.CreateAsync(host.Kind, ct).ConfigureAwait(false);
             await using (fresh.ConfigureAwait(false))
@@ -109,7 +113,7 @@ namespace Test.Shared.Server
                 {
                     await Task.WhenAll(first.InitializeAsync(ct), second.InitializeAsync(ct)).ConfigureAwait(false);
                     long rows = await ((DatabaseBase)first).ReadAsync(sql => sql.ScalarAsync("SELECT COUNT(*) FROM schema_migrations", Array.Empty<object?>()), ct).ConfigureAwait(false);
-                    CoreAssert.Equal(5L, rows, "rows in schema_migrations");
+                    CoreAssert.Equal(6L, rows, "rows in schema_migrations");
                     CoreAssert.True(await second.PingAsync(ct).ConfigureAwait(false), "the database must answer");
                 }
             }
@@ -117,10 +121,12 @@ namespace Test.Shared.Server
 
         private static Task ReleasedAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
         {
-            // Databases with this version exist. A change of the tables belongs into a new version.
-            IReadOnlyList<string> schema = host.Kind == TestDatabaseEnum.Sqlite ? Waffle.Server.Core.Database.Sqlite.Queries.SchemaV1.Statements : Waffle.Server.Core.Database.Postgresql.Queries.SchemaV1.Statements;
-            string text = String.Join("\n;\n", schema).Replace("\r\n", "\n", StringComparison.Ordinal);
-            CoreAssert.Equal(host.Kind == TestDatabaseEnum.Sqlite ? "EA45C520254FB00B35C4E50BED9957589131BBC28E8F04D6CDA6ECFB9F05B0CE" : "D9D43D70B074D2AA8CAF2B90F3762A149492EF2C4B959637B82F8FD2FCFA7247", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))), "version 1 of the schema");
+            // Databases with these versions exist. A change of the tables belongs into a new version.
+            string[] expected = host.Kind == TestDatabaseEnum.Sqlite
+                ? new string[] { "EA45C520254FB00B35C4E50BED9957589131BBC28E8F04D6CDA6ECFB9F05B0CE", "707E1B4A7468BC88D149ABF9565D2EFCA027803C8A166CD416E51F58E09279B5", "F302A12C80F55DDC5547388D7EA0340E35B6978297DF6F2638AE8C530D69AF04", "E79530EC0CEC8891D2A738F64CED5C51779D7D25317D09F247C73BCD478A7B92", "4C347F356785578F3AD1A8D16DE893B06661BB1DD20E55F6FE7046CE08DA009E" }
+                : new string[] { "D9D43D70B074D2AA8CAF2B90F3762A149492EF2C4B959637B82F8FD2FCFA7247", "A82FFDF4AA17E0CCFA44B8D9C90A5D76BC8F3CD1799E74FD9AE313427B39E55C", "F302A12C80F55DDC5547388D7EA0340E35B6978297DF6F2638AE8C530D69AF04", "E79530EC0CEC8891D2A738F64CED5C51779D7D25317D09F247C73BCD478A7B92", "27DB1F57DA88BA2D5A9ED03844E182EE38D47B1DE093DF7B6EED8FBEEC35756C" };
+            IReadOnlyList<string> actual = ((DatabaseBase)db).SchemaTexts().Take(5).Select(t => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(t.Replace("\r\n", "\n", StringComparison.Ordinal))))).ToList();
+            CoreAssert.Equal(String.Join("\n", expected), String.Join("\n", actual), "published versions of the schema");
             return Task.CompletedTask;
         }
 
@@ -183,6 +189,8 @@ namespace Test.Shared.Server
                         await sql.ExecuteAsync("ALTER TABLE run_cases DROP COLUMN truncated_trials").ConfigureAwait(false);
                         await sql.ExecuteAsync("ALTER TABLE run_cases DROP COLUMN prompt_too_long").ConfigureAwait(false);
                         foreach (string column in new string[] { "suite_versions", "quantization", "parameter_size", "context_tokens" }) await sql.ExecuteAsync("ALTER TABLE runs DROP COLUMN " + column).ConfigureAwait(false);
+                        foreach (string table in new string[] { "run_test_sets", "test_change_sets", "test_changes" }) await sql.ExecuteAsync("DROP TABLE " + table).ConfigureAwait(false);
+                        foreach (string column in new string[] { "factory_tests", "changes_hash", "changed_tests", "tests_stored" }) await sql.ExecuteAsync("ALTER TABLE runs DROP COLUMN " + column).ConfigureAwait(false);
                         return await sql.ExecuteAsync("DELETE FROM schema_migrations WHERE version >= 2").ConfigureAwait(false);
                     }, ct).ConfigureAwait(false);
                     // Two servers that start at the same time upgrade it once.
@@ -216,6 +224,125 @@ namespace Test.Shared.Server
                     CoreAssert.True(b.SuiteVersions["code"] == "5" && b.Quantization == "Q8_0", "the columns of version 5 can be written");
                 }
             }
+        }
+
+        private static async Task UpgradeEachAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
+        {
+            // The columns of a run that each version added.
+            Dictionary<int, string[]> added = new Dictionary<int, string[]>
+            {
+                { 2, new string[] { "earlier_judge_requests", "earlier_judge_input_tokens", "earlier_judge_output_tokens", "earlier_cost_without_judge_usd" } },
+                { 5, new string[] { "suite_versions", "quantization", "parameter_size", "context_tokens" } },
+                { 6, new string[] { "factory_tests", "changes_hash", "changed_tests", "tests_stored" } }
+            };
+            for (int version = 1; version <= 5; version++)
+            {
+                DatabaseHost old = await DatabaseHost.CreateAsync(host.Kind, ct).ConfigureAwait(false);
+                await using (old.ConfigureAwait(false))
+                {
+                    IDatabase first = old.Open();
+                    IDatabase second = old.Open();
+                    await using (first.ConfigureAwait(false))
+                    await using (second.ConfigureAwait(false))
+                    {
+                        DatabaseBase raw = (DatabaseBase)first;
+                        await raw.InitializeAsync(version, ct).ConfigureAwait(false);
+                        CoreAssert.Equal(version, first.SchemaVersion, "the tables of an earlier server");
+                        Tenant tenant = await TenantAsync(first, ct).ConfigureAwait(false);
+                        Run run = NewRun(tenant.Id, "from version " + version);
+                        run.State = RunStateEnum.Queued;
+                        run.RequestDocument = JsonDocument.Parse("{\"subjectId\":\"x\",\"suiteIds\":[\"y\"]}").RootElement.Clone();
+                        HashSet<string> later = added.Where(a => a.Key > version).SelectMany(a => a.Value).ToHashSet();
+                        Table<Run> table = TableRegistry.For<Run>();
+                        Table<Run> before = new Table<Run>(table.Name, table.Mode, table.Columns.Where(c => !later.Contains(c.Name)).ToList());
+                        await raw.WriteAsync(async sql =>
+                        {
+                            await TableSql.InsertAsync(sql, before, new List<Run> { run }).ConfigureAwait(false);
+                            return true;
+                        }, ct).ConfigureAwait(false);
+                        await Task.WhenAll(first.InitializeAsync(ct), second.InitializeAsync(ct)).ConfigureAwait(false);
+                        CoreAssert.Equal(6, second.SchemaVersion, "after the upgrade from version " + version);
+                        Run? read = await second.Runs.ReadAsync(TenantScope.For(tenant.Id), run.Id, ct).ConfigureAwait(false);
+                        CoreAssert.True(read != null && read.Name == run.Name && read.State == RunStateEnum.Queued, "the run of version " + version + " is there");
+                        CoreAssert.True(read!.FactoryTests == FactoryTestsEnum.Original && read.ChangesHash == null && read.ChangedTests.Count < 1 && !read.TestsStored, "a run of version " + version + " used the original tests");
+                        CoreAssert.Equal(0, (await second.TestSets.ReadOfRunAsync(run.Id, ct).ConfigureAwait(false)).Count, "sets of a run of version " + version);
+                        TestSet set = NewSet(tenant.Id, "after");
+                        await first.ApplyAsync(new WriteBatch().UseTestSets(run, new List<TestSet> { set }), ct).ConfigureAwait(false);
+                        CoreAssert.Equal("after", (await second.TestSets.ReadOfRunAsync(run.Id, ct).ConfigureAwait(false)).Single().Files["a.json"], "the new tables work after version " + version);
+                    }
+                }
+            }
+        }
+
+        private static TestSet NewSet(string tenantId, string text)
+        {
+            return new TestSet { TenantId = tenantId, Name = "suite " + text, Hash = "hash of " + text, Files = new Dictionary<string, string> { { "a.json", text } } };
+        }
+
+        private static async Task<Run> EndedAsync(IDatabase db, string tenantId, IReadOnlyList<TestSet> sets, CancellationToken ct)
+        {
+            Run run = NewRun(tenantId, "with sets");
+            run.State = RunStateEnum.Completed;
+            await db.ApplyAsync(new WriteBatch().Add(new List<Run> { run }).UseTestSets(run, sets), ct).ConfigureAwait(false);
+            return run;
+        }
+
+        private static async Task TestSetsAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
+        {
+            string a = (await TenantAsync(db, ct).ConfigureAwait(false)).Id;
+            string b = (await TenantAsync(db, ct).ConfigureAwait(false)).Id;
+            async Task<long> StoredAsync(string tenant) => (await db.TestSets.EnumerateAsync(TenantScope.For(tenant), new EnumerationQuery(), false, ct).ConfigureAwait(false)).TotalRecords;
+            Run one = await EndedAsync(db, a, new List<TestSet> { NewSet(a, "x"), NewSet(a, "y") }, ct).ConfigureAwait(false);
+            Run two = await EndedAsync(db, a, new List<TestSet> { NewSet(a, "y"), NewSet(a, "z") }, ct).ConfigureAwait(false);
+            Run other = await EndedAsync(db, b, new List<TestSet> { NewSet(b, "y") }, ct).ConfigureAwait(false);
+            CoreAssert.Equal(3L, await StoredAsync(a).ConfigureAwait(false), "equal sets of a tenant are stored once");
+            CoreAssert.Equal(1L, await StoredAsync(b).ConfigureAwait(false), "another tenant has its own");
+            CoreAssert.Equal("x y", String.Join(" ", (await db.TestSets.ReadOfRunAsync(one.Id, ct).ConfigureAwait(false)).Select(s => s.Files["a.json"])), "in the order of the run");
+            CoreAssert.Equal("y z", String.Join(" ", (await db.TestSets.ReadOfRunAsync(two.Id, ct).ConfigureAwait(false)).Select(s => s.Files["a.json"])), "in the order of the other run");
+            CoreAssert.True((await db.TestSets.EnumerateAsync(TenantScope.For(a), new EnumerationQuery(), false, ct).ConfigureAwait(false)).Objects.All(s => s.Files.Count < 1), "a list leaves out the files");
+            CoreAssert.True(await db.Runs.DeleteEndedAsync(one.Id, ct).ConfigureAwait(false), "the first run is deleted");
+            CoreAssert.Equal(2L, await StoredAsync(a).ConfigureAwait(false), "only the set that nobody else uses goes");
+            CoreAssert.Equal("y z", String.Join(" ", (await db.TestSets.ReadOfRunAsync(two.Id, ct).ConfigureAwait(false)).Select(s => s.Files["a.json"])), "the other run keeps its sets");
+            CoreAssert.True(await db.Runs.DeleteEndedAsync(two.Id, ct).ConfigureAwait(false), "the second run is deleted");
+            CoreAssert.Equal(0L, await StoredAsync(a).ConfigureAwait(false), "the last run takes its sets along");
+            CoreAssert.Equal(1L, await StoredAsync(b).ConfigureAwait(false), "the set of the other tenant stays");
+            bool refused = false;
+            try
+            {
+                await db.ApplyAsync(new WriteBatch().UseTestSets(other, new List<TestSet> { NewSet(a, "q") }), ct).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException)
+            {
+                refused = true;
+            }
+            CoreAssert.True(refused, "a run cannot use a set of another tenant");
+            await db.Tenants.DeleteAsync(TenantScope.All, b, ct).ConfigureAwait(false);
+            CoreAssert.Equal(0L, await StoredAsync(b).ConfigureAwait(false), "sets go with their tenant");
+            // Runs come and go with the same sets at the same time. None may lose a set, and none may stay behind.
+            List<TestSet> Sets(int i) => i % 2 == 0 ? new List<TestSet> { NewSet(a, "p"), NewSet(a, "q") } : new List<TestSet> { NewSet(a, "q"), NewSet(a, "p") };
+            await Task.WhenAll(Enumerable.Range(0, 6).Select(async w =>
+            {
+                for (int i = 0; i < 15; i++)
+                {
+                    Run run = await EndedAsync(db, a, Sets(w), ct).ConfigureAwait(false);
+                    CoreAssert.Equal(2, (await db.TestSets.ReadOfRunAsync(run.Id, ct).ConfigureAwait(false)).Count, "sets of a run while others are deleted");
+                    CoreAssert.True(await db.Runs.DeleteEndedAsync(run.Id, ct).ConfigureAwait(false), "deleted while others are created");
+                }
+            })).ConfigureAwait(false);
+            CoreAssert.Equal(0L, await StoredAsync(a).ConfigureAwait(false), "nothing stays behind");
+        }
+
+        private static async Task TestChangesAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
+        {
+            string a = (await TenantAsync(db, ct).ConfigureAwait(false)).Id;
+            string b = (await TenantAsync(db, ct).ConfigureAwait(false)).Id;
+            StoredTestChange Change(string tenant) => new StoredTestChange { TenantId = tenant, TestId = "code.bug", Suite = "code", BaseVersion = 3, Hash = "h", Template = "{}", SizeChars = 2 };
+            StoredTestChange first = await db.TestChanges.CreateAsync(Change(a), ct).ConfigureAwait(false);
+            await db.TestChanges.CreateAsync(Change(b), ct).ConfigureAwait(false);
+            await ServerAssert.CodeAsync(ErrorCodes.Conflict, () => db.TestChanges.CreateAsync(Change(a), ct), "a second change of the same test").ConfigureAwait(false);
+            StoredTestChange listed = (await db.TestChanges.EnumerateAsync(TenantScope.For(a), new EnumerationQuery(), false, ct).ConfigureAwait(false)).Objects.Single();
+            CoreAssert.True(listed.Id == first.Id && listed.Template == null, "a list leaves out the text");
+            CoreAssert.True(await db.TestChanges.ReadAsync(TenantScope.For(b), first.Id, ct).ConfigureAwait(false) == null, "another tenant does not see it");
         }
 
         private static async Task NewerSchemaAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
@@ -265,7 +392,7 @@ namespace Test.Shared.Server
                 await ((Task)check.MakeGenericMethod(methods.GetGenericArguments()[0]).Invoke(null, new object?[] { property.GetValue(db), references, ct })!).ConfigureAwait(false);
                 tables++;
             }
-            CoreAssert.Equal(45, tables, "tables checked");
+            CoreAssert.Equal(47, tables, "tables checked");
         }
 
         private static async Task RoundTripOneAsync<T>(IEntityMethods<T> methods, Dictionary<string, string> references, CancellationToken ct) where T : class, IEntity, new()

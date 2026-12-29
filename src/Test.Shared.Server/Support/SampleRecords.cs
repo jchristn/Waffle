@@ -6,6 +6,7 @@ namespace Test.Shared.Server.Support
     using System.Text.Json;
     using Waffle.Server.Core;
     using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Responses;
 
     /// <summary>
     /// Fills every property of a record with a value that differs from its default, so that a column that is missing,
@@ -65,6 +66,7 @@ namespace Test.Shared.Server.Support
             if (type.IsEnum) return Enum.GetValues(type).GetValue(1);
             if (type == typeof(List<string>)) return new List<string> { "one " + n, "tw\"o" };
             if (type == typeof(List<RunMessage>)) return new List<RunMessage> { new RunMessage("code" + n, "te'xt \u00e9") { Parameters = new Dictionary<string, string> { { "a", "1" } } } };
+            if (type == typeof(List<ChangedTest>)) return new List<ChangedTest> { new ChangedTest { Id = "te'st " + n, Enabled = true }, new ChangedTest { Id = "off" } };
             if (type == typeof(List<TaskMutant>)) return new List<TaskMutant> { new TaskMutant { Id = "m" + n, Applied = true, Killed = true, Reason = "rea'son" } };
             if (type == typeof(Dictionary<string, string>)) return new Dictionary<string, string> { { "key " + n, "va'lue" } };
             if (type == typeof(Dictionary<string, double>)) return new Dictionary<string, double> { { "metric", 0.1 + n } };

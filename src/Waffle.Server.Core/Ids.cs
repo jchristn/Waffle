@@ -21,6 +21,8 @@ namespace Waffle.Server.Core
         internal const string Profile = "prf_";
         internal const string Suite = "sui_";
         internal const string SuiteFile = "sfl_";
+        internal const string TestChange = "tch_";
+        internal const string TestSet = "tst_";
         internal const string Pack = "pck_";
         internal const string PackFile = "pfl_";
         internal const string Runner = "rnr_";

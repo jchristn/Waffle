@@ -6,6 +6,7 @@ namespace Waffle.Server.Core.Database
     using System.Globalization;
     using System.Text.Json;
     using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Responses;
 
     /// <summary>
     /// Reads the columns of a result row in the types of the models.
@@ -98,6 +99,11 @@ namespace Waffle.Server.Core.Database
         internal List<string> Texts(int i)
         {
             return JsonSerializer.Deserialize<List<string>>(Text(i)) ?? new List<string>();
+        }
+
+        internal List<ChangedTest> ChangedTests(int i)
+        {
+            return JsonSerializer.Deserialize<List<ChangedTest>>(Text(i)) ?? new List<ChangedTest>();
         }
 
         internal List<RunMessage> Messages(int i)

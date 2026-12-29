@@ -5,6 +5,7 @@ namespace Waffle.Server.Core.Database
     using System.Data.Common;
     using System.Text.Json;
     using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Responses;
 
     /// <summary>
     /// What differs between the databases beyond their schema.
@@ -42,6 +43,7 @@ namespace Waffle.Server.Core.Database
                 case decimal money: return Money(money);
                 case Enum name: return ServerJson.EnumText(name);
                 case List<RunMessage> messages: return JsonSerializer.Serialize(messages);
+                case List<ChangedTest> tests: return JsonSerializer.Serialize(tests);
                 case List<TaskMutant> mutants: return JsonSerializer.Serialize(mutants);
                 case List<string> list: return JsonSerializer.Serialize(list);
                 case Dictionary<string, string> map: return JsonSerializer.Serialize(map);

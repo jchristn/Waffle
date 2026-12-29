@@ -191,7 +191,9 @@ namespace Waffle.Server.Core.Database
             conditions.Raw("NOT EXISTS (SELECT 1 FROM baselines WHERE baselines.run_id = runs.id)");
             return Database.WriteAsync(async sql =>
             {
+                List<string> sets = await TestSetMethods.IdsAsync(sql, id).ConfigureAwait(false);
                 if (await sql.ExecuteAsync("DELETE FROM runs" + conditions.Where, conditions.Values.ToArray()).ConfigureAwait(false) < 1) return false;
+                await TestSetMethods.ReleaseAsync(sql, sets).ConfigureAwait(false);
                 await sql.ExecuteAsync("DELETE FROM payload_references WHERE run_id = @p0", id).ConfigureAwait(false);
                 return true;
             }, token);
