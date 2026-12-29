@@ -29,6 +29,7 @@
 .pairs dt { color: var(--text-muted); overflow-wrap: anywhere; }
 .pairs dd { min-width: 0; }
 .tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.tags.nowrap { flex-wrap: nowrap; }
 .pre-line { white-space: pre-wrap; }
 details > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-sm); }
 details[open] > summary { margin-bottom: 10px; }

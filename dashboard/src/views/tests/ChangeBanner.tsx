@@ -16,10 +16,12 @@ export default function ChangeBanner({ test, canChange, onRestore, onTurnOn }: {
   const { t } = useText();
   const { change } = test;
   if (!change) return canChange ? <p className="muted factory-note">{t('testChange.canChange')}</p> : null;
+  // The title says already that a test is off.
+  const said = differences(t, { ...change, differences: change.differences.filter((x) => x !== 'off') });
   return (
     <Notice tone={test.enabled ? 'info' : 'warning'}>
       <strong>{t(test.enabled ? 'testChange.title' : 'testChange.titleOff')}</strong>
-      <ul className="plain change-list">{differences(t, change).map((x) => <li key={x}>{x}</li>)}</ul>
+      {said.length > 0 && <ul className="plain change-list">{said.map((x) => <li key={x}>{x}</li>)}</ul>}
       <p>{change.changedByName ? t('testChange.by', { name: change.changedByName, time: formatDateTime(change.updatedUtc) }) : t('testChange.at', { time: formatDateTime(change.updatedUtc) })} {t('testChange.notRanked')} {t('testChange.kept')}</p>
       {change.baseVersion !== change.suiteVersion && <p>{t('testChange.updated', { from: change.baseVersion, to: change.suiteVersion })}</p>}
       {change.problems.length > 0 && <><strong>{t('testChange.problems')}</strong><ul>{change.problems.map((p, i) => <li key={i}>{problemText(p)}</li>)}</ul></>}

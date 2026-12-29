@@ -100,6 +100,8 @@ function Shown({ test, version, onChanged }: { test: TestDetail; version: number
   const admin = can('tenantAdministrator'), change = admin && test.casesEditable;
   const fixed = written && definition.parameters === null && (definition.paraphrases ?? []).length === 0 && test.ownCases === 0;
   const title = key === null ? '' : caseTitle(t, key, detail?.definition.name ?? null);
+  // A test that is off asks nothing, but its cases are still in the table.
+  const every = test.caseCount > 0 ? t('testCase.showAll', { count: test.caseCount }) : t('testCase.cases');
   const editCase = change && key !== null && detail?.editBlock == null ? editCaseAddress(test, key, seed) : null;
   // One click leads from what people see to the place where they change it.
   const edit = test.editable ? `${testAddress(test)}/edit` : editCase;
@@ -137,7 +139,7 @@ function Shown({ test, version, onChanged }: { test: TestDetail; version: number
           </div>
           {key !== null && (
             <div className="row"><strong dir="auto">{title}</strong>{detail && <Tag help={t(`testCaseOriginHelp.${detail.origin}`)}>{label('testCaseOrigin', detail.origin)}</Tag>}{detail && !detail.enabled && <Tag help={t('testHint.caseIsOff')}>{t('testState.off')}</Tag>}
-              <button type="button" className="btn btn-link small" {...hint(t('testHint.cases'), t('testCase.showAll', { count: test.caseCount }))} onClick={() => list.current?.scrollIntoView({ block: 'start' })}>{t('testCase.showAll', { count: test.caseCount })}</button>
+              <button type="button" className="btn btn-link small" {...hint(t('testHint.cases'), every)} onClick={() => list.current?.scrollIntoView({ block: 'start' })}>{every}</button>
             </div>
           )}
           {problem ? <Notice tone="warning" action={chosen !== null ? <button type="button" className="btn btn-small" {...hint(t('testHint.firstCase'), t('testCase.first'))} onClick={() => { setAt(0); go({ case: null }); }}>{t('testCase.first')}</button> : undefined}>{chosen !== null && problem.status === 404 ? t('testCase.gone') : errorText(problem)}</Notice> : shown ? <CaseView shown={shown} /> : busy ? <Loading /> : <p className="muted">{t('tests.noExample')}</p>}

@@ -39,6 +39,8 @@
 .crumbs { display: flex; flex: 0 1 auto; gap: 6px; min-width: 40px; overflow: hidden; color: var(--text-muted); }
 .crumbs a { display: inline-block; padding-block: 4px; }
 .crumbs > span { overflow: hidden; text-overflow: ellipsis; min-width: 24px; }
+/* Long names of tests need the whole width of a phone. */
+@media (max-width: 640px) { .page-path { flex-wrap: wrap; row-gap: 0; } .crumbs { flex-basis: 100%; } .page-path h1 { white-space: normal; overflow-wrap: anywhere; } }
 .language { width: auto !important; max-width: 160px; }
 .tenant-strip { display: none; }
 .scrim { display: none; }

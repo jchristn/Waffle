@@ -302,5 +302,5 @@ function RowActions({ name, actions }: { name: string; actions: readonly Action[
 }
 
 function PrimaryCell({ children, onOpen }: { children: ReactNode; onOpen: () => void }) {
-  return typeof children === 'string' || typeof children === 'number' ? <button type="button" className="btn btn-link" onClick={onOpen}><bdi>{children}</bdi></button> : <>{children}</>;
+  return typeof children === 'string' || typeof children === 'number' ? <button type="button" className="btn btn-link cell-open" onClick={onOpen}><bdi>{children}</bdi></button> : <>{children}</>;
 }
