@@ -1049,12 +1049,13 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 - [x] Replies are read fairly: cases that do not fit the context window of a model are left out and counted, a right result in `\boxed{}` counts where the form is not tested, and an approval that lists what was checked is no list of findings.
 - [x] Viewer and editor for tests in the dashboard (`/tests`), without JSON, with own copies of built-in tests, a trial of a reply, and the same operations in the REST and MCP APIs.
 - [x] Viewer and editor of the same kind for task packs (`/packs`). Shipped packs can be copied, commands are shown before anybody approves them, and an edited pack needs a new approval by the runner.
-- [ ] Full control of tests in the dashboard, at Joel's request of 2026-12-29:
-  - [ ] Factory tests can be edited and switched off, as a layer of the tenant with "Restore original". The shipped files stay as they are, a run keeps the tests it was created with, and scores of changed tests are not ranked with those of the originals.
-  - [ ] A list of every case of a test, with add, edit, duplicate, switch off, remove and restore.
-  - [ ] Copies with all cases instead of one example.
-  - [ ] Forms for tools that change records, several conversations and long tool loops, so that all 161 built-in tests can be copied and edited.
-  - [ ] Bulk actions on tests, and moving them between suites.
+- [x] Full control of tests in the dashboard, at Joel's request of 2026-12-29:
+  - [x] Factory tests can be edited and switched off, as a layer of the tenant with "Restore original". The shipped files stay as they are, a run keeps the tests it was created with, and scores of changed tests are not ranked with those of the originals.
+  - [x] A list of every case of a test, with add, edit, duplicate, switch off, remove and restore.
+  - [x] Copies with all cases instead of one example.
+  - [x] Forms for tools that change records, several conversations and long tool loops, so that all 161 built-in tests can be copied and edited.
+  - [x] Bulk actions on tests, and moving them between suites.
+  - An upgrade in the middle of a run was rehearsed with the container images: the run, a waiting one and later ones finished without an error. Database version 6.
 - [ ] Comparison of Waffle's dimensions with public benchmarks over several models, by the plan in `docs/BENCHMARK_PLAN.md`. The sets and `waffle benchmark correlate` are done, the measurements are not.
 - [ ] All models evaluated again with the reviewed tests.
 - [ ] Publish the images again for the release, from the released commit.
