@@ -9,6 +9,9 @@ namespace Waffle.Runner.Agent
     /// </summary>
     internal sealed class RunnerSuiteUpload
     {
+        private long _Bytes = 0;
+        private long _Touched = 0;
+
         internal long LeaseEpoch { get; }
 
         /// <summary>
@@ -16,7 +19,11 @@ namespace Waffle.Runner.Agent
         /// </summary>
         internal Dictionary<string, byte[]?[]> Files { get; } = new Dictionary<string, byte[]?[]>(StringComparer.Ordinal);
 
-        internal long Bytes { get; set; } = 0;
+        internal long Bytes
+        {
+            get { return _Bytes; }
+            set { _Bytes = RunnerGuard.Count(value); }
+        }
 
         /// <summary>
         /// True once the parts went over a limit of the run. Their text is gone then.
@@ -26,7 +33,11 @@ namespace Waffle.Runner.Agent
         /// <summary>
         /// When the last part came, as a Stopwatch timestamp.
         /// </summary>
-        internal long Touched { get; set; } = 0;
+        internal long Touched
+        {
+            get { return _Touched; }
+            set { _Touched = RunnerGuard.Count(value); }
+        }
 
         internal RunnerSuiteUpload(long leaseEpoch)
         {

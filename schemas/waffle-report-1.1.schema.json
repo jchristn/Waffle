@@ -1384,6 +1384,21 @@
         },
         "source": {
           "type": "string"
+        },
+        "changedTests": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "changesHash": {
+          "type": "string"
+        },
+        "changesSources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
