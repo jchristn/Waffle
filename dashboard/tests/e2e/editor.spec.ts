@@ -184,19 +184,20 @@ test('saving a file with comments says that they go', async ({ page }) => {
   await expect(page.locator('.page-head')).toContainText('A change with one defect.');
 });
 
-test('a copy of a built-in test becomes a test of a suite', async ({ page }) => {
+test('a copy of a factory test becomes a test of a suite', async ({ page }) => {
   await signIn(page, { as: 'team' });
   await go(page, '/tests/suite_builtin/agency.multistep.trap');
-  await page.getByRole('link', { name: 'Make my own copy' }).click();
-  await at(page, 'suiteId').selectOption('suite_support');
-  await at(page, 'name').fill('My steps');
-  await save(page);
-  await expect(page).toHaveURL(/\/tests\/suite_support\/agency\.my-steps$/);
-  await expect(page.getByRole('link', { name: 'Edit', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Make my own copy' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('[name="suite"]').selectOption('suite_support');
+  await dialog.getByRole('button', { name: 'Copy', exact: true }).click();
+  await page.locator('.toast').getByRole('button', { name: 'View' }).click();
+  await expect(page).toHaveURL(/\/tests\/suite_support\/agency\.multistep\.trap/);
+  await expect(page.locator('table.data tbody tr')).toHaveCount(8);
+  await page.locator('.page-head').getByRole('button', { name: 'Delete' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page).toHaveURL(/\/suites\/suite_support$/);
-  await expect(page.locator('table.data')).not.toContainText('agency.my-steps');
+  await expect(page.locator('table.data')).not.toContainText('agency.multistep.trap');
 });
 
 test('a suite gets a name and a description, and tests', async ({ page }) => {

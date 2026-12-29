@@ -128,17 +128,25 @@ test('a viewer sees tests and cannot change them', async ({ page }) => {
   }
 });
 
-test('a built-in test can only be copied', async ({ page }) => {
+test('a factory test can be changed and copied, but not deleted', async ({ page }) => {
   await open(page, '/tests/suite_builtin/review.detection.trap');
-  await expect(page.locator('.notice')).toContainText('This test comes with Waffle and cannot be changed. Make your own copy to change it.');
-  await expect(page.locator('.page-head').getByText('Edit', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.factory-note')).toContainText('You can change this test.');
   await expect(page.locator('.page-head').getByText('Delete', { exact: true })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Make my own copy' }).click();
-  await expect(page.locator('#main h1')).toHaveText('Copy of review.detection.trap');
-  await expect(page.locator('.bubble-user textarea')).not.toHaveValue('');
-  // The address of the editor of a built-in test leads back to its page.
+  await expect(page.locator('.page-head').getByText('Edit', { exact: true })).toBeVisible();
+  await page.locator('.page-head').getByRole('button', { name: 'Make my own copy' }).click();
+  await expect(page.getByRole('dialog', { name: 'Copy review.detection.trap' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // The address of the editor of a factory test leads to its first case.
   await page.goto('/tests/suite_builtin/review.detection.trap/edit');
-  await expect(page).toHaveURL(/review\.detection\.trap$/);
+  await expect(page).toHaveURL(/review\.detection\.trap\/cases\/v0\/edit/);
+});
+
+test('a viewer reads the cases of a factory test and changes nothing', async ({ page }) => {
+  await open(page, '/tests/suite_builtin/reasoning.arithmetic.basic', { as: 'viewer' });
+  await expect(page.locator('table.data tbody tr')).toHaveCount(8);
+  await expect(page.locator('#main').getByText('Edit', { exact: true })).toHaveCount(0);
+  await expect(page.locator('#main input[type="checkbox"]')).toHaveCount(0);
+  await expect(page.locator('.test-settings, .factory-note')).toHaveCount(0);
 });
 
 test('running a test opens the form with only this test', async ({ page }) => {

@@ -33,7 +33,7 @@ function BeforeNow({ text }: { text: NonNullable<Change['text']> }) {
   return (
     <dl className="before-now">
       {(['before', 'now'] as const).map((side) => (
-        <div key={side}><dt {...hint(t(`testHint.compare${side === 'before' ? 'Before' : 'Now'}`), t(`testCompare.${side === 'before' ? 'was' : 'is'}`))}>{t(`testCompare.${side === 'before' ? 'was' : 'is'}`)}</dt><dd className="compare-text" dir="auto"><span className="muted">{text.lead}</span>{text[side] !== '' && (side === 'before' ? <del>{text.before}</del> : <ins>{text.now}</ins>)}<span className="muted">{text.tail}</span></dd></div>
+        <div key={side}><dt {...hint(t(`testHint.compare${side === 'before' ? 'Before' : 'Now'}`), t(`testCompare.${side === 'before' ? 'was' : 'is'}`))}>{t(`testCompare.${side === 'before' ? 'was' : 'is'}`)}</dt><dd className="compare-text" dir="auto" {...hint(t(`testHint.compare${side === 'before' ? 'Before' : 'Now'}`), t(`testCompare.${side === 'before' ? 'was' : 'is'}`))}><span className="muted">{text.lead}</span>{text[side] !== '' && (side === 'before' ? <del>{text.before}</del> : <ins>{text.now}</ins>)}<span className="muted">{text.tail}</span></dd></div>
       ))}
     </dl>
   );

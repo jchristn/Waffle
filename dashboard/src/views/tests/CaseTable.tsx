@@ -62,7 +62,9 @@ export default function CaseTable({ test, seed, onSeed, version, onOpen, onChang
     try { const r = take(await api.addTestCases(suiteId, id, { testHash: hash.current, from: rows.map((x) => x.key), seed })); done(t('testDone.case_write', { count: rows.length, name: names[0] ?? '' }), async () => take(await api.changeTestCases(suiteId, id, { testHash: hash.current, keys: r.cases.map((x) => x.key), action: 'restore', seed }))); return true; } catch (e) { failed(e, names); return false; }
   }, [api, suiteId, id, seed, t, take, done, failed]);
   const restore = useCallback(async (rows: readonly TestCaseInfo[]) => (await confirm({ title: t('testCase.restoreTitle', { count: rows.length, name: caseTitle(t, rows[0]!.key, rows[0]!.name) }), message: t('testCase.restoreBody'), action: t('testCase.restore'), danger: true })) && act('restore', rows), [confirm, act, t]);
-  const only = async (casesOnly: boolean) => { try { const now = await api.changeTest(suiteId, id, { testHash: hash.current, casesOnly }); hash.current = now.testHash; done(t(casesOnly ? 'testDone.onlyOwn' : 'testDone.allCases')); } catch (e) { failed(e, []); } };
+  // The box follows the click at once and the server a moment later.
+  const [wished, setWished] = useState<boolean | null>(null);
+  const only = async (casesOnly: boolean) => { setWished(casesOnly); try { const now = await api.changeTest(suiteId, id, { testHash: hash.current, casesOnly }); hash.current = now.testHash; done(t(casesOnly ? 'testDone.onlyOwn' : 'testDone.allCases')); } catch (e) { failed(e, []); } finally { setWished(null); } };
 
   /** A generated case that was removed is only off, and what people want then is to have it back. */
   const gone = (x: TestCaseInfo) => x.origin === 'generated' && !x.enabled;
@@ -112,7 +114,7 @@ export default function CaseTable({ test, seed, onSeed, version, onOpen, onChang
         tools={(
           <>
             {generated && <SeedField seed={seed} onChange={onSeed} />}
-            {admin && (test.ownCases > 0 || test.casesOnly) && <label className="check" {...hint(t('testHint.onlyOwn'), t('testCase.onlyOwn'))}><input type="checkbox" checked={test.casesOnly} onChange={(e) => void only(e.target.checked)} /><span>{t('testCase.onlyOwn')}</span></label>}
+            {admin && (test.ownCases > 0 || test.casesOnly) && <label className="check" {...hint(t('testHint.onlyOwn'), t('testCase.onlyOwn'))}><input type="checkbox" checked={wished ?? test.casesOnly} disabled={wished !== null} onChange={(e) => void only(e.target.checked)} /><span>{t('testCase.onlyOwn')}</span></label>}
             {admin && <Link className="btn btn-primary btn-small" to={newCaseAddress(test)} {...hint(t('testHint.newCase'), t('testCase.add'))}><Icon name="plus" size={13} />{t('testCase.add')}</Link>}
           </>
         )}

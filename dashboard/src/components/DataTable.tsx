@@ -280,7 +280,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
                   <tr key={key} role={cards ? 'row' : undefined} className={onOpen ? 'clickable' : undefined} aria-selected={bulk ? selected.has(key) : undefined} onClick={(e) => open(e, row)}>
                     {bulk && <td role={cards ? 'cell' : undefined} className="cell-check" data-hint={t('hint.selectRow')}><input type="checkbox" aria-label={t('table.select', { name: rowName(row) })} checked={selected.has(key)} onChange={() => toggle(row)} /></td>}
                     {visible.map((c) => <td key={c.key} {...hint(c.help, c.label)} role={cards ? 'cell' : undefined} data-label={cards && !c.pinned ? c.label : undefined} className={cards ? (c.pinned ? 'cell-main' : undefined) : c.numeric ? 'end num' : undefined}>{c.pinned && onOpen ? <PrimaryCell onOpen={() => onOpen(row)}>{c.render(row)}</PrimaryCell> : c.render(row)}</td>)}
-                    {actions && <td role={cards ? 'cell' : undefined} className="cell-actions"><RowActions name={rowName(row)} actions={actions(row)} /></td>}
+                    {actions && <td role={cards ? 'cell' : undefined} className="cell-actions" data-hint={t('hint.rowActions')}><RowActions name={rowName(row)} actions={actions(row)} /></td>}
                   </tr>
                 );
               })}
