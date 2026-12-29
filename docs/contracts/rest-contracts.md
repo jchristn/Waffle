@@ -109,7 +109,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 409 | `pinned` | The run is pinned. |
 | 409 | `idempotencyMismatch` | The key was used with a different request. |
 | 409 | `settingOverridden` | The environment sets this value. |
-| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why: `runnerRequired`, `noRunner`, `serverExecutorOff`, `serverExecutorMissing`, `labels`, `unsupported`, `harnessNotAllowed`, `commandNotAllowed`, `packNotAllowed`, `judgesUnsupported`, `profileUnsupported`, `performanceUnsupported` `suiteChangesUnsupported` (the runner is older than changed factory tests and written cases, so update it) or `suitesTooLarge` (the suite files and changes of the run have more than 64 MiB together). A runner that is `offline` or `atCapacity` is waited for. When a command on the runner would allow the work, `parameters.remedy` has it and `parameters.runner` names the runner. |
+| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why: `runnerRequired`, `noRunner`, `serverExecutorOff`, `serverExecutorMissing`, `labels`, `unsupported`, `harnessNotAllowed`, `commandNotAllowed`, `packNotAllowed`, `judgesUnsupported`, `profileUnsupported`, `performanceUnsupported`, `suiteChangesUnsupported` (the runner is older than changed factory tests and written cases, so update it) or `suitesTooLarge` (the suite files and changes of the run have more than 64 MiB together). A runner that is `offline` or `atCapacity` is waited for. When a command on the runner would allow the work, `parameters.remedy` has it and `parameters.runner` names the runner. |
 | 410 | `contentExpired` | Retention deleted the content. |
 
 ## Events
