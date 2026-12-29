@@ -46,8 +46,11 @@ describe('runs that cannot be compared or exported', () => {
     const action = screen.getByRole('button', { name: 'Compare' });
     expect(action.getAttribute('aria-disabled')).toBe('true');
     expect(document.getElementById(action.getAttribute('aria-describedby')!)?.textContent).toBe('Compare: Choose two runs.');
+    // Hidden from view until somebody presses the button, so that long lists of names do not push the table down.
+    expect(document.querySelector('.bulk-reason')).toBeNull();
     fireEvent.click(action);
     expect(chosen).not.toHaveBeenCalled();
+    expect(document.querySelector('.bulk-reason')?.textContent).toBe('Compare: Choose two runs.');
     fireEvent.click(screen.getByLabelText('Select Run b'));
     expect(action.getAttribute('aria-disabled')).toBeNull();
     fireEvent.click(action);

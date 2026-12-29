@@ -181,6 +181,8 @@ export default function DataTable<T>(props: DataTableProps<T>) {
   const visible = choices.visible;
   const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState<ReadonlyMap<string, T>>(new Map());
+  // The closed action that somebody pressed last. Its reason is then written out; otherwise it is only a hint.
+  const [asked, setAsked] = useState<string | null>(null);
   // Another filter asks for other rows, so a choice that nobody sees any more must not stay.
   const place = keepChoice ? '' : `${page} ${size} ${sort}`;
   useEffect(() => setSelected(new Map()), [place, filterKey]);
@@ -243,10 +245,10 @@ export default function DataTable<T>(props: DataTableProps<T>) {
           {bulk.map((b, i) => {
             const refused = refusals[i] ?? null;
             // A button with a reason stays reachable by keyboard, so that the reason is read with it.
-            return <button key={b.label} {...hint(refused ?? b.hint, b.label)} type="button" className={`btn btn-small ${b.danger ? 'btn-danger' : ''}`} disabled={refused === null && (chosen.length < (b.min ?? 1) || chosen.length > (b.max ?? Infinity))} aria-disabled={refused === null ? undefined : true} aria-describedby={refused === null ? undefined : `${id}-bulk-${i}`} onClick={() => { if (refused === null) b.onSelect(chosen, () => { setSelected(new Map()); reload(); }); }}>{b.icon && <Icon name={b.icon} size={13} />}{b.label}</button>;
+            return <button key={b.label} {...hint(refused ?? b.hint, b.label)} type="button" className={`btn btn-small ${b.danger ? 'btn-danger' : ''}`} disabled={refused === null && (chosen.length < (b.min ?? 1) || chosen.length > (b.max ?? Infinity))} aria-disabled={refused === null ? undefined : true} aria-describedby={refused === null ? undefined : `${id}-bulk-${i}`} onClick={() => { setAsked(refused === null ? null : b.label); if (refused === null) b.onSelect(chosen, () => { setSelected(new Map()); reload(); }); }}>{b.icon && <Icon name={b.icon} size={13} />}{b.label}</button>;
           })}
           <button type="button" className="btn btn-small btn-ghost" data-hint={t('hint.clearSelection')} onClick={() => setSelected(new Map())}>{t('table.clearSelection')}</button>
-          {refusals.map((reason, i) => reason && <span key={bulk[i]!.label} id={`${id}-bulk-${i}`} className="bulk-reason small"><b>{bulk[i]!.label}</b>: {reason}</span>)}
+          {refusals.map((reason, i) => reason && <span key={bulk[i]!.label} id={`${id}-bulk-${i}`} className={bulk[i]!.label === asked ? 'bulk-reason small' : 'sr-only'}><b>{bulk[i]!.label}</b>: {reason}</span>)}
         </div>
       )}
       {error && data && <Notice tone="danger" action={<button type="button" className="btn btn-small" data-hint={t('hint.retry')} onClick={reload}>{t('common.retry')}</button>}>{errorText(error)}</Notice>}
