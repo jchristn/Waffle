@@ -126,6 +126,16 @@ namespace Waffle.Reporting
             return new ReportMessage(ReportMessageCodes.SuiteChangesMissing, "The changes of the suite '" + suite + "' are no longer available; its changed tests keep their original grades.").With("suite", suite);
         }
 
+        internal static ReportMessage SuitePhrasesAdded(string suite, string lists)
+        {
+            return new ReportMessage(ReportMessageCodes.SuitePhrasesAdded, "Your phrases.json adds entries to phrase lists that the built-in suite '" + suite + "' may use (" + lists + "). Replies can be graded differently, so its scores cannot be ranked with those of runs without these entries.").With("suite", suite).With("lists", lists);
+        }
+
+        internal static ReportMessage SuitePhrasesMissing(string suite)
+        {
+            return new ReportMessage(ReportMessageCodes.SuitePhrasesMissing, "The phrase list entries that the run added for the suite '" + suite + "' are no longer available; its cases keep their original grades.").With("suite", suite);
+        }
+
         internal static ReportMessage SuiteChanged(string suite, string from, string to)
         {
             return new ReportMessage(ReportMessageCodes.SuiteChanged, "Suite '" + suite + "' changed since the run (version " + from + " to " + to + "); checks may differ.").With("suite", suite).With("from", from).With("to", to);

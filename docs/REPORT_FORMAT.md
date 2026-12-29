@@ -49,7 +49,7 @@ The JSON follows `schemas/waffle-report-1.1.schema.json` (JSON Schema draft 2020
 | `repeatedTrials` | Trials that had ended with an error and ran again because the run was resumed with that choice, over every resume. Null when there were none. A warning says so too, and `usage` includes the first attempts. Since 1.1. |
 | `selection` | `requested`, `dimensions`, `subDimensions`. |
 | `settings` | `variants` (0 when the run used case targets), `minCasesPerDimension` and `minCasesPerSubDimension` (the case targets, or null for a fixed-variant run), `trials`, `seed`, `bootstrapResamples`, `maxErrorRate`, `maxContextTokens`, `maxToolIterations`, `concurrency`, `capacityThreshold`, `transcripts`, `label`, `streaming` (since 1.1), and `contextWindow` (since 1.1): the context window that decided which cases fit, with `tokens`, `kind` (`Served`, `Setting` or `ModelMaximum`) and `source`, or null when the subject could not tell. |
-| `suites` | `id`, `version`, `sha256`, `source` for each suite used. When [built-in tests were changed](CASE_FORMAT.md#changes-of-built-in-tests), also `changedTests` (their ids), `changesHash` (SHA-256 of the changes, which `sha256` covers too) and `changesSources` (where the changes came from). These three are left out when nothing was changed. Since 1.1. |
+| `suites` | `id`, `version`, `sha256`, `source` for each suite used. When [built-in tests were changed](CASE_FORMAT.md#changes-of-built-in-tests), also `changedTests` (their ids), `changesHash` (SHA-256 of the changes, which `sha256` covers too) and `changesSources` (where the changes came from). These three are left out when nothing was changed. When [your own phrase lists](CASE_FORMAT.md#phrase-lists) add entries to lists that a built-in suite uses, also `phrasesHash` (SHA-256 of these entries, which `sha256` covers too) and `phrasesSources` (where they came from). These two are left out otherwise. Since 1.1. |
 | `configurationHash` | FNV-1a 64 hash of the settings and suite hashes. |
 | `overall` | `score`, `low`, `high`, `dimensions`. |
 | `dimensions` | One entry per dimension, in catalog order (below). |
@@ -77,7 +77,7 @@ The JSON follows `schemas/waffle-report-1.1.schema.json` (JSON Schema draft 2020
 
 ### Case and trial
 
-A case has `caseId`, `template`, `dimension`, `subDimension`, `kind` (`trap`, `control` or `standard`), `variant`,
+A case has `caseId`, `name` (the name of an [own case](CASE_FORMAT.md#own-cases); left out when it has none, since 1.1), `template`, `dimension`, `subDimension`, `kind` (`trap`, `control` or `standard`), `variant`,
 `paraphraseIndex`, `parameters`, `status` (`graded`, `notApplicable` or `notRun`), `reason`, `score`, `passAll`,
 `passAny`, `trials` and `promptTooLong` (since 1.1): the case is not applicable because its prompt did not fit the
 context window of the endpoint, or was cut there.
@@ -132,6 +132,8 @@ reasons in the performance result; there the parameter `workload` names the work
 | `suiteChanged` | Warning of a replay: a suite is not the one of the run. Parameters `suite`, `from` and `to`, its versions. |
 | `suiteChangesVersion` | Warning: changes of a built-in suite were made for another version of it. Parameters `suite`, `from` and `to`. |
 | `suiteChangesMissing` | Warning of a replay: the changes of a built-in suite are gone, so its changed tests keep their original grades. Parameter `suite`. |
+| `suitePhrasesAdded` | Warning: phrase lists of your own add entries to lists that a built-in suite uses, so its replies can be graded differently. Parameters `suite` and `lists` (ids with commas between them). |
+| `suitePhrasesMissing` | Warning of a replay: these entries are gone, so the cases of the built-in suite keep their original grades. Parameter `suite`. |
 | `replayed` | Warning: stored conversations were graded again. Parameter `runId`. |
 | `replayLeftOut` | Warning of a replay: judged cases of the run have no reply to grade. Parameter `cases`. |
 | `subDimensionShort` | Warning: too few distinct cases. Parameters `subDimension`, `cases` and `target`. |

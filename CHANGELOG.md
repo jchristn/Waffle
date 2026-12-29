@@ -8,6 +8,8 @@ alpha and may contain breaking changes.
 - Added `IHttpTransport`, so a host can supply its own HTTP handler, and `HostConcurrencyLimiter`, a limit shared by several runs.
 - Added own cases: a test in a suite file can have cases that are written out, beside the generated ones, in the places of some, or alone (`cases`, `without`, `casesOnly`), and can be turned off (`enabled`).
 - Added changes of built-in tests: a document in a suite folder that takes the place of single tests of a built-in suite. Reports name the changed tests, and their scores are not ranked with those of the original suite.
+- Changed: when a `phrases.json` of your own adds entries to a list that a built-in suite uses, that suite has another hash, the report says so (`suitePhrasesAdded`, `phrasesHash`, `phrasesSources`), and its scores are not ranked with those of the original. Before, this changed the grading without a trace. A run with such lists that was paused before this change cannot go on.
+- Reports have the name of an own case (`name`), and the Markdown report and the terminal interface show it.
 - Literal templates can have several conversations (`sessions`), tools that keep records (`tools.actions`), `toolIterations`, and `referenceToolCalls` per turn.
 - The runner protocol has the capability `suiteChanges` and the message `suitePart`, with which a server sends large suite files ahead of an offer.
 - Added run profiles: settings for each step, dimension, sub-dimension, template, probe, pack and task.

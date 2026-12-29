@@ -17,6 +17,8 @@ namespace Waffle.Reporting
         private List<string>? _ChangedTests = null;
         private string? _ChangesHash = null;
         private List<string>? _ChangesSources = null;
+        private string? _PhrasesHash = null;
+        private List<string>? _PhrasesSources = null;
 
         /// <summary>
         /// Suite id.
@@ -37,7 +39,7 @@ namespace Waffle.Reporting
         }
 
         /// <summary>
-        /// SHA-256 of the normalized suite file and its fixtures. It covers the changes too.
+        /// SHA-256 of the normalized suite file and its fixtures. It covers the changes and the added phrases too.
         /// </summary>
         public string Sha256
         {
@@ -88,13 +90,35 @@ namespace Waffle.Reporting
         }
 
         /// <summary>
-        /// What must be equal for results of this suite to be pooled or ranked together: version, hash and, when the suite was
-        /// changed, the hash of the changes.
+        /// SHA-256 of the entries that phrase lists of other sources added to lists which this built-in suite uses, or null (default)
+        /// when there are none. Blank becomes null. Results with another value must not be pooled or ranked together.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? PhrasesHash
+        {
+            get { return _PhrasesHash; }
+            set { _PhrasesHash = String.IsNullOrWhiteSpace(value) ? null : value; }
+        }
+
+        /// <summary>
+        /// Sources of these entries, for example a folder, so that a replay finds them. Null (default) when there are none; an empty
+        /// list becomes null.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<string>? PhrasesSources
+        {
+            get { return _PhrasesSources; }
+            set { _PhrasesSources = value == null || value.Count < 1 ? null : Guard.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// What must be equal for results of this suite to be pooled or ranked together: version, hash and, when there are
+        /// any, the hashes of the changes and of the added phrases.
         /// </summary>
         /// <returns>Key.</returns>
         public string VersionKey()
         {
-            return Version.ToString(CultureInfo.InvariantCulture) + " " + Sha256 + (ChangesHash == null ? "" : " " + ChangesHash);
+            return Version.ToString(CultureInfo.InvariantCulture) + " " + Sha256 + (ChangesHash == null ? "" : " " + ChangesHash) + (PhrasesHash == null ? "" : " phrases " + PhrasesHash);
         }
     }
 }
