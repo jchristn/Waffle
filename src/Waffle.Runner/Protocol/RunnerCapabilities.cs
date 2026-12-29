@@ -53,12 +53,17 @@ namespace Waffle.Runner.Protocol
         public const string Resume = "resume";
 
         /// <summary>
+        /// The runner knows own cases, changes of built-in tests, and suite files that are sent in parts ahead of an offer.
+        /// </summary>
+        public const string SuiteChanges = "suiteChanges";
+
+        /// <summary>
         /// Every capability of this version.
         /// </summary>
         public static IReadOnlyList<string> All { get; } = new List<string>
         {
             Api, Harness, Command, Packs, Performance, Profiles,
-            Suites, Judge, Resume
+            Suites, Judge, Resume, SuiteChanges
         };
     }
 }

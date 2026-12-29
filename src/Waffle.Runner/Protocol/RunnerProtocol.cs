@@ -35,6 +35,21 @@ namespace Waffle.Runner.Protocol
         public const int MaxMessageBytes = 2 * 1024 * 1024;
 
         /// <summary>
+        /// Largest suitePart message, in UTF-8 bytes: 1 MiB.
+        /// </summary>
+        public const int MaxSuitePartBytes = 1024 * 1024;
+
+        /// <summary>
+        /// Most UTF-8 bytes of the suite files that are sent in parts for one run: 64 MiB.
+        /// </summary>
+        public const int MaxSuiteBytesPerRun = 64 * 1024 * 1024;
+
+        /// <summary>
+        /// Most suite files that are sent in parts for one run.
+        /// </summary>
+        public const int MaxSuiteFilesPerRun = 512;
+
+        /// <summary>
         /// Highest sequence number of a message. There is room above it, so that counting on never overflows.
         /// </summary>
         public const long MaxSequence = Int64.MaxValue / 2;
@@ -58,6 +73,7 @@ namespace Waffle.Runner.Protocol
         {
             { RunnerMessageTypes.HandshakeAck, RunnerJsonContext.Default.RunnerHandshakeAck },
             { RunnerMessageTypes.RunOffer, RunnerJsonContext.Default.RunnerRunOffer },
+            { RunnerMessageTypes.SuitePart, RunnerJsonContext.Default.RunnerSuitePart },
             { RunnerMessageTypes.RunPause, RunnerJsonContext.Default.RunnerRunPause },
             { RunnerMessageTypes.RunResume, RunnerJsonContext.Default.RunnerRunResume },
             { RunnerMessageTypes.RunCancel, RunnerJsonContext.Default.RunnerRunCancel },
@@ -86,14 +102,15 @@ namespace Waffle.Runner.Protocol
         /// <param name="message">Message. Not null.</param>
         /// <returns>JSON text.</returns>
         /// <exception cref="ArgumentNullException">Message is null.</exception>
-        /// <exception cref="RunnerProtocolException">The message breaks a rule or is larger than MaxMessageBytes.</exception>
+        /// <exception cref="RunnerProtocolException">The message breaks a rule or is larger than MaxMessageBytes, or MaxSuitePartBytes for a suitePart.</exception>
         public static string Serialize(RunnerMessage message)
         {
             ArgumentNullException.ThrowIfNull(message);
             message.Validate();
             string json = JsonSerializer.Serialize(message, _Types[message.Type]);
-            if (Encoding.UTF8.GetByteCount(json) > MaxMessageBytes)
-                throw new RunnerProtocolException(RunnerErrorCodes.MessageTooLarge, "A " + message.Type + " message is larger than " + MaxMessageBytes.ToString(CultureInfo.InvariantCulture) + " bytes.");
+            int max = message is RunnerSuitePart ? MaxSuitePartBytes : MaxMessageBytes;
+            if (Encoding.UTF8.GetByteCount(json) > max)
+                throw new RunnerProtocolException(RunnerErrorCodes.MessageTooLarge, "A " + message.Type + " message is larger than " + max.ToString(CultureInfo.InvariantCulture) + " bytes.");
             return json;
         }
 
@@ -120,7 +137,8 @@ namespace Waffle.Runner.Protocol
         public static RunnerMessage Deserialize(string? json)
         {
             if (String.IsNullOrWhiteSpace(json)) throw new RunnerProtocolException(RunnerErrorCodes.InvalidMessage, "The message is empty.");
-            if (Encoding.UTF8.GetByteCount(json) > MaxMessageBytes) throw new RunnerProtocolException(RunnerErrorCodes.MessageTooLarge, "The message is too large.");
+            int bytes = Encoding.UTF8.GetByteCount(json);
+            if (bytes > MaxMessageBytes) throw new RunnerProtocolException(RunnerErrorCodes.MessageTooLarge, "The message is too large.");
             try
             {
                 using (JsonDocument doc = JsonDocument.Parse(json))
@@ -133,6 +151,7 @@ namespace Waffle.Runner.Protocol
                         throw new RunnerProtocolException(RunnerErrorCodes.UnknownType, "The message type is unknown.");
                     RunnerMessage message = (RunnerMessage?)doc.RootElement.Deserialize(info)
                         ?? throw new RunnerProtocolException(RunnerErrorCodes.InvalidMessage, "The message is null.");
+                    if (message is RunnerSuitePart && bytes > MaxSuitePartBytes) throw new RunnerProtocolException(RunnerErrorCodes.MessageTooLarge, "The part is too large.");
                     message.Validate();
                     return message;
                 }

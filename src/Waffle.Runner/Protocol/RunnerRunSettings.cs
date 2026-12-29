@@ -52,6 +52,7 @@ namespace Waffle.Runner.Protocol
         private TranscriptRetentionEnum _Transcripts = TranscriptRetentionEnum.Failed;
         private string? _Label = null;
         private List<RunnerSuiteFile> _Suites = new List<RunnerSuiteFile>();
+        private List<RunnerSuiteRef>? _SuiteRefs = null;
 
         /// <summary>
         /// Dimensions, groups or template ids; a leading - excludes. Empty means quick.
@@ -484,10 +485,28 @@ namespace Waffle.Runner.Protocol
             set { _Suites = RunnerGuard.Items(value, 64); }
         }
 
+        /// <summary>
+        /// Suite files whose text was sent ahead in suitePart messages, or null (the default); needs capability suiteChanges.
+        /// Each name is used once, in Suites too.
+        /// Limits: at most 512 items.
+        /// </summary>
+        public List<RunnerSuiteRef>? SuiteRefs
+        {
+            get { return _SuiteRefs; }
+            set { _SuiteRefs = value == null ? null : RunnerGuard.Items(value, RunnerProtocol.MaxSuiteFilesPerRun); }
+        }
+
         /// <inheritdoc />
         public void Validate()
         {
             foreach (RunnerSuiteFile item in Suites) item.Validate();
+            if (SuiteRefs == null) return;
+            HashSet<string> names = new HashSet<string>(Suites.ConvertAll(s => s.Name), StringComparer.Ordinal);
+            foreach (RunnerSuiteRef item in SuiteRefs)
+            {
+                item.Validate();
+                if (!names.Add(item.Name)) throw new RunnerProtocolException(RunnerErrorCodes.InvalidMessage, "The offer names a suite file more than once.");
+            }
         }
     }
 }

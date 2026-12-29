@@ -123,6 +123,16 @@ namespace Waffle.Runner.Protocol
         public const string PolicyUnreadable = "policyUnreadable";
 
         /// <summary>
+        /// A suite file that the offer names is missing, incomplete or not the one that it describes. Send its parts and the offer again.
+        /// </summary>
+        public const string SuiteFilesIncomplete = "suiteFilesIncomplete";
+
+        /// <summary>
+        /// The suite files of the run are larger than the runner takes.
+        /// </summary>
+        public const string SuiteFilesTooLarge = "suiteFilesTooLarge";
+
+        /// <summary>
         /// The subject or the run settings are invalid.
         /// </summary>
         public const string InvalidConfiguration = "invalidConfiguration";
@@ -180,7 +190,7 @@ namespace Waffle.Runner.Protocol
             InvalidMessage, UnknownType, MessageTooLarge, HandshakeRequired, HandshakeTimeout, VersionMismatch,
             CredentialInvalid, CredentialRevoked, TokenInvalid, AtCapacity, Stopping, StaleLease,
             AlreadyFinished, UnknownRun, Unsupported, EndpointNotAllowed, KeyNotAllowed, KeyMissing,
-            HarnessNotAllowed, CommandNotAllowed, PackNotAllowed, PackChanged, PolicyUnreadable, InvalidConfiguration,
+            HarnessNotAllowed, CommandNotAllowed, PackNotAllowed, PackChanged, PolicyUnreadable, SuiteFilesIncomplete, SuiteFilesTooLarge, InvalidConfiguration,
             SubjectFailed, EmptyReply, Timeout, TimeLimit, TooManyRestarts, LeaseLost, Busy,
             TooManyAttempts, InternalError
         };
