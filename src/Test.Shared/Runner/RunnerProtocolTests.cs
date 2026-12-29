@@ -98,7 +98,7 @@ namespace Test.Shared.Runner
         private static Task ExamplesAsync(CancellationToken ct)
         {
             Dictionary<string, string> examples = MessageExamples();
-            CoreAssert.Equal(22, examples.Count, "messages with an example");
+            CoreAssert.Equal(23, examples.Count, "messages with an example");
             foreach (KeyValuePair<string, string> e in examples)
             {
                 RunnerMessage message = RunnerProtocol.Deserialize(e.Value);
@@ -127,7 +127,7 @@ namespace Test.Shared.Runner
             foreach (KeyValuePair<string, string> s in Sections("Messages from the server", "Messages from the runner").Concat(Sections("Messages from the runner", "Objects")))
                 SameFields(s.Key, s.Value, RunnerProtocol.Deserialize(examples[s.Key]).GetType());
             Dictionary<string, string> objects = Sections("Objects", "");
-            Type[] types = new Type[] { typeof(RunnerActiveRun), typeof(RunnerKeptRun), typeof(RunnerRunInstruction), typeof(RunnerPackRef), typeof(RunnerSuiteFile), typeof(RunnerHeader), typeof(RunnerSubject), typeof(RunnerJudge), typeof(RunnerRunSettings), typeof(RunnerRunLimits), typeof(RunnerRecordChunk), typeof(RunnerRecord) };
+            Type[] types = new Type[] { typeof(RunnerActiveRun), typeof(RunnerKeptRun), typeof(RunnerRunInstruction), typeof(RunnerPackRef), typeof(RunnerSuiteFile), typeof(RunnerSuiteRef), typeof(RunnerHeader), typeof(RunnerSubject), typeof(RunnerJudge), typeof(RunnerRunSettings), typeof(RunnerRunLimits), typeof(RunnerRecordChunk), typeof(RunnerRecord) };
             CoreAssert.Equal(String.Join(",", types.Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal)), String.Join(",", objects.Keys.OrderBy(n => n, StringComparer.Ordinal)), "objects");
             foreach (Type t in types) SameFields(t.Name, objects[t.Name], t);
             return Task.CompletedTask;
@@ -162,13 +162,14 @@ namespace Test.Shared.Runner
         private static Task TimingsAsync(CancellationToken ct)
         {
             RunnerTimings t = new RunnerTimings();
-            string actual = String.Join(" ", new TimeSpan[] { t.HandshakeTimeout, t.ConnectTimeout, t.HeartbeatInterval, t.BusyHeartbeatInterval, t.DeadLinkTimeout, t.DropDelay, t.FirstRefusalDelay, t.LongestRefusalDelay, t.AcknowledgementTimeout, t.CloseTimeout, t.BatchInterval, t.TestTimeout, t.MinuteLength, t.StopTimeout }
+            string actual = String.Join(" ", new TimeSpan[] { t.HandshakeTimeout, t.ConnectTimeout, t.HeartbeatInterval, t.BusyHeartbeatInterval, t.DeadLinkTimeout, t.DropDelay, t.FirstRefusalDelay, t.LongestRefusalDelay, t.AcknowledgementTimeout, t.CloseTimeout, t.BatchInterval, t.TestTimeout, t.MinuteLength, t.StopTimeout, t.SuitePartsTimeout }
                 .Select(x => x.TotalSeconds.ToString(CultureInfo.InvariantCulture)));
-            CoreAssert.Equal("15 15 15 2 45 3 10 300 60 5 1 60 60 30", actual, "seconds");
+            CoreAssert.Equal("15 15 15 2 45 3 10 300 60 5 1 60 60 30 300", actual, "seconds");
             string table = Between("Timings and limits", "Keys and policy");
-            foreach (string line in new string[] { "| Handshake and its answer | 15 seconds each |", "| Heartbeat interval | 15 seconds |", "| Heartbeat interval while a run is active | 2 seconds |", "| Retry after a drop | 3 seconds |", "| Retry after a refusal | 10 seconds, doubling to 5 minutes |", "| Unacknowledged messages sent again | after 60 seconds |", "| Largest message | 2 MiB |" })
+            foreach (string line in new string[] { "| Handshake and its answer | 15 seconds each |", "| Heartbeat interval | 15 seconds |", "| Heartbeat interval while a run is active | 2 seconds |", "| Retry after a drop | 3 seconds |", "| Retry after a refusal | 10 seconds, doubling to 5 minutes |", "| Unacknowledged messages sent again | after 60 seconds |", "| Largest message | 2 MiB |", "| Largest `suitePart` | 1 MiB |", "| Suite files in parts for a run | 512 files and 64 MiB |", "| Suite files in parts for all runs that wait for an offer | 64 runs and 128 MiB |", "| Parts of suite files dropped without an offer | after 5 minutes |" })
                 CoreAssert.True(table.Contains(line, StringComparison.Ordinal), "the document lacks: " + line);
             CoreAssert.Equal(2097152, RunnerProtocol.MaxMessageBytes, "message limit");
+            CoreAssert.Equal("1048576 67108864 512 134217728 64", RunnerProtocol.MaxSuitePartBytes + " " + RunnerProtocol.MaxSuiteBytesPerRun + " " + RunnerProtocol.MaxSuiteFilesPerRun + " " + Waffle.Runner.Agent.RunnerSuiteParts.MaxBytes + " " + Waffle.Runner.Agent.RunnerSuiteParts.MaxRuns, "limits of suite files in parts");
             CoreAssert.Equal(2147483648L, new Waffle.Runner.Policy.RunnerPolicy().MaxSpoolBytes, "spool limit");
             CoreAssert.Throws<ArgumentOutOfRangeException>(() => t.DropDelay = TimeSpan.Zero, "zero");
             CoreAssert.Throws<ArgumentOutOfRangeException>(() => t.HeartbeatInterval = TimeSpan.FromDays(2), "two days");

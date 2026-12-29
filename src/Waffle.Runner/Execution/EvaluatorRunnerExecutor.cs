@@ -48,7 +48,7 @@ namespace Waffle.Runner.Execution
         public IReadOnlyCollection<string> Capabilities { get; } = new List<string>
         {
             RunnerCapabilities.Api, RunnerCapabilities.Harness, RunnerCapabilities.Command, RunnerCapabilities.Judge, RunnerCapabilities.Suites,
-            RunnerCapabilities.Profiles, RunnerCapabilities.Performance, RunnerCapabilities.Packs, RunnerCapabilities.Resume
+            RunnerCapabilities.Profiles, RunnerCapabilities.Performance, RunnerCapabilities.Packs, RunnerCapabilities.Resume, RunnerCapabilities.SuiteChanges
         };
 
         /// <inheritdoc />
@@ -59,6 +59,12 @@ namespace Waffle.Runner.Execution
             try
             {
                 EvaluationRequest request = RunnerRequestMapper.ToRequest(context.Offer);
+                if (context.SuiteFiles.Count > 0)
+                {
+                    // One source, because a suite file finds its fixtures only in its own.
+                    request.SuiteSources.Clear();
+                    request.SuiteSources.Add(new RunnerSuiteSource(context.Offer.Settings.Suites, context.SuiteFiles));
+                }
                 if (request.Profile != null) RunnerProfileReader.Lower(request.Profile, context.Limits, context.Offer.CaptureContent);
                 // Read before anything runs, so that a changed pack ends the run at once, and from then on kept in memory.
                 List<TaskPack> packs = await LoadPacksAsync(context, token).ConfigureAwait(false);

@@ -25,6 +25,7 @@ namespace Waffle.Runner
         private TimeSpan _TestTimeout = TimeSpan.FromSeconds(60);
         private TimeSpan _PackValidateTimeout = TimeSpan.FromMinutes(15);
         private TimeSpan _MinuteLength = TimeSpan.FromMinutes(1);
+        private TimeSpan _SuitePartsTimeout = TimeSpan.FromMinutes(5);
         private TimeSpan _StopTimeout = TimeSpan.FromSeconds(30);
 
         /// <summary>
@@ -165,6 +166,16 @@ namespace Waffle.Runner
         {
             get { return _MinuteLength; }
             set { _MinuteLength = RunnerGuard.Range(value, _Min, _Max); }
+        }
+
+        /// <summary>
+        /// Parts of suite files are dropped when neither another part nor the offer comes for this long.
+        /// Default 5 minutes, minimum 1 millisecond, maximum 1 day.
+        /// </summary>
+        public TimeSpan SuitePartsTimeout
+        {
+            get { return _SuitePartsTimeout; }
+            set { _SuitePartsTimeout = RunnerGuard.Range(value, _Min, _Max); }
         }
 
         /// <summary>
