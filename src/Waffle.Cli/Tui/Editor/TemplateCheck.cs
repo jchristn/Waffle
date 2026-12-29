@@ -189,12 +189,15 @@ namespace Waffle.Cli.Tui.Editor
                 return Sorted(check);
             }
 
+            // A template that is off makes no cases, and that is what its author wants.
+            if (!template.IsEnabled) return Sorted(check);
+
             // 3. Generate the variants and play their references, as waffle validate does.
             Selection selection = new Selection { Requested = template.Id };
             selection.Dimensions.Add(suite.Suite.Dimension);
             selection.Templates.Add(template.Id);
             if (!String.IsNullOrEmpty(template.SubDimension)) selection.SubDimensions.Add(template.SubDimension);
-            int variants = Math.Max(Variants, variant + 1);
+            int variants = Math.Max(Variants, variant + 1) + CasePreview.OwnCases(template);
             List<CaseInstance> cases;
             try
             {

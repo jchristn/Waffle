@@ -105,7 +105,7 @@ namespace Waffle.Cli.Tui.Catalog
             if (!String.IsNullOrEmpty(template.Template.SubDimension)) selection.SubDimensions.Add(template.Template.SubDimension);
             try
             {
-                List<CaseInstance> all = evaluator.GenerateCases(data.Suites, selection, variant + 1, seed, new EvaluationRequest().MaxContextTokens);
+                List<CaseInstance> all = evaluator.GenerateCases(data.Suites, selection, variant + 1 + OwnCases(template.Template), seed, new EvaluationRequest().MaxContextTokens);
                 preview.Cases = all.Where(c => c.Variant == variant).ToList();
                 if (preview.Cases.Count == 0 && all.Count > 0) preview.Cases = all.Skip(Math.Max(0, all.Count - 1)).ToList();
             }
@@ -116,6 +116,18 @@ namespace Waffle.Cli.Tui.Catalog
             }
             preview.SelfTestErrors = await evaluator.SelfTestAsync(preview.Cases, data.Suites.Phrases, token).ConfigureAwait(false);
             return preview;
+        }
+
+        /// <summary>
+        /// How many own cases of a template take a place before its variants.
+        /// </summary>
+        /// <param name="template">Template. Not null.</param>
+        /// <returns>Count.</returns>
+        /// <exception cref="ArgumentNullException">Template is null.</exception>
+        public static int OwnCases(Waffle.Suites.CaseTemplate template)
+        {
+            ArgumentNullException.ThrowIfNull(template);
+            return template.Cases == null ? 0 : template.Cases.Count(c => c.IsEnabled && c.Replaces == null);
         }
 
         /// <summary>

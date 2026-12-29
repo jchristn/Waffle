@@ -126,6 +126,7 @@ If a second link arrives for the same runner, the server keeps the new one and c
 | `suites` | The runner accepts suite files with an offer. |
 | `judge` | The runner grades judged checks. |
 | `resume` | After a restart the runner continues a run from its journal. Without it, the run starts over. |
+| `suiteChanges` | The runner knows [changes of built-in tests and own cases](CASE_FORMAT.md), and suite files that are [sent in parts](#suite-files-in-parts). |
 
 
 The server must not offer work whose capability is missing. A runner refuses such an offer with `unsupported` or the
@@ -137,6 +138,7 @@ policy code. If the owner changes the policy, the runner closes the link and con
 |---|---|---|---|
 | [`handshakeAck`](#handshakeack) | server to runner | no | Answers `handshake`. |
 | [`runOffer`](#runoffer) | server to runner | no | Offers a run. |
+| [`suitePart`](#suitepart) | server to runner | no | Carries a part of a suite file ahead of the offer that names it. |
 | [`runPause`](#runpause) | server to runner | no | Finishes active trials and starts no new ones. |
 | [`runResume`](#runresume) | server to runner | no | Continues a paused run. |
 | [`runCancel`](#runcancel) | server to runner | no | Stops a run at any stage. |
@@ -182,6 +184,29 @@ If the link breaks before the answer arrives, the server looks for the run in th
 there, the offer was accepted. If not, the server can offer the same epoch again.
 
 The server must reject results of an older epoch with `telemetryAck` and `accepted: false`, code `staleLease`.
+
+### Suite files in parts
+
+An offer is one message, so it has room for less than 2 MiB of suite files. With the capability `suiteChanges`, the server can send larger ones
+ahead of the offer. Without that capability, it sends no `suitePart`, no `suiteRefs`, and no suite file with a change of a built-in test, an own
+case or another field that needs it.
+
+1. The server sends each file in `suitePart` messages, with the run and the epoch of the offer that will follow on the same link. The order of the
+   parts does not matter. A part that comes again replaces the earlier one, and one with another `count` starts its file over.
+2. The offer names each file in `settings.suiteRefs` with its length and SHA-256.
+3. The runner joins the parts and checks both before it accepts. It then keeps the files in the folder of the run and checks them again
+   after a restart.
+
+| Situation | Runner |
+|---|---|
+| A file is missing, lacks a part, or has another length or hash | `runRefused` with `suiteFilesIncomplete` and `retryable: true` |
+| The files of the run take more than 64 MiB, or are more than 512 | `error` with `suiteFilesTooLarge` as soon as a part goes over the limit, and `runRefused` with the same code |
+| More than 64 runs or 128 MiB wait for their offers | `error` with `busy` for the part, which is not kept |
+| A part for an older epoch than the one that waits | `error` with `staleLease` for the part |
+| A part for a run and epoch that the runner holds | Ignores it |
+
+There is no answer to a part that was kept. The runner drops the parts of a run when it refuses the offer, whatever the reason, when `runCancel` comes
+for it, when the link ends, and when neither another part nor the offer comes for 5 minutes. A server that offers the run again therefore sends every part again first.
 
 ## Delivery
 
@@ -305,6 +330,10 @@ No decision depends on the two clocks agreeing. The runner reports a difference 
 | Close handshake | 5 seconds |
 | Records collected before a batch is written | 1 second or 256 KiB |
 | Largest message | 2 MiB |
+| Largest `suitePart` | 1 MiB |
+| Suite files in parts for a run | 512 files and 64 MiB |
+| Suite files in parts for all runs that wait for an offer | 64 runs and 128 MiB |
+| Parts of suite files dropped without an offer | after 5 minutes |
 | Records in a batch | 500 |
 | Sent ahead of the acknowledgement | 32 messages or 8 MiB |
 | `subjectTest` and `modelList` at a time | 4, each at most 60 seconds |
@@ -345,7 +374,7 @@ answers. Treat an unknown code like `internalError`.
 |---|---|
 | `invalidMessage` | The message is not valid JSON or breaks a rule. |
 | `unknownType` | The message type is not known. The receiver ignores the message. |
-| `messageTooLarge` | The message is larger than 2 MiB. |
+| `messageTooLarge` | The message is larger than 2 MiB, or a `suitePart` than 1 MiB. |
 | `handshakeRequired` | The first message was not a handshake or an answer to one. |
 | `handshakeTimeout` | No handshake or answer came within 15 seconds. |
 | `versionMismatch` | The major protocol versions differ. |
@@ -367,6 +396,8 @@ answers. Treat an unknown code like `internalError`.
 | `packNotAllowed` | The pack content is not approved on the runner. |
 | `packChanged` | The approved pack changed on disk since it was approved. |
 | `policyUnreadable` | The local policy file cannot be read, so nothing is allowed. |
+| `suiteFilesIncomplete` | A suite file that the offer names is missing, incomplete or not the one that it describes. Send its parts and the offer again. |
+| `suiteFilesTooLarge` | The suite files of the run are larger than the runner takes. |
 | `invalidConfiguration` | The subject or the run settings are invalid. |
 | `subjectFailed` | The model or endpoint returned an error. |
 | `emptyReply` | The model answered a connection test with an empty reply. |
@@ -481,6 +512,31 @@ Offers a run. The runner answers `runAccepted` or `runRefused`.
   "packs": [],
   "telemetryLevel": "full",
   "captureContent": true
+}
+```
+
+### suitePart
+
+Carries a part of a suite file ahead of the offer that names it; needs capability `suiteChanges`. See [Suite files in parts](#suite-files-in-parts).
+
+| Field | Type | Required | Limits | Meaning |
+|---|---|---|---|---|
+| `runId` | id | yes | 1 to 64 letters, digits, `_`, `-` | The run that the next offer is for. |
+| `leaseEpoch` | integer | yes | 1 to 9223372036854775807 | Lease of that offer. |
+| `name` | string | yes | 1 to 256 characters | Name of the file, as in the offer. |
+| `index` | integer | yes | 0 to 1023, below `count` | Position of the part, from 0. |
+| `count` | integer | yes | 1 to 1024 | Number of parts of the file. |
+| `content` | string | yes | 1 to 1048576 characters | Part of the text of the file. It can be white space, and it never ends inside a surrogate pair. |
+
+```json
+{
+  "type": "suitePart",
+  "runId": "run_7Kq2",
+  "leaseEpoch": 3,
+  "name": "context.json",
+  "index": 0,
+  "count": 3,
+  "content": "{ \"changes\": 1, \"suite\": \"context\","
 }
 ```
 
@@ -700,6 +756,7 @@ The first message on every link.
     "api",
     "judge",
     "suites",
+    "suiteChanges",
     "harness"
   ],
   "labels": [
@@ -1142,6 +1199,16 @@ A suite file sent with a run.
 | `name` | string | yes | 1 to 256 characters | File name, for messages. |
 | `content` | string | yes | 1 to 1048576 characters | The suite file (JSON text). |
 
+### RunnerSuiteRef
+
+A suite file whose text was sent ahead of the offer in `suitePart` messages.
+
+| Field | Type | Required | Limits | Meaning |
+|---|---|---|---|---|
+| `name` | string | yes | 1 to 256 characters | Name of the file, as in its parts. |
+| `sha256` | string | yes | 64 lowercase hexadecimal digits | SHA-256 of the UTF-8 text of the whole file. |
+| `bytes` | integer | yes | 1 to 67108864 | Length of the UTF-8 text of the whole file. |
+
 ### RunnerHeader
 
 An extra HTTP header for an API endpoint. Give a value or a reference.
@@ -1236,6 +1303,7 @@ is given wins over the run and step values of the profile, but not over its narr
 | `label` | string | no | at most 256 characters | Label stored in the report. |
 | `includeBuiltInSuites` | boolean | no | default true | Whether the built-in suites are loaded. |
 | `suites` | [RunnerSuiteFile](#runnersuitefile) array | no | at most 64 items | Additional suites. |
+| `suiteRefs` | [RunnerSuiteRef](#runnersuiteref) array | no | at most 512 items; needs capability `suiteChanges` | Suite files whose text was sent ahead in parts. Each name is used once, in `suites` too. |
 
 ### RunnerRunLimits
 

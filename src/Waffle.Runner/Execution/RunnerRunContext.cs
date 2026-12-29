@@ -8,6 +8,7 @@ namespace Waffle.Runner.Execution
     using Waffle.Runner.Protocol;
     using Waffle.Runner.Security;
     using Waffle.Subjects;
+    using Waffle.Suites;
 
     /// <summary>
     /// Everything an executor needs for one attempt of a run. The policy has been applied to all of it.
@@ -23,6 +24,7 @@ namespace Waffle.Runner.Execution
         private IConcurrencyLimiter _Limiter = new HostConcurrencyLimiter(16, 16);
         private Func<string, string?> _Environment = n => null;
         private RunnerSecrets _Secrets = new RunnerSecrets();
+        private List<SuiteDocument> _SuiteFiles = new List<SuiteDocument>();
         private List<RunnerPackRule> _Packs = new List<RunnerPackRule>();
 
         /// <summary>
@@ -143,6 +145,16 @@ namespace Waffle.Runner.Execution
         {
             get { return _Packs; }
             set { _Packs = RunnerGuard.Items(value, 256); }
+        }
+
+        /// <summary>
+        /// Suite files of the run that came in parts ahead of the offer, whole and checked.
+        /// Default empty, not null.
+        /// </summary>
+        public List<SuiteDocument> SuiteFiles
+        {
+            get { return _SuiteFiles; }
+            set { _SuiteFiles = RunnerGuard.Items(value, RunnerProtocol.MaxSuiteFilesPerRun); }
         }
 
         /// <summary>

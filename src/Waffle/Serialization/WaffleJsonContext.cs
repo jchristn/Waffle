@@ -20,6 +20,7 @@ namespace Waffle.Serialization
         UseStringEnumConverter = true)]
     [JsonSerializable(typeof(SuiteFile))]
     [JsonSerializable(typeof(SuiteChanges))]
+    [JsonSerializable(typeof(CaseTemplate))]
     [JsonSerializable(typeof(TemplateCase))]
     [JsonSerializable(typeof(List<TemplateCase>))]
     [JsonSerializable(typeof(string))]

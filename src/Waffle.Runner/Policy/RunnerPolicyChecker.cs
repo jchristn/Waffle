@@ -12,6 +12,7 @@ namespace Waffle.Runner.Policy
     using Waffle.Runner.Protocol;
     using Waffle.Runner.Security;
     using Waffle.Subjects;
+    using Waffle.Suites;
 
     /// <summary>
     /// Applies one version of the policy to requests of the server. Everything the server cannot choose (paths, arguments,
@@ -102,6 +103,7 @@ namespace Waffle.Runner.Policy
             if (offer.Packs.Count > 0) needed.Add(RunnerCapabilities.Packs);
             if (offer.Profile != null) needed.Add(RunnerCapabilities.Profiles);
             if (offer.Settings.Suites.Count > 0) needed.Add(RunnerCapabilities.Suites);
+            if (offer.Settings.SuiteRefs != null || offer.Settings.Suites.Exists(s => SuiteFeatures.NeedsSuiteChanges(s.Content))) needed.Add(RunnerCapabilities.SuiteChanges);
             string? missing = needed.FirstOrDefault(n => !executor.Contains(n, StringComparer.Ordinal));
             if (missing != null) return RunnerDecision.Refuse(RunnerErrorCodes.Unsupported, "This runner does not support '" + missing + "'.");
             if (offer.Packs.Count > 0 && offer.Subject.Access == RunnerAccessEnum.Api)

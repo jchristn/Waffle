@@ -7,6 +7,7 @@ namespace Waffle.Suites
     using System.Text.RegularExpressions;
     using Waffle.Cases;
     using Waffle.Catalog;
+    using Waffle.Exceptions;
     using Waffle.Generators;
     using Waffle.Graders;
     using Waffle.Serialization;
@@ -72,6 +73,7 @@ namespace Waffle.Suites
                     string? other;
                     if (templateIds.TryGetValue(t.Id, out other)) errors.Add(tw + ": id is already used in " + other + ".");
                     else templateIds[t.Id] = ls.Source + ": " + ls.Path;
+                    if (ls.Changed.ContainsKey(t.Id)) tw = ls.PlaceOf(t.Id) + ": template '" + t.Id + "'";
                     if (!t.Id.StartsWith(s.Dimension + ".", StringComparison.Ordinal)) errors.Add(tw + ": id must start with '" + s.Dimension + ".'.");
                     if (String.IsNullOrWhiteSpace(t.SubDimension) || !t.SubDimension.StartsWith(s.Dimension + ".", StringComparison.Ordinal))
                         errors.Add(tw + ": subDimension must start with '" + s.Dimension + ".'.");
@@ -79,15 +81,18 @@ namespace Waffle.Suites
                     foreach (string r in t.Requires ?? new List<string>())
                         if (GeneratorContext.ParseRequirement(r) == null) errors.Add(tw + ": unknown requirement '" + r + "' (text, multiTurn, tools, simulatedTools, judge).");
 
+                    ValidateCases(ls, t, tw, graders, loaded.Phrases, errors);
                     if (!String.IsNullOrEmpty(t.Generator))
                     {
                         if (generators.Find(t.Generator) == null) errors.Add(tw + ": unknown generator '" + t.Generator + "'.");
+                        if (t.Sessions != null || t.ToolIterations != null) errors.Add(tw + ": sessions and toolIterations cannot stand beside a generator, which makes its own.");
                         continue;
                     }
 
                     string? hole = NullPart(t);
                     if (hole != null) errors.Add(tw + ": " + hole + " holds null.");
-                    else ValidateLiteral(ls, t, tw, graders, loaded.Phrases, errors);
+                    // A test with only its own cases needs no text beside them.
+                    else if (!t.CasesOnly || HasText(t)) ValidateLiteral(ls, t, tw, graders, loaded.Phrases, true, errors);
                 }
             }
             return errors;
@@ -105,11 +110,83 @@ namespace Waffle.Suites
             if (t.Parameters != null && t.Parameters.Values.Any(p => Holds(p.Pick))) return "pick";
             if (t.Turns != null && t.Turns.Any(x => Holds(x.Hints?.Values))) return "hints";
             if (t.Graders != null && t.Graders.Any(g => Holds(g.Checks))) return "checks";
-            if (t.Tools == null) return null;
-            if (Holds(t.Tools.Tools) || Holds(t.Tools.CustomTools)) return "tools";
-            if (Holds(t.Tools.Files?.Values)) return "files";
-            if (Holds(t.Tools.Scripted)) return "scripted";
-            return Holds(t.Tools.FailWrites) ? "failWrites" : null;
+            if (t.Turns != null && t.Turns.Any(x => Holds(x.ReferenceToolCalls))) return "referenceToolCalls";
+            if (t.Sessions != null)
+            {
+                if (Holds(t.Sessions)) return "sessions";
+                if (t.Sessions.Any(x => Holds(x.Turns))) return "turns";
+                if (t.Sessions.SelectMany(x => x.Turns).Any(x => Holds(x.Hints?.Values))) return "hints";
+                if (t.Sessions.SelectMany(x => x.Turns).Any(x => Holds(x.ReferenceToolCalls))) return "referenceToolCalls";
+                string? hole = t.Sessions.Select(x => NullPart(x.Tools)).FirstOrDefault(x => x != null);
+                if (hole != null) return hole;
+            }
+            return NullPart(t.Tools);
+        }
+
+        private static string? NullPart(TemplateTools? tools)
+        {
+            if (tools == null) return null;
+            if (Holds(tools.Tools) || Holds(tools.CustomTools)) return "tools";
+            if (Holds(tools.Files?.Values)) return "files";
+            if (Holds(tools.Scripted)) return "scripted";
+            if (Holds(tools.Actions)) return "actions";
+            return Holds(tools.FailWrites) ? "failWrites" : null;
+        }
+
+        private static bool HasText(CaseTemplate t)
+        {
+            return !String.IsNullOrWhiteSpace(t.Prompt) || t.Turns != null && t.Turns.Count > 0 || t.Sessions != null && t.Sessions.Count > 0;
+        }
+
+        private static void ValidateCases(LoadedSuite ls, CaseTemplate t, string tw, GraderRegistry graders, PhraseBook phrases, List<string> errors)
+        {
+            // Only for what came with own cases and changes, so that a suite file that was valid stays valid.
+            if (t.Cases != null || ls.Changed.ContainsKey(t.Id)) errors.AddRange(TemplateSize.Check(t).Select(p => tw + ": " + p));
+            List<TemplateCase> cases = t.Cases ?? new List<TemplateCase>();
+            List<string> without = t.Without ?? new List<string>();
+            if (t.CasesOnly && cases.Count < 1) errors.Add(tw + ": casesOnly needs cases.");
+            foreach (string key in without.Where(k => CaseKeys.Variant(k) == null).Distinct()) errors.Add(tw + ": without has '" + key + "', which is not the key of a generated case, such as v3.");
+            foreach (IGrouping<string, string> key in without.GroupBy(k => k, StringComparer.Ordinal).Where(g => g.Count() > 1)) errors.Add(tw + ": without has '" + key.Key + "' more than once.");
+
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> replaced = new HashSet<string>(StringComparer.Ordinal);
+            foreach (TemplateCase own in cases)
+            {
+                string cw = tw + ": case '" + own.Id + "'";
+                int before = errors.Count;
+                if (!CaseKeys.IsId(own.Id)) errors.Add(cw + ": id must have 1 to " + CaseKeys.MaxIdLength + " letters, digits, _ or -, with a letter or digit first.");
+                else if (!ids.Add(own.Id)) errors.Add(cw + ": id is used by more than one case of the test.");
+                if (own.Replaces != null)
+                {
+                    if (CaseKeys.Variant(own.Replaces) == null) errors.Add(cw + ": replaces must be the key of a generated case, such as v3 (found '" + own.Replaces + "').");
+                    else if (!replaced.Add(own.Replaces)) errors.Add(cw + ": another case replaces '" + own.Replaces + "' too.");
+                    if (without.Contains(own.Replaces)) errors.Add(cw + ": replaces '" + own.Replaces + "', which without leaves out.");
+                }
+                if (own.Kind != null && !_Kinds.Contains(own.Kind)) errors.Add(cw + ": kind must be trap, control or standard.");
+                foreach (string r in own.Requires ?? new List<string>())
+                    if (GeneratorContext.ParseRequirement(r) == null) errors.Add(cw + ": unknown requirement '" + r + "' (text, multiTurn, tools, simulatedTools, judge).");
+                if (own.CurveParameter != null && own.Parameters?.ContainsKey(own.CurveParameter) != true) errors.Add(cw + ": curveParameter '" + own.CurveParameter + "' is not one of its parameters.");
+                if (own.GridParameters != null && (own.GridParameters.Count != 2 || own.GridParameters.Any(g => own.Parameters?.ContainsKey(g) != true))) errors.Add(cw + ": gridParameters must name two of its parameters, the row and the column.");
+
+                CaseTemplate written = own.AsTemplate(t);
+                string? hole = NullPart(written);
+                if (hole != null)
+                {
+                    errors.Add(cw + ": " + hole + " holds null.");
+                    continue;
+                }
+                if (String.IsNullOrWhiteSpace(own.Prompt) && (own.Reference != null || own.ReferenceToolCalls != null)) errors.Add(cw + ": reference and referenceToolCalls belong to a prompt. A turn has its own.");
+                ValidateLiteral(ls, written, cw, graders, phrases, false, errors);
+                if (errors.Count > before) continue;
+                try
+                {
+                    LiteralGenerator.Own(own, ls, t, 0);
+                }
+                catch (Exception ex) when (ex is SuiteValidationException || ex is WaffleConfigurationException || ex is ArgumentException || ex is JsonException)
+                {
+                    errors.Add(cw + ": " + ex.Message);
+                }
+            }
         }
 
         private static bool Holds<T>(IEnumerable<T>? items) where T : class
@@ -117,11 +194,20 @@ namespace Waffle.Suites
             return items != null && items.Any(i => i == null);
         }
 
-        private static void ValidateLiteral(LoadedSuite ls, CaseTemplate t, string tw, GraderRegistry graders, PhraseBook phrases, List<string> errors)
+        private static void ValidateLiteral(LoadedSuite ls, CaseTemplate t, string tw, GraderRegistry graders, PhraseBook phrases, bool placeholders, List<string> errors)
         {
             bool hasPrompt = !String.IsNullOrWhiteSpace(t.Prompt);
             bool hasTurns = t.Turns != null && t.Turns.Count > 0;
-            if (!hasPrompt && !hasTurns) errors.Add(tw + ": needs a prompt, turns or a generator.");
+            bool hasSessions = t.Sessions != null && t.Sessions.Count > 0;
+            if (hasSessions)
+            {
+                if (hasPrompt || hasTurns || t.System != null || t.Tools != null || t.Paraphrases != null) errors.Add(tw + ": sessions stand alone; system, prompt, turns and tools belong into each of them.");
+                if (t.Sessions!.Any(x => x.Turns.Count < 1)) errors.Add(tw + ": a session has no turns.");
+            }
+            else if (t.Sessions != null) errors.Add(tw + ": sessions is empty.");
+            else if (!hasPrompt && !hasTurns) errors.Add(tw + (placeholders ? ": needs a prompt, turns or a generator." : ": needs a prompt, turns or sessions."));
+            // Older suite files may have both, and then the turns count.
+            else if (!placeholders && hasPrompt && hasTurns) errors.Add(tw + ": has a prompt and turns; it can have only one of them.");
             if (t.Graders == null || t.Graders.Count < 1) errors.Add(tw + ": needs at least one grader.");
 
             HashSet<string> defined = new HashSet<string>(StringComparer.Ordinal);
@@ -142,14 +228,14 @@ namespace Waffle.Suites
             if (t.Prompt != null) texts.Add(t.Prompt);
             if (t.Reference != null) texts.Add(t.Reference);
             if (t.Paraphrases != null) texts.AddRange(t.Paraphrases);
-            if (t.Turns != null)
+            List<TemplateTurn> turns = (t.Turns ?? new List<TemplateTurn>()).Concat((t.Sessions ?? new List<TemplateSession>()).SelectMany(x => x.Turns)).ToList();
+            if (t.Sessions != null) texts.AddRange(t.Sessions.Where(x => x.System != null).Select(x => x.System!));
+            foreach (TemplateTurn turn in turns)
             {
-                foreach (TemplateTurn turn in t.Turns)
-                {
-                    texts.Add(turn.User ?? "");
-                    if (turn.Reference != null) texts.Add(turn.Reference);
-                    if (turn.Hints != null) texts.AddRange(turn.Hints.Values);
-                }
+                texts.Add(turn.User ?? "");
+                if (turn.Reference != null) texts.Add(turn.Reference);
+                if (turn.Hints != null) texts.AddRange(turn.Hints.Values);
+                if (turn.ReferenceToolCalls != null) texts.AddRange(turn.ReferenceToolCalls.Select(c => c.ArgumentsJson ?? ""));
             }
             if (t.Hints != null) texts.AddRange(t.Hints.Values);
             if (t.ReferenceToolCalls != null) texts.AddRange(t.ReferenceToolCalls.Select(c => c.ArgumentsJson ?? ""));
@@ -167,20 +253,10 @@ namespace Waffle.Suites
                     }
                 }
             }
-            if (t.Tools != null)
-            {
-                foreach (string tool in t.Tools.Tools ?? new List<string>())
-                    if (StandardTools.Get(tool) == null) errors.Add(tw + ": unknown standard tool '" + tool + "'. Standard tools: " + String.Join(", ", StandardTools.Names) + ".");
-                if (t.Tools.Files != null) texts.AddRange(t.Tools.Files.Keys.Concat(t.Tools.Files.Values));
-                if (t.Tools.Scripted != null) texts.AddRange(t.Tools.Scripted.Select(x => x.Result ?? ""));
-                if (!String.IsNullOrEmpty(t.Tools.Fixture))
-                {
-                    string? resolved = SuiteLoader.ResolveFixture(ls.Path, t.Tools.Fixture);
-                    if (resolved == null) errors.Add(tw + ": fixture path '" + t.Tools.Fixture + "' must be relative and stay inside the suite folder.");
-                    else if (!ls.Fixtures.ContainsKey(resolved)) errors.Add(tw + ": fixture '" + resolved + "' does not exist.");
-                }
-            }
+            foreach (TemplateTools? tools in new TemplateTools?[] { t.Tools }.Concat((t.Sessions ?? new List<TemplateSession>()).Select(x => x.Tools)))
+                if (tools != null) ValidateTools(ls, tools, tw, texts, errors);
 
+            if (!placeholders) return;
             foreach (string text in texts)
             {
                 foreach (Match m in _Placeholder.Matches(text))
@@ -189,6 +265,20 @@ namespace Waffle.Suites
                     if (!defined.Contains(name)) errors.Add(tw + ": placeholder {{" + name + "}} is not a defined parameter.");
                 }
             }
+        }
+
+        // Adds the texts that can have placeholders.
+        private static void ValidateTools(LoadedSuite ls, TemplateTools tools, string tw, List<string> texts, List<string> errors)
+        {
+            foreach (string tool in tools.Tools ?? new List<string>())
+                if (StandardTools.Get(tool) == null) errors.Add(tw + ": unknown standard tool '" + tool + "'. Standard tools: " + String.Join(", ", StandardTools.Names) + ".");
+            if (tools.Files != null) texts.AddRange(tools.Files.Keys.Concat(tools.Files.Values));
+            if (tools.Scripted != null) texts.AddRange(tools.Scripted.Select(x => x.Result ?? ""));
+            if (tools.Actions != null) texts.AddRange(tools.Actions.Select(a => JsonSerializer.Serialize(a, WaffleJsonContext.Default.ToolAction)));
+            if (String.IsNullOrEmpty(tools.Fixture)) return;
+            string? resolved = SuiteLoader.ResolveFixture(ls.Path, tools.Fixture);
+            if (resolved == null) errors.Add(tw + ": fixture path '" + tools.Fixture + "' must be relative and stay inside the suite folder.");
+            else if (!ls.Fixtures.ContainsKey(resolved)) errors.Add(tw + ": fixture '" + resolved + "' does not exist.");
         }
     }
 }

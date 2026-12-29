@@ -23,6 +23,7 @@ namespace Waffle.Runner.Agent
     using Waffle.Runner.Security;
     using Waffle.Runner.Spool;
     using Waffle.Subjects;
+    using Waffle.Suites;
 
     /// <summary>
     /// A runner: keeps the link to the server, checks each request against the local policy, carries out runs and delivers
@@ -52,6 +53,7 @@ namespace Waffle.Runner.Agent
         // One at a time: a validation runs the commands of the pack.
         private readonly SemaphoreSlim _Validations = new SemaphoreSlim(1, 1);
         private readonly Dictionary<string, RunnerRun> _Runs = new Dictionary<string, RunnerRun>(StringComparer.Ordinal);
+        private readonly RunnerSuiteParts _SuiteParts = new RunnerSuiteParts();
         private RunnerCredential _Credential = new RunnerCredential();
         private RunnerFinishedLeases? _Finished = null;
         private RunnerKeptRuns? _Kept = null;
@@ -237,6 +239,7 @@ namespace Waffle.Runner.Agent
         public async Task OnConnectedAsync(RunnerHandshakeAck ack, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(ack);
+            _SuiteParts.Clear();
             TimeSpan difference = ack.ServerTimeUtc - DateTime.UtcNow;
             lock (_Lock)
             {
@@ -278,6 +281,9 @@ namespace Waffle.Runner.Agent
                 case RunnerRunOffer offer:
                     await OfferAsync(offer).ConfigureAwait(false);
                     break;
+                case RunnerSuitePart part:
+                    SuitePart(part);
+                    break;
                 case RunnerTelemetryAck ack:
                     await AcknowledgedAsync(ack).ConfigureAwait(false);
                     break;
@@ -288,6 +294,7 @@ namespace Waffle.Runner.Agent
                     WithRun(resume.RunId, resume.LeaseEpoch, resume, r => r.Pause(false));
                     break;
                 case RunnerRunCancel cancel:
+                    _SuiteParts.Take(cancel.RunId, cancel.LeaseEpoch);
                     WithRun(cancel.RunId, cancel.LeaseEpoch, cancel, r => Cancel(r, RunnerStopReasonEnum.Cancelled));
                     break;
                 case RunnerSubjectTestRequest test:
@@ -362,6 +369,7 @@ namespace Waffle.Runner.Agent
                 }
                 if (state != RunnerLinkStateEnum.Connected) _ConnectedUtc = null;
             }
+            if (state != RunnerLinkStateEnum.Connected) _SuiteParts.Clear();
             // The server can also say it when it refuses or closes the link, for example after the runner was away.
             if (code == RunnerErrorCodes.CredentialRevoked) Revoke(null);
             SaveStatus();
@@ -490,8 +498,20 @@ namespace Waffle.Runner.Agent
             _Link?.Post(new RunnerErrorMessage { CorrelationId = message.CorrelationId, Code = RunnerErrorCodes.UnknownRun, RunId = runId, Message = "This runner does not hold the run and lease." });
         }
 
+        private void SuitePart(RunnerSuitePart part)
+        {
+            string? code = null;
+            if (!_Executor.Capabilities.Contains(RunnerCapabilities.SuiteChanges)) code = RunnerErrorCodes.Unsupported;
+            // An offer that is repeated for a run which the runner holds needs no files.
+            else if (Find(part.RunId, part.LeaseEpoch) == null) code = _SuiteParts.Add(part);
+            if (code == null) return;
+            _Log.Write(RunnerLogLevelEnum.Warning, "A part of a suite file for run " + part.RunId + " was not kept (" + code + ").");
+            _Link?.Post(new RunnerErrorMessage { CorrelationId = part.CorrelationId, Code = code, RunId = part.RunId, Message = "The part of the suite file was not kept." });
+        }
+
         private void Tick()
         {
+            foreach (string id in _SuiteParts.Expire(_Timings.SuitePartsTimeout)) _Log.Write(RunnerLogLevelEnum.Warning, "The suite files of run " + id + " were dropped, because no offer came for them.");
             foreach (RunnerRun run in Snapshot())
             {
                 if (run.ResendIfStuck(_Timings.AcknowledgementTimeout)) _Log.Write(RunnerLogLevelEnum.Warning, "The server did not acknowledge messages of run " + run.RunId + ". They are sent again.");
@@ -617,6 +637,8 @@ namespace Waffle.Runner.Agent
 
         private async Task OfferAsync(RunnerRunOffer offer)
         {
+            // Taken first, so that every refusal below drops them.
+            RunnerSuiteUpload? upload = _SuiteParts.Take(offer.RunId, offer.LeaseEpoch);
             if (_Stopping)
             {
                 Reply(offer, RunnerDecision.Refuse(RunnerErrorCodes.Stopping, "This runner is shutting down.", null, true));
@@ -650,6 +672,8 @@ namespace Waffle.Runner.Agent
             RunnerDecision decision = Check(offer, out policy);
             if (decision.Allowed) decision = Room(policy);
             if (decision.Allowed) decision = await new RunnerPolicyChecker(policy, _Environment).CheckOfferAsync(offer, _Executor.Capabilities, CancellationToken.None).ConfigureAwait(false);
+            List<byte[]> suiteFiles = new List<byte[]>();
+            if (decision.Allowed && offer.Settings.SuiteRefs != null) decision = RunnerSuiteParts.Join(offer.Settings.SuiteRefs, upload, out suiteFiles);
             if (!decision.Allowed)
             {
                 Reply(offer, decision);
@@ -679,6 +703,7 @@ namespace Waffle.Runner.Agent
                     _Log.Write(RunnerLogLevelEnum.Info, "Run " + offer.RunId + " continues after the trials that finished under an older lease.");
                 }
                 run = new RunnerRun(folder, file, new RunnerSpool(Path.Combine(folder, "spool"), offer.RunId, offer.LeaseEpoch, _Budget, _Secrets));
+                RunnerSuiteFolder.Save(folder, suiteFiles);
                 run.Save();
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
@@ -857,6 +882,10 @@ namespace Waffle.Runner.Agent
                     {
                         // The reason is known to the run.
                     }
+                    catch (RunnerProtocolException ex) when (ex.Code == RunnerErrorCodes.SuiteFilesIncomplete)
+                    {
+                        result = new RunnerRunResult { Outcome = RunnerRunOutcomeEnum.Failed, Code = ex.Code, Reason = ex.Message };
+                    }
                     catch (Exception ex)
                     {
                         // Whatever happens to one run, the runner and its other runs go on, and the server gets an answer.
@@ -882,6 +911,7 @@ namespace Waffle.Runner.Agent
                 Seed = run.File.Seed,
                 Attempt = run.File.Attempt,
                 WorkFolder = work,
+                SuiteFiles = offer.Settings.SuiteRefs == null ? new List<SuiteDocument>() : RunnerSuiteFolder.Load(run.Folder, offer.Settings.SuiteRefs),
                 Gate = run.Gate,
                 Limiter = _Limiter,
                 Records = writer,
