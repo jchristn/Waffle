@@ -47,7 +47,7 @@ export function CaseSection({ children }: { children?: ReactNode }) {
   return (
     <Section name="basics">
       {children}
-      <PlainField path="name" label={t('testField.caseName')} about={t('testHint.caseName')} help={t('testHint.caseName')} value={own.name} onChange={(name) => set({ name })} />
+      <PlainField path="name" label={t('testField.caseName')} about={t('testHint.caseName')} help={t('testHint.caseName')} length={LIMITS.caseName} value={own.name} onChange={(name) => set({ name })} />
       <CheckField path="enabled" checked={own.enabled} label={t('testEdit.caseOn')} about={t('testHint.caseOn')} onChange={(enabled) => set({ enabled })} />
       <KindCards value={draft.kind} own={own.testKind} onChange={(kind) => change((d) => ({ ...d, kind: kind === own.testKind ? '' : kind }))} />
     </Section>

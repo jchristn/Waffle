@@ -56,7 +56,7 @@ test('from the example of a factory test to a changed case and back to the origi
 
   await go(page, '/tests');
   await expect(page.locator('.notice', { hasText: 'You changed 1 test that comes with Waffle.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Show them' }).click();
+  await page.getByRole('link', { name: 'Show them' }).click();
   await expect(row(page, 'reasoning.arithmetic.basic')).toContainText('Changed');
   await expect(page.locator('table.data tbody tr')).toHaveCount(1);
   await choose(page, 'reasoning.arithmetic.basic', 'Restore original');
@@ -282,14 +282,16 @@ test('the numbers of a generator are changed and brought back', async ({ page })
 
 test('a new run asks for the version of the tests only when there are changes, and the run shows them', async ({ page }) => {
   await go(page, '/runs/new');
-  await page.locator('[name="subjectId"]').selectOption({ index: 1 });
+  await page.locator('[name="tenantId"]').selectOption({ label: 'Default' });
+  await page.locator('[name="subjectId"]').selectOption('sub_medium');
   await expect(page.getByText('Which version of the tests that come with Waffle')).toHaveCount(0);
   await go(page, `${FACTORY}reasoning.arithmetic.basic`);
   await page.locator('.page-head').getByRole('button', { name: 'Turn off' }).click();
   await expect(page.locator('.notice', { hasText: 'This test is turned off.' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Run this test' })).toBeDisabled();
   await go(page, '/runs/new');
-  await page.locator('[name="subjectId"]').selectOption({ index: 1 });
+  await page.locator('[name="tenantId"]').selectOption({ label: 'Default' });
+  await page.locator('[name="subjectId"]').selectOption('sub_medium');
   const choice = page.getByRole('group', { name: 'Which version of the tests that come with Waffle' });
   await expect(choice.getByRole('radio', { name: /With your changes/ })).toBeChecked();
   await expect(choice).toContainText('1 is turned off.');

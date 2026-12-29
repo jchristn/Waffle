@@ -2285,15 +2285,15 @@ export interface TestDefinition {
   casesOnly: boolean | null;
   /** Cases that are written out. Null means none for a new test and keeps the stored ones in a change, and an empty list removes them. `TestDetail` leaves them out, because the list of cases has them. At most 500 entries. */
   cases: TestCaseDefinition[] | null;
-  /** Keys of the generated cases that are left out. Null means none for a new test and keeps the stored ones in a change. At most 1,000 entries. */
+  /** Keys of the generated cases that are left out. Null means none for a new test and keeps the stored ones in a change. At most 10,000 entries. */
   without: string[] | null;
 }
 
 /** A case that is written out. It is complete in itself: only the dimension, the sub-dimension and, when they are absent, `kind` and `requires` come from the test. Braces are plain text here. */
 export interface TestCaseDefinition {
-  /** Id of a case of your own: lowercase letters, digits and dashes, different from the others of the test. The server makes one when it is absent. At most 256 characters. */
+  /** Id of a case of your own: letters, digits, dashes and underscores, different from the others of the test. The server makes one when it is absent. At most 64 characters. */
   id: string | null;
-  /** Name for people. At most 256 characters. */
+  /** Name for people. At most 200 characters. */
   name: string | null;
   /** Whether runs use the case. Default true. */
   enabled: boolean;
@@ -3089,6 +3089,8 @@ export interface TestCopyResponse {
   copyBlock: string | null;
   /** The test without an `id`. Null when it cannot be copied. */
   definition: TestDefinition | null;
+  /** With `copyBlock` `tooLarge`: how many of the cases fit into one test. Ask for that `count` to copy them. Otherwise null. */
+  fittingCases: number | null;
   /** Cases in the definition. */
   caseCount: number;
 }

@@ -20,6 +20,8 @@ export function useListError(): (error: ApiError, names: readonly string[]) => s
       const changed = error.fields.map((f) => names[Number(/\[(\d+)\]/.exec(f.field)?.[1] ?? Number.NaN)]).filter((x) => x !== undefined);
       return changed.length > 0 ? t('tests.changedMeanwhile', { names: changed.slice(0, 5).join(', ') }) : t('tests.changedMeanwhileOne');
     }
+    const large = error.fields.filter((f) => f.code === 'tooLong' && /^tests\[\d+\]$/.test(f.field)).map((f) => names[Number(/\d+/.exec(f.field)![0])]).filter((x) => x !== undefined);
+    if (large.length > 0) return t('tests.copyTooLarge', { names: large.slice(0, 5).join(', ') });
     const about = error.fields.flatMap((f) => { const name = names[Number(/\[(\d+)\]/.exec(f.field)?.[1] ?? Number.NaN)]; return name === undefined ? [] : [`\u2068${name}\u2069: ${problemText(f)}`]; });
     return about.length > 0 ? about.slice(0, 5).join(' ') : errorText(error);
   }, [t]);
@@ -44,8 +46,10 @@ export function useTestActions(onChanged: () => void) {
     const changed = done.results.filter((r) => r.changed), gone = changed.filter((r) => r.undo !== null && r.undo !== undefined);
     const undo = gone.length > 0 ? () => api.changeTests({ action: 'putBack', tests: gone.map((r) => ({ suiteId: r.suiteId, id: r.id, testHash: null, undo: r.undo })) })
       : back && changed.length > 0 ? () => api.changeTests({ action: back, tests: changed.map((r) => ({ suiteId: r.newSuiteId ?? r.suiteId, id: r.newId ?? r.id, testHash: r.testHash, undo: null })) }) : null;
+    // A very large text is not sent back, so nothing could restore it.
+    const lost = !back && changed.some((r) => r.newSuiteId === null && (r.undo === null || r.undo === undefined));
     const id = { at: 0 };
-    id.at = notify('success', text, undo ? undoButton(undo, id) : place ? { label: t('common.view'), hint: t('testHint.open'), icon: 'eye', onSelect: () => { dismiss(id.at); void navigate(testAddress(place)); } } : undefined);
+    id.at = notify('success', lost ? `${text} ${t(gone.length > 0 ? 'testDone.partUndo' : 'testDone.noUndo')}` : text, undo ? undoButton(undo, id) : place ? { label: t('common.view'), hint: t('testHint.open'), icon: 'eye', onSelect: () => { dismiss(id.at); void navigate(testAddress(place)); } } : undefined);
   }, [api, t, notify, dismiss, navigate, undoButton]);
 
   const act = useCallback(async (action: TestAction, tests: readonly TestRef[], more: More = {}): Promise<TestBulkResponse | null> => {
