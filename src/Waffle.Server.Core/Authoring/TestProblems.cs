@@ -163,11 +163,46 @@ namespace Waffle.Server.Core.Authoring
         public const string Other = "testOther";
 
         /// <summary>
+        /// The test makes no such case. Parameter: <c>key</c>.
+        /// </summary>
+        public const string CaseUnknown = "testCaseUnknown";
+
+        /// <summary>
+        /// Another written case already takes the place of this one, or it is named twice. Parameter: <c>key</c>.
+        /// </summary>
+        public const string CaseTwice = "testCaseTwice";
+
+        /// <summary>
+        /// What a tool does with the files cannot work. Parameter: <c>error</c>.
+        /// </summary>
+        public const string ActionInvalid = "testActionInvalid";
+
+        /// <summary>
+        /// The generator has no such option. Parameter: <c>name</c>.
+        /// </summary>
+        public const string OptionUnknown = "testOptionUnknown";
+
+        /// <summary>
+        /// Only own tests can be deleted or moved.
+        /// </summary>
+        public const string NotOwn = "testNotOwn";
+
+        /// <summary>
+        /// Only tests that ship with Waffle have an original.
+        /// </summary>
+        public const string NotFactory = "testNotFactory";
+
+        /// <summary>
+        /// Only the written cases run, and there is none that is on.
+        /// </summary>
+        public const string NoCaseLeft = "testNoCaseLeft";
+
+        /// <summary>
         /// Every code, in the order of the contract.
         /// </summary>
         public static IReadOnlyList<string> All { get; } = new List<string>
         {
-            NoConversation, NoChecks, DimensionUnknown, DimensionFixed, SubDimensionPrefix, KindUnknown, RequirementUnknown, ParameterName, ParameterEmpty, ParameterOrder, PlaceholderUnknown, ToolUnknown, ToolName, FixtureMissing, CheckTypeUnknown, RuleUnknown, CheckerUnknown, PhraseListUnknown, CheckEmpty, IdTwice, TurnMissing, SessionMissing, PatternInvalid, SchemaInvalid, ArgumentsInvalid, ReferenceFails, CheckNotGraded, TimedOut, FieldUnknown, Unreadable, Other
+            NoConversation, NoChecks, DimensionUnknown, DimensionFixed, SubDimensionPrefix, KindUnknown, RequirementUnknown, ParameterName, ParameterEmpty, ParameterOrder, PlaceholderUnknown, ToolUnknown, ToolName, FixtureMissing, CheckTypeUnknown, RuleUnknown, CheckerUnknown, PhraseListUnknown, CheckEmpty, IdTwice, TurnMissing, SessionMissing, PatternInvalid, SchemaInvalid, ArgumentsInvalid, ReferenceFails, CheckNotGraded, TimedOut, FieldUnknown, Unreadable, Other, CaseUnknown, CaseTwice, ActionInvalid, OptionUnknown, NotOwn, NotFactory, NoCaseLeft
         };
     }
 }

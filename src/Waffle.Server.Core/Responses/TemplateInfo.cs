@@ -18,6 +18,8 @@ namespace Waffle.Server.Core.Responses
         private List<string> _Graders = new List<string>();
         private string _SuiteId = "";
         private string _SuiteName = "";
+        private string _TestHash = "";
+        private int _CaseCount = 0;
 
         /// <summary>
         /// Template id.
@@ -137,5 +139,38 @@ namespace Waffle.Server.Core.Responses
         /// Whether a role that may can change it. False for built-in and generated templates and for one that cannot be read.
         /// </summary>
         public bool Editable { get; set; } = false;
+
+        /// <summary>
+        /// Hash of the test now. Send it back with a change.
+        /// </summary>
+        public string TestHash
+        {
+            get { return _TestHash; }
+            set { _TestHash = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Whether runs use it.
+        /// </summary>
+        public bool Enabled { get; set; }
+
+        /// <summary>
+        /// Whether the tenant changed it. Always false for own tests.
+        /// </summary>
+        public bool Changed { get; set; }
+
+        /// <summary>
+        /// Cases that a run with default settings uses. 0 for a test that is off.
+        /// </summary>
+        public int CaseCount
+        {
+            get { return _CaseCount; }
+            set { _CaseCount = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Whether its cases and settings can be changed by a role that may.
+        /// </summary>
+        public bool CasesEditable { get; set; }
     }
 }

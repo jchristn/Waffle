@@ -61,6 +61,19 @@ namespace Waffle.Server.Routes
             map.Bind("GET /api/v1/suites/{id}/tests/{testId}", c => tests.ReadAsync(c.Caller, c.Id, c.Parameter("testId"), c.Token));
             map.Bind("PUT /api/v1/suites/{id}/tests/{testId}", c => tests.UpdateAsync(c.Caller, c.Id, c.Parameter("testId"), c.Read<TestRequest>(), c.Token));
             map.BindEmpty("DELETE /api/v1/suites/{id}/tests/{testId}", c => tests.DeleteAsync(c.Caller, c.Id, c.Parameter("testId"), Query(c, "suiteHash"), c.Token));
+            // The services of these routes follow. The types and rules are final.
+            map.BindList<TestCaseFilter, TestCaseInfo>("/api/v1/suites/{id}/tests/{testId}/cases", (c, f) => LaterAsync<EnumerationResult<TestCaseInfo>>());
+            map.Bind("POST /api/v1/suites/{id}/tests/{testId}/cases", c => LaterAsync<TestCasesResponse>());
+            map.Bind("POST /api/v1/suites/{id}/tests/{testId}/cases/bulk", c => LaterAsync<TestCasesResponse>());
+            map.Bind("GET /api/v1/suites/{id}/tests/{testId}/cases/{key}", c => LaterAsync<TestCaseDetail>());
+            map.Bind("PUT /api/v1/suites/{id}/tests/{testId}/cases/{key}", c => LaterAsync<TestCaseDetail>());
+            map.Bind("DELETE /api/v1/suites/{id}/tests/{testId}/cases/{key}", c => LaterAsync<TestCasesResponse>());
+            map.Bind("PUT /api/v1/suites/{id}/tests/{testId}/changes", c => LaterAsync<TestDetail>());
+            map.Bind("DELETE /api/v1/suites/{id}/tests/{testId}/changes", c => LaterAsync<TestBulkResponse>());
+            map.BindList<EnumerationQuery, TestChange>("/api/v1/tests/changes", (c, f) => LaterAsync<EnumerationResult<TestChange>>());
+            map.Bind("GET /api/v1/tests/changes/summary", c => LaterAsync<TestChangesSummary>());
+            map.Bind("DELETE /api/v1/tests/changes", c => LaterAsync<TestBulkResponse>());
+            map.Bind("POST /api/v1/tests/bulk", c => LaterAsync<TestBulkResponse>());
             map.BindList<EnumerationQuery, GraderInfo>("/api/v1/graders", (c, f) => Task.FromResult(catalog.ListGraders(f)));
             map.BindList<TelemetryFieldFilter, TelemetryField>("/api/v1/telemetry/catalog", (c, f) => Task.FromResult(catalog.ListTelemetryFields(f)));
 
@@ -114,6 +127,11 @@ namespace Waffle.Server.Routes
             map.BindEmpty("DELETE /api/v1/profiles/{id}", c => profiles.DeleteAsync(c.Caller, c.Id, c.Token));
             map.Bind("POST /api/v1/profiles/validate", c => Task.FromResult(ProfileService.Validate(c.Read<ProfileRequest>())));
             map.Bind("POST /api/v1/profiles/resolve", c => profiles.ResolveAsync(c.Caller, c.Read<ProfileResolveRequest>(), c.Token));
+        }
+
+        internal static Task<T> LaterAsync<T>() where T : class
+        {
+            return Task.FromException<T>(new ServerException(ErrorCodes.InternalError, "This part of the server is not written yet.", 501));
         }
 
         private static bool Flag(ApiCall call, string name)

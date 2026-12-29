@@ -3,6 +3,7 @@ namespace Waffle.Server.Core.Requests
     using System.Collections.Generic;
     using System.Text.Json;
     using System.Text.Json.Serialization;
+    using Waffle.Server.Core.Enums;
 
     /// <summary>
     /// Run to plan or start.
@@ -25,6 +26,7 @@ namespace Waffle.Server.Core.Requests
         private List<string>? _RunnerLabels = null;
         private Dictionary<string, string>? _Labels = null;
         private string? _IdempotencyKey = null;
+        private FactoryTestsEnum? _FactoryTests = null;
 
         /// <summary>
         /// Display name. Default: made from the subject and selection.
@@ -163,6 +165,15 @@ namespace Waffle.Server.Core.Requests
         {
             get { return _IdempotencyKey; }
             set { _IdempotencyKey = Require.MaxLength(value, 128); }
+        }
+
+        /// <summary>
+        /// Version of the tests that ship with Waffle. Default <c>changed</c> when the tenant has changes, otherwise <c>original</c>. A stored request always names it.
+        /// </summary>
+        public FactoryTestsEnum? FactoryTests
+        {
+            get { return _FactoryTests; }
+            set { _FactoryTests = Require.Defined(value); }
         }
     }
 }

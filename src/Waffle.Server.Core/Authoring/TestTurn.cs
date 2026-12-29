@@ -11,6 +11,7 @@ namespace Waffle.Server.Core.Authoring
         private string? _Tag = null;
         private string? _Reference = null;
         private Dictionary<string, string>? _Hints = null;
+        private List<TestToolCall>? _ReferenceToolCalls = null;
 
         /// <summary>
         /// User message. At most 1,000,000 characters.
@@ -46,6 +47,15 @@ namespace Waffle.Server.Core.Authoring
         {
             get { return _Hints; }
             set { _Hints = TestLimits.Map(value); }
+        }
+
+        /// <summary>
+        /// Tool calls that a correct run makes in this turn before its answer. At most 1,000 entries.
+        /// </summary>
+        public List<TestToolCall>? ReferenceToolCalls
+        {
+            get { return _ReferenceToolCalls; }
+            set { _ReferenceToolCalls = TestLimits.Items(value); }
         }
     }
 }

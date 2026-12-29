@@ -15,6 +15,10 @@ namespace Waffle.Server.Core.Responses
         private string _Suite = "";
         private int _SuiteVersion = 0;
         private string _Path = "";
+        private string _TestHash = "";
+        private int _CaseCount = 0;
+        private int _OwnCases = 0;
+        private List<TestOption> _Options = new List<TestOption>();
         private TestDefinition _Definition = new TestDefinition();
         private List<FieldError> _Problems = new List<FieldError>();
 
@@ -138,5 +142,61 @@ namespace Waffle.Server.Core.Responses
             get { return _Problems; }
             set { _Problems = Require.NoNulls(value); }
         }
+
+        /// <summary>
+        /// Hash of the test now. Send it back with a change of its cases or settings.
+        /// </summary>
+        public string TestHash
+        {
+            get { return _TestHash; }
+            set { _TestHash = value ?? ""; }
+        }
+
+        /// <summary>
+        /// Whether runs use the test.
+        /// </summary>
+        public bool Enabled { get; set; }
+
+        /// <summary>
+        /// Whether only the written cases run.
+        /// </summary>
+        public bool CasesOnly { get; set; }
+
+        /// <summary>
+        /// Whether the cases and settings can be changed by a role that may, also when <c>editable</c> is false. False only for a test that cannot be read.
+        /// </summary>
+        public bool CasesEditable { get; set; }
+
+        /// <summary>
+        /// Cases that a run with default settings uses.
+        /// </summary>
+        public int CaseCount
+        {
+            get { return _CaseCount; }
+            set { _CaseCount = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Written cases, those that are off included.
+        /// </summary>
+        public int OwnCases
+        {
+            get { return _OwnCases; }
+            set { _OwnCases = Require.AtLeastZero(value); }
+        }
+
+        /// <summary>
+        /// Numbers that the generator uses and that can be changed. Empty for a written test.
+        /// </summary>
+        public List<TestOption> Options
+        {
+            get { return _Options; }
+            set { _Options = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// What the tenant changed in a test that ships with Waffle. Null for the original and for own tests.
+        /// </summary>
+        public TestChange? Change { get; set; }
     }
 }

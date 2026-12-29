@@ -1,6 +1,7 @@
 namespace Waffle.Server.Core.Requests
 {
     using System.Collections.Generic;
+    using Waffle.Server.Core.Enums;
 
     /// <summary>
     /// Cases to preview.
@@ -9,6 +10,7 @@ namespace Waffle.Server.Core.Requests
     {
         private int? _Variants = null;
         private List<string>? _SuiteIds = null;
+        private FactoryTestsEnum? _FactoryTests = null;
 
         /// <summary>
         /// Seed. Default 1. Any value is valid.
@@ -31,6 +33,15 @@ namespace Waffle.Server.Core.Requests
         {
             get { return _SuiteIds; }
             set { _SuiteIds = Require.NoNullsIfGiven(value); }
+        }
+
+        /// <summary>
+        /// Version of a test that ships with Waffle. Default <c>changed</c> when the tenant has changes, otherwise <c>original</c>.
+        /// </summary>
+        public FactoryTestsEnum? FactoryTests
+        {
+            get { return _FactoryTests; }
+            set { _FactoryTests = Require.Defined(value); }
         }
     }
 }

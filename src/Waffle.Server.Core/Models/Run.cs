@@ -2,11 +2,12 @@ namespace Waffle.Server.Core.Models
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using System.Text.Json;
     using System.Text.Json.Serialization;
-    using System.Linq;
     using Waffle.Reporting;
     using Waffle.Server.Core.Enums;
+    using Waffle.Server.Core.Responses;
     using Waffle.Server.Core.Runs;
 
     /// <summary>
@@ -86,6 +87,8 @@ namespace Waffle.Server.Core.Models
         private DateTime? _CompletedUtc = null;
         private long? _DurationMs = null;
         private double? _TokensPerSecond = null;
+        private FactoryTestsEnum _FactoryTests = FactoryTestsEnum.Original;
+        private List<ChangedTest> _ChangedTests = new List<ChangedTest>();
         private DateTime _UpdatedUtc = Require.Now();
         private DateTime _CreatedUtc = Require.Now();
 
@@ -1142,6 +1145,29 @@ namespace Waffle.Server.Core.Models
         {
             get { return _CreatedUtc; }
             set { _CreatedUtc = Require.Utc(value); }
+        }
+
+        /// <summary>
+        /// Version of the tests that ship with Waffle that it uses. Later changes of a test do not reach a run.
+        /// </summary>
+        public FactoryTestsEnum FactoryTests
+        {
+            get { return _FactoryTests; }
+            set { _FactoryTests = Require.Defined(value); }
+        }
+
+        /// <summary>
+        /// Hash of the changes, or null with <c>original</c>. Only runs with the same value are ranked with each other.
+        /// </summary>
+        public string? ChangesHash { get; set; }
+
+        /// <summary>
+        /// The changed tests. Empty with <c>original</c>.
+        /// </summary>
+        public List<ChangedTest> ChangedTests
+        {
+            get { return _ChangedTests; }
+            set { _ChangedTests = Require.NoNulls(value); }
         }
     }
 }

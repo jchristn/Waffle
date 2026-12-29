@@ -22,6 +22,10 @@ namespace Waffle.Server.Core.Authoring
         private string? _Reference = null;
         private List<TestToolCall>? _ReferenceToolCalls = null;
         private Dictionary<string, string>? _Hints = null;
+        private List<TestSession>? _Sessions = null;
+        private int? _ToolIterations = null;
+        private List<TestCaseDefinition>? _Cases = null;
+        private List<string>? _Without = null;
 
         /// <summary>
         /// Test id, <c>&lt;dimension&gt;.&lt;name&gt;</c>. The server makes it when a test is created and never changes it. At most 256 characters.
@@ -161,6 +165,52 @@ namespace Waffle.Server.Core.Authoring
         {
             get { return _Hints; }
             set { _Hints = TestLimits.Map(value); }
+        }
+
+        /// <summary>
+        /// Conversations of a test with several. <c>system</c>, <c>prompt</c>, <c>turns</c>, <c>tools</c>, <c>reference</c> and <c>referenceToolCalls</c> are not used beside them. At most 1,000 entries.
+        /// </summary>
+        public List<TestSession>? Sessions
+        {
+            get { return _Sessions; }
+            set { _Sessions = TestLimits.Items(value); }
+        }
+
+        /// <summary>
+        /// Most rounds of tool calls in a turn. 1 to 100. Null for the setting of the run.
+        /// </summary>
+        public int? ToolIterations
+        {
+            get { return _ToolIterations; }
+            set { _ToolIterations = Require.Range(value, 1, 100); }
+        }
+
+        /// <summary>
+        /// Whether runs use the test. Null means yes for a new test and keeps the stored value in a change.
+        /// </summary>
+        public bool? Enabled { get; set; }
+
+        /// <summary>
+        /// Whether only the cases in <c>cases</c> run, and the rest of the test makes none. Null means no for a new test and keeps the stored value in a change.
+        /// </summary>
+        public bool? CasesOnly { get; set; }
+
+        /// <summary>
+        /// Cases that are written out. Null means none for a new test and keeps the stored ones in a change, and an empty list removes them. <c>TestDetail</c> leaves them out, because the list of cases has them. At most 500 entries.
+        /// </summary>
+        public List<TestCaseDefinition>? Cases
+        {
+            get { return _Cases; }
+            set { _Cases = TestLimits.Cases(value); }
+        }
+
+        /// <summary>
+        /// Keys of the generated cases that are left out. Null means none for a new test and keeps the stored ones in a change. At most 1,000 entries.
+        /// </summary>
+        public List<string>? Without
+        {
+            get { return _Without; }
+            set { _Without = TestLimits.Texts(value, TestLimits.MaxName); }
         }
     }
 }

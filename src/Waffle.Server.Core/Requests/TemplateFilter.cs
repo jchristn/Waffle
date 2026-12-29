@@ -12,6 +12,8 @@ namespace Waffle.Server.Core.Requests
         private string? _SubDimension = null;
         private string? _Kind = null;
         private TestOriginEnum? _Origin = null;
+        private int? _MinCases = null;
+        private int? _MaxCases = null;
 
         /// <summary>
         /// Stored suite to list, whatever <c>origin</c> says. Default: the suites of <c>origin</c>.
@@ -56,6 +58,34 @@ namespace Waffle.Server.Core.Requests
         {
             get { return _Origin; }
             set { _Origin = Require.Defined(value); }
+        }
+
+        /// <summary>
+        /// Only tests that are on, or only those that are off.
+        /// </summary>
+        public bool? Enabled { get; set; }
+
+        /// <summary>
+        /// Only tests that the tenant changed, or only the others.
+        /// </summary>
+        public bool? Changed { get; set; }
+
+        /// <summary>
+        /// Only tests with at least this <c>caseCount</c>. 0 to 1,000,000.
+        /// </summary>
+        public int? MinCases
+        {
+            get { return _MinCases; }
+            set { _MinCases = Require.Range(value, 0, 1000000); }
+        }
+
+        /// <summary>
+        /// Only tests with at most this <c>caseCount</c>. 0 to 1,000,000.
+        /// </summary>
+        public int? MaxCases
+        {
+            get { return _MaxCases; }
+            set { _MaxCases = Require.Range(value, 0, 1000000); }
         }
     }
 }

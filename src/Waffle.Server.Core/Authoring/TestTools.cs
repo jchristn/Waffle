@@ -13,6 +13,7 @@ namespace Waffle.Server.Core.Authoring
         private Dictionary<string, string>? _Files = null;
         private List<TestToolResult>? _Scripted = null;
         private List<string>? _FailWrites = null;
+        private List<TestToolAction>? _Actions = null;
 
         /// <summary>
         /// Standard tools, codes of <c>testTool</c>. At most 1,000 entries.
@@ -66,6 +67,15 @@ namespace Waffle.Server.Core.Authoring
         {
             get { return _FailWrites; }
             set { _FailWrites = TestLimits.Texts(value, TestLimits.MaxValue); }
+        }
+
+        /// <summary>
+        /// What tools do with the files, for tools without a prepared result. At most 1,000 entries.
+        /// </summary>
+        public List<TestToolAction>? Actions
+        {
+            get { return _Actions; }
+            set { _Actions = TestLimits.Items(value); }
         }
     }
 }

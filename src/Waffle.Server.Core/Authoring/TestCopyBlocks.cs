@@ -52,7 +52,7 @@ namespace Waffle.Server.Core.Authoring
         /// </summary>
         public static IReadOnlyList<string> All { get; } = new List<string>
         {
-            SeveralSessions, ToolActions, ToolCallsInTurns, ToolIterations, TooLarge, SelfTestFails, NoCase, Unreadable
+            TooLarge, NoCase, Unreadable
         };
     }
 }

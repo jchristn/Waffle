@@ -1,6 +1,7 @@
 namespace Waffle.Server.Core.Responses
 {
     using System.Collections.Generic;
+    using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Models;
 
     /// <summary>
@@ -22,6 +23,8 @@ namespace Waffle.Server.Core.Responses
         private long _EstimatedJudgeInputTokens = 0;
         private long _EstimatedJudgeOutputTokens = 0;
         private decimal? _EstimatedJudgeCostUsd = null;
+        private FactoryTestsEnum _FactoryTests = FactoryTestsEnum.Original;
+        private List<ChangedTest> _ChangedTests = new List<ChangedTest>();
         private List<string> _Warnings = new List<string>();
         private List<RunMessage> _Messages = new List<RunMessage>();
         private List<RunExecutorOption> _Executors = new List<RunExecutorOption>();
@@ -188,6 +191,24 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _Executors; }
             set { _Executors = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// Version of the tests that ship with Waffle that the run would use.
+        /// </summary>
+        public FactoryTestsEnum FactoryTests
+        {
+            get { return _FactoryTests; }
+            set { _FactoryTests = Require.Defined(value); }
+        }
+
+        /// <summary>
+        /// Tests that ship with Waffle, are part of the selection and are changed or off. Empty with <c>original</c>.
+        /// </summary>
+        public List<ChangedTest> ChangedTests
+        {
+            get { return _ChangedTests; }
+            set { _ChangedTests = Require.NoNulls(value); }
         }
     }
 }

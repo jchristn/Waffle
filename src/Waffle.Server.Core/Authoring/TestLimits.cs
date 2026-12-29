@@ -32,6 +32,16 @@ namespace Waffle.Server.Core.Authoring
         public const int MaxItems = 1000;
 
         /// <summary>
+        /// Most written cases of a test.
+        /// </summary>
+        public const int MaxCases = 500;
+
+        /// <summary>
+        /// Most tests or cases of a bulk action.
+        /// </summary>
+        public const int MaxBulk = 200;
+
+        /// <summary>
         /// Largest number, positive or negative.
         /// </summary>
         public const double MaxNumber = 1e15;
@@ -171,6 +181,53 @@ namespace Waffle.Server.Core.Authoring
         {
             Require.NotNull(name, nameof(name));
             return Require.Range(value, 0, MaxNumber, name);
+        }
+
+        /// <summary>
+        /// Check the length of a list that has a limit of its own.
+        /// </summary>
+        /// <typeparam name="T">Type of the entries.</typeparam>
+        /// <param name="value">Value. Null passes.</param>
+        /// <param name="maxItems">Most entries, 1 or more.</param>
+        /// <param name="name">Property name.</param>
+        /// <returns>The value.</returns>
+        /// <exception cref="FieldException">It has too many entries or one is null.</exception>
+        public static List<T>? Items<T>(List<T>? value, int maxItems, [CallerMemberName] string name = "") where T : class
+        {
+            Require.NotNull(name, nameof(name));
+            Require.Range(maxItems, 1, Int32.MaxValue, nameof(maxItems));
+            if (Require.NoNullsIfGiven(value, name) != null) Count(value!.Count, maxItems, name);
+            return value;
+        }
+
+        /// <summary>
+        /// Check the written cases of a test.
+        /// </summary>
+        /// <typeparam name="T">Type of the entries.</typeparam>
+        /// <param name="value">Value. Null passes.</param>
+        /// <param name="name">Property name.</param>
+        /// <returns>The value.</returns>
+        /// <exception cref="FieldException">There are more than <see cref="MaxCases"/> or one is null.</exception>
+        public static List<T>? Cases<T>(List<T>? value, [CallerMemberName] string name = "") where T : class
+        {
+            Require.NotNull(name, nameof(name));
+            return Items(value, MaxCases, name);
+        }
+
+        /// <summary>
+        /// Check the numbers of an option: at most 100, 0 to 1,000,000 each.
+        /// </summary>
+        /// <param name="value">Value. Null gives an empty list.</param>
+        /// <param name="name">Property name.</param>
+        /// <returns>The value.</returns>
+        /// <exception cref="FieldException">There are too many, or one is out of range.</exception>
+        public static List<int> Numbers(List<int>? value, [CallerMemberName] string name = "")
+        {
+            Require.NotNull(name, nameof(name));
+            if (value == null) return new List<int>();
+            Count(value.Count, 100, name);
+            foreach (int number in value) Require.Range(number, 0, 1000000, name);
+            return value;
         }
 
         private static void Count(int count, int max, string name)

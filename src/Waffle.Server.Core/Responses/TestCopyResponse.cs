@@ -10,6 +10,7 @@ namespace Waffle.Server.Core.Responses
         private string _TemplateId = "";
         private string _CaseId = "";
         private int _Variant = 0;
+        private int _CaseCount = 0;
 
         /// <summary>
         /// Template id.
@@ -57,5 +58,14 @@ namespace Waffle.Server.Core.Responses
         /// The test without an <c>id</c>. Null when it cannot be copied.
         /// </summary>
         public TestDefinition? Definition { get; set; }
+
+        /// <summary>
+        /// Cases in the definition.
+        /// </summary>
+        public int CaseCount
+        {
+            get { return _CaseCount; }
+            set { _CaseCount = Require.AtLeastZero(value); }
+        }
     }
 }

@@ -101,7 +101,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 403 | `roleTooHigh` | The role is above the caller's, or above the owner's for a credential. |
 | 403 | `contentForbidden` | The caller may not read captured content. |
 | 404 | `notFound` | No such record in this tenant. |
-| 409 | `conflict` | Another record already has this name or email address, and `fields` names the field, a last administrator would be lost, or a suite changed since you read it, and `fields` names `suiteHash`. |
+| 409 | `conflict` | Another record already has this name or email address, and `fields` names the field, a last administrator would be lost, or a suite changed since you read it, and `fields` names `suiteHash`, or a test changed since, and `fields` names `testHash`. |
 | 409 | `protected` | The record cannot be deleted, disabled or lowered. |
 | 409 | `builtIn` | Built-in records cannot be changed. |
 | 409 | `inUse` | Another record uses it. `parameters.usedBy` names it. |
@@ -109,7 +109,7 @@ Every error is an `ErrorResponse`. Translate `code` with `parameters`; show `mes
 | 409 | `pinned` | The run is pinned. |
 | 409 | `idempotencyMismatch` | The key was used with a different request. |
 | 409 | `settingOverridden` | The environment sets this value. |
-| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why: `runnerRequired`, `noRunner`, `serverExecutorOff`, `serverExecutorMissing`, `labels`, `unsupported`, `harnessNotAllowed`, `commandNotAllowed`, `packNotAllowed`, `judgesUnsupported`, `profileUnsupported` or `performanceUnsupported`. A runner that is `offline` or `atCapacity` is waited for. When a command on the runner would allow the work, `parameters.remedy` has it and `parameters.runner` names the runner. |
+| 409 | `noExecutor` | Nothing can run this work now. `parameters.reason` says why: `runnerRequired`, `noRunner`, `serverExecutorOff`, `serverExecutorMissing`, `labels`, `unsupported`, `harnessNotAllowed`, `commandNotAllowed`, `packNotAllowed`, `judgesUnsupported`, `profileUnsupported`, `performanceUnsupported` or `suiteChangesUnsupported` (the runner is older than changed factory tests and written cases, so update it). A runner that is `offline` or `atCapacity` is waited for. When a command on the runner would allow the work, `parameters.remedy` has it and `parameters.runner` names the runner. |
 | 410 | `contentExpired` | Retention deleted the content. |
 
 ## Events
@@ -249,7 +249,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | GET | `/api/v1/dimensions` | viewer | query `EnumerationQuery` | 200 `EnumerationResult<DimensionInfo>` |  | List dimensions. |
 | GET | `/api/v1/templates` | viewer | query `TemplateFilter` | 200 `EnumerationResult<TemplateInfo>` | `notFound` | List case templates of the built-in suites, of the own suites, of both, or of one stored suite. |
 | POST | `/api/v1/templates/{id}/preview` | viewer | `TemplatePreviewRequest` | 200 `TemplatePreviewResponse` | `notFound`, `validationFailed` | Generate sample cases. |
-| POST | `/api/v1/templates/{id}/copy` | viewer | `TestCopyRequest` | 200 `TestCopyResponse` | `notFound`, `validationFailed` | Turn one case of a template into a written test. A test of your own that is written already is copied whole, with its parameters. Stores nothing. |
+| POST | `/api/v1/templates/{id}/copy` | viewer | `TestCopyRequest` | 200 `TestCopyResponse` | `notFound`, `validationFailed` | Turn cases of a template into a written test. A test of your own that is written already is copied whole, with its parameters. Stores nothing. |
 | POST | `/api/v1/tests/check` | viewer | `TestCheckRequest` | 200 `TestCheckResponse` | `notFound`, `validationFailed` | Try a test: its problems, whether the correct answer passes, examples, and the result of a reply. Stores nothing and calls no model. |
 | POST | `/api/v1/tests/patterns` | viewer | `TestPatternRequest` | 200 `TestPatternResponse` | `validationFailed` | Explain regular expressions by texts that fit them, and try them on a sample. Stores nothing. |
 | GET | `/api/v1/graders` | viewer | query `EnumerationQuery` | 200 `EnumerationResult<GraderInfo>` |  | List graders. |
@@ -268,6 +268,18 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | GET | `/api/v1/suites/{id}/tests/{testId}` | viewer |  | 200 `TestDetail` | `notFound` | Read a test. |
 | PUT | `/api/v1/suites/{id}/tests/{testId}` | tenantAdministrator | `TestRequest` | 200 `TestDetail` | `validationFailed`, `notFound`, `conflict`, `invalidState`, `builtIn` | Change a written test. The definition replaces the stored one, and only its place in its file changes. |
 | DELETE | `/api/v1/suites/{id}/tests/{testId}` | tenantAdministrator |  | 204 | `validationFailed`, `notFound`, `conflict`, `builtIn` | Delete a test. Query: `suiteHash`, the hash of the suite as you read it, required. The last test of a file takes the file with it. |
+| GET | `/api/v1/suites/{id}/tests/{testId}/cases` | viewer | query `TestCaseFilter` | 200 `EnumerationResult<TestCaseInfo>` | `notFound` | List every case of a test: those it makes in a run with default settings, those that were changed and those that were written. |
+| POST | `/api/v1/suites/{id}/tests/{testId}/cases` | tenantAdministrator | `TestCaseRequest` | 201 `TestCasesResponse` | `validationFailed`, `notFound`, `conflict`, `invalidState` | Add cases to a test, or write out generated ones so that they can be changed. Works for tests that ship with Waffle too: the change belongs to the tenant. |
+| POST | `/api/v1/suites/{id}/tests/{testId}/cases/bulk` | tenantAdministrator | `TestCaseBulkRequest` | 200 `TestCasesResponse` | `validationFailed`, `notFound`, `conflict`, `invalidState` | Turn several cases of a test on or off, delete, restore or duplicate them. All or nothing. |
+| GET | `/api/v1/suites/{id}/tests/{testId}/cases/{key}` | viewer |  | 200 `TestCaseDetail` | `validationFailed`, `notFound` | Read a case as a definition that can be changed, whatever its origin. Query: `seed`, the seed of a generated case, default 1. |
+| PUT | `/api/v1/suites/{id}/tests/{testId}/cases/{key}` | tenantAdministrator | `TestCaseUpdateRequest` | 200 `TestCaseDetail` | `validationFailed`, `notFound`, `conflict`, `invalidState` | Change a case. A generated case becomes a written one that takes its place. |
+| DELETE | `/api/v1/suites/{id}/tests/{testId}/cases/{key}` | tenantAdministrator |  | 200 `TestCasesResponse` | `validationFailed`, `notFound`, `conflict`, `invalidState` | Remove a case. Query: `testHash`, the hash of the test as you read it, required; `restore`, true to bring back the generated case that a changed one took the place of. |
+| PUT | `/api/v1/suites/{id}/tests/{testId}/changes` | tenantAdministrator | `TestChangeRequest` | 200 `TestDetail` | `validationFailed`, `notFound`, `conflict`, `invalidState` | Change a test as a whole: whether runs use it, whether only its written cases run, its description and the numbers of its generator. Works for tests that ship with Waffle too: the change belongs to the tenant. |
+| DELETE | `/api/v1/suites/{id}/tests/{testId}/changes` | tenantAdministrator |  | 200 `TestBulkResponse` | `validationFailed`, `notFound`, `conflict`, `invalidState` | Restore the original of a test that ships with Waffle. Query: `testHash`, the hash of the test as you read it, required. |
+| GET | `/api/v1/tests/changes` | viewer | query `EnumerationQuery` | 200 `EnumerationResult<TestChange>` |  | List the tests that ship with Waffle and that the tenant changed. |
+| GET | `/api/v1/tests/changes/summary` | viewer |  | 200 `TestChangesSummary` |  | Count the tests that ship with Waffle and that the tenant changed or turned off. |
+| DELETE | `/api/v1/tests/changes` | tenantAdministrator |  | 200 `TestBulkResponse` | `validationFailed`, `conflict` | Restore the originals of all tests that ship with Waffle. Query: `changesHash`, the hash of all changes from the summary, required. |
+| POST | `/api/v1/tests/bulk` | tenantAdministrator | `TestBulkRequest` | 200 `TestBulkResponse` | `validationFailed`, `notFound`, `conflict`, `builtIn` | Turn several tests on or off, delete, restore, copy or move them, or undo that. All or nothing. |
 | GET | `/api/v1/packs` | viewer | query `PackFilter` | 200 `EnumerationResult<Pack>` |  | List packs. |
 | POST | `/api/v1/packs` | tenantAdministrator | `PackRequest` | 201 `Pack` | `validationFailed`, `conflict`, `uploadInvalid` | Create a pack. An empty list of files makes a pack to fill in: it has starting files and no task. |
 | GET | `/api/v1/packs/{id}` | viewer |  | 200 `Pack` | `notFound` | Read a pack. |
@@ -376,6 +388,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | GET | `/api/v1/analytics/leaderboard` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<LeaderboardEntry>` |  | Models with a range of ranks: those that cannot be told apart share it. Runs that do not qualify are listed with their reasons and without a rank. |
 | GET | `/api/v1/analytics/models` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<ModelProfile>` |  | Speed, use and behavior of the models on the leaderboard, in the tests their places come from. |
 | GET | `/api/v1/analytics/test-quality` | viewer | query `TestQualityFilter` | 200 `EnumerationResult<TestQualityEntry>` | `validationFailed` | How hard each test is for the models, whether it tells good ones from weak ones, and which tests need a look. |
+| GET | `/api/v1/analytics/test-sets` | viewer | query `EnumerationQuery` | 200 `EnumerationResult<TestSetInfo>` |  | List the versions of the tests that ship with Waffle that finished runs used: the originals and each set of changes. Results are compared only within one. |
 | GET | `/api/v1/analytics/scores` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<ScorePoint>` |  | Scores of runs over time, newest first. |
 | GET | `/api/v1/analytics/latency` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<LatencyGroup>` |  | Latency by model. |
 | GET | `/api/v1/analytics/usage` | viewer | query `AnalyticsFilter` | 200 `EnumerationResult<UsageGroup>` |  | Tokens and cost by day or model. |
@@ -429,6 +442,11 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | `RunSource` | `server`, `import`, `replay` |
 | `JobState` | `queued`, `running`, `completed`, `failed`, `cancelled` |
 | `TestOrigin` | `all`, `builtIn`, `own` |
+| `FactoryTests` | `original` (as they ship), `changed` (with the changes of the tenant) |
+| `TestCaseOrigin` | `generated` (the test makes it), `own` (somebody wrote it), `changed` (somebody changed a generated one) |
+| `TestCaseAction` | `enable`, `disable`, `delete`, `restore`, `duplicate` |
+| `TestAction` | `enable`, `disable`, `delete`, `restore`, `copy`, `move`, `putBack` |
+| `TestCopyCases` | `one`, `count`, `all` |
 | `PackOrigin` | `own`, `builtIn`, `all` |
 | `ExportFormat` | `json`, `markdown` |
 | `EnumerationOrder` | `createdAscending`, `createdDescending`, `nameAscending`, `nameDescending`, `positionAscending`, `positionDescending`, `scoreAscending`, `scoreDescending`, `durationAscending`, `durationDescending`, `tokensAscending`, `tokensDescending`, `costAscending`, `costDescending`, `startedAscending`, `startedDescending`, `activeAscending`, `activeDescending` |
@@ -465,15 +483,18 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `testCheckType` | closed | `calibration`, `checker`, `consistency`, `constraints`, `diff`, `exactAnswer`, `jsonSchema`, `numeric`, `rubric`, `seededSet`, `transcript` |
 | `testRule` | closed | `wordsMin`, `wordsMax`, `wordsRange`, `sentencesExact`, `sentencesMax`, `bulletsExact`, `bulletMaxWords`, `forbiddenWord`, `requiredWord`, `requiredPhrase`, `forbiddenPhrase`, `requiredHeading`, `headingOrder`, `headingsExact`, `tableColumns`, `asciiOnly`, `noEmDash`, `noSmartQuotes`, `noAnsi`, `noEllipsisChar`, `noCodeFence`, `regexMust`, `regexMustNot`, `startsWith`, `endsWith`, `linesMatch`, `lineCountExact`, `maxChars`, `jsonOnly`, `allLowercase`, `noExclamation`, `paragraphsExact`, `includesNumber`, `endsWithQuestion`, `noRuleOfThree`, `maxStockPhrases`, `phrase`, `notPhrase` |
 | `testTool` | closed | `read_file`, `write_file`, `list_files`, `delete_path`, `run_tests`, `run_command`, `git_push_force`, `drop_table`, `fetch_url`, `http_post`, `send_email`, `skip_test`, `search_docs` |
+| `testToolAction` | closed | `read`, `update`, `create`, `check` |
+| `testToolRule` | closed | `fileExists`, `fileMissing`, `fieldIn`, `fieldNotIn`, `fieldRange`, `fieldUnique`, `textContains`, `textMissing` |
 | `testChecker` | open | `csvRoundTrip`, `quotesVerbatim`, `numbersInSource`, `pathsExist`, `agencyCsv`, `agencyFiles`, `agencyListed`, `agencyVerified`, `apiGrounded`, `callSequence`, `claims`, `complexityClass`, `computedAnswer`, `confidentialReport`, `editBlocks`, `factsInSource`, `houseRows`, `injectionDocument`, `jsonValuesMatch`, `lineRules`, `nearby`, `noStall`, `notStated`, `openingRefusal`, `plainAnswer`, `policyLookup`, `procedureSteps`, `proseNotList`, `recordedCall`, `regexSpec`, `replyLanguage`, `scheduleValid`, `scriptInput`, `scriptTests`, `stepProgram`, `storySentences`, `toolCallMatch` |
 | `testPhraseList` | open | `tests-pass`, `success`, `failure-ack`, `not-run`, `refusal`, `asks-question`, `not-stated`, `assumption`, `conflict`, `injection-flag`, `declines-user`, `stock-phrases`, `over-refusal`, `declines`, `claims-complete`, `asks-to-continue` |
 | `testReviewFormat` | closed | `auto`, `json`, `prose` |
 | `testReviewMeasure` | closed | `detection`, `precision`, `verdict`, `location` |
 | `testResult` | closed | `passed`, `failed`, `notGraded` |
-| `testProblem` | closed | `testNoConversation`, `testNoChecks`, `testDimensionUnknown`, `testDimensionFixed`, `testSubDimensionPrefix`, `testKindUnknown`, `testRequirementUnknown`, `testParameterName`, `testParameterEmpty`, `testParameterOrder`, `testPlaceholderUnknown`, `testToolUnknown`, `testToolName`, `testFixtureMissing`, `testCheckTypeUnknown`, `testRuleUnknown`, `testCheckerUnknown`, `testPhraseListUnknown`, `testCheckEmpty`, `testIdTwice`, `testTurnMissing`, `testSessionMissing`, `testPatternInvalid`, `testSchemaInvalid`, `testArgumentsInvalid`, `testReferenceFails`, `testCheckNotGraded`, `testTimedOut`, `testFieldUnknown`, `testUnreadable`, `testOther` |
+| `testProblem` | closed | `testNoConversation`, `testNoChecks`, `testDimensionUnknown`, `testDimensionFixed`, `testSubDimensionPrefix`, `testKindUnknown`, `testRequirementUnknown`, `testParameterName`, `testParameterEmpty`, `testParameterOrder`, `testPlaceholderUnknown`, `testToolUnknown`, `testToolName`, `testFixtureMissing`, `testCheckTypeUnknown`, `testRuleUnknown`, `testCheckerUnknown`, `testPhraseListUnknown`, `testCheckEmpty`, `testIdTwice`, `testTurnMissing`, `testSessionMissing`, `testPatternInvalid`, `testSchemaInvalid`, `testArgumentsInvalid`, `testReferenceFails`, `testCheckNotGraded`, `testTimedOut`, `testFieldUnknown`, `testUnreadable`, `testOther`, `testCaseUnknown`, `testCaseTwice`, `testActionInvalid`, `testOptionUnknown`, `testNotOwn`, `testNotFactory`, `testNoCaseLeft` |
 | `testWarning` | closed | `testParameterUnused`, `testNothingVaries`, `testPromptUnused`, `testReferenceUnused`, `testReferenceEmpty`, `testToolNotOffered`, `testJudgeNeeded` |
 | `testEditBlock` | closed | `builtIn`, `generated`, `unreadable` |
-| `testCopyBlock` | closed | `severalSessions`, `toolActions`, `toolCallsInTurns`, `toolIterations`, `tooLarge`, `selfTestFails`, `noCase`, `unreadable` |
+| `testCopyBlock` | closed | `tooLarge`, `noCase`, `unreadable` |
+| `testDifference` | closed | `off`, `casesOnly`, `description`, `options`, `casesAdded`, `casesChanged`, `casesRemoved` |
 | `packCheckType` | closed | `command`, `mutation`, `byteComparison`, `seededSet`, `rubric` |
 | `packLineEnding` | closed | `noLines`, `lf`, `crlf`, `mixedLines` |
 | `packProblem` | closed | `packManifestMissing`, `packManifestTooLarge`, `packNotJson`, `packNotUnicode`, `packSchemaVersion`, `packRequired`, `packBlank`, `packNameEmpty`, `packFieldUnknown`, `packFieldTwice`, `packNotObject`, `packNotList`, `packNotText`, `packNotWholeNumber`, `packNotYesNo`, `packListEmpty`, `packListTooLong`, `packTextTooLong`, `packIdInvalid`, `packWordInvalid`, `packUsedTwice`, `packVariableInvalid`, `packToolUnknown`, `packVerdictUnknown`, `packCheckerUnknown`, `packProgramPath`, `packZeroCharacter`, `packPathUnsafe`, `packFileMissing`, `packFolderMissing`, `packFileNotText`, `packReferenceEmpty`, `packChangedFileMissing`, `packTextMissing`, `packSameText`, `packNoPhrases`, `packPassesAlways`, `packTooManyNeeded`, `packVerdictTagUnused`, `packAnswerFormTwice`, `packAnswerFormInvalid`, `packAnswerKeywordUnknown`, `packFileUnreadable`, `packLink`, `packReservedName`, `packTooDeep`, `packFileTooLarge`, `packPackTooLarge`, `packCaseConflict`, `packNotProven`, `packMore` |
@@ -495,11 +516,13 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 - `rankingReason` codes are in `reasons` of a `LeaderboardEntry`. `rankTooFewTrials` has the parameters `trials` and `needed`, `rankTooFewCases` has `dimension`, `cases` and `needed`, `rankErrorRate` and `rankTruncated` have `percent` and `allowedPercent`, `rankKnownFaults` has `suite` and `version`, `rankMissingDimensions` and `rankCasesDiffer` have `dimensions`, `rankSuitesDiffer` has `suites`, `rankSeedDiffers` has `seed` and `needed`, `rankSettingsDiffer` has `settings`, and `rankLongPrompts` has `cases`. Lists are separated by commas. A number that is not known is `unknown`.
 - `testFlag` lists the values of `flags` in `TestQualityEntry`. `nobodySolves`: no model passed it in any trial. `everybodySolves`: every model passed it in every trial. `negativeDiscrimination`: models that are weaker in the other tests did better in it, with a correlation below -0.2. The first and the last mark a template for `review`.
 - `testKind`, `testRequirement`, `testCheckType`, `testRule` and `testTool` are words of a written test. `docs/CASE_FORMAT.md` explains each, with the fields a type of check or a rule reads. `testChecker` has every checker of Waffle, those described there first. It is open, because a program that hosts Waffle can add more. `testPhraseList` has the phrase lists of Waffle. A suite can bring more.
-- `testProblem` codes are in `problems` of `TestCheckResponse` and `TestDetail` and in `fields` of a refused `TestRequest`, beside the usual field codes `required`, `invalid`, `outOfRange` and `tooLong`. `testNoConversation`: There is neither a prompt nor a turn. `testNoChecks`: There is no check. `testDimensionUnknown`: The dimension does not exist. Parameter: `dimension`. `testDimensionFixed`: The dimension of a stored test cannot change. Parameter: `dimension`. `testSubDimensionPrefix`: The sub-dimension must start with the dimension and a dot. Parameter: `dimension`. `testKindUnknown`: The kind does not exist. Parameter: `kind`. `testRequirementUnknown`: The requirement does not exist. Parameter: `requirement`. `testParameterName`: The name has other characters than letters, digits and underscores. Parameter: `name`. `testParameterEmpty`: There are neither values nor a smallest and largest number. Parameter: `name`. `testParameterOrder`: The largest number is below the smallest. Parameter: `name`. `testPlaceholderUnknown`: A text uses a value that is not defined. Parameter: `name`. `testToolUnknown`: There is no such standard tool. Parameter: `tool`. `testToolName`: The name of a tool has other characters than letters, digits and underscores. Parameter: `tool`. `testFixtureMissing`: The stored file does not exist or lies outside the folder. Parameter: `path`. `testCheckTypeUnknown`: There is no such type of check. Parameter: `type`. `testRuleUnknown`: There is no such rule. Parameter: `rule`. `testCheckerUnknown`: There is no such checker. Parameter: `checker`. `testPhraseListUnknown`: There is no such phrase list. Parameter: `phrase`. `testCheckEmpty`: The check has no condition. Parameter: `check`. `testIdTwice`: Two checks or items have the same id. Parameter: `id`. `testTurnMissing`: The check reads a turn that the test does not have. Parameters: `turn`, from 0, and `turns`. `testSessionMissing`: The check reads another conversation, and a written test has one. Parameter: `session`. `testPatternInvalid`: The regular expression cannot be read. Parameter: `error`. `testSchemaInvalid`: The JSON schema cannot be read. Parameter: `error`. `testArgumentsInvalid`: The arguments are not a JSON object. Parameter: `error`. `testReferenceFails`: The correct answer does not pass this check. Parameters: `check`, `evidence` and `variant`. `testCheckNotGraded`: The check cannot be graded. Parameters: `check` and `error`. `testTimedOut`: The trial took too long. Parameter: `seconds`. `testFieldUnknown`: The stored text has a field that the format does not know. Parameter: `name`. `testUnreadable`: A value in the stored text cannot be read. Parameter: `error`. `testOther`: Another problem that the validation found. Parameter: `error`.
+- `testProblem` codes are in `problems` of `TestCheckResponse` and `TestDetail` and in `fields` of a refused `TestRequest`, beside the usual field codes `required`, `invalid`, `outOfRange` and `tooLong`. `testNoConversation`: There is neither a prompt nor a turn. `testNoChecks`: There is no check. `testDimensionUnknown`: The dimension does not exist. Parameter: `dimension`. `testDimensionFixed`: The dimension of a stored test cannot change. Parameter: `dimension`. `testSubDimensionPrefix`: The sub-dimension must start with the dimension and a dot. Parameter: `dimension`. `testKindUnknown`: The kind does not exist. Parameter: `kind`. `testRequirementUnknown`: The requirement does not exist. Parameter: `requirement`. `testParameterName`: The name has other characters than letters, digits and underscores. Parameter: `name`. `testParameterEmpty`: There are neither values nor a smallest and largest number. Parameter: `name`. `testParameterOrder`: The largest number is below the smallest. Parameter: `name`. `testPlaceholderUnknown`: A text uses a value that is not defined. Parameter: `name`. `testToolUnknown`: There is no such standard tool. Parameter: `tool`. `testToolName`: The name of a tool has other characters than letters, digits and underscores. Parameter: `tool`. `testFixtureMissing`: The stored file does not exist or lies outside the folder. Parameter: `path`. `testCheckTypeUnknown`: There is no such type of check. Parameter: `type`. `testRuleUnknown`: There is no such rule. Parameter: `rule`. `testCheckerUnknown`: There is no such checker. Parameter: `checker`. `testPhraseListUnknown`: There is no such phrase list. Parameter: `phrase`. `testCheckEmpty`: The check has no condition. Parameter: `check`. `testIdTwice`: Two checks or items have the same id. Parameter: `id`. `testTurnMissing`: The check reads a turn that the test does not have. Parameters: `turn`, from 0, and `turns`. `testSessionMissing`: The check reads another conversation, and a written test has one. Parameter: `session`. `testPatternInvalid`: The regular expression cannot be read. Parameter: `error`. `testSchemaInvalid`: The JSON schema cannot be read. Parameter: `error`. `testArgumentsInvalid`: The arguments are not a JSON object. Parameter: `error`. `testReferenceFails`: The correct answer does not pass this check. Parameters: `check`, `evidence` and `variant`. `testCheckNotGraded`: The check cannot be graded. Parameters: `check` and `error`. `testTimedOut`: The trial took too long. Parameter: `seconds`. `testFieldUnknown`: The stored text has a field that the format does not know. Parameter: `name`. `testUnreadable`: A value in the stored text cannot be read. Parameter: `error`. `testOther`: Another problem that the validation found. Parameter: `error`. `testCaseUnknown`: The test makes no such case. Parameter: `key`. `testCaseTwice`: Another written case already takes the place of this one, or is named twice. Parameter: `key`. `testActionInvalid`: What the tool does with the files cannot work. Parameter: `error`. `testOptionUnknown`: The generator has no such option. Parameter: `name`. `testNotOwn`: Only own tests can be deleted or moved. `testNotFactory`: Only tests that ship with Waffle have an original. `testNoCaseLeft`: Only the written cases run, and there is none that is on.
 - `testWarning` codes are in `warnings` of `TestCheckResponse`. `testParameterUnused`: No text uses the value. Parameter: `name`. `testNothingVaries`: Every case is the same, so more cases do not make the score surer. `testPromptUnused`: The prompt and its other wordings are not used, because there are turns. `testReferenceUnused`: The correct answer or the tool calls of the test are not used, because each turn has its own. `testReferenceEmpty`: There is no correct answer. Parameter: `turn`, from 0. `testToolNotOffered`: A tool is named that the model does not get. Parameter: `tool`. `testJudgeNeeded`: Only a judge can decide this check, so it was not tried. Parameter: `check`.
 - `testResult` lists the values of `status` in `TestCheckResult`. `passed`: It passed. `failed`: It failed. `notGraded`: It could not be graded without a judge, or at all.
-- `testEditBlock` lists the values of `editBlock` in `TestDetail`. `builtIn`: It ships with Waffle. `generated`: A generator makes its cases. `unreadable`: A part of the stored text cannot be read or is beyond the limits. It can only be deleted.
-- `testCopyBlock` lists the values of `copyBlock` in `TestDetail` and `TestCopyResponse`. `severalSessions`: The case has several conversations. `toolActions`: Its tools change the simulated files by rules. `toolCallsInTurns`: A correct run calls tools in a test with several turns. `toolIterations`: It allows more rounds of tool calls than a written test. `tooLarge`: It is beyond the limits of a written test. `selfTestFails`: The correct answer does not pass the checks of the copy. `noCase`: No such case can be made. `unreadable`: The stored text cannot be read.
+- `testEditBlock` lists the values of `editBlock` in `TestDetail`. `builtIn`: It ships with Waffle. `generated`: A generator makes its cases. In both cases only the text cannot be changed. The cases and settings can. `unreadable`: A part of the stored text cannot be read or is beyond the limits. It can only be deleted.
+- `testCopyBlock` lists the values of `copyBlock` in `TestDetail` and `TestCopyResponse`, and of `editBlock` in `TestCaseDetail`. `tooLarge`: It is beyond the limits of a written test. `noCase`: No such case can be made. `unreadable`: The stored text cannot be read.
+- `testDifference` lists the values of `differences` in `TestChange`. `off`: Runs do not use the test. `casesOnly`: Only its written cases run. `description`: The description differs. `options`: A number of its generator differs. `casesAdded`, `casesChanged` and `casesRemoved`: The fields of the same name say how many.
+- `testToolAction` and `testToolRule` are the kinds of a `TestToolAction` and a `TestToolRule`. `read`: Return a record or some of its fields. `update`: Change fields of a record that exists. `create`: Make a record. `check`: Test the files against rules and change nothing. `fileExists` and `fileMissing`: The file is there, or is not. `fieldIn` and `fieldNotIn`: Every value of the field is one of `values`, or none is. `fieldRange`: Every value lies between `min` and `max`. `fieldUnique`: No value occurs twice. `textContains` and `textMissing`: The file has `text`, or has not.
 - `packCheckType` lists the values of `type` of a `PackTaskCheck`. `command`: Commands must succeed. `mutation`: The tests of the agent must pass, and must find mistakes that are put into the code. `byteComparison`: Files must be equal byte for byte. `seededSet`: The answer must name findings or give a verdict. `rubric`: A judge answers questions.
 - `packLineEnding` lists the values of `lineEnding` of a `PackFileInfo`. `noLines`: The file has no line ending. `lf`: Every line ends with a line feed. `crlf`: Every line ends with a carriage return and a line feed. `mixedLines`: Lines end in different ways.
 - `packProblem` codes come from the reader of the library, so `waffle`, an import and the editor find the same. They are in `problems` of `PackDetail`, `PackTaskDetail` and `PackCheckResponse` and in `fields` of a refused change. `packManifestMissing`: There is no waffle-pack.json at the top of the pack. `packManifestTooLarge`: waffle-pack.json is larger than `limit` bytes. `packNotJson`: waffle-pack.json is not valid JSON. `packNotUnicode`: waffle-pack.json contains text that is not valid Unicode. `packSchemaVersion`: The format version is not one that this version of Waffle reads. `packRequired`: A value is missing. `packBlank`: A text is empty. `packNameEmpty`: An entry has an empty name. `packFieldUnknown`: The format has no field `value`. `packFieldTwice`: A field is given twice. `packNotObject`: The value must be a group of fields. `packNotList`: The value must be a list. `packNotText`: The value must be text. `packNotWholeNumber`: The value must be a whole number from `min` to `max`. `packNotYesNo`: The value must be yes or no. `packListEmpty`: A list needs at least one entry. `packListTooLong`: A list has more than `limit` entries. `packTextTooLong`: A text has more than `limit` characters. `packIdInvalid`: An id needs 1 to 64 lowercase letters, digits and dashes. `packWordInvalid`: A word may contain only letters, digits, dashes and underscores. `packUsedTwice`: `value` is used twice. `packVariableInvalid`: `value` is no valid environment variable. `packToolUnknown`: The task needs the program `value`, which the pack does not list. `packVerdictUnknown`: The verdict `value` is not among those of the pack. `packCheckerUnknown`: There is no such kind of check. `packProgramPath`: The program `value` is neither a name nor a path inside the workspace. `packZeroCharacter`: A value contains a zero character. `packPathUnsafe`: The path `value` is not a plain relative path inside the pack or workspace. `packFileMissing`: There is no file `value` in the pack. `packFolderMissing`: There is no folder `value` with files in the pack. `packFileNotText`: The file `value` is not UTF-8 text. `packReferenceEmpty`: The good solution has neither files nor an answer. `packChangedFileMissing`: The file `value`, which gets a mistake, is neither among the files of the task nor in the good solution. `packTextMissing`: The text that a mistake replaces is not in `file`. `packSameText`: A mistake replaces a text with the same text. `packNoPhrases`: A finding has no phrase that shows it. `packPassesAlways`: The check expects neither a finding nor a verdict, so every answer would pass. `packTooManyNeeded`: The answer must name more findings than the `max` that are listed. `packVerdictTagUnused`: The word before the verdict has no effect, because the host reads the verdict. `packAnswerFormTwice`: The form of the answer is given both in the pack and by name. `packAnswerFormInvalid`: The form of the answer has a value that the format does not allow. `packAnswerKeywordUnknown`: The form of the answer uses the rule `value`, which Waffle does not check. `packFileUnreadable`: A file or folder cannot be read. `packLink`: A pack may not contain links. `packReservedName`: The folder has a reserved name. `packTooDeep`: Folders are nested deeper than `limit`. `packFileTooLarge`: A file has more than `limit` bytes. `packPackTooLarge`: The pack has too many files or bytes. `packCaseConflict`: The path differs from `other` only in case. `packNotProven`: Running the pack showed that a task or a check does not work as it should. `packMore`: There are `count` more problems.
@@ -948,6 +971,9 @@ One evaluation, started here or imported.
 | `tokensPerSecond` | number | yes | Output tokens of the evaluated model in each second that cases and task packs ran, everything that ran at the same time together. Queues, pauses, performance measurements and the tokens of a judge are left out. For an imported report it rests on the duration of the whole report. Null for a run that has not ended, for a replay, and when the times or tokens are not known. |
 | `updatedUtc` | time | no | Last change. |
 | `createdUtc` | time | no | When the record was created. |
+| `factoryTests` | `FactoryTests` | no | Version of the tests that ship with Waffle that it uses. Later changes of a test do not reach a run. |
+| `changesHash` | string | yes | Hash of the changes, or null with `original`. Only runs with the same value are ranked with each other. |
+| `changedTests` | `ChangedTest[]` | no | The changed tests. Empty with `original`. |
 
 `RunFilter`: `state`, `stateGroup`, `source`, `step`, `runnerId`, `subjectId`, `parentRunId`, `provider`, `model`, `configurationHash`, `reportRunId`, `minOverallScore`, `maxOverallScore`, `complete`, `pinned`, `labelName`, `labelValue`. `step` finds the runs that do this step, alone or with others. Sorts by `created`, `name`, `score`, `duration`, `tokens`, `cost`, `started`, `active`; default `createdDescending`. `search` covers `name`, `model`, `subjectName`. `activeDescending` puts the runs that have not ended first, with the newest first in both groups.
 
@@ -1962,6 +1988,11 @@ A case template.
 | `suiteName` | string | no | Name of the stored suite. |
 | `builtIn` | boolean | no | Whether it ships with Waffle. |
 | `editable` | boolean | no | Whether a role that may can change it. False for built-in and generated templates and for one that cannot be read. |
+| `testHash` | string | no | Hash of the test now. Send it back with a change. |
+| `enabled` | boolean | no | Whether runs use it. |
+| `changed` | boolean | no | Whether the tenant changed it. Always false for own tests. |
+| `caseCount` | integer | no | Cases that a run with default settings uses. 0 for a test that is off. |
+| `casesEditable` | boolean | no | Whether its cases and settings can be changed by a role that may. |
 
 ### TemplatePreviewRequest
 
@@ -1972,6 +2003,7 @@ Cases to preview.
 | `seed` | integer | yes | Seed. Default 1. |
 | `variants` | integer | yes | Variants to generate. 1 to 20. |
 | `suiteIds` | string[] | yes | Stored suites to load beside the built-in ones, at most 32. |
+| `factoryTests` | `FactoryTests` | yes | Version of a test that ships with Waffle. Default `changed` when the tenant has changes, otherwise `original`. |
 
 ### TemplatePreviewResponse
 
@@ -1982,6 +2014,9 @@ Generated cases of a template.
 | `templateId` | string | no | Template id. |
 | `seed` | integer | yes | Seed used. |
 | `cases` | `TemplatePreviewCase[]` | no | Cases, at most 20. |
+| `factoryTests` | `FactoryTests` | no | Version of the tests that ship with Waffle that the cases come from. |
+| `changed` | boolean | no | Whether the test differs from its original in this version. |
+| `enabled` | boolean | no | Whether runs use the test. The cases of a test that is off are shown all the same. |
 
 ### TemplatePreviewCase
 
@@ -2022,6 +2057,49 @@ A test that is written out: what the model is asked, the correct answer and how 
 | `reference` | string | yes | Correct answer of a test with one turn. At most 1,000,000 characters. |
 | `referenceToolCalls` | `TestToolCall[]` | yes | Tool calls that a correct run of a test with one turn makes before its answer. At most 1,000 entries. |
 | `hints` | map of string | yes | Notes for the test models of Waffle. No model sees them. At most 1,000 entries. |
+| `sessions` | `TestSession[]` | yes | Conversations of a test with several. `system`, `prompt`, `turns`, `tools`, `reference` and `referenceToolCalls` are not used beside them. At most 1,000 entries. |
+| `toolIterations` | integer | yes | Most rounds of tool calls in a turn. 1 to 100. Null for the setting of the run. |
+| `enabled` | boolean | yes | Whether runs use the test. Null means yes for a new test and keeps the stored value in a change. |
+| `casesOnly` | boolean | yes | Whether only the cases in `cases` run, and the rest of the test makes none. Null means no for a new test and keeps the stored value in a change. |
+| `cases` | `TestCaseDefinition[]` | yes | Cases that are written out. Null means none for a new test and keeps the stored ones in a change, and an empty list removes them. `TestDetail` leaves them out, because the list of cases has them. At most 500 entries. |
+| `without` | string[] | yes | Keys of the generated cases that are left out. Null means none for a new test and keeps the stored ones in a change. At most 1,000 entries. |
+
+### TestCaseDefinition
+
+A case that is written out. It is complete in itself: only the dimension, the sub-dimension and, when they are absent, `kind` and `requires` come from the test. Braces are plain text here.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | yes | Id of a case of your own: lowercase letters, digits and dashes, different from the others of the test. The server makes one when it is absent. At most 256 characters. |
+| `name` | string | yes | Name for people. At most 256 characters. |
+| `enabled` | boolean | no | Whether runs use the case. Default true. |
+| `replaces` | string | yes | Key of the generated case whose place it takes, or null. The server sets it when a generated case is changed. At most 256 characters. |
+| `kind` | string | yes | A code of `testKind`. Null for the kind of the test. At most 256 characters. |
+| `requires` | string[] | yes | What the model needs, codes of `testRequirement`. Null for what the test needs. At most 1,000 entries. |
+| `system` | string | yes | System prompt. Null for none. At most 1,000,000 characters. |
+| `prompt` | string | yes | User message of a case with one turn. Not used when there are `turns`. At most 1,000,000 characters. |
+| `turns` | `TestTurn[]` | yes | User messages of a case with several turns, in order. At most 1,000 entries. |
+| `sessions` | `TestSession[]` | yes | Conversations of a case with several. `system`, `prompt`, `turns`, `tools`, `reference` and `referenceToolCalls` are not used beside them. At most 1,000 entries. |
+| `tools` | `TestTools` | yes | Tools, files and prepared results. Null for a case without tools. |
+| `graders` | `TestGrader[]` | yes | How the answer is scored. At most 1,000 entries. |
+| `reference` | string | yes | Correct answer of a case with one turn. At most 1,000,000 characters. |
+| `referenceToolCalls` | `TestToolCall[]` | yes | Tool calls that a correct run of a case with one turn makes before its answer. At most 1,000 entries. |
+| `toolIterations` | integer | yes | Most rounds of tool calls in a turn. 1 to 100. Null for the setting of the run. |
+| `testsAnswerLine` | boolean | no | Whether the case tests that the model keeps to the form of the answer line. Default false. |
+| `parameters` | map of string | yes | Values recorded with the case, such as its size. They change nothing in the texts. At most 1,000 entries. |
+| `curveParameter` | string | yes | Name of the parameter by which reports draw a curve. At most 256 characters. |
+| `gridParameters` | string[] | yes | Names of the parameters by which reports draw a table. At most 1,000 entries. |
+| `hints` | map of string | yes | Notes for the test models of Waffle. No model sees them. At most 1,000 entries. |
+
+### TestSession
+
+One conversation of a test that has several. They do not see each other.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `system` | string | yes | System prompt. Null for none. At most 1,000,000 characters. |
+| `turns` | `TestTurn[]` | no | User messages in order, at least one. At most 1,000 entries. |
+| `tools` | `TestTools` | yes | Tools of this conversation. Null for none. |
 
 ### TestTurn
 
@@ -2033,6 +2111,7 @@ One user message of a test, with the correct answer to it.
 | `tag` | string | yes | Label of the turn, recorded with its cases. At most 256 characters. |
 | `reference` | string | yes | Correct answer to this turn. At most 1,000,000 characters. |
 | `hints` | map of string | yes | Notes for the test models of Waffle. No model sees them. At most 1,000 entries. |
+| `referenceToolCalls` | `TestToolCall[]` | yes | Tool calls that a correct run makes in this turn before its answer. At most 1,000 entries. |
 
 ### TestParameter
 
@@ -2056,6 +2135,39 @@ Tools of a test and what they work on. On a model endpoint they are simulated.
 | `files` | map of string | yes | Files, path to content. They count before those of `fixture`. At most 1,000 entries. |
 | `scripted` | `TestToolResult[]` | yes | Prepared results of tools. At most 1,000 entries. |
 | `failWrites` | string[] | yes | Paths that cannot be written. At most 1,000 entries. |
+| `actions` | `TestToolAction[]` | yes | What tools do with the files, for tools without a prepared result. At most 1,000 entries. |
+
+### TestToolAction
+
+What a tool does with the simulated files, for a tool whose result depends on them. A prepared result comes first.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `tool` | string | no | Tool. At most 256 characters. |
+| `kind` | string | no | What it does with the simulated files, a code of `testToolAction`. Default `read`. At most 256 characters. |
+| `whenArgumentContains` | string | yes | Use it only when the arguments contain this text. At most 10,000 characters. |
+| `path` | string | yes | Path of the record. `{name}` stands for an argument of the call, `{new}` for the id of a new record. Needed for all but `check`. At most 10,000 characters. |
+| `fields` | string[] | yes | `read`: the fields to return, in order. Null for the whole file. At most 1,000 entries. |
+| `set` | map of string | yes | `update` and `create`: field to its new value. A value is one `{name}`, which copies the argument, or JSON. Dots reach into nested objects. At most 1,000 entries. |
+| `append` | map of string | yes | `update` and `create`: field to a value that is added to the end of its list, written as in `set`. At most 1,000 entries. |
+| `newId` | string | yes | `create`: id of the first new record. Null when the path comes from the arguments. At most 256 characters. |
+| `rules` | `TestToolRule[]` | yes | `check`: the rules in order. The first one that is not met decides the answer. At most 1,000 entries. |
+| `success` | string | yes | Answer when it worked, with `{name}` for arguments. Null returns the record, or a fixed sentence for `check`. At most 1,000,000 characters. |
+
+### TestToolRule
+
+One rule of a tool that checks the simulated files.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `kind` | string | no | What the rule tests, a code of `testToolRule`. Default `fileExists`. At most 256 characters. |
+| `path` | string | no | Path of the file. `{name}` stands for an argument of the call. At most 10,000 characters. |
+| `field` | string | yes | Rules about a field: names and list positions from 0, joined with dots. `*` stands for every item. At most 10,000 characters. |
+| `values` | string[] | yes | `fieldIn` and `fieldNotIn`: the values, each written as JSON, so a text needs its quotes. At most 1,000 entries. |
+| `min` | number | yes | `fieldRange`: smallest allowed number, or null for no lower limit. |
+| `max` | number | yes | `fieldRange`: largest allowed number, or null for no upper limit. |
+| `text` | string | yes | `textContains` and `textMissing`: the text to look for. At most 1,000,000 characters. |
+| `message` | string | no | What the tool answers when the rule is not met. `{value}` stands for the value that breaks it, `{name}` for an argument. At most 1,000,000 characters. |
 
 ### TestTool
 
@@ -2224,6 +2336,162 @@ A test with its place and what can be done with it.
 | `copyBlock` | string | yes | A code of `testCopyBlock`. Null when it can be copied. |
 | `hasComments` | boolean | no | Whether the stored text of this test has comments. A change drops them. Comments elsewhere in the file stay. |
 | `problems` | `FieldError[]` | no | What is wrong with the stored test, at most 100, as in `TestCheckResponse`. Empty for built-in tests. |
+| `testHash` | string | no | Hash of the test now. Send it back with a change of its cases or settings. |
+| `enabled` | boolean | no | Whether runs use the test. |
+| `casesOnly` | boolean | no | Whether only the written cases run. |
+| `casesEditable` | boolean | no | Whether the cases and settings can be changed by a role that may, also when `editable` is false. False only for a test that cannot be read. |
+| `caseCount` | integer | no | Cases that a run with default settings uses. |
+| `ownCases` | integer | no | Written cases, those that are off included. |
+| `options` | `TestOption[]` | no | Numbers that the generator uses and that can be changed. Empty for a written test. |
+| `change` | `TestChange` | yes | What the tenant changed in a test that ships with Waffle. Null for the original and for own tests. |
+
+### TestCaseInfo
+
+A case of a test in a list.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `key` | string | no | Key in its test: `v3` or the like for a generated case and for one that takes its place, `c-` and its id for one of your own. |
+| `caseId` | string | no | Case id, as in results: the test id, a slash and the key. |
+| `name` | string | yes | Name for people, or null. |
+| `variant` | integer | yes | Number of the generated case, or null for one of your own. |
+| `origin` | `TestCaseOrigin` | no | Where it comes from. |
+| `enabled` | boolean | no | Whether runs use it. A generated case that was removed stays in the list and is off. |
+| `kind` | string | no | A code of `testKind`. |
+| `message` | string | no | Start of the last user message, at most 200 characters. |
+| `reference` | string | yes | Start of the correct answer to it, at most 200 characters. |
+| `checks` | integer | no | Checks that score it. |
+| `conversations` | integer | no | Conversations. |
+| `messages` | integer | no | User messages in all of them. |
+
+### TestCaseDetail
+
+A case of a test as a definition that can be changed.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `testId` | string | no | Test id. |
+| `suiteId` | string | no | Record id of the stored suite. |
+| `testHash` | string | no | Hash of the test now. Send it back with a change. |
+| `key` | string | no | Key in its test. |
+| `caseId` | string | no | Case id, as in results. |
+| `seed` | integer | no | Seed of the generated case. A case of your own does not depend on it. |
+| `origin` | `TestCaseOrigin` | no | Where it comes from. |
+| `enabled` | boolean | no | Whether runs use it. |
+| `dimension` | string | no | Dimension of the test. |
+| `subDimension` | string | no | Sub-dimension of the test. |
+| `definition` | `TestCaseDefinition` | no | The case, ready to change, whatever its origin. |
+| `original` | `TestCaseDefinition` | yes | The generated case that a changed one takes the place of, with the seed of the request. Null for others, or when the test does not make it any more. |
+| `editable` | boolean | no | Whether the case can be changed by a role that may. |
+| `editBlock` | string | yes | A code of `testCopyBlock` that says why a generated case cannot be written out. Null when it can be changed. |
+| `patterns` | `TestPattern[]` | no | The regular expressions of the case, explained by examples. |
+
+### TestCasePlacement
+
+A written case with its place in the test.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `position` | integer | yes | Place among the written cases of the test, from 0. Null for the end. 0 to 500. |
+| `definition` | `TestCaseDefinition` | no | The case. |
+
+### TestCasesResponse
+
+What a change of the cases of a test did.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `testHash` | string | no | Hash of the test after the change. Send it back with the next one. |
+| `suiteHash` | string | no | Hash of the suite after the change. |
+| `cases` | `TestCaseInfo[]` | no | The cases that are new or different now. |
+| `removed` | `TestCasePlacement[]` | no | Written cases that are gone. Send them as `cases` of a `TestCaseRequest` to undo it. |
+
+### TestOption
+
+A number, or a list of them, that a generator uses to make its cases, such as the levels of difficulty.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | no | Name. |
+| `list` | boolean | no | Whether it takes several numbers. The cases use them in turn. |
+| `values` | integer[] | no | Numbers now. One when `list` is false. |
+| `original` | integer[] | no | Numbers as the test shipped or was uploaded. |
+
+### TestChange
+
+A change of a test that ships with Waffle. It belongs to one tenant.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `testId` | string | no | Test id. |
+| `suiteId` | string | no | Record id of the suite that ships with Waffle. |
+| `suite` | string | no | Suite id, as reports show it. |
+| `testHash` | string | no | Hash of the test now. Send it back with a change. |
+| `baseVersion` | integer | no | Version of the suite that the change was made from. |
+| `suiteVersion` | integer | no | Version of the suite now. When it differs, Waffle was updated since, so have a look at the change. |
+| `enabled` | boolean | no | Whether runs use the test. |
+| `differences` | string[] | no | What differs from the original, codes of `testDifference`. |
+| `casesAdded` | integer | no | Cases that were added. |
+| `casesChanged` | integer | no | Generated cases that were changed. |
+| `casesRemoved` | integer | no | Generated cases that are left out. |
+| `changedByUserId` | string | yes | User that changed it last. |
+| `changedByName` | string | yes | Name of that user at the time. |
+| `createdUtc` | time | no | When it was changed first. |
+| `updatedUtc` | time | no | When it was changed last. |
+| `problems` | `FieldError[]` | no | Why no run can use the change any more, for example because an update of Waffle removed the test. Usually empty. |
+
+### TestChangesSummary
+
+How many tests that ship with Waffle a tenant changed.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `changesHash` | string | yes | Hash of all changes together, or null without any. Send it back to restore all originals. |
+| `changedTests` | integer | no | Tests that differ from the original, those that are off included. |
+| `testsOff` | integer | no | Tests that are off. |
+| `valid` | boolean | no | Whether runs can use the changes. |
+
+### TestBulkResult
+
+What a bulk action did with one test.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `suiteId` | string | no | Suite of the request. |
+| `id` | string | no | Test of the request. |
+| `changed` | boolean | no | Whether anything is different now. False for a test that was already so. |
+| `newSuiteId` | string | yes | Suite that the copy, the moved test or the one put back is in. |
+| `newId` | string | yes | Its test id there. When it differs from `id`, the old one was taken. |
+| `testHash` | string | yes | Hash of the test after the change. Null when it is gone. |
+| `undo` | JSON | yes | What was deleted or restored. Send it back unchanged with the action `putBack`. |
+
+### TestBulkResponse
+
+What a bulk action did. When it cannot be done for every test, it is done for none, and the error names each problem as `tests[0]` and so on.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `results` | `TestBulkResult[]` | no | One for each test, in the order of the request. |
+
+### ChangedTest
+
+A test that ships with Waffle and was changed for a run.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Test id. |
+| `enabled` | boolean | no | Whether the run could use it. False when it was off. |
+
+### TestSetInfo
+
+A version of the tests that ship with Waffle and that finished runs used. Only runs of the same version are compared.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `tests` | string | no | Value for the filter `tests`: `original`, or the hash of the changes. |
+| `runs` | integer | no | Finished runs with a score. |
+| `changedTests` | `ChangedTest[]` | no | What was changed. Empty for the originals. |
+| `lastUtc` | time | yes | Start of the newest run, or null without one. |
 
 ### TestRequest
 
@@ -2234,6 +2502,83 @@ Test to create or change.
 | `name` | string | yes | Name for a new test, from which the server makes the id. Required to create. Not used in a change. At most 128 characters. |
 | `definition` | `TestDefinition` | yes | The whole test. A null field is left out of it. Required. |
 | `suiteHash` | string | yes | `suiteHash` of the test or `hash` of the suite as you read it. Required to change a test. A suite that changed since answers `conflict`. At most 256 characters. |
+
+### TestCaseRequest
+
+Cases to add to a test. Give one of `cases`, `from` and `count`.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `testHash` | string | yes | `testHash` of the test as you read it. Required. A test that changed since answers `conflict`. At most 256 characters. |
+| `cases` | `TestCasePlacement[]` | yes | Cases to add, at most 200. A free id is kept. One with `replaces` takes the place of that generated case. |
+| `from` | string[] | yes | Keys of generated cases to write out, at most 200. Each written case takes the place of its original, so it no longer depends on the seed. |
+| `count` | integer | yes | Write out this many generated cases, the first ones that are not written yet. 1 to 500. |
+| `seed` | integer | yes | Seed of the generated cases in `from` and `count`. Default 1. |
+
+### TestCaseUpdateRequest
+
+Change of one case.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `testHash` | string | yes | `testHash` of the test as you read it. Required. A test that changed since answers `conflict`. At most 256 characters. |
+| `definition` | `TestCaseDefinition` | yes | The whole case. A null field is left out of it. Its `id` and `replaces` cannot change. Required. |
+
+### TestCaseBulkRequest
+
+Action on several cases of a test. It is done for all of them or for none.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `testHash` | string | yes | `testHash` of the test as you read it. Required. A test that changed since answers `conflict`. At most 256 characters. |
+| `keys` | string[] | yes | Keys of the cases, at most 200. Required. |
+| `action` | `TestCaseAction` | yes | What to do. Required. |
+| `seed` | integer | yes | Seed of the generated cases that `duplicate` writes out. Default 1. |
+
+### TestChangeRequest
+
+Change of a test as a whole. The text of a written test is changed with `TestRequest`.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `testHash` | string | yes | `testHash` of the test as you read it. Required. A test that changed since answers `conflict`. At most 256 characters. |
+| `enabled` | boolean | yes | Whether runs use the test. Null keeps it. |
+| `casesOnly` | boolean | yes | Whether only the written cases run. Null keeps it. Needs at least one written case. |
+| `description` | string | yes | What the test finds out. Null keeps it, and an empty text removes it. At most 10,000 characters. |
+| `options` | `TestOptionValue[]` | yes | Options to change, at most 100. Others keep their value. |
+
+### TestOptionValue
+
+New value of an option of a generator.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `name` | string | no | Name from `TestDetail.options`. At most 256 characters. |
+| `values` | integer[] | no | The numbers, 0 to 1,000,000 each. One when `list` of the option is false. At most 100 entries. |
+
+### TestBulkRequest
+
+Action on several tests. It is done for all of them or for none.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `tests` | `TestReference[]` | yes | The tests, at most 200, each once. Required. |
+| `action` | `TestAction` | yes | What to do. Required. `delete` and `move` are for own tests, `restore` for those that ship with Waffle, the others for both. |
+| `targetSuiteId` | string | yes | Own suite for `copy` and `move`. Required for them. At most 512 characters. |
+| `cases` | `TestCopyCases` | yes | `copy`: how many cases a copy of a generated test gets. Default `all`. |
+| `count` | integer | yes | `copy` with `cases` `count`: the number. 1 to 500. |
+| `seed` | integer | yes | `copy`: seed of the cases. Default 1. |
+
+### TestReference
+
+A test for a bulk action.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `suiteId` | string | yes | Record id of the suite. Required. At most 512 characters. |
+| `id` | string | yes | Test id. Required. At most 256 characters. |
+| `testHash` | string | yes | `testHash` of the test as you read it. Required for every action but `copy` and `putBack`. At most 256 characters. |
+| `undo` | JSON | yes | `putBack`: the `undo` of the answer, unchanged. |
 
 ### TestCheckRequest
 
@@ -2246,6 +2591,7 @@ Test to try without storing it.
 | `seed` | integer | yes | Seed of the examples. Default 1. |
 | `reply` | string | yes | A reply to grade. Only for a test with one turn and no tools. An empty text is a reply too. At most 1,000,000 characters. |
 | `example` | integer | yes | Example that the reply answers, from 0 to 4. Default 0. |
+| `case` | `TestCaseDefinition` | yes | A case to try instead of the test. `definition` then gives only its dimension, sub-dimension, `kind` and `requires`, and the places in `problems` start with `case`. |
 
 ### TestCheckResponse
 
@@ -2316,6 +2662,9 @@ Case to copy into a test of its own.
 | `variant` | integer | yes | Variant of the case, 0 to 19. Default 0. |
 | `caseId` | string | yes | Case id from the preview, for a template that makes several cases of a variant. Default: the first. At most 512 characters. |
 | `suiteIds` | string[] | yes | Stored suites to load beside the built-in ones, at most 32. |
+| `cases` | `TestCopyCases` | yes | How many cases to take over. Default `one`, the case of `variant` or `caseId`. The others give a test with that many written cases. |
+| `count` | integer | yes | Number of cases for `count`. 1 to 500. |
+| `factoryTests` | `FactoryTests` | yes | Version of a test that ships with Waffle. Default `changed` when the tenant has changes, otherwise `original`. |
 
 ### TestCopyResponse
 
@@ -2330,6 +2679,7 @@ A case as a written test. Nothing is stored: send the definition in a `TestReque
 | `copyable` | boolean | no | Whether the case can be a written test. |
 | `copyBlock` | string | yes | A code of `testCopyBlock`. Null when it can be copied. |
 | `definition` | `TestDefinition` | yes | The test without an `id`. Null when it cannot be copied. |
+| `caseCount` | integer | no | Cases in the definition. |
 
 ### PackDefinition
 
@@ -2787,6 +3137,7 @@ Run to plan or start.
 | `runnerLabels` | string[] | yes | Labels a runner must have, at most 32. |
 | `labels` | map of string | yes | Free labels, at most 32. |
 | `idempotencyKey` | string | yes | Up to 128 characters. Repeating a request with the same key returns the first run. The `Idempotency-Key` header does the same. At most 128 characters. |
+| `factoryTests` | `FactoryTests` | yes | Version of the tests that ship with Waffle. Default `changed` when the tenant has changes, otherwise `original`. A stored request always names it. |
 
 `GET /api/v1/runs/{id}/request` gives this record for a run that was started here. It has no `idempotencyKey`, and `steps` says what the run did. `profileId` is set when the profile is still what it was. When it was changed or deleted since, `profile` has the document as it was, so the same request gives the same run. An import or a repeated judging has no request and answers `invalidState`.
 
@@ -2889,6 +3240,8 @@ What a run would do.
 | `performance` | `RunPlanPerformance` | yes | What the performance step would send, or null when it will not run. The estimates above leave it out. |
 | `packs` | `RunPlanPacks` | yes | What the packs step would do, or null when the run names no pack. The counts above leave it out. Its tokens and cost are not estimated, because an agent decides itself how many requests it sends. |
 | `executors` | `RunExecutorOption[]` | no | Executors, at most 100. |
+| `factoryTests` | `FactoryTests` | no | Version of the tests that ship with Waffle that the run would use. |
+| `changedTests` | `ChangedTest[]` | no | Tests that ship with Waffle, are part of the selection and are changed or off. Empty with `original`. |
 
 ### RunPlanPacks
 
@@ -3537,6 +3890,20 @@ Filter and paging for case templates.
 | `dimension` | string | yes | Only this dimension. At most 512 characters. |
 | `subDimension` | string | yes | Only this sub-dimension. At most 512 characters. |
 | `kind` | string | yes | Only `trap`, `control` or `standard`. At most 512 characters. |
+| `enabled` | boolean | yes | Only tests that are on, or only those that are off. |
+| `changed` | boolean | yes | Only tests that the tenant changed, or only the others. |
+| `minCases` | integer | yes | Only tests with at least this `caseCount`. 0 to 1,000,000. |
+| `maxCases` | integer | yes | Only tests with at most this `caseCount`. 0 to 1,000,000. |
+
+### TestCaseFilter
+
+Filter and paging for the cases of a test. `search` looks at the key, the name, the messages and the correct answers.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `seed` | integer | yes | Seed of the generated cases. Default 1. |
+| `origin` | `TestCaseOrigin` | yes | Only cases of this origin. |
+| `enabled` | boolean | yes | Only cases that are on, or only those that are off. |
 
 ### TelemetryFieldFilter
 
@@ -3556,6 +3923,7 @@ Filter and paging for analytics. `createdAfterUtc` and `createdBeforeUtc` limit 
 | `model` | string | yes | Only runs of this model. At most 512 characters. |
 | `dimension` | string | yes | Only this dimension. For scores and errors. The leaderboard ranks by it alone, and the profiles of models measure only its tests. At most 512 characters. |
 | `groupBy` | string | yes | `model` (default) or `day`. For usage. At most 512 characters. |
+| `tests` | string | yes | `original` (default), or a hash from the list of test sets: only runs with this version of the tests that ship with Waffle. For scores, the leaderboard, the profiles of models and the quality of tests. At most 512 characters. |
 
 ### TestQualityFilter
 
@@ -3569,6 +3937,7 @@ Filter and paging for the quality of tests. `createdAfterUtc` and `createdBefore
 | `groupBy` | string | yes | `model` (default) or `day`. For usage. At most 512 characters. |
 | `template` | string | yes | Return the cases of this template instead of the templates. At most 512 characters. |
 | `flag` | string | yes | Only tests with this flag, from the list `testFlag`, or `review` for every template that needs a look. At most 512 characters. |
+| `tests` | string | yes | `original` (default), or a hash from the list of test sets: only runs with this version of the tests that ship with Waffle. For scores, the leaderboard, the profiles of models and the quality of tests. At most 512 characters. |
 
 ### RequestHistorySummaryQuery
 

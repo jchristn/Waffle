@@ -47,5 +47,10 @@ namespace Waffle.Server.Core.Requests
             get { return _Example; }
             set { _Example = Require.Range(value, 0, 4); }
         }
+
+        /// <summary>
+        /// A case to try instead of the test. <c>definition</c> then gives only its dimension, sub-dimension, <c>kind</c> and <c>requires</c>, and the places in <c>problems</c> start with <c>case</c>.
+        /// </summary>
+        public TestCaseDefinition? Case { get; set; }
     }
 }

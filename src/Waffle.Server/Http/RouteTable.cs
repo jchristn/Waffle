@@ -256,7 +256,7 @@ namespace Waffle.Server.Http
             {
                 BodyType = typeof(TemplatePreviewRequest), ResponseType = typeof(TemplatePreviewResponse)
             },
-            new ApiRoute("Catalog", "POST", "/api/v1/templates/{id}/copy", RoleEnum.Viewer, 200, "Turn one case of a template into a written test. A test of your own that is written already is copied whole, with its parameters. Stores nothing.", new List<string> { "notFound", "validationFailed" })
+            new ApiRoute("Catalog", "POST", "/api/v1/templates/{id}/copy", RoleEnum.Viewer, 200, "Turn cases of a template into a written test. A test of your own that is written already is copied whole, with its parameters. Stores nothing.", new List<string> { "notFound", "validationFailed" })
             {
                 BodyType = typeof(TestCopyRequest), ResponseType = typeof(TestCopyResponse)
             },
@@ -347,6 +347,62 @@ namespace Waffle.Server.Http
             new ApiRoute("Catalog", "DELETE", "/api/v1/suites/{id}/tests/{testId}", RoleEnum.TenantAdministrator, 204, "Delete a test. Query: suiteHash, the hash of the suite as you read it, required. The last test of a file takes the file with it.", new List<string> { "validationFailed", "notFound", "conflict", "builtIn" })
             {
                 // No body.
+            },
+            new ApiRoute("Catalog", "GET", "/api/v1/suites/{id}/tests/{testId}/cases", RoleEnum.Viewer, 200, "List every case of a test: those it makes in a run with default settings, those that were changed and those that were written.", new List<string> { "notFound" })
+            {
+                QueryType = typeof(TestCaseFilter), ResponseType = typeof(EnumerationResult<TestCaseInfo>)
+            },
+            new ApiRoute("Catalog", "POST", "/api/v1/suites/{id}/tests/{testId}/cases/enumerate", RoleEnum.Viewer, 200, "List every case of a test: those it makes in a run with default settings, those that were changed and those that were written. Filter in the body.", new List<string> { "notFound" })
+            {
+                BodyType = typeof(TestCaseFilter), ResponseType = typeof(EnumerationResult<TestCaseInfo>)
+            },
+            new ApiRoute("Catalog", "POST", "/api/v1/suites/{id}/tests/{testId}/cases", RoleEnum.TenantAdministrator, 201, "Add cases to a test, or write out generated ones so that they can be changed. Works for tests that ship with Waffle too: the change belongs to the tenant.", new List<string> { "validationFailed", "notFound", "conflict", "invalidState" })
+            {
+                BodyType = typeof(TestCaseRequest), ResponseType = typeof(TestCasesResponse)
+            },
+            new ApiRoute("Catalog", "POST", "/api/v1/suites/{id}/tests/{testId}/cases/bulk", RoleEnum.TenantAdministrator, 200, "Turn several cases of a test on or off, delete, restore or duplicate them. All or nothing.", new List<string> { "validationFailed", "notFound", "conflict", "invalidState" })
+            {
+                BodyType = typeof(TestCaseBulkRequest), ResponseType = typeof(TestCasesResponse)
+            },
+            new ApiRoute("Catalog", "GET", "/api/v1/suites/{id}/tests/{testId}/cases/{key}", RoleEnum.Viewer, 200, "Read a case as a definition that can be changed, whatever its origin. Query: seed, the seed of a generated case, default 1.", new List<string> { "validationFailed", "notFound" })
+            {
+                ResponseType = typeof(TestCaseDetail)
+            },
+            new ApiRoute("Catalog", "PUT", "/api/v1/suites/{id}/tests/{testId}/cases/{key}", RoleEnum.TenantAdministrator, 200, "Change a case. A generated case becomes a written one that takes its place.", new List<string> { "validationFailed", "notFound", "conflict", "invalidState" })
+            {
+                BodyType = typeof(TestCaseUpdateRequest), ResponseType = typeof(TestCaseDetail)
+            },
+            new ApiRoute("Catalog", "DELETE", "/api/v1/suites/{id}/tests/{testId}/cases/{key}", RoleEnum.TenantAdministrator, 200, "Remove a case. Query: testHash, the hash of the test as you read it, required; restore, true to bring back the generated case that a changed one took the place of.", new List<string> { "validationFailed", "notFound", "conflict", "invalidState" })
+            {
+                ResponseType = typeof(TestCasesResponse)
+            },
+            new ApiRoute("Catalog", "PUT", "/api/v1/suites/{id}/tests/{testId}/changes", RoleEnum.TenantAdministrator, 200, "Change a test as a whole: whether runs use it, whether only its written cases run, its description and the numbers of its generator. Works for tests that ship with Waffle too: the change belongs to the tenant.", new List<string> { "validationFailed", "notFound", "conflict", "invalidState" })
+            {
+                BodyType = typeof(TestChangeRequest), ResponseType = typeof(TestDetail)
+            },
+            new ApiRoute("Catalog", "DELETE", "/api/v1/suites/{id}/tests/{testId}/changes", RoleEnum.TenantAdministrator, 200, "Restore the original of a test that ships with Waffle. Query: testHash, the hash of the test as you read it, required.", new List<string> { "validationFailed", "notFound", "conflict", "invalidState" })
+            {
+                ResponseType = typeof(TestBulkResponse)
+            },
+            new ApiRoute("Catalog", "GET", "/api/v1/tests/changes", RoleEnum.Viewer, 200, "List the tests that ship with Waffle and that the tenant changed.", new List<string> {  })
+            {
+                QueryType = typeof(EnumerationQuery), ResponseType = typeof(EnumerationResult<TestChange>)
+            },
+            new ApiRoute("Catalog", "POST", "/api/v1/tests/changes/enumerate", RoleEnum.Viewer, 200, "List the tests that ship with Waffle and that the tenant changed. Filter in the body.", new List<string> {  })
+            {
+                BodyType = typeof(EnumerationQuery), ResponseType = typeof(EnumerationResult<TestChange>)
+            },
+            new ApiRoute("Catalog", "GET", "/api/v1/tests/changes/summary", RoleEnum.Viewer, 200, "Count the tests that ship with Waffle and that the tenant changed or turned off.", new List<string> {  })
+            {
+                ResponseType = typeof(TestChangesSummary)
+            },
+            new ApiRoute("Catalog", "DELETE", "/api/v1/tests/changes", RoleEnum.TenantAdministrator, 200, "Restore the originals of all tests that ship with Waffle. Query: changesHash, the hash of all changes from the summary, required.", new List<string> { "validationFailed", "conflict" })
+            {
+                ResponseType = typeof(TestBulkResponse)
+            },
+            new ApiRoute("Catalog", "POST", "/api/v1/tests/bulk", RoleEnum.TenantAdministrator, 200, "Turn several tests on or off, delete, restore, copy or move them, or undo that. All or nothing.", new List<string> { "validationFailed", "notFound", "conflict", "builtIn" })
+            {
+                BodyType = typeof(TestBulkRequest), ResponseType = typeof(TestBulkResponse)
             },
             new ApiRoute("Catalog", "GET", "/api/v1/packs", RoleEnum.Viewer, 200, "List packs.", new List<string> {  })
             {
@@ -831,6 +887,14 @@ namespace Waffle.Server.Http
             new ApiRoute("Analysis", "POST", "/api/v1/analytics/test-quality/enumerate", RoleEnum.Viewer, 200, "How hard each test is for the models, whether it tells good ones from weak ones, and which tests need a look. Filter in the body.", new List<string> { "validationFailed" })
             {
                 BodyType = typeof(TestQualityFilter), ResponseType = typeof(EnumerationResult<TestQualityEntry>)
+            },
+            new ApiRoute("Analysis", "GET", "/api/v1/analytics/test-sets", RoleEnum.Viewer, 200, "List the versions of the tests that ship with Waffle that finished runs used: the originals and each set of changes. Results are compared only within one.", new List<string> {  })
+            {
+                QueryType = typeof(EnumerationQuery), ResponseType = typeof(EnumerationResult<TestSetInfo>)
+            },
+            new ApiRoute("Analysis", "POST", "/api/v1/analytics/test-sets/enumerate", RoleEnum.Viewer, 200, "List the versions of the tests that ship with Waffle that finished runs used: the originals and each set of changes. Results are compared only within one. Filter in the body.", new List<string> {  })
+            {
+                BodyType = typeof(EnumerationQuery), ResponseType = typeof(EnumerationResult<TestSetInfo>)
             },
             new ApiRoute("Analysis", "GET", "/api/v1/analytics/scores", RoleEnum.Viewer, 200, "Scores of runs over time, newest first.", new List<string> {  })
             {
