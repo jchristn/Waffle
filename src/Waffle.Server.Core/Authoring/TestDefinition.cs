@@ -205,12 +205,12 @@ namespace Waffle.Server.Core.Authoring
         }
 
         /// <summary>
-        /// Keys of the generated cases that are left out. Null means none for a new test and keeps the stored ones in a change. At most 1,000 entries.
+        /// Keys of the generated cases that are left out. Null means none for a new test and keeps the stored ones in a change. At most 10,000 entries.
         /// </summary>
         public List<string>? Without
         {
             get { return _Without; }
-            set { _Without = TestLimits.Texts(value, TestLimits.MaxName); }
+            set { _Without = TestLimits.Texts(value, TestLimits.MaxName, 10000); }
         }
     }
 }

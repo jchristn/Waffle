@@ -19,6 +19,8 @@ namespace Waffle.Server.Core.Authoring
     /// </summary>
     internal static class TestText
     {
+        private static readonly JsonDocumentOptions _Lenient = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+        private static readonly HashSet<string> _Optional = new HashSet<string>(StringComparer.Ordinal) { "cases", "without", "sessions", "actions", "referenceToolCalls" };
         private static readonly JsonSerializerOptions _Read = Options(false);
         private static readonly JsonSerializerOptions _Write = Options(true);
 
@@ -65,7 +67,8 @@ namespace Waffle.Server.Core.Authoring
                 TestDefinition ret = json.Deserialize<TestDefinition>(_Read) ?? throw new JsonException("The template is null.");
                 ret.Dimension = dimension;
                 ret.Requires = ret.Requires.Select(Requirement).ToList();
-                foreach (TestCheck check in (ret.Graders ?? new List<TestGrader>()).SelectMany(g => g.Checks)) Words(check.Review);
+                foreach (TestCaseDefinition own in ret.Cases ?? new List<TestCaseDefinition>()) Known(own);
+                Words(ret.Graders);
                 return ret;
             }
             catch (Exception e) when (e is JsonException || e is FieldException)
@@ -96,6 +99,11 @@ namespace Waffle.Server.Core.Authoring
             ret.Remove("dimension");
             ret.Remove("id");
             ret.Insert(0, "id", id);
+            Tidy(ret);
+            Keep(ret, old, "enabled", test.Enabled != null);
+            Keep(ret, old, "casesOnly", test.CasesOnly != null);
+            Keep(ret, old, "cases", test.Cases != null);
+            Keep(ret, old, "without", test.Without != null);
             if (old != null && old.Value.ValueKind == JsonValueKind.Object && old.Value.TryGetProperty("options", out JsonElement options)) ret["options"] = JsonNode.Parse(options.GetRawText(), null, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
             return ret;
         }
@@ -107,7 +115,7 @@ namespace Waffle.Server.Core.Authoring
         {
             Require.NotNull(graders, nameof(graders));
             List<TestGrader> ret = JsonSerializer.Deserialize<List<TestGrader>>(JsonSerializer.Serialize(graders, WaffleJsonContext.Default.ListGraderSpec), _Read)!;
-            foreach (TestCheck check in ret.SelectMany(g => g.Checks)) Words(check.Review);
+            Words(ret);
             return ret;
         }
 
@@ -132,8 +140,42 @@ namespace Waffle.Server.Core.Authoring
                 CustomTools = tools.CustomTools.Select(t => new TestTool { Name = t.Name, Description = t.Description, ParametersSchemaJson = t.ParametersSchemaJson, Destructive = t.Destructive }).ToList(),
                 Files = new Dictionary<string, string>(tools.Files),
                 Scripted = tools.Scripted.Select(r => new TestToolResult { Tool = r.Tool, WhenArgumentContains = r.WhenArgumentContains, Result = r.Result, IsError = r.IsError, ExitCode = r.ExitCode }).ToList(),
-                FailWrites = tools.FailWrites.ToList()
+                FailWrites = tools.FailWrites.ToList(),
+                Actions = tools.Actions.ConvertAll(Action)
             };
+        }
+
+        /// <summary>
+        /// Write a case as it stands in the list of its test.
+        /// </summary>
+        /// <param name="own">Case.</param>
+        /// <param name="id">Its id.</param>
+        /// <returns>JSON.</returns>
+        internal static JsonObject Write(TestCaseDefinition own, string id)
+        {
+            Require.NotNull(own, nameof(own));
+            Require.NotBlank(id, nameof(id));
+            JsonObject ret = (JsonObject)JsonSerializer.SerializeToNode(own, _Write)!;
+            ret.Remove("id");
+            ret.Insert(0, "id", id);
+            Tidy(ret);
+            if (ret["turns"] is JsonArray) foreach (string name in new string[] { "prompt", "reference", "referenceToolCalls" }) ret.Remove(name);
+            return ret;
+        }
+
+        /// <summary>
+        /// Read a case from the list of its test.
+        /// </summary>
+        /// <param name="json">JSON.</param>
+        /// <returns>Case.</returns>
+        /// <exception cref="FieldException">It is beyond the limits.</exception>
+        /// <exception cref="JsonException">A value has another type.</exception>
+        internal static TestCaseDefinition ReadCase(JsonNode json)
+        {
+            Require.NotNull(json, nameof(json));
+            TestCaseDefinition ret = json.Deserialize<TestCaseDefinition>(_Read)!;
+            Known(ret);
+            return ret;
         }
 
         /// <summary>
@@ -169,6 +211,39 @@ namespace Waffle.Server.Core.Authoring
             {
                 throw new ServerException(ErrorCodes.ValidationFailed, "The case " + c.CaseId + " is too large to show: " + e.Message, null, null, e);
             }
+        }
+
+        // A field that a change does not name keeps what is stored.
+        private static void Keep(JsonObject test, JsonElement? old, string name, bool given)
+        {
+            if (given || old == null || old.Value.ValueKind != JsonValueKind.Object || !old.Value.TryGetProperty(name, out JsonElement stored)) return;
+            test[name] = JsonNode.Parse(stored.GetRawText(), null, _Lenient);
+        }
+
+        // Texts that are not used beside others are left out, because the format refuses them.
+        private static void Tidy(JsonObject test)
+        {
+            if (test["sessions"] is JsonArray)
+            {
+                foreach (string name in new string[] { "system", "prompt", "paraphrases", "turns", "tools", "reference", "referenceToolCalls" }) test.Remove(name);
+            }
+            else if (test["turns"] is JsonArray turns && turns.Count < 1) test.Remove("turns");
+        }
+
+        private static TestToolAction Action(ToolAction action)
+        {
+            return JsonSerializer.Deserialize<TestToolAction>(JsonSerializer.Serialize(action, WaffleJsonContext.Default.ToolAction), _Read)!;
+        }
+
+        private static void Known(TestCaseDefinition own)
+        {
+            own.Requires = own.Requires?.Select(Requirement).ToList();
+            Words(own.Graders);
+        }
+
+        private static void Words(List<TestGrader>? graders)
+        {
+            foreach (TestCheck check in (graders ?? new List<TestGrader>()).SelectMany(g => g.Checks)) Words(check.Review);
         }
 
         // The loader takes other spellings of the same words.
@@ -214,7 +289,11 @@ namespace Waffle.Server.Core.Authoring
             if (type.Type.Namespace != typeof(TestDefinition).Namespace) return;
             foreach (JsonPropertyInfo property in type.Properties)
             {
-                if (property.PropertyType == typeof(bool)) property.ShouldSerialize = property.Name == "required" ? (_, value) => value is false : (_, value) => value is true;
+                // Without these fields a file is one that every version of Waffle can read.
+                if (property.Name == "enabled") property.ShouldSerialize = (_, value) => value is false;
+                else if (property.Name == "casesOnly") property.ShouldSerialize = (_, value) => value is true;
+                else if (_Optional.Contains(property.Name) && (property.Name != "referenceToolCalls" || type.Type == typeof(TestTurn))) property.ShouldSerialize = (_, value) => value is System.Collections.ICollection list && list.Count > 0;
+                else if (property.PropertyType == typeof(bool)) property.ShouldSerialize = property.Name == "required" ? (_, value) => value is false : (_, value) => value is true;
                 else if (property.PropertyType == typeof(int) && property.Name != "startLine") property.ShouldSerialize = (_, value) => value is int number && number != 0;
             }
         }

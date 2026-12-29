@@ -1,6 +1,7 @@
 namespace Waffle.Server.Core.Authoring
 {
     using System.Collections.Generic;
+    using Waffle.Suites;
 
     /// <summary>
     /// A case that is written out. It is complete in itself: only the dimension, the sub-dimension and, when they are absent, <c>kind</c> and <c>requires</c> come from the test. Braces are plain text here.
@@ -26,21 +27,21 @@ namespace Waffle.Server.Core.Authoring
         private Dictionary<string, string>? _Hints = null;
 
         /// <summary>
-        /// Id of a case of your own: lowercase letters, digits and dashes, different from the others of the test. The server makes one when it is absent. At most 256 characters.
+        /// Id of a case of your own: letters, digits, dashes and underscores, different from the others of the test. The server makes one when it is absent. At most 64 characters.
         /// </summary>
         public string? Id
         {
             get { return _Id; }
-            set { _Id = TestLimits.Name(value); }
+            set { _Id = Require.MaxLength(value, CaseKeys.MaxIdLength); }
         }
 
         /// <summary>
-        /// Name for people. At most 256 characters.
+        /// Name for people. At most 200 characters.
         /// </summary>
         public string? Name
         {
             get { return _Name; }
-            set { _Name = Require.MaxLength(value, 256); }
+            set { _Name = Require.MaxLength(value, TemplateCase.MaxNameLength); }
         }
 
         /// <summary>

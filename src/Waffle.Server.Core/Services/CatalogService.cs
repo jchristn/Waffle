@@ -3,6 +3,7 @@ namespace Waffle.Server.Core.Services
     using System;
     using System.Collections.Concurrent;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.IO;
     using System.Linq;
     using System.Text.Json;
@@ -62,6 +63,11 @@ namespace Waffle.Server.Core.Services
         internal FactoryTests Factory { get; }
 
         /// <summary>
+        /// Numbers of cases.
+        /// </summary>
+        internal TestPlans Plans { get; }
+
+        /// <summary>
         /// Graders, checkers and generators.
         /// </summary>
         internal WaffleEvaluator Evaluator
@@ -85,6 +91,7 @@ namespace Waffle.Server.Core.Services
             _Settings = Require.NotNull(settings, nameof(settings));
             _Changes = Require.NotNull(changes, nameof(changes));
             Factory = new FactoryTests(_Database, this);
+            Plans = new TestPlans(_Evaluator);
         }
 
         /// <summary>
@@ -739,7 +746,7 @@ namespace Waffle.Server.Core.Services
             return ret != null && ret.PackId == id ? ret : throw ServerException.NotFound("file", fileId);
         }
 
-        private static EnumerationResult<T> Page<T>(List<T> all, EnumerationQuery query, Func<T, string> text) where T : class
+        internal static EnumerationResult<T> Page<T>(List<T> all, EnumerationQuery query, Func<T, string> text) where T : class
         {
             return EnumerationResult<T>.FromList(query.Search == null ? all : all.Where(i => text(i).Contains(query.Search, StringComparison.OrdinalIgnoreCase)).ToList(), query);
         }
@@ -823,7 +830,7 @@ namespace Waffle.Server.Core.Services
             }
         }
 
-        private async Task<Suite?> BuiltInSuiteAsync(CancellationToken token)
+        internal async Task<Suite?> BuiltInSuiteAsync(CancellationToken token)
         {
             return (await _Database.Suites.EnumerateAsync(TenantScope.All, new SuiteFilter { BuiltIn = true, MaxResults = 1 }, false, token).ConfigureAwait(false)).Objects.FirstOrDefault();
         }
@@ -1097,27 +1104,96 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(old, nameof(old));
             Require.NotNull(content, nameof(content));
             Require.NotBlank(path, nameof(path));
-            long size = content.Files.Values.Sum(f => f.SizeBytes);
-            bool added = content.Files.ContainsKey(path);
-            if (added && (size > _Settings.MaxUploadBytes || content.Files.Count > FileSet.MaxFiles)) throw ServerException.Invalid(TestInspector.Root, "tooLong", "With this test the suite is larger than " + _Settings.MaxUploadBytes + " bytes.");
-            SuiteInspection found = await InspectSuiteAsync(content.Texts, true, token).ConfigureAwait(false);
-            // Another object, because the old one can still be in use.
-            Suite suite = new Suite { Id = old.Suite.Id, TenantId = old.Suite.TenantId, Name = old.Suite.Name, Description = old.Suite.Description, CreatedUtc = old.Suite.CreatedUtc, UpdatedUtc = Require.Now() };
-            Describe(suite, content.Hash, content.Files.Count, size, found);
-            SuiteFile? before = old.Files.TryGetValue(path, out SuiteFile? stored) ? stored : null;
+            if (!old.Files.ContainsKey(path) && !content.Files.ContainsKey(path)) throw new ArgumentException("Neither suite has the file.", nameof(path));
+            return (await StoreAsync(caller, new List<SuiteEdit> { new SuiteEdit(old, content) }, new List<TestChangeEdit>(), null, token).ConfigureAwait(false))[0];
+        }
+
+        /// <summary>
+        /// The tenant whose tests a change belongs to.
+        /// </summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Tenant id.</returns>
+        internal Task<string> WriteTenantAsync(Caller caller, CancellationToken token)
+        {
+            return WriteTenant.FindAsync(_Database, caller, token);
+        }
+
+        /// <summary>
+        /// Store changes of several suites and of tests that ship with Waffle, all or none.
+        /// </summary>
+        /// <param name="caller">Caller.</param>
+        /// <param name="suites">Own suites, each once.</param>
+        /// <param name="changes">Changes of tests that ship with Waffle, each test once.</param>
+        /// <param name="tenantId">Tenant of the changes. Needed when there are any.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>The suites as they are stored, in the same order.</returns>
+        /// <exception cref="ServerException"><c>conflict</c>: somebody changed one of them since it was read.</exception>
+        internal async Task<List<SuiteContent>> StoreAsync(Caller caller, IReadOnlyList<SuiteEdit> suites, IReadOnlyList<TestChangeEdit> changes, string? tenantId, CancellationToken token)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
+            Require.NotNull(suites, nameof(suites));
+            Require.NotNull(changes, nameof(changes));
+            if (changes.Count > 0) Require.NotBlank(tenantId, nameof(tenantId));
             WriteBatch batch = new WriteBatch();
-            batch.Step(async sql =>
+            List<SuiteContent> ret = new List<SuiteContent>();
+            foreach (SuiteEdit edit in suites)
             {
-                // The first write of the transaction, so nobody can change the suite after this comparison.
-                int same = await sql.ExecuteAsync("UPDATE suites SET hash = @p0 WHERE id = @p1 AND hash = @p2", suite.Hash, suite.Id, old.Suite.Hash).ConfigureAwait(false);
-                if (same < 1) throw TestService.Changed();
-                await TableSql.UpdateAsync(sql, TableRegistry.For<Suite>(), suite, _Texts).ConfigureAwait(false);
-                if (before != null) await sql.ExecuteAsync("DELETE FROM suite_files WHERE id = @p0", before.Id).ConfigureAwait(false);
-            });
-            if (added) batch.Add(new List<SuiteFile> { content.Files[path] });
-            await _Database.ApplyAsync(batch, token).ConfigureAwait(false);
-            await _Changes.RecordAsync(caller, "suite", "updated", suite.Id, suite.Name, suite.TenantId, token).ConfigureAwait(false);
-            return new SuiteContent(suite, content.Files.Values);
+                SuiteContent content = edit.Changed;
+                long size = content.Files.Values.Sum(f => f.SizeBytes);
+                List<SuiteFile> added = content.Files.Values.Where(f => !edit.Old.Files.TryGetValue(f.Path, out SuiteFile? known) || known.Id != f.Id).ToList();
+                List<SuiteFile> gone = edit.Old.Files.Values.Where(f => !content.Files.TryGetValue(f.Path, out SuiteFile? known) || known.Id != f.Id).ToList();
+                if (added.Count > 0 && (size > _Settings.MaxUploadBytes || content.Files.Count > FileSet.MaxFiles)) throw ServerException.Invalid(TestInspector.Root, "tooLong", "With this test the suite is larger than " + _Settings.MaxUploadBytes + " bytes.");
+                SuiteInspection found = await InspectSuiteAsync(content.Texts, true, token).ConfigureAwait(false);
+                if (edit.MustStayValid && edit.Old.Suite.Valid && found.Errors.Count > 0) throw ServerException.Invalid("targetSuiteId", "invalid", "The suite would no longer be valid: " + String.Join(" ", found.Errors.Take(3)));
+                Suite old = edit.Old.Suite;
+                // Another object, because the old one can still be in use.
+                Suite suite = new Suite { Id = old.Id, TenantId = old.TenantId, Name = old.Name, Description = old.Description, CreatedUtc = old.CreatedUtc, UpdatedUtc = Require.Now() };
+                Describe(suite, content.Hash, content.Files.Count, size, found);
+                ret.Add(new SuiteContent(suite, content.Files.Values));
+                batch.Step(async sql =>
+                {
+                    // The first write of the suite, so nobody can change it after this comparison.
+                    int same = await sql.ExecuteAsync("UPDATE suites SET hash = @p0 WHERE id = @p1 AND hash = @p2", suite.Hash, suite.Id, old.Hash).ConfigureAwait(false);
+                    if (same < 1) throw TestService.Changed();
+                    await TableSql.UpdateAsync(sql, TableRegistry.For<Suite>(), suite, _Texts).ConfigureAwait(false);
+                    foreach (SuiteFile file in gone) await sql.ExecuteAsync("DELETE FROM suite_files WHERE id = @p0", file.Id).ConfigureAwait(false);
+                });
+                batch.Add(added);
+            }
+            if (changes.Count > 0) batch.Step(sql => StoreAsync(sql, changes, tenantId!));
+            try
+            {
+                await _Database.ApplyAsync(batch, token).ConfigureAwait(false);
+            }
+            catch (ServerException e) when (e.Code == ErrorCodes.Conflict && e.Fields.Count < 1 && changes.Count > 0)
+            {
+                // Somebody changed the same test for the first time at the same moment.
+                throw TestDraft.Changed("testHash");
+            }
+            foreach (SuiteContent stored in ret) await _Changes.RecordAsync(caller, "suite", "updated", stored.Suite.Id, stored.Suite.Name, stored.Suite.TenantId, token).ConfigureAwait(false);
+            if (changes.Count > 0)
+            {
+                Suite? builtIn = await BuiltInSuiteAsync(token).ConfigureAwait(false);
+                if (builtIn != null) await _Changes.RecordAsync(caller, "suite", "updated", builtIn.Id, builtIn.Name, tenantId, token).ConfigureAwait(false);
+            }
+            return ret;
+        }
+
+        private static async Task StoreAsync(SqlSession sql, IReadOnlyList<TestChangeEdit> changes, string tenantId)
+        {
+            foreach (TestChangeEdit edit in changes.OrderBy(c => c.TestId, StringComparer.Ordinal))
+            {
+                if (edit.OldHash != null)
+                {
+                    int same = await sql.ExecuteAsync("DELETE FROM test_changes WHERE tenant_id = @p0 AND test_id = @p1 AND hash = @p2", tenantId, edit.TestId, edit.OldHash).ConfigureAwait(false);
+                    if (same < 1) throw TestDraft.Changed("testHash");
+                }
+                if (edit.Changed != null) await TableSql.InsertAsync(sql, TableRegistry.For<StoredTestChange>(), new List<StoredTestChange> { edit.Changed }).ConfigureAwait(false);
+            }
+            if (changes.All(c => c.Changed == null)) return;
+            long size = await sql.ScalarAsync("SELECT CAST(COALESCE(SUM(size_chars), 0) AS BIGINT) FROM test_changes WHERE tenant_id = @p0", new object?[] { tenantId }).ConfigureAwait(false);
+            if (size > TestLimits.MaxChanges) throw ServerException.Invalid(TestInspector.Root, "tooLong", "All changes of tests that ship with Waffle may have " + TestLimits.MaxChanges.ToString("N0", CultureInfo.InvariantCulture) + " characters together, and with this one they have " + size.ToString("N0", CultureInfo.InvariantCulture) + ". Restore the original of a test that you no longer need.");
         }
 
         private static TemplateInfo Info(Suite suite, string document, int version, string source)

@@ -16,6 +16,7 @@ namespace Waffle.Server.Core.Services
     using Waffle.Serialization;
     using Waffle.Server.Core.Authoring;
     using Waffle.Server.Core.Database;
+    using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
@@ -57,11 +58,8 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(suiteId, nameof(suiteId));
             Require.NotNull(testId, nameof(testId));
-            Suite suite = await _Catalog.ReadSuiteAsync(caller, suiteId, token).ConfigureAwait(false);
-            if (suite.BuiltIn) return await BuiltInAsync(suite, testId, token).ConfigureAwait(false);
-            SuiteContent content = await _Catalog.ContentAsync(caller.Scope, suite, token).ConfigureAwait(false);
-            SuiteText document = content.DocumentOf(testId) ?? throw ServerException.NotFound("test", testId);
-            return await DetailAsync(content, document, testId, token).ConfigureAwait(false);
+            TestDraft draft = await TestDraft.ReadAsync(_Catalog, caller, token).ConfigureAwait(false);
+            return await DetailAsync(draft, await draft.FindAsync(suiteId, testId, token).ConfigureAwait(false), token).ConfigureAwait(false);
         }
 
         /// <summary>Add a test to a suite.</summary>
@@ -92,8 +90,8 @@ namespace Waffle.Server.Core.Services
                 SuiteContent changed = content.With(path, document == null ? SuiteText.Create(documentId, dimension, template) : document.Append(template));
                 try
                 {
-                    changed = await _Catalog.StoreAsync(caller, content, changed, path, token).ConfigureAwait(false);
-                    return await DetailAsync(changed, changed.DocumentOf(id)!, id, token).ConfigureAwait(false);
+                    await _Catalog.StoreAsync(caller, content, changed, path, token).ConfigureAwait(false);
+                    return await ReadAsync(caller, suiteId, id, token).ConfigureAwait(false);
                 }
                 catch (ServerException e) when (e.Code == ErrorCodes.Conflict && request.SuiteHash == null && attempt < _Attempts)
                 {
@@ -125,9 +123,12 @@ namespace Waffle.Server.Core.Services
             if (old.EditBlock != null) throw ServerException.InvalidState(old.EditBlock, old.EditBlock == TestEditBlocks.Generated ? "A generator makes the cases of this test, so it cannot be changed. Copy a case of it." : "The stored text of this test cannot be read, so it can only be deleted: " + old.Error);
             if (definition.Dimension != document.Dimension) throw Refused(new List<FieldError> { DimensionFixed(document.Dimension) });
             JsonObject template = TestText.Write(definition, testId, old.Json);
-            await DemandAsync(definition, template, await PlaceAsync(content, document, token).ConfigureAwait(false), token).ConfigureAwait(false);
-            SuiteContent changed = await _Catalog.StoreAsync(caller, content, content.With(document.Path, document.Replace(old, template)), document.Path, token).ConfigureAwait(false);
-            return await DetailAsync(changed, changed.DocumentOf(testId)!, testId, token).ConfigureAwait(false);
+            // With the cases that it keeps.
+            TestDefinition whole = TestText.Read(JsonSerializer.SerializeToElement(template), document.Dimension, out string? unread);
+            if (unread != null) throw TestDraft.Refused(unread);
+            await DemandAsync(whole, template, await PlaceAsync(content, document, token).ConfigureAwait(false), token).ConfigureAwait(false);
+            await _Catalog.StoreAsync(caller, content, content.With(document.Path, document.Replace(old, template)), document.Path, token).ConfigureAwait(false);
+            return await ReadAsync(caller, suiteId, testId, token).ConfigureAwait(false);
         }
 
         /// <summary>Delete a test.</summary>
@@ -160,11 +161,13 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(caller, nameof(caller));
             Require.NotNull(request, nameof(request));
             TestDefinition definition = Definition(request.Definition);
+            TestPlace? shipped = null;
             SuiteContent content = new SuiteContent(new Suite { Id = "none", Name = "none" }, new List<Models.SuiteFile>());
             if (request.SuiteId != null)
             {
                 Suite suite = await _Catalog.ReadSuiteAsync(caller, request.SuiteId, token).ConfigureAwait(false);
                 if (!suite.BuiltIn) content = await _Catalog.ContentAsync(caller.Scope, suite, token).ConfigureAwait(false);
+                else if (definition.Id != null) shipped = (await (await TestDraft.ReadAsync(_Catalog, caller, token).ConfigureAwait(false)).FindBuiltInAsync(definition.Id, true, token).ConfigureAwait(false))?.Place;
             }
             SuiteText? document = definition.Id == null ? null : content.DocumentOf(definition.Id);
             StoredTest? old = document?.Tests.First(t => t.Id == definition.Id);
@@ -172,8 +175,13 @@ namespace Waffle.Server.Core.Services
             string prefix = String.IsNullOrWhiteSpace(definition.Dimension) ? "none." : definition.Dimension + ".";
             string id = !moved && definition.Id?.StartsWith(prefix, StringComparison.Ordinal) == true ? definition.Id : prefix + "new-test";
             LoadedSuites builtIn = await _Catalog.BuiltInAsync(token).ConfigureAwait(false);
-            TestPlace place = document != null ? await PlaceAsync(content, document, token).ConfigureAwait(false) : content.Place(NewSuiteId(content, definition.Dimension), NewPath(content, definition.Dimension), builtIn.Phrases);
+            TestPlace place = shipped ?? (document != null ? await PlaceAsync(content, document, token).ConfigureAwait(false) : content.Place(NewSuiteId(content, definition.Dimension), NewPath(content, definition.Dimension), builtIn.Phrases));
             TestCheckResponse ret = new TestCheckResponse { Seed = request.Seed ?? 1 };
+            if (request.Case != null)
+            {
+                await TryCaseAsync(request.Case, definition, place, "case", request.Reply, request.Example ?? 0, ret, token).ConfigureAwait(false);
+                return ret;
+            }
             await TryAsync(definition, TestText.Write(definition, id, old?.Json), place, request.Reply, request.Example ?? 0, ret, token).ConfigureAwait(false);
             if (!moved) return ret;
             ret.Problems.Insert(0, DimensionFixed(document!.Dimension));
@@ -207,21 +215,19 @@ namespace Waffle.Server.Core.Services
             Require.NotNull(templateId, nameof(templateId));
             Require.NotNull(request, nameof(request));
             TestCopyResponse ret = new TestCopyResponse { TemplateId = templateId, Seed = request.Seed ?? 1, Variant = request.Variant ?? 0 };
+            TestCopyCasesEnum cases = request.Cases ?? TestCopyCasesEnum.One;
+            if (cases == TestCopyCasesEnum.Count && request.Count == null) throw ServerException.Invalid("count", "required", "`count` is required with `cases` `count`.");
+            TestDraft draft = await TestDraft.ReadAsync(_Catalog, caller, token).ConfigureAwait(false);
+            TestSpot? spot = null;
             foreach (string id in Input.Texts(request.SuiteIds, new List<string>(), "suiteIds").Distinct())
             {
                 Suite suite = await _Catalog.ReadSuiteAsync(caller, id, token).ConfigureAwait(false);
-                if (suite.BuiltIn) continue;
-                SuiteContent content = await _Catalog.ContentAsync(caller.Scope, suite, token).ConfigureAwait(false);
-                SuiteText? document = content.DocumentOf(templateId);
-                StoredTest? test = document?.Tests.First(t => t.Id == templateId);
-                if (test == null || test.Generator != null && test.Error == null) continue;
-                await CopyWrittenAsync(test, await PlaceAsync(content, document!, token).ConfigureAwait(false), ret, token).ConfigureAwait(false);
-                return ret;
+                if (suite.BuiltIn || (await draft.ContentAsync(id, token).ConfigureAwait(false)).DocumentOf(templateId) == null) continue;
+                spot = await draft.FindAsync(id, templateId, token).ConfigureAwait(false);
+                break;
             }
-            LoadedSuites loaded = await _Catalog.LoadAsync(caller, Input.Texts(request.SuiteIds, new List<string>(), "suiteIds"), token).ConfigureAwait(false);
-            LoadedSuite? found = loaded.Suites.FirstOrDefault(s => s.Suite.Templates.Any(t => t.Id == templateId));
-            if (found == null) throw ServerException.NotFound("template", templateId);
-            await CopyGeneratedAsync(loaded, found, request.CaseId, ret, token).ConfigureAwait(false);
+            spot ??= await draft.FindBuiltInAsync(templateId, request.FactoryTests == FactoryTestsEnum.Original, token).ConfigureAwait(false) ?? throw ServerException.NotFound("template", templateId);
+            await CopyAsync(draft, spot, cases, request.Count ?? 1, request.CaseId, ret, token).ConfigureAwait(false);
             return ret;
         }
 
@@ -237,7 +243,15 @@ namespace Waffle.Server.Core.Services
 
         private static TestDefinition Definition(TestDefinition? definition)
         {
-            return definition ?? throw ServerException.Invalid("definition", "required", "`definition` is required.");
+            if (definition == null) throw ServerException.Invalid("definition", "required", "`definition` is required.");
+            HashSet<string> ids = (definition.Cases ?? new List<TestCaseDefinition>()).Where(c => !String.IsNullOrEmpty(c.Id)).Select(c => c.Id!).ToHashSet(StringComparer.Ordinal);
+            foreach (TestCaseDefinition own in definition.Cases ?? new List<TestCaseDefinition>())
+            {
+                if (!String.IsNullOrEmpty(own.Id)) continue;
+                own.Id = TestCopier.NewId(own.Name ?? "case", ids.Contains);
+                ids.Add(own.Id);
+            }
+            return definition;
         }
 
         private static void Current(SuiteContent content, string? hash)
@@ -253,7 +267,12 @@ namespace Waffle.Server.Core.Services
             return ret;
         }
 
-        private static ServerException Refused(List<FieldError> problems)
+        /// <summary>
+        /// The error for a test or a case with problems.
+        /// </summary>
+        /// <param name="problems">Problems, 1 or more.</param>
+        /// <returns>Error.</returns>
+        internal static ServerException Refused(List<FieldError> problems)
         {
             ServerException ret = new ServerException(ErrorCodes.ValidationFailed, String.Join(" ", problems.Take(3).Select(p => p.Message)));
             ret.Fields.AddRange(problems);
@@ -261,7 +280,7 @@ namespace Waffle.Server.Core.Services
         }
 
         // One document for each dimension. A file of that name that is something else stays as it is.
-        private static string NewPath(SuiteContent content, string dimension)
+        internal static string NewPath(SuiteContent content, string dimension)
         {
             string wanted = DimensionCatalog.Get(dimension) == null ? "suite" : dimension;
             return NewIds.Free(wanted, ".json", path =>
@@ -273,7 +292,7 @@ namespace Waffle.Server.Core.Services
         }
 
         // The record id makes it different from every other suite, also from one in the same run.
-        private static string NewSuiteId(SuiteContent content, string dimension)
+        internal static string NewSuiteId(SuiteContent content, string dimension)
         {
             string wanted = content.Suite.Id + "-" + (DimensionCatalog.Get(dimension) == null ? "suite" : dimension);
             return NewIds.Free(wanted, "", id => content.Documents.Any(d => String.Equals(d.SuiteId, id, StringComparison.OrdinalIgnoreCase)));
@@ -296,8 +315,31 @@ namespace Waffle.Server.Core.Services
 
         private async Task TryAsync(TestDefinition definition, JsonObject template, TestPlace place, string? reply, int example, TestCheckResponse answer, CancellationToken token)
         {
-            if (await _Catalog.LimitedAsync(limit => _Checker.RunAsync(definition, template, place, reply, example, answer, limit), token).ConfigureAwait(false)) return;
-            FieldError slow = new FieldError { Field = TestInspector.Root, Code = TestProblems.TimedOut, Message = "The trial took longer than " + CatalogService.ValidationSeconds + " seconds." };
+            if (!await _Catalog.LimitedAsync(limit => _Checker.RunAsync(definition, template, place, reply, example, answer, limit), token).ConfigureAwait(false)) Slow(TestInspector.Root, answer);
+        }
+
+        /// <summary>
+        /// Try a case.
+        /// </summary>
+        /// <param name="own">Case.</param>
+        /// <param name="test">Its test, of which only the dimension, the sub-dimension, the kind and the requirements count.</param>
+        /// <param name="place">Where it is.</param>
+        /// <param name="root">Place of the case in the request.</param>
+        /// <param name="reply">Reply to grade, or null.</param>
+        /// <param name="example">Example it answers, 0 or more.</param>
+        /// <param name="answer">Answer. It is filled in.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        internal async Task TryCaseAsync(TestCaseDefinition own, TestDefinition test, TestPlace place, string root, string? reply, int example, TestCheckResponse answer, CancellationToken token)
+        {
+            Require.NotBlank(root, nameof(root));
+            Require.NotNull(answer, nameof(answer));
+            if (!await _Catalog.LimitedAsync(limit => _Checker.RunCaseAsync(own, test, place, root, reply, example, answer, limit), token).ConfigureAwait(false)) Slow(root, answer);
+        }
+
+        private static void Slow(string field, TestCheckResponse answer)
+        {
+            FieldError slow = new FieldError { Field = field, Code = TestProblems.TimedOut, Message = "The trial took longer than " + CatalogService.ValidationSeconds + " seconds." };
             slow.Parameters["seconds"] = CatalogService.ValidationSeconds.ToString(CultureInfo.InvariantCulture);
             answer.Problems.Add(slow);
             answer.Valid = false;
@@ -310,40 +352,89 @@ namespace Waffle.Server.Core.Services
             if (!tried.Valid) throw Refused(tried.Problems);
         }
 
-        private async Task<TestDetail> BuiltInAsync(Suite suite, string testId, CancellationToken token)
+        /// <summary>
+        /// Describe a test.
+        /// </summary>
+        /// <param name="draft">Where it was found.</param>
+        /// <param name="spot">Test.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Test.</returns>
+        internal async Task<TestDetail> DetailAsync(TestDraft draft, TestSpot spot, CancellationToken token)
         {
-            LoadedSuites loaded = await _Catalog.BuiltInAsync(token).ConfigureAwait(false);
-            LoadedSuite document = loaded.Suites.FirstOrDefault(s => s.Suite.Templates.Any(t => t.Id == testId)) ?? throw ServerException.NotFound("test", testId);
-            JsonElement json = JsonSerializer.SerializeToElement(document.Suite, WaffleJsonContext.Default.SuiteFile).GetProperty("templates")[document.Suite.Templates.FindIndex(t => t.Id == testId)];
-            StoredTest test = new StoredTest(json, document.Suite.Dimension, 0, 0, 0, false);
-            TestCopyResponse copy = await CopiedAsync(suite.Hash + "/" + testId, answer => CopyGeneratedAsync(loaded, document, null, answer, token), testId).ConfigureAwait(false);
+            Require.NotNull(draft, nameof(draft));
+            Require.NotNull(spot, nameof(spot));
+            Suite suite = spot.Suite;
+            StoredTest test = spot.Test;
+            SuiteText document = spot.Document;
+            string testId = spot.Original.Id;
+            string key = suite.Id + ":" + suite.Hash + "/" + testId + "/" + spot.Hash;
+            List<FieldError> problems = new List<FieldError>();
+            if (spot.Problem != null) problems.Add(Problem(TestProblems.Other, spot.Problem));
+            else if (!spot.BuiltIn)
+            {
+                if (!_Checked.TryGetValue(key, out TestCheckResponse? tried))
+                {
+                    tried = await StoredAsync(test, document.Dimension, spot.Place, token).ConfigureAwait(false);
+                    Keep(_Checked, key, tried);
+                }
+                problems = tried.Problems.Take(100).ToList();
+            }
+            if (!_Copied.TryGetValue(key, out TestCopyResponse? copy))
+            {
+                copy = new TestCopyResponse { TemplateId = testId, Seed = 1, Variant = 0 };
+                await CopyAsync(draft, spot, TestCopyCasesEnum.One, 1, null, copy, token).ConfigureAwait(false);
+                // Only the outcome is needed again.
+                copy.Definition = null;
+                Keep(_Copied, key, copy);
+            }
+            TestDefinition definition = TestText.Read(test.Json, document.Dimension, out string? _);
+            int own = definition.Cases?.Count ?? 0;
+            // The list of cases has them.
+            definition.Cases = null;
             return new TestDetail
             {
-                Id = testId, SuiteId = suite.Id, SuiteName = suite.Name, SuiteHash = suite.Hash, SuiteValid = suite.Valid, Suite = document.Suite.Id, SuiteVersion = document.Suite.Version, Path = document.Path, BuiltIn = true,
-                Definition = test.Definition, Generator = test.Generator, EditBlock = TestEditBlocks.BuiltIn, Copyable = copy.Copyable, CopyBlock = copy.CopyBlock
+                Id = testId, SuiteId = suite.Id, SuiteName = suite.Name, SuiteHash = suite.Hash, SuiteValid = suite.Valid, Suite = document.SuiteId, SuiteVersion = document.Version, Path = document.Path, BuiltIn = spot.BuiltIn,
+                Definition = definition, Generator = test.Generator, Editable = !spot.BuiltIn && test.EditBlock == null, EditBlock = spot.BuiltIn ? TestEditBlocks.BuiltIn : test.EditBlock, Copyable = copy.Copyable, CopyBlock = copy.CopyBlock,
+                HasComments = !spot.BuiltIn && test.HasComments, Problems = problems,
+                TestHash = spot.Hash, Enabled = definition.Enabled ?? true, CasesOnly = definition.CasesOnly ?? false, CasesEditable = test.Error == null, OwnCases = own, CaseCount = await draft.CountAsync(spot, 1, token).ConfigureAwait(false),
+                Options = TestJson.Options(test.Json, spot.Original.Json), Change = spot.Change == null ? null : ChangeOf(spot)
             };
         }
 
-        private async Task<TestDetail> DetailAsync(SuiteContent content, SuiteText document, string testId, CancellationToken token)
+        /// <summary>
+        /// Describe the change of a test that ships with Waffle.
+        /// </summary>
+        /// <param name="spot">Test with a change.</param>
+        /// <returns>Change.</returns>
+        internal static TestChange ChangeOf(TestSpot spot)
         {
-            Suite suite = content.Suite;
-            StoredTest test = document.Tests.First(t => t.Id == testId);
-            TestPlace place = await PlaceAsync(content, document, token).ConfigureAwait(false);
-            string key = suite.Id + ":" + suite.Hash + "/" + testId;
-            if (!_Checked.TryGetValue(key, out TestCheckResponse? tried))
+            Models.StoredTestChange change = Require.NotNull(Require.NotNull(spot, nameof(spot)).Change, nameof(spot))!;
+            JsonObject json = spot.Json();
+            TestChange ret = ChangeOf(change, json, TestText.Plain(spot.Original.Json), spot.Suite.Id, spot.Document.Version);
+            if (spot.Problem != null) ret.Problems.Add(Problem(TestProblems.Other, spot.Problem));
+            return ret;
+        }
+
+        /// <summary>
+        /// Describe a change.
+        /// </summary>
+        /// <param name="change">Change.</param>
+        /// <param name="json">Its text.</param>
+        /// <param name="original">Original, or the text itself when there is none any more.</param>
+        /// <param name="suiteId">Record id of the suite that ships with Waffle.</param>
+        /// <param name="version">Version of its document now, 0 when it is gone.</param>
+        /// <returns>Change.</returns>
+        internal static TestChange ChangeOf(Models.StoredTestChange change, JsonObject json, JsonObject original, string suiteId, int version)
+        {
+            Require.NotNull(change, nameof(change));
+            Require.NotNull(json, nameof(json));
+            Require.NotNull(original, nameof(original));
+            JsonArray cases = json["cases"] as JsonArray ?? new JsonArray();
+            return new TestChange
             {
-                tried = await StoredAsync(test, document.Dimension, place, token).ConfigureAwait(false);
-                Keep(_Checked, key, tried);
-            }
-            TestCopyResponse copy = await CopiedAsync(key, async answer =>
-            {
-                if (test.Generator == null || test.Error != null) await CopyWrittenAsync(test, place, answer, token).ConfigureAwait(false);
-                else await CopyStoredAsync(test, document, place, answer, token).ConfigureAwait(false);
-            }, testId).ConfigureAwait(false);
-            return new TestDetail
-            {
-                Id = testId, SuiteId = suite.Id, SuiteName = suite.Name, SuiteHash = suite.Hash, SuiteValid = suite.Valid, Suite = document.SuiteId, SuiteVersion = document.Version, Path = document.Path, BuiltIn = false,
-                Definition = test.Definition, Generator = test.Generator, Editable = test.EditBlock == null, EditBlock = test.EditBlock, Copyable = copy.Copyable, CopyBlock = copy.CopyBlock, HasComments = test.HasComments, Problems = tried.Problems.Take(100).ToList()
+                TestId = change.TestId, SuiteId = suiteId, Suite = change.Suite, TestHash = change.Hash, BaseVersion = change.BaseVersion, SuiteVersion = version, Enabled = TestJson.Is(json, "enabled", true), Differences = TestJson.Differences(json, original),
+                CasesAdded = cases.Count(c => TestJson.Text(c, "replaces") == null), CasesChanged = cases.Count(c => TestJson.Text(c, "replaces") != null), CasesRemoved = TestJson.Without(json).Count,
+                ChangedByUserId = change.ChangedByUserId, ChangedByName = change.ChangedByName, CreatedUtc = change.CreatedUtc, UpdatedUtc = change.UpdatedUtc
             };
         }
 
@@ -380,7 +471,13 @@ namespace Waffle.Server.Core.Services
             return ret;
         }
 
-        private static FieldError Problem(string code, string error)
+        /// <summary>
+        /// A problem of a whole test.
+        /// </summary>
+        /// <param name="code">Code.</param>
+        /// <param name="error">What is wrong.</param>
+        /// <returns>Problem.</returns>
+        internal static FieldError Problem(string code, string error)
         {
             string text = error.Length > 500 ? error.Substring(0, 500) + "..." : error;
             FieldError ret = new FieldError { Field = TestInspector.Root, Code = code, Message = text };
@@ -394,94 +491,129 @@ namespace Waffle.Server.Core.Services
             cache[key] = value;
         }
 
-        private async Task<TestCopyResponse> CopiedAsync(string key, Func<TestCopyResponse, Task> copy, string testId)
+        /// <summary>
+        /// Turn a test into the definition of a new one.
+        /// </summary>
+        /// <param name="draft">Where it was found.</param>
+        /// <param name="spot">Test.</param>
+        /// <param name="cases">How many cases to take over. A written test without a generator is copied whole, unless a number is given.</param>
+        /// <param name="count">Number of cases, 1 to 500.</param>
+        /// <param name="caseId">Case for one, or null for the variant in the answer.</param>
+        /// <param name="answer">Answer with the seed and the variant. The rest is filled in.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        internal async Task CopyAsync(TestDraft draft, TestSpot spot, TestCopyCasesEnum cases, int count, string? caseId, TestCopyResponse answer, CancellationToken token)
         {
-            if (_Copied.TryGetValue(key, out TestCopyResponse? known)) return known;
-            TestCopyResponse ret = new TestCopyResponse { TemplateId = testId, Seed = 1, Variant = 0 };
-            await copy(ret).ConfigureAwait(false);
-            // Only the outcome is needed again.
-            ret.Definition = null;
-            Keep(_Copied, key, ret);
-            return ret;
+            Require.NotNull(draft, nameof(draft));
+            Require.NotNull(spot, nameof(spot));
+            Require.NotNull(answer, nameof(answer));
+            Require.Range(count, 1, TestLimits.MaxCases, nameof(count));
+            answer.Copyable = false;
+            answer.Definition = null;
+            answer.CopyBlock = TestCopyBlocks.Unreadable;
+            if (spot.Test.Error != null) return;
+            bool whole = spot.Test.Generator == null && cases != TestCopyCasesEnum.Count && caseId == null;
+            if (whole) CopyWhole(spot, answer);
+            else if (cases == TestCopyCasesEnum.One) await CopyOneAsync(draft, spot, caseId, answer, token).ConfigureAwait(false);
+            else
+            {
+                List<CaseInstance> all = (await draft.CasesAsync(spot, answer.Seed, cases == TestCopyCasesEnum.Count ? count : 0, token).ConfigureAwait(false)).Where(c => c.Enabled && !c.LeftOut).Select(c => c.Case).ToList();
+                if (cases == TestCopyCasesEnum.Count) all = all.Take(count).ToList();
+                Several(all, spot, answer);
+            }
+            if (!answer.Copyable) return;
+            answer.CaseCount = answer.Definition!.Cases?.Count ?? 1;
+            if (whole) answer.CaseId = (await draft.CasesAsync(spot, answer.Seed, 0, token).ConfigureAwait(false)).FirstOrDefault()?.Case.CaseId ?? spot.Original.Id;
         }
 
-        // A written test is copied whole, with its values and wordings, and brings the files of its fixture along.
-        private async Task CopyWrittenAsync(StoredTest test, TestPlace place, TestCopyResponse answer, CancellationToken token)
+        private static void Several(List<CaseInstance> cases, TestSpot spot, TestCopyResponse answer)
         {
-            answer.CaseId = test.Id;
-            answer.CopyBlock = TestCopyBlocks.Unreadable;
-            if (test.Error != null) return;
-            string? unread;
-            TestDefinition definition = TestText.Read(test.Json, test.Definition.Dimension, out unread);
-            Dictionary<string, string>? fixture = place.Fixture(definition.Tools?.Fixture);
-            if (fixture != null)
+            answer.CopyBlock = TestCopyBlocks.NoCase;
+            if (cases.Count < 1) return;
+            answer.CaseId = cases[0].CaseId;
+            answer.CopyBlock = TestCopyBlocks.TooLarge;
+            try
             {
-                foreach (KeyValuePair<string, string> file in definition.Tools!.Files ?? new Dictionary<string, string>()) fixture[file.Key] = file.Value;
-                try
-                {
-                    definition.Tools.Files = fixture;
-                    definition.Tools.Fixture = null;
-                }
-                catch (FieldException)
-                {
-                    answer.CopyBlock = TestCopyBlocks.TooLarge;
-                    return;
-                }
+                TestDefinition definition = TestCopier.Several(cases, spot.Test.Definition.Description);
+                LoadedSuites read = TestChecker.Parse(TestText.Write(definition, spot.Original.Id), definition.Dimension, spot.Place, new List<string>());
+                if (read.Suites.Count < 1 || TemplateSize.Check(read.Suites[0].Suite.Templates[0]).Count > 0) return;
+                answer.Definition = definition;
             }
-            JsonObject template = TestText.Write(definition, test.Id);
-            TestCheckResponse tried = new TestCheckResponse { Seed = answer.Seed };
-            await TryAsync(definition, template, place, null, 0, tried, token).ConfigureAwait(false);
-            answer.CopyBlock = tried.Valid ? null : TestCopyBlocks.SelfTestFails;
-            if (!tried.Valid) return;
-            CaseInstance? made = _Checker.Generate(template, definition.Dimension, place, answer.Seed, answer.Variant + 1).LastOrDefault();
-            if (made != null) answer.CaseId = made.CaseId;
-            definition.Id = null;
-            answer.Definition = definition;
+            catch (FieldException)
+            {
+                return;
+            }
+            answer.CopyBlock = null;
             answer.Copyable = true;
         }
 
-        private async Task CopyGeneratedAsync(LoadedSuites loaded, LoadedSuite suite, string? caseId, TestCopyResponse answer, CancellationToken token)
+        // A written test is copied with its values and wordings, and brings the files of its fixture along.
+        private static void CopyWhole(TestSpot spot, TestCopyResponse answer)
         {
-            Selection selection = new Selection { Requested = answer.TemplateId, Templates = new List<string> { answer.TemplateId }, Dimensions = new List<string> { suite.Suite.Dimension } };
-            CaseInstance? wanted = null;
-            try
-            {
-                wanted = Pick(_Catalog.Evaluator.GenerateCases(loaded, selection, answer.Variant + 1, answer.Seed, Int32.MaxValue), caseId, answer);
-            }
-            catch (SuiteValidationException)
-            {
-                answer.CopyBlock = TestCopyBlocks.NoCase;
-            }
-            CaseTemplate template = suite.Suite.Templates.First(t => t.Id == answer.TemplateId);
-            await CopyCaseAsync(wanted, template.Description, new TestPlace("copy", "copy.json", loaded.Phrases, new Dictionary<string, string>()), answer, token).ConfigureAwait(false);
+            TestDefinition definition = TestText.Read(spot.Test.Json, spot.Document.Dimension, out string? _);
+            answer.CopyBlock = TestCopyBlocks.TooLarge;
+            if (!Inline(definition, spot.Place)) return;
+            definition.Id = null;
+            answer.Definition = definition;
+            answer.CopyBlock = null;
+            answer.Copyable = true;
         }
 
-        // An uploaded test that a generator makes. Its suite can be invalid because of another test.
-        private async Task CopyStoredAsync(StoredTest test, SuiteText document, TestPlace place, TestCopyResponse answer, CancellationToken token)
+        /// <summary>
+        /// Put the files of stored fixtures into a test, because another suite does not have them.
+        /// </summary>
+        /// <param name="definition">Test.</param>
+        /// <param name="place">Where it is.</param>
+        /// <returns>False when it would be too large.</returns>
+        internal static bool Inline(TestDefinition definition, TestPlace place)
         {
+            Require.NotNull(definition, nameof(definition));
+            Require.NotNull(place, nameof(place));
+            List<TestTools?> all = new List<TestTools?> { definition.Tools };
+            all.AddRange((definition.Sessions ?? new List<TestSession>()).Select(s => s.Tools));
+            foreach (TestCaseDefinition own in definition.Cases ?? new List<TestCaseDefinition>()) all.AddRange((own.Sessions ?? new List<TestSession>()).Select(s => s.Tools).Append(own.Tools));
+            foreach (TestTools? tools in all)
+            {
+                Dictionary<string, string>? fixture = place.Fixture(tools?.Fixture);
+                if (fixture == null) continue;
+                foreach (KeyValuePair<string, string> file in tools!.Files ?? new Dictionary<string, string>()) fixture[file.Key] = file.Value;
+                try
+                {
+                    tools.Files = fixture;
+                    tools.Fixture = null;
+                }
+                catch (FieldException)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private async Task CopyOneAsync(TestDraft draft, TestSpot spot, string? caseId, TestCopyResponse answer, CancellationToken token)
+        {
+            answer.CopyBlock = TestCopyBlocks.NoCase;
+            string id = spot.Original.Id;
             CaseInstance? wanted = null;
             try
             {
-                wanted = Pick(_Checker.Generate(TestText.Plain(test.Json), document.Dimension, place, answer.Seed, answer.Variant + 1), null, answer);
+                Selection selection = new Selection { Requested = id, Templates = new List<string> { id }, Dimensions = new List<string> { spot.Document.Dimension } };
+                LoadedSuites loaded = await draft.LoadAsync(spot, null, token).ConfigureAwait(false);
+                wanted = _Catalog.Evaluator.GenerateCases(loaded, selection, answer.Variant + 1, answer.Seed, Int32.MaxValue).FirstOrDefault(c => caseId == null ? c.Origin != CaseOriginEnum.Own && c.Variant == answer.Variant : c.CaseId == caseId);
             }
             catch (WaffleException)
             {
-                answer.CopyBlock = TestCopyBlocks.NoCase;
+                // There is no such case then.
             }
-            await CopyCaseAsync(wanted, test.Definition.Description, place, answer, token).ConfigureAwait(false);
-        }
-
-        private static CaseInstance? Pick(List<CaseInstance> cases, string? caseId, TestCopyResponse answer)
-        {
-            return cases.FirstOrDefault(c => c.Variant == answer.Variant && (caseId == null || c.CaseId == caseId));
-        }
-
-        private async Task CopyCaseAsync(CaseInstance? c, string? description, TestPlace place, TestCopyResponse answer, CancellationToken token)
-        {
-            answer.CopyBlock = TestCopyBlocks.NoCase;
-            if (c == null) return;
-            answer.CaseId = c.CaseId;
-            if (!await _Catalog.LimitedAsync(limit => _Copier.CopyAsync(c, description, place, answer, limit), token).ConfigureAwait(false)) answer.CopyBlock = TestCopyBlocks.SelfTestFails;
+            if (wanted == null)
+            {
+                List<CaseInstance> all = (await draft.CasesAsync(spot, answer.Seed, answer.Variant + 1, token).ConfigureAwait(false)).Select(c => c.Case).ToList();
+                wanted = all.FirstOrDefault(c => caseId == null ? c.Variant == answer.Variant : c.CaseId == caseId) ?? (caseId == null && answer.Variant == 0 ? all.FirstOrDefault() : null);
+            }
+            if (wanted == null) return;
+            answer.CaseId = wanted.CaseId;
+            answer.CopyBlock = TestCopyBlocks.TooLarge;
+            await _Catalog.LimitedAsync(limit => _Copier.CopyAsync(wanted, spot.Test.Definition.Description, spot.Place, answer, limit), token).ConfigureAwait(false);
         }
     }
 }

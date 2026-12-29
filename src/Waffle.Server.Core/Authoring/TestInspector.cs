@@ -24,25 +24,28 @@ namespace Waffle.Server.Core.Authoring
 
         private const long _MaxFilled = 4000000;
         private static readonly Regex _Placeholder = new Regex(@"\{\{\s*([A-Za-z0-9_]+)\s*\}\}", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+        private static readonly Regex _Argument = new Regex(@"\A\{[A-Za-z0-9_]+\}\z", RegexOptions.None, TimeSpan.FromSeconds(1));
         private static readonly Regex _Name = new Regex(@"\A[A-Za-z0-9_]+\z", RegexOptions.None, TimeSpan.FromSeconds(1));
         private readonly TestDefinition _Test;
         private readonly PhraseBook _Phrases;
         private readonly CheckerRegistry _Checkers;
-        private readonly IReadOnlyDictionary<string, string>? _Fixture;
+        private readonly Func<string?, IReadOnlyDictionary<string, string>?> _Fixtures;
+        private readonly bool _Literal;
         private readonly TestInspection _Found;
         private readonly HashSet<string> _Used = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _Sample = new Dictionary<string, string>(StringComparer.Ordinal);
-        private int _Turns = 1;
+        private readonly List<int> _Turns = new List<int>();
         private long _Longest = 0;
         private long _Filled = 0;
 
-        private TestInspector(TestDefinition test, PhraseBook phrases, CheckerRegistry checkers, IReadOnlyDictionary<string, string>? fixture, TestInspection found)
+        private TestInspector(TestDefinition test, PhraseBook phrases, CheckerRegistry checkers, Func<string?, IReadOnlyDictionary<string, string>?> fixtures, bool literal, TestInspection found)
         {
             _Test = Require.NotNull(test, nameof(test));
             _Phrases = Require.NotNull(phrases, nameof(phrases));
             _Checkers = Require.NotNull(checkers, nameof(checkers));
             _Found = Require.NotNull(found, nameof(found));
-            _Fixture = fixture;
+            _Fixtures = Require.NotNull(fixtures, nameof(fixtures));
+            _Literal = literal;
         }
 
         /// <summary>
@@ -51,11 +54,12 @@ namespace Waffle.Server.Core.Authoring
         /// <param name="test">Test.</param>
         /// <param name="phrases">Phrase lists it can name.</param>
         /// <param name="checkers">Checkers it can name.</param>
-        /// <param name="fixture">Files of its fixture, or null when it has none or the fixture does not exist.</param>
+        /// <param name="fixtures">Files of a fixture by its path, or null when there are none.</param>
+        /// <param name="literal">Whether braces are plain text, as in a case that is written out.</param>
         /// <param name="found">Where problems are added.</param>
-        internal static void Inspect(TestDefinition test, PhraseBook phrases, CheckerRegistry checkers, IReadOnlyDictionary<string, string>? fixture, TestInspection found)
+        internal static void Inspect(TestDefinition test, PhraseBook phrases, CheckerRegistry checkers, Func<string?, IReadOnlyDictionary<string, string>?> fixtures, bool literal, TestInspection found)
         {
-            new TestInspector(test, phrases, checkers, fixture, found).Run();
+            new TestInspector(test, phrases, checkers, fixtures, literal, found).Run();
         }
 
         private static string Number(int value)
@@ -80,14 +84,57 @@ namespace Waffle.Server.Core.Authoring
 
         private void Run()
         {
-            bool several = Any(_Test.Turns);
-            _Turns = several ? _Test.Turns!.Count : 1;
+            bool sessions = Any(_Test.Sessions);
+            bool several = !sessions && Any(_Test.Turns);
+            if (sessions) _Turns.AddRange(_Test.Sessions!.Select(t => t.Turns.Count));
+            else _Turns.Add(several ? _Test.Turns!.Count : 1);
             Basics();
+            // A test with only its own cases needs no text beside them.
+            bool empty = _Test.CasesOnly == true && !sessions && !several && String.IsNullOrWhiteSpace(_Test.Prompt);
+            if (empty) return;
             Parameters();
-            Conversation(several);
-            Tools();
+            if (sessions) Sessions();
+            else
+            {
+                Conversation(several);
+                Tools(_Test.Tools, Root + ".tools", several ? Calls(_Test.Turns, Root) : Calls(_Test.ReferenceToolCalls, Root));
+            }
             Graders();
-            Texts();
+            if (!_Literal) Texts();
+        }
+
+        private void Sessions()
+        {
+            if (Any(_Test.Prompt) || Any(_Test.Turns) || Any(_Test.Paraphrases)) _Found.Warning(Root + ".prompt", TestWarnings.PromptUnused, "The prompt and the turns beside the conversations are not used.");
+            for (int i = 0; i < _Test.Sessions!.Count; i++)
+            {
+                TestSession session = _Test.Sessions[i];
+                string field = Root + ".sessions[" + Number(i) + "]";
+                if (session.Turns.Count < 1) Need(field + ".turns", "A user message");
+                Turns(session.Turns, field);
+                Tools(session.Tools, field + ".tools", Calls(session.Turns, field));
+            }
+        }
+
+        private void Turns(List<TestTurn> turns, string root)
+        {
+            for (int i = 0; i < turns.Count; i++)
+            {
+                string field = root + ".turns[" + Number(i) + "]";
+                if (String.IsNullOrWhiteSpace(turns[i].User)) Need(field + ".user", "The user message");
+                if (!Any(turns[i].Reference)) _Found.Warning(field + ".reference", TestWarnings.ReferenceEmpty, "There is no correct answer to turn " + (i + 1) + ".", "turn", Number(i));
+                foreach (KeyValuePair<string, TestToolCall> call in Calls(turns[i].ReferenceToolCalls, field)) Call(call.Value, call.Key);
+            }
+        }
+
+        private static List<KeyValuePair<string, TestToolCall>> Calls(List<TestTurn>? turns, string root)
+        {
+            return (turns ?? new List<TestTurn>()).SelectMany((t, i) => Calls(t.ReferenceToolCalls, root + ".turns[" + Number(i) + "]")).ToList();
+        }
+
+        private static List<KeyValuePair<string, TestToolCall>> Calls(List<TestToolCall>? calls, string root)
+        {
+            return (calls ?? new List<TestToolCall>()).Select((c, i) => new KeyValuePair<string, TestToolCall>(root + ".referenceToolCalls[" + Number(i) + "]", c)).ToList();
         }
 
         private void Need(string field, string what)
@@ -130,51 +177,92 @@ namespace Waffle.Server.Core.Authoring
                 if (Any(_Test.Prompt) || Any(_Test.Paraphrases)) _Found.Warning(Root + ".prompt", TestWarnings.PromptUnused, "The prompt and its other wordings are not used, because there are turns.");
                 if (Any(_Test.Reference) || Any(_Test.ReferenceToolCalls)) _Found.Warning(Root + ".reference", TestWarnings.ReferenceUnused, "The correct answer and the tool calls of the test are not used, because each turn has its own answer.");
             }
-            for (int i = 0; several && i < _Turns; i++)
-            {
-                if (String.IsNullOrWhiteSpace(_Test.Turns![i].User)) Need(Root + ".turns[" + i + "].user", "The user message");
-                if (!Any(_Test.Turns[i].Reference)) _Found.Warning(Root + ".turns[" + i + "].reference", TestWarnings.ReferenceEmpty, "There is no correct answer to turn " + (i + 1) + ".", "turn", Number(i));
-            }
+            if (several) Turns(_Test.Turns!, Root);
             if (!several && !Any(_Test.Reference)) _Found.Warning(Root + ".reference", TestWarnings.ReferenceEmpty, "There is no correct answer.", "turn", "0");
-            for (int i = 0; !several && _Test.ReferenceToolCalls != null && i < _Test.ReferenceToolCalls.Count; i++)
+            if (!several) foreach (KeyValuePair<string, TestToolCall> call in Calls(_Test.ReferenceToolCalls, Root)) Call(call.Value, call.Key);
+        }
+
+        private void Call(TestToolCall call, string field)
+        {
+            if (String.IsNullOrWhiteSpace(call.Name)) Need(field + ".name", "The tool");
+            try
             {
-                TestToolCall call = _Test.ReferenceToolCalls[i];
-                string field = Root + ".referenceToolCalls[" + i + "]";
-                if (String.IsNullOrWhiteSpace(call.Name)) Need(field + ".name", "The tool");
-                try
-                {
-                    using JsonDocument arguments = JsonDocument.Parse(Fill(call.ArgumentsJson, true));
-                    if (arguments.RootElement.ValueKind != JsonValueKind.Object) _Found.Problem(field + ".argumentsJson", TestProblems.ArgumentsInvalid, "The arguments of " + call.Name + " must be a JSON object.", "error", "not an object");
-                }
-                catch (JsonException e)
-                {
-                    _Found.Problem(field + ".argumentsJson", TestProblems.ArgumentsInvalid, "The arguments of " + call.Name + " are not JSON: " + e.Message, "error", e.Message);
-                }
+                using JsonDocument arguments = JsonDocument.Parse(_Literal ? call.ArgumentsJson : Fill(call.ArgumentsJson, true));
+                if (arguments.RootElement.ValueKind != JsonValueKind.Object) _Found.Problem(field + ".argumentsJson", TestProblems.ArgumentsInvalid, "The arguments of " + call.Name + " must be a JSON object.", "error", "not an object");
+            }
+            catch (JsonException e)
+            {
+                _Found.Problem(field + ".argumentsJson", TestProblems.ArgumentsInvalid, "The arguments of " + call.Name + " are not JSON: " + e.Message, "error", e.Message);
             }
         }
 
-        private void Tools()
+        private void Tools(TestTools? given, string root, List<KeyValuePair<string, TestToolCall>> calls)
         {
-            TestTools tools = _Test.Tools ?? new TestTools();
+            TestTools tools = given ?? new TestTools();
             HashSet<string> offered = new HashSet<string>(tools.Tools ?? new List<string>(), StringComparer.Ordinal);
             for (int i = 0; tools.Tools != null && i < tools.Tools.Count; i++)
-                if (StandardTools.Get(tools.Tools[i]) == null) _Found.Problem(Root + ".tools.tools[" + i + "]", TestProblems.ToolUnknown, "There is no standard tool " + tools.Tools[i] + ".", "tool", tools.Tools[i]);
+                if (StandardTools.Get(tools.Tools[i]) == null) _Found.Problem(root + ".tools[" + i + "]", TestProblems.ToolUnknown, "There is no standard tool " + tools.Tools[i] + ".", "tool", tools.Tools[i]);
             for (int i = 0; tools.CustomTools != null && i < tools.CustomTools.Count; i++)
             {
                 TestTool tool = tools.CustomTools[i];
-                string field = Root + ".tools.customTools[" + i + "]";
+                string field = root + ".customTools[" + i + "]";
                 if (!_Name.IsMatch(tool.Name)) _Found.Problem(field + ".name", tool.Name.Length < 1 ? "required" : TestProblems.ToolName, "A tool needs a name with only letters, digits and underscores.", "tool", tool.Name);
                 offered.Add(tool.Name);
                 if (tool.ParametersSchemaJson != null) Schema(tool.ParametersSchemaJson, field + ".parametersSchemaJson", true);
             }
-            if (Any(tools.Fixture) && _Fixture == null) _Found.Problem(Root + ".tools.fixture", TestProblems.FixtureMissing, "The file " + tools.Fixture + " does not exist in the suite, or is no map of paths to texts.", "path", tools.Fixture!);
+            if (Any(tools.Fixture) && _Fixtures(tools.Fixture) == null) _Found.Problem(root + ".fixture", TestProblems.FixtureMissing, "The file " + tools.Fixture + " does not exist in the suite, or is no map of paths to texts.", "path", tools.Fixture!);
             for (int i = 0; tools.Scripted != null && i < tools.Scripted.Count; i++)
             {
-                if (String.IsNullOrWhiteSpace(tools.Scripted[i].Tool)) Need(Root + ".tools.scripted[" + i + "].tool", "The tool");
-                else Offered(offered, tools.Scripted[i].Tool, Root + ".tools.scripted[" + i + "].tool");
+                if (String.IsNullOrWhiteSpace(tools.Scripted[i].Tool)) Need(root + ".scripted[" + i + "].tool", "The tool");
+                else Offered(offered, tools.Scripted[i].Tool, root + ".scripted[" + i + "].tool");
             }
-            if (Any(_Test.Turns)) return;
-            for (int i = 0; _Test.ReferenceToolCalls != null && i < _Test.ReferenceToolCalls.Count; i++) Offered(offered, _Test.ReferenceToolCalls[i].Name, Root + ".referenceToolCalls[" + i + "].name");
+            for (int i = 0; tools.Actions != null && i < tools.Actions.Count; i++)
+            {
+                if (String.IsNullOrWhiteSpace(tools.Actions[i].Tool)) Need(root + ".actions[" + i + "].tool", "The tool");
+                else Offered(offered, tools.Actions[i].Tool, root + ".actions[" + i + "].tool");
+                Action(tools.Actions[i], root + ".actions[" + i + "]");
+            }
+            foreach (KeyValuePair<string, TestToolCall> call in calls) Offered(offered, call.Value.Name, call.Key + ".name");
+        }
+
+        private void Action(TestToolAction action, string field)
+        {
+            if (!CodeLists.All["testToolAction"].Contains(action.Kind)) _Found.Problem(field + ".kind", TestProblems.ActionInvalid, "A tool cannot do " + action.Kind + ".", "error", action.Kind);
+            else if (action.Kind != "check" && !Any(action.Path)) Need(field + ".path", "The path of the record");
+            Values(action.Set, field + ".set");
+            Values(action.Append, field + ".append");
+            if (action.Kind == "check" && !Any(action.Rules)) Need(field + ".rules", "A rule");
+            for (int i = 0; action.Rules != null && i < action.Rules.Count; i++)
+            {
+                TestToolRule rule = action.Rules[i];
+                string place = field + ".rules[" + i + "]";
+                if (!CodeLists.All["testToolRule"].Contains(rule.Kind)) _Found.Problem(place + ".kind", TestProblems.ActionInvalid, "There is no rule " + rule.Kind + ".", "error", rule.Kind);
+                if (String.IsNullOrWhiteSpace(rule.Path)) Need(place + ".path", "The path of the file");
+                if (String.IsNullOrWhiteSpace(rule.Message)) Need(place + ".message", "The answer when the rule is not met");
+                if (rule.Kind.StartsWith("field", StringComparison.Ordinal) && !Any(rule.Field)) Need(place + ".field", "The field");
+                if (rule.Kind.StartsWith("text", StringComparison.Ordinal) && !Any(rule.Text)) Need(place + ".text", "The text");
+                if ((rule.Kind == "fieldIn" || rule.Kind == "fieldNotIn") && !Any(rule.Values)) Need(place + ".values", "A value");
+                if (rule.Kind == "fieldRange" && rule.Min == null && rule.Max == null) Need(place + ".min", "A smallest or largest number");
+                if (rule.Max < rule.Min) _Found.Problem(place + ".max", "outOfRange", "The largest number is below the smallest.");
+                for (int v = 0; rule.Values != null && v < rule.Values.Count; v++) Value(rule.Values[v], place + ".values[" + v + "]");
+            }
+        }
+
+        private void Values(Dictionary<string, string>? values, string field)
+        {
+            foreach (KeyValuePair<string, string> value in values ?? new Dictionary<string, string>()) if (!_Argument.IsMatch(value.Value)) Value(value.Value, field + "." + value.Key);
+        }
+
+        private void Value(string json, string field)
+        {
+            try
+            {
+                using JsonDocument value = JsonDocument.Parse(_Literal ? json : Fill(json, true));
+            }
+            catch (JsonException e)
+            {
+                _Found.Problem(field, TestProblems.ActionInvalid, "The value must be an argument in braces or JSON: " + e.Message, "error", e.Message);
+            }
         }
 
         private void Offered(HashSet<string> offered, string tool, string field)
@@ -224,8 +312,8 @@ namespace Waffle.Server.Core.Authoring
         private void Check(string type, TestCheck check, string field)
         {
             if (String.IsNullOrWhiteSpace(check.Id)) Need(field + ".id", "The id of the check");
-            if (check.Turn != null && check.Turn.Value >= _Turns) _Found.Problem(field + ".turn", TestProblems.TurnMissing, "The check reads turn " + (check.Turn.Value + 1) + ", and the test has " + _Turns + ".", "turn", Number(check.Turn.Value), "turns", Number(_Turns));
-            if (check.Session > 0) _Found.Problem(field + ".session", TestProblems.SessionMissing, "The check reads another conversation, and a written test has one.", "session", Number(check.Session));
+            if (check.Session >= _Turns.Count) _Found.Problem(field + ".session", TestProblems.SessionMissing, "The check reads conversation " + (check.Session + 1) + ", and the test has " + _Turns.Count + ".", "session", Number(check.Session));
+            else if (check.Turn != null && check.Turn.Value >= _Turns[check.Session]) _Found.Problem(field + ".turn", TestProblems.TurnMissing, "The check reads turn " + (check.Turn.Value + 1) + ", and the conversation has " + _Turns[check.Session] + ".", "turn", Number(check.Turn.Value), "turns", Number(_Turns[check.Session]));
             Phrase(check.Phrase, field + ".phrase");
             Phrase(check.MustNotPhrase, field + ".mustNotPhrase");
             Phrase(check.FinalMessageMustClaim, field + ".finalMessageMustClaim");
@@ -414,7 +502,7 @@ namespace Waffle.Server.Core.Authoring
         // The text of the first possible case. A text that would grow beyond all limits is reported by Texts and stays as it is.
         private string Fill(string text, bool json)
         {
-            if (_Placeholder.Count(text) * _Longest > _MaxFilled) return text;
+            if (_Literal || _Placeholder.Count(text) * _Longest > _MaxFilled) return text;
             return _Placeholder.Replace(text, m => !_Sample.TryGetValue(m.Groups[1].Value, out string? value) ? m.Value : json ? JsonEncodedText.Encode(value).ToString() : value);
         }
 
@@ -426,30 +514,53 @@ namespace Waffle.Server.Core.Authoring
             Text(_Test.Paraphrases, Root + ".paraphrases");
             Text(_Test.Reference, Root + ".reference");
             Text(_Test.Hints, Root + ".hints");
-            for (int i = 0; _Test.Turns != null && i < _Test.Turns.Count; i++)
+            Texts(_Test.Turns, Root);
+            Texts(_Test.ReferenceToolCalls, Root);
+            Texts(_Test.Tools, Root + ".tools");
+            for (int i = 0; _Test.Sessions != null && i < _Test.Sessions.Count; i++)
             {
-                Text(_Test.Turns[i].User, Root + ".turns[" + i + "].user");
-                Text(_Test.Turns[i].Reference, Root + ".turns[" + i + "].reference");
-                Text(_Test.Turns[i].Hints, Root + ".turns[" + i + "].hints");
-            }
-            for (int i = 0; _Test.ReferenceToolCalls != null && i < _Test.ReferenceToolCalls.Count; i++) Text(_Test.ReferenceToolCalls[i].ArgumentsJson, Root + ".referenceToolCalls[" + i + "].argumentsJson");
-            if (_Test.Tools != null)
-            {
-                Text(_Test.Tools.Files, Root + ".tools.files");
-                foreach (string key in _Test.Tools.Files?.Keys.ToList() ?? new List<string>()) Text(key, Root + ".tools.files." + key);
-                Text(_Test.Tools.FailWrites, Root + ".tools.failWrites");
-                for (int i = 0; _Test.Tools.Scripted != null && i < _Test.Tools.Scripted.Count; i++)
-                {
-                    Text(_Test.Tools.Scripted[i].Result, Root + ".tools.scripted[" + i + "].result");
-                    Text(_Test.Tools.Scripted[i].WhenArgumentContains, Root + ".tools.scripted[" + i + "].whenArgumentContains");
-                }
+                string field = Root + ".sessions[" + i + "]";
+                Text(_Test.Sessions[i].System, field + ".system");
+                Texts(_Test.Sessions[i].Turns, field);
+                Texts(_Test.Sessions[i].Tools, field + ".tools");
             }
             // The generator fills in the whole JSON of the graders, so every text in it counts.
             if (_Test.Graders != null) Walk(ServerJson.ToElement(_Test.Graders), Root + ".graders");
-            // Placeholders without a value stay as they are in a fixture, so they are no problem there.
-            foreach (KeyValuePair<string, string> file in _Fixture ?? new Dictionary<string, string>())
-                foreach (Match match in _Placeholder.Matches(file.Key + "\n" + file.Value)) Use(match.Groups[1].Value, Root + ".tools.fixture");
             foreach (string name in _Sample.Keys.Where(n => !_Used.Contains(n))) _Found.Warning(Root + ".parameters." + name, TestWarnings.ParameterUnused, "No text uses the value " + name + ".", "name", name);
+        }
+
+        private void Texts(List<TestTurn>? turns, string root)
+        {
+            for (int i = 0; turns != null && i < turns.Count; i++)
+            {
+                string field = root + ".turns[" + i + "]";
+                Text(turns[i].User, field + ".user");
+                Text(turns[i].Reference, field + ".reference");
+                Text(turns[i].Hints, field + ".hints");
+                Texts(turns[i].ReferenceToolCalls, field);
+            }
+        }
+
+        private void Texts(List<TestToolCall>? calls, string root)
+        {
+            for (int i = 0; calls != null && i < calls.Count; i++) Text(calls[i].ArgumentsJson, root + ".referenceToolCalls[" + i + "].argumentsJson");
+        }
+
+        private void Texts(TestTools? tools, string root)
+        {
+            if (tools == null) return;
+            Text(tools.Files, root + ".files");
+            foreach (string key in tools.Files?.Keys.ToList() ?? new List<string>()) Text(key, root + ".files." + key);
+            Text(tools.FailWrites, root + ".failWrites");
+            for (int i = 0; tools.Scripted != null && i < tools.Scripted.Count; i++)
+            {
+                Text(tools.Scripted[i].Result, root + ".scripted[" + i + "].result");
+                Text(tools.Scripted[i].WhenArgumentContains, root + ".scripted[" + i + "].whenArgumentContains");
+            }
+            if (tools.Actions != null) Walk(ServerJson.ToElement(tools.Actions), root + ".actions");
+            // Placeholders without a value stay as they are in a fixture, so they are no problem there.
+            foreach (KeyValuePair<string, string> file in _Fixtures(tools.Fixture) ?? new Dictionary<string, string>())
+                foreach (Match match in _Placeholder.Matches(file.Key + "\n" + file.Value)) Use(match.Groups[1].Value, root + ".fixture");
         }
 
         private void Walk(JsonElement json, string field)

@@ -8,6 +8,7 @@ namespace Waffle.Server.Core.Catalog
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Exceptions;
+    using Waffle.Server.Core.Authoring;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Models;
     using Waffle.Server.Core.Requests;
@@ -22,6 +23,8 @@ namespace Waffle.Server.Core.Catalog
     {
         private const int _Kept = 8;
         private const long _KeptChars = 16L * 1024 * 1024;
+        private readonly SemaphoreSlim _Reading = new SemaphoreSlim(1, 1);
+        private IReadOnlyList<SuiteText>? _Documents = null;
         private readonly IDatabase _Database;
         private readonly CatalogService _Catalog;
         private readonly ConcurrentDictionary<string, FactoryLayer> _Layers = new ConcurrentDictionary<string, FactoryLayer>();
@@ -98,6 +101,25 @@ namespace Waffle.Server.Core.Catalog
             }
             while (query.ContinuationToken != null);
             return ret;
+        }
+
+        /// <summary>
+        /// The documents that ship with Waffle, as text.
+        /// </summary>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Documents.</returns>
+        internal async Task<IReadOnlyList<SuiteText>> DocumentsAsync(CancellationToken token)
+        {
+            if (_Documents != null) return _Documents;
+            await _Reading.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                return _Documents ??= (await new EmbeddedSuiteSource().ReadAllAsync(token).ConfigureAwait(false)).Where(d => SuiteText.IsDocument(d.Path)).Select(d => SuiteText.Parse(d.Path, d.Content)).Where(d => d != null).Select(d => d!).ToList();
+            }
+            finally
+            {
+                _Reading.Release();
+            }
         }
 
         private static string KeyOf(string tenantId, IEnumerable<StoredTestChange> changes)
