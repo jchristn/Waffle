@@ -134,8 +134,8 @@ export function fromCheck(check: DraftCheck): TestCheck {
   const fields = Object.fromEntries(CHECK_FIELD_NAMES.map((name) => [name, check.fields[name] === undefined ? null : fromValue(name, check.fields[name])]));
   return { ...fields, id: check.id, required: check.required, session: numberOr(check.session) ?? 0, turn: numberOr(check.turn), group: textOr(check.group) } as unknown as TestCheck;
 }
-const toGrader = (g: TestGrader): DraftGrader => ({ key: newKey(), type: g.type, schema: g.type === 'jsonSchema' || g.schemaJson ? readSchema(g.schemaJson) : null, allowFence: g.allowFence ?? false, checks: (g.checks ?? []).map(toCheck) });
-const fromGrader = (g: DraftGrader): TestGrader => ({ type: g.type, schemaJson: g.schema ? textOr(writeSchema(g.schema)) : null, allowFence: g.allowFence, checks: g.checks.map(fromCheck) });
+export const toGrader = (g: TestGrader): DraftGrader => ({ key: newKey(), type: g.type, schema: g.type === 'jsonSchema' || g.schemaJson ? readSchema(g.schemaJson) : null, allowFence: g.allowFence ?? false, checks: (g.checks ?? []).map(toCheck) });
+export const fromGrader = (g: DraftGrader): TestGrader => ({ type: g.type, schemaJson: g.schema ? textOr(writeSchema(g.schema)) : null, allowFence: g.allowFence, checks: g.checks.map(fromCheck) });
 
 const toCall = (c: TestToolCall): DraftCall => ({ key: newKey(), name: c.name, step: numberText(c.step ?? 0), args: readValue(c.argumentsJson ?? '{}'), source: c.argumentsJson ?? '{}', changed: false });
 const fromCall = (c: DraftCall): TestToolCall => ({ name: c.name, argumentsJson: c.changed && c.args ? writeValue(c.args) : c.source, step: numberOr(c.step) ?? 0 });
@@ -153,7 +153,7 @@ const toFields = (map: Readonly<Record<string, string>> | null | undefined): Dra
 const fromFields = (list: readonly DraftField[] | null): Record<string, string> | null => (list ? Object.fromEntries(list.filter((x) => x.name !== '').map((x) => [x.name, fromFieldValue(x.value)])) : null);
 const toRule = (r: TestToolRule): DraftRule => ({ key: newKey(), kind: r.kind, path: r.path, field: r.field ?? '', values: r.values?.map((x) => ({ key: newKey(), value: toFieldValue(x) })) ?? null, min: numberText(r.min), max: numberText(r.max), text: r.text ?? '', message: r.message });
 const fromRule = (r: DraftRule): TestToolRule => ({ kind: r.kind, path: r.path, field: textOr(r.field), values: r.values?.map((x) => fromFieldValue(x.value)) ?? null, min: numberOr(r.min), max: numberOr(r.max), text: textOr(r.text), message: r.message });
-const toAction = (a: TestToolAction): DraftAction => ({ key: newKey(), tool: a.tool, kind: a.kind, when: a.whenArgumentContains ?? '', path: a.path ?? '', fields: a.fields ? rows(a.fields) : null, set: toFields(a.set), append: toFields(a.append), newId: a.newId ?? '', rules: a.rules?.map(toRule) ?? null, success: a.success ?? '' });
+export const toAction = (a: TestToolAction): DraftAction => ({ key: newKey(), tool: a.tool, kind: a.kind, when: a.whenArgumentContains ?? '', path: a.path ?? '', fields: a.fields ? rows(a.fields) : null, set: toFields(a.set), append: toFields(a.append), newId: a.newId ?? '', rules: a.rules?.map(toRule) ?? null, success: a.success ?? '' });
 const fromAction = (a: DraftAction): TestToolAction => ({ tool: a.tool, kind: a.kind, whenArgumentContains: textOr(a.when), path: textOr(a.path), fields: a.fields ? texts(a.fields) : null, set: fromFields(a.set), append: fromFields(a.append), newId: textOr(a.newId), rules: a.rules?.map(fromRule) ?? null, success: textOr(a.success) });
 
 const toTools = (tools: TestTools | null | undefined): DraftTools | null => tools ? {

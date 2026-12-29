@@ -56,13 +56,16 @@ export interface EditorFormProps {
   onTheirs?: (theirs: Theirs) => void;
   onCancel: string;
   conflictTitle?: string;
+  goneText?: string;
   saveLabel?: string;
+  /** What differs from the original now. */
+  aside?: (draft: Draft) => ReactNode;
 }
 
 const stringOf = (d: Draft): string => JSON.stringify(d.case ? fromCaseDraft(d) : fromDraft(d));
 
 /** The form for a test or for one of its cases: on the left everything that can be set, on the right what it leads to. */
-export default function EditorForm({ title, lead, crumbs, first, stored, begun = false, extra, basics, notes, check, save: store, onTheirs, onCancel, conflictTitle, saveLabel }: EditorFormProps) {
+export default function EditorForm({ title, lead, crumbs, first, stored, begun = false, extra, basics, notes, check, save: store, onTheirs, onCancel, conflictTitle, goneText, saveLabel, aside }: EditorFormProps) {
   const { t } = useText();
   const { notify, notifyError } = useFeedback();
   const navigate = useNavigate();
@@ -172,7 +175,7 @@ export default function EditorForm({ title, lead, crumbs, first, stored, begun =
       {notes}
       {conflict !== null && (
         <Notice tone="warning">
-          <strong>{conflictTitle ?? t('testEdit.conflictTitle')}</strong> {t(conflict === 'gone' ? 'testEdit.conflictGone' : 'testEdit.conflictBody')}
+          <strong>{conflictTitle ?? t('testEdit.conflictTitle')}</strong> {conflict === 'gone' ? goneText ?? t('testEdit.conflictGone') : t('testEdit.conflictBody')}
           {conflict !== 'gone' && <div className="row conflict-actions"><button type="button" className="btn btn-small" {...hint(t('testHint.loadTheirs'), t('testEdit.loadTheirs'))} onClick={theirs}>{t('testEdit.loadTheirs')}</button><button type="button" className="btn btn-small" {...hint(t('testHint.keepMine'), t('testEdit.keepMine'))} onClick={keepMine}>{t('testEdit.keepMine')}</button></div>}
         </Notice>
       )}
@@ -195,6 +198,7 @@ export default function EditorForm({ title, lead, crumbs, first, stored, begun =
         </form>
         <aside className="editor-side" id="part-preview" tabIndex={-1} aria-label={t('testEdit.preview')}>
           <SidePanel problems={listed} onJump={jump} answer={answer?.value ?? null} error={error} busy={checking} at={example.at} onExample={nextExample} reply={reply} onReply={setReply} />
+          {aside && <section className="panel stack-sm compare-panel"><h2 {...hint(t('testHint.compare'), t('testCompare.title'))}>{t('testCompare.title')}</h2>{aside(draft)}</section>}
         </aside>
       </div>
     </FieldContext.Provider></EditorContext.Provider></PatternContext.Provider>

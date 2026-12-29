@@ -12,6 +12,7 @@ import { useRemote } from '../../hooks/useRemote.ts';
 import { formatAxisTime, formatDateTime, formatList, formatNumber, formatPercent } from '../../i18n/formatters.ts';
 import { useText, type Translate } from '../../i18n/useText.ts';
 import { AnalyticsFilters, useAnalyticsFilter } from './common.tsx';
+import { useTestSets } from './testSets.ts';
 import { groupDetails, MOST, modelSeries, newestRuns, scoreGroups, type ScoreGroup } from './scores.ts';
 
 const NAMED = 3;
@@ -38,10 +39,11 @@ export default function Quality() {
   const { api } = useSession();
   const navigate = useNavigate();
   const filter = useAnalyticsFilter(90);
+  const sets = useTestSets(filter), { tests } = sets;
   const subjects = useChoices('subjects');
   const dimensions = useChoices('dimensions');
   const { createdAfterUtc, subjectId, model } = filter.query;
-  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.list('analytics/scores', { ...q, createdAfterUtc, subjectId, model }, s), 10000), [api, createdAfterUtc, subjectId, model]));
+  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.list('analytics/scores', { ...q, createdAfterUtc, subjectId, model, tests }, s), 10000), [api, createdAfterUtc, subjectId, model, tests]));
   const dimension = filter.value('dimension') || 'overall';
   const points = useMemo(() => data?.objects ?? [], [data]);
   const groups = useMemo(() => scoreGroups(points, dimension), [points, dimension]);
@@ -59,11 +61,13 @@ export default function Quality() {
     <>
       <PageHeader page="quality" />
       <AnalyticsFilters filter={filter} selects={[
+        ...sets.selects,
         { name: 'dimension', label: label('field', 'dimension'), hint: t('hint.qualityDimension'), any: label('dimension', 'overall'), choices: dimensions.map((d) => ({ value: d.id, label: label('dimension', d.id) })) },
         { name: 'subjectId', label: label('field', 'subjectId'), hint: t('hint.filterSubject'), choices: subjects.map((s) => ({ value: s.id, label: s.name })) },
         { name: 'model', label: label('field', 'model'), hint: t('hint.filterModel'), choices: [...new Set([...models, filter.value('model')])].filter((m) => m !== '' && m !== '-').map((m) => ({ value: m, label: m })) },
         ...(groups.length > 1 ? [{ name: 'group', label: label('field', 'selection'), hint: t('hint.qualityGroup'), any: names[0], value: group === groups[0] ? '' : group!.hash, choices: groups.slice(1).map((g, i) => ({ value: g.hash, label: names[i + 1]! })) }] : []),
       ]} />
+      {sets.elsewhere > 0 && <Notice>{t('testSets.elsewhere', { count: sets.elsewhere })}</Notice>}
       {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : points.length === 0 ? <Empty title={t('analytics.none')} icon="star">{t('analytics.noneHelp')}</Empty> : (
         <>
           {data.total > data.objects.length && <Notice tone="warning">{t('common.moreNotShown', { count: data.total - data.objects.length })}</Notice>}

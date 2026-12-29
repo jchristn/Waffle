@@ -61,6 +61,8 @@ export interface DataTableProps<T> {
   onOpen?: (row: T) => void;
   actions?: (row: T) => Action[];
   bulk?: readonly BulkAction<T>[];
+  /** The choice stays while people look at other pages. Without it, only rows in view can be chosen. */
+  keepChoice?: boolean;
   defaultSort?: string;
   empty: { title: string; body?: string; action?: ReactNode; icon?: IconName };
   tools?: ReactNode;
@@ -156,7 +158,7 @@ function toLocalInput(iso: string): string {
 
 /** Server-driven table: filters, sorting and paging are sent to the server and kept in the address. */
 export default function DataTable<T>(props: DataTableProps<T>) {
-  const { id, title, about, columns, filters = [], load, rowId, rowName, onOpen, actions, bulk, defaultSort = '', empty, tools, version = 0, refreshMs = 0, prefix = '' } = props;
+  const { id, title, about, columns, filters = [], load, rowId, rowName, onOpen, actions, bulk, keepChoice = false, defaultSort = '', empty, tools, version = 0, refreshMs = 0, prefix = '' } = props;
   const { t } = useText();
   const state = useTableState(id, filters.map((f) => f.name), defaultSort, prefix);
   const { page, size, sort } = state;
@@ -178,8 +180,10 @@ export default function DataTable<T>(props: DataTableProps<T>) {
   const choices = useColumns(id, columns);
   const visible = choices.visible;
   const [showFilters, setShowFilters] = useState(false);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => setSelected(new Set()), [page, size, sort, filterKey]);
+  const [selected, setSelected] = useState<ReadonlyMap<string, T>>(new Map());
+  // Another filter asks for other rows, so a choice that nobody sees any more must not stay.
+  const place = keepChoice ? '' : `${page} ${size} ${sort}`;
+  useEffect(() => setSelected(new Map()), [place, filterKey]);
 
   const rows = useMemo(() => data?.objects ?? [], [data]);
   const total = data?.totalRecords ?? 0;
@@ -201,11 +205,13 @@ export default function DataTable<T>(props: DataTableProps<T>) {
   const onScroll = () => { cover(); if (windowed && scroller.current) setView({ top: scroller.current.scrollTop, height: scroller.current.clientHeight }); };
 
   // A row that left the page since it was chosen is not acted on, so the number in a question is right.
-  const chosen = rows.filter((r) => selected.has(rowId(r)));
+  // With a choice over several pages, a row in view counts as it is now, and one of another page as it was seen last.
+  const inView = new Map(rows.map((r) => [rowId(r), r]));
+  const chosen = keepChoice ? [...selected].map(([key, row]) => inView.get(key) ?? row) : rows.filter((r) => selected.has(rowId(r)));
   const refusals = (chosen.length > 0 ? bulk ?? [] : []).map((b) => b.problem?.(chosen) ?? null);
-  const allIds = rows.map(rowId);
-  const allSelected = allIds.length > 0 && allIds.every((x) => selected.has(x));
-  const toggle = (key: string) => setSelected((old) => { const next = new Set(old); if (!next.delete(key)) next.add(key); return next; });
+  const allSelected = rows.length > 0 && rows.every((x) => selected.has(rowId(x)));
+  const toggle = (row: T) => setSelected((old) => { const next = new Map(old); if (!next.delete(rowId(row))) next.set(rowId(row), row); return next; });
+  const toggleAll = () => setSelected((old) => { const next = new Map(keepChoice ? old : []); for (const row of rows) if (allSelected) next.delete(rowId(row)); else next.set(rowId(row), row); return next; });
   const open = (e: MouseEvent, row: T) => { if (!(e.target instanceof Element && e.target.closest(INTERACTIVE)) && !window.getSelection()?.toString()) onOpen?.(row); };
   const span = visible.length + (bulk ? 1 : 0) + (actions ? 1 : 0);
 
@@ -225,7 +231,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
       )}
       {cards && rows.length > 0 && (bulk || sortable.length > 0) && (
         <div className="card-bar">
-          {bulk && <label className="check" data-hint={t('hint.selectAll')}><input type="checkbox" checked={allSelected} onChange={() => setSelected(new Set(allSelected ? [] : allIds))} /><span>{t('table.selectAll')}</span></label>}
+          {bulk && <label className="check" data-hint={t('hint.selectAll')}><input type="checkbox" checked={allSelected} onChange={toggleAll} /><span>{t('table.selectAll')}</span></label>}
           {sortable.length > 0 && (
             <SortSelect columns={sortable} sort={sort} onSort={state.setSort} />
           )}
@@ -237,9 +243,9 @@ export default function DataTable<T>(props: DataTableProps<T>) {
           {bulk.map((b, i) => {
             const refused = refusals[i] ?? null;
             // A button with a reason stays reachable by keyboard, so that the reason is read with it.
-            return <button key={b.label} {...hint(refused ?? b.hint, b.label)} type="button" className={`btn btn-small ${b.danger ? 'btn-danger' : ''}`} disabled={refused === null && (chosen.length < (b.min ?? 1) || chosen.length > (b.max ?? Infinity))} aria-disabled={refused === null ? undefined : true} aria-describedby={refused === null ? undefined : `${id}-bulk-${i}`} onClick={() => { if (refused === null) b.onSelect(chosen, () => { setSelected(new Set()); reload(); }); }}>{b.icon && <Icon name={b.icon} size={13} />}{b.label}</button>;
+            return <button key={b.label} {...hint(refused ?? b.hint, b.label)} type="button" className={`btn btn-small ${b.danger ? 'btn-danger' : ''}`} disabled={refused === null && (chosen.length < (b.min ?? 1) || chosen.length > (b.max ?? Infinity))} aria-disabled={refused === null ? undefined : true} aria-describedby={refused === null ? undefined : `${id}-bulk-${i}`} onClick={() => { if (refused === null) b.onSelect(chosen, () => { setSelected(new Map()); reload(); }); }}>{b.icon && <Icon name={b.icon} size={13} />}{b.label}</button>;
           })}
-          <button type="button" className="btn btn-small btn-ghost" data-hint={t('hint.clearSelection')} onClick={() => setSelected(new Set())}>{t('table.clearSelection')}</button>
+          <button type="button" className="btn btn-small btn-ghost" data-hint={t('hint.clearSelection')} onClick={() => setSelected(new Map())}>{t('table.clearSelection')}</button>
           {refusals.map((reason, i) => reason && <span key={bulk[i]!.label} id={`${id}-bulk-${i}`} className="bulk-reason small"><b>{bulk[i]!.label}</b>: {reason}</span>)}
         </div>
       )}
@@ -254,7 +260,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
           <table className={cards ? `data cards${bulk ? ' cards-check' : ''}` : 'data'} role={cards ? 'table' : undefined}>
             <thead>
               <tr>
-                {bulk && <th scope="col" className="cell-check" data-hint={t('hint.selectAll')}><input type="checkbox" aria-label={t('table.selectAll')} checked={allSelected} onChange={() => setSelected(new Set(allSelected ? [] : allIds))} /></th>}
+                {bulk && <th scope="col" className="cell-check" data-hint={t('hint.selectAll')}><input type="checkbox" aria-label={t('table.selectAll')} checked={allSelected} onChange={toggleAll} /></th>}
                 {visible.map((c) => {
                   const dir = directionOf(sort, c.key);
                   return (
@@ -272,7 +278,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
                 const key = rowId(row);
                 return (
                   <tr key={key} role={cards ? 'row' : undefined} className={onOpen ? 'clickable' : undefined} aria-selected={bulk ? selected.has(key) : undefined} onClick={(e) => open(e, row)}>
-                    {bulk && <td role={cards ? 'cell' : undefined} className="cell-check" data-hint={t('hint.selectRow')}><input type="checkbox" aria-label={t('table.select', { name: rowName(row) })} checked={selected.has(key)} onChange={() => toggle(key)} /></td>}
+                    {bulk && <td role={cards ? 'cell' : undefined} className="cell-check" data-hint={t('hint.selectRow')}><input type="checkbox" aria-label={t('table.select', { name: rowName(row) })} checked={selected.has(key)} onChange={() => toggle(row)} /></td>}
                     {visible.map((c) => <td key={c.key} {...hint(c.help, c.label)} role={cards ? 'cell' : undefined} data-label={cards && !c.pinned ? c.label : undefined} className={cards ? (c.pinned ? 'cell-main' : undefined) : c.numeric ? 'end num' : undefined}>{c.pinned && onOpen ? <PrimaryCell onOpen={() => onOpen(row)}>{c.render(row)}</PrimaryCell> : c.render(row)}</td>)}
                     {actions && <td role={cards ? 'cell' : undefined} className="cell-actions"><ActionMenu name={rowName(row)} actions={actions(row)} /></td>}
                   </tr>

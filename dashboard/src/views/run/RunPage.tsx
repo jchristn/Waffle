@@ -9,6 +9,7 @@ import PageHeader from '../../components/PageHeader.tsx';
 import { Empty, ErrorState, Loading, Notice } from '../../components/States.tsx';
 import TabLinks from '../../components/TabLinks.tsx';
 import type { Run } from '../../api/types.ts';
+import ChangedTests from './ChangedTests.tsx';
 import { useSession } from '../../context/SessionContext.tsx';
 import { useLive } from '../../hooks/useLive.ts';
 import { useRemote } from '../../hooks/useRemote.ts';
@@ -61,7 +62,7 @@ export default function RunPage() {
       <RunAnnouncer key={run.id} run={run} />
       <PageHeader
         title={run.name} crumbs={[{ label: t('nav.runs'), to: '/runs' }]}
-        summary={<div className="row"><Badge status={run.state} />{run.model && <Tag mono help={fieldHelp('model')}>{run.model}</Tag>}{run.pinned && <Tag help={t('hint.pinnedRun')}>{label('field', 'pinned')}</Tag>}{run.source !== 'server' && <Tag help={t(run.source === 'import' ? 'hint.sourceImport' : 'hint.sourceReplay')}>{label('source', run.source)}</Tag>}<span {...hint(t(run.startedUtc ? 'hint.startedAt' : 'hint.createdAt'), formatTimestamp(run.startedUtc ?? run.createdUtc))}>{formatDateTime(run.startedUtc ?? run.createdUtc)}</span><CopyableId value={run.id} short /><ForeignTenant tenantId={run.tenantId} /></div>}
+        summary={<div className="row"><Badge status={run.state} />{run.model && <Tag mono help={fieldHelp('model')}>{run.model}</Tag>}{run.pinned && <Tag help={t('hint.pinnedRun')}>{label('field', 'pinned')}</Tag>}{run.source !== 'server' && <Tag help={t(run.source === 'import' ? 'hint.sourceImport' : 'hint.sourceReplay')}>{label('source', run.source)}</Tag>}{run.factoryTests === 'changed' && run.changedTests.length > 0 && <ChangedTests tests={run.changedTests} />}<span {...hint(t(run.startedUtc ? 'hint.startedAt' : 'hint.createdAt'), formatTimestamp(run.startedUtc ?? run.createdUtc))}>{formatDateTime(run.startedUtc ?? run.createdUtc)}</span><CopyableId value={run.id} short /><ForeignTenant tenantId={run.tenantId} /></div>}
       >
         {direct.map((a) => <button key={a.label} type="button" className={a.danger ? 'btn btn-danger' : 'btn'} {...hint(a.reason ?? a.hint, a.label)} disabled={a.disabled} aria-describedby={a.reason ? 'run-resume' : undefined} onClick={a.onSelect}>{a.icon && <Icon name={a.icon} />}{a.label}</button>)}
         <button type="button" className="btn" {...hint(run.overallScore === null ? t(noScoreKey(run)) : t('hint.explain'), t('explain.title'))} disabled={run.overallScore === null} onClick={() => setExplain(true)}><Icon name="info" />{t('explain.title')}</button>

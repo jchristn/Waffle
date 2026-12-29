@@ -6,9 +6,11 @@ import type { TestTools } from '../../api/types.ts';
 import { formatNumber } from '../../i18n/formatters.ts';
 import { hint } from '../../i18n/hints.ts';
 import { useText } from '../../i18n/useText.ts';
+import { actionSentences, ruleSentence } from '../../testcases/actions.ts';
+import { toAction } from '../../testcases/draft.ts';
 import { STANDARD_TOOLS } from '../../testcases/fields.ts';
 import { columnsOf, isMatrix, isShortList, readData, readValue, type ValueNode } from '../../testcases/jsonValue.ts';
-import { likeText } from '../../testcases/speak.ts';
+import { likeText, speak } from '../../testcases/speak.ts';
 import { blocksOf, hasCode, layOut } from '../../testcases/textBlocks.ts';
 import { patternsInSchema } from '../../testcases/patterns.ts';
 import { limitsFor, type SchemaDraft, type SchemaNode } from '../../testcases/schema.ts';
@@ -199,6 +201,17 @@ export function ToolSet({ tools, readSchema }: { tools: TestTools; readSchema: (
       {files.length > 0 && <div className="stack-sm"><h4 {...hint(t('testHint.files'), t('tests.files'))}>{t('tests.files')}</h4>{files.map(([name, content]) => <FileCard key={name} name={name} content={content} />)}</div>}
       {tools.fixture && files.length === 0 && <p className="muted small">{t('tests.storedFiles', { path: tools.fixture })}</p>}
       {(tools.failWrites ?? []).length > 0 && <p className="small">{t('tests.locked')} {tools.failWrites!.map((x) => <Tag key={x} mono help={t('testHint.locked')}>{x}</Tag>)}</p>}
+      {(tools.actions ?? []).length > 0 && (
+        <div className="stack-sm">
+          <h4 {...hint(t('testHint.actions'), t('testEdit.actions'))}>{t('testEdit.actions')}</h4>
+          {tools.actions!.map(toAction).map((x) => (
+            <div key={x.key} className="call-card">
+              {actionSentences(x).map((s, i) => <p key={i} className="small wrap-anywhere" dir="auto">{speak(s)}</p>)}
+              {(x.rules ?? []).length > 0 && <ol className="rule-list">{x.rules!.map((r) => { const s = ruleSentence(r); return <li key={r.key} dir="auto">{s && speak(s)}{r.message !== '' && <span className="muted"> {t('tests.ruleAnswer', { text: r.message })}</span>}</li>; })}</ol>}
+            </div>
+          ))}
+        </div>
+      )}
       {(tools.scripted ?? []).length > 0 && (
         <div className="stack-sm">
           <h4 {...hint(t('testHint.results'), t('tests.results'))}>{t('tests.results')}</h4>

@@ -89,22 +89,22 @@ export function ManyChecks({ group, open, children }: { group: CardGroup; open?:
 }
 
 /** All checks of a test as plain sentences. */
-export default function Scoring({ graders, turns }: { graders: readonly DraftGrader[]; turns: number }) {
+export default function Scoring({ graders, turns }: { graders: readonly DraftGrader[]; /** Messages in each conversation. */ turns: readonly number[] }) {
   const { t } = useText();
   const nameOf = useKindName();
-  const groups = groupsOf(cardsOf(graders));
+  const groups = groupsOf(cardsOf(graders)), of = (c: CheckCard) => turns[Number(c.check?.session ?? 0)] ?? 1;
   if (groups.length === 0) return <p className="muted">{t('tests.noChecks')}</p>;
   return (
     <ul className="checks">
       {groups.map((group) => {
-        const card = group.cards[0]!, kind = kindOf(card.grader.type, card.check), many = group.cards.length > 1, oneTurn = group.cards.every((c) => c.check?.turn === card.check?.turn);
+        const card = group.cards[0]!, kind = kindOf(card.grader.type, card.check), many = group.cards.length > 1, oneTurn = group.cards.every((c) => c.check?.turn === card.check?.turn && c.check?.session === card.check?.session);
         return (
           <li key={group.key} className="check-row">
             <Icon name={kind ? GROUP_ICONS[kind.group] : 'info'} size={16} />
             <div className="stack-sm">
-              <div className="row"><span className="muted small" {...hint(kind ? t(`checkAbout.${kind.id}`) : t('testHint.unknownCheck'), nameOf(card))}>{nameOf(card)}</span><CheckTags check={card.check} turns={oneTurn ? turns : 1} type={card.grader.type} /></div>
+              <div className="row"><span className="muted small" {...hint(kind ? t(`checkAbout.${kind.id}`) : t('testHint.unknownCheck'), nameOf(card))}>{nameOf(card)}</span><CheckTags check={card.check} turns={oneTurn ? of(card) : 1} sessions={oneTurn ? turns.length : 1} type={card.grader.type} /></div>
               {many ? (
-                <ManyChecks group={group}><ol className="many-checks">{group.cards.map((c) => <li key={c.key}>{!oneTurn && <CheckTags check={c.check} turns={turns} type={c.grader.type} />}<CheckSentences grader={c.grader} check={c.check} /><CheckDetails grader={c.grader} check={c.check} /></li>)}</ol></ManyChecks>
+                <ManyChecks group={group}><ol className="many-checks">{group.cards.map((c) => <li key={c.key}>{!oneTurn && <CheckTags check={c.check} turns={of(c)} sessions={turns.length} type={c.grader.type} />}<CheckSentences grader={c.grader} check={c.check} /><CheckDetails grader={c.grader} check={c.check} /></li>)}</ol></ManyChecks>
               ) : <><CheckSentences grader={card.grader} check={card.check} /><CheckDetails grader={card.grader} check={card.check} /></>}
             </div>
           </li>

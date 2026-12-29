@@ -1,4 +1,4 @@
-import type { Judge, Pack, Profile, Run, Runner, RunRequest, Subject, Suite } from '../api/types.ts';
+import type { FactoryTests, Judge, Pack, Profile, Run, Runner, RunRequest, Subject, Suite } from '../api/types.ts';
 
 /** The choices for the steps of a run. Null leaves the decision to the profile. */
 export const RUN_STEPS: Readonly<Record<string, readonly string[] | null>> = { profile: null, behavior: ['behavior'], both: ['behavior', 'performance'], performance: ['performance'], packs: ['packs'] };
@@ -18,6 +18,8 @@ export interface RunStart {
   /** Document behind `EARLIER_PROFILE`. */
   profile?: unknown;
   missing: readonly Missing[];
+  /** Version of the tests that come with Waffle. Absent for the usual one: with the changes, if there are any. */
+  factoryTests?: FactoryTests;
 }
 
 export interface Known {
@@ -65,6 +67,6 @@ export function startFrom(request: RunRequest, run: Pick<Run, 'name' | 'subjectN
     },
     selection: request.selection ?? [], suiteIds, packIds,
     settings: request.settings !== null && typeof request.settings === 'object' ? (request.settings as Record<string, unknown>) : {},
-    ...(embedded ? { profile: request.profile } : {}), missing,
+    ...(embedded ? { profile: request.profile } : {}), missing, ...(request.factoryTests ? { factoryTests: request.factoryTests } : {}),
   };
 }

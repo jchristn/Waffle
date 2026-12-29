@@ -12,7 +12,7 @@ import { Empty, ErrorState, Loading, Notice } from '../components/States.tsx';
 import Tile from '../components/Tile.tsx';
 import LocalTable from '../components/LocalTable.tsx';
 import { toApiError, type ApiError } from '../api/errors.ts';
-import type { Run, RunMessage, RunPlanPacks, RunPlanPerformance, RunPlanResponse, RunRequest } from '../api/types.ts';
+import type { FactoryTests, Run, RunMessage, RunPlanPacks, RunPlanPerformance, RunPlanResponse, RunRequest } from '../api/types.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useChoices } from '../hooks/useChoices.ts';
 import { useRemote } from '../hooks/useRemote.ts';
@@ -23,6 +23,7 @@ import { fieldHelp, hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
 import { sentenceText } from '../utils/messages.ts';
 import { EARLIER_PROFILE, RUN_STEPS, startFrom, type Missing, type RunStart } from '../utils/newRun.ts';
+import ChangedTests from './run/ChangedTests.tsx';
 import { costHint, countHint } from './run/exact.ts';
 import { errorText, reasonText } from '../utils/errorText.ts';
 
@@ -91,6 +92,7 @@ function NewRunForm({ start: given, from }: { start: RunStart; from?: Pick<Run, 
   const [every, setEvery] = useState(() => pathsOf(given.settings).some((x) => !COMMON.includes(x)));
   const [plan, setPlan] = useState<{ request: RunRequest; tenantId: string | null; result: RunPlanResponse } | null>(null);
   const [failure, setFailure] = useState<ApiError | null>(null);
+  const [factory, setFactory] = useState<FactoryTests>(given.factoryTests ?? 'changed');
   const [busy, setBusy] = useState(false);
   const [attempted, setAttempted] = useState(false);
   // One key per reviewed plan: pressing Start twice still gives one run.
@@ -109,7 +111,7 @@ function NewRunForm({ start: given, from }: { start: RunStart; from?: Pick<Run, 
     { name: 'labels', label: label('field', 'labels'), type: 'pairs', maxLength: 8000, hint: fieldHelp('labels'), help: t('form.pairsHelp') },
   ];
   const form = useForm(specs, given.values);
-  const release = useUnsaved(form.dirty || selection !== given.selection || suiteIds !== given.suiteIds || packIds !== given.packIds || settings !== given.settings || Object.keys(problems).length > 0);
+  const release = useUnsaved(form.dirty || selection !== given.selection || suiteIds !== given.suiteIds || packIds !== given.packIds || settings !== given.settings || factory !== (given.factoryTests ?? 'changed') || Object.keys(problems).length > 0);
   const steps = RUN_STEPS[String(form.values.steps)] ?? null;
   const measures = steps?.includes('performance') === true;
   const onlyMeasures = measures && form.values.steps === 'performance';
@@ -128,6 +130,10 @@ function NewRunForm({ start: given, from }: { start: RunStart; from?: Pick<Run, 
     // What the page fills in itself is no input that could be lost.
     if (dirty) set('tenantId', linked); else reset({ ...given.values, tenantId: linked });
   }, [tenantField, linked, set, reset, dirty, given]);
+  // The choice matters only to somebody who changed a test. While a tenant has to be chosen, nobody knows whose changes count.
+  const whose = home ?? (tenantField ? String(form.values.tenantId ?? '') : null);
+  const { data: changes } = useRemote(useMemo(() => (whose === '' ? null : (s: AbortSignal) => api.testChanges(whose, s)), [api, whose]));
+  const changed = whose !== '' && (changes?.changedTests ?? 0) > 0 ? changes : null;
   const inTenant = (x: { tenantId: string | null }) => !tenantField || x.tenantId === null || x.tenantId === form.values.tenantId;
   const suites = allSuites.filter(inTenant);
   const packs = allPacks.filter(inTenant);
@@ -145,7 +151,7 @@ function NewRunForm({ start: given, from }: { start: RunStart; from?: Pick<Run, 
     const values = form.submit();
     if (!values || blocked > 0 || noPack) return;
     const { tenantId, rest } = splitTenant(values);
-    const request: RunRequest = { ...rest, steps: steps ? [...steps] : null, selection: !onlyPacks && selection.length > 0 ? [...selection] : null, suiteIds: onlyPacks ? [] : suiteIds.filter((x) => mine(allSuites, x)), packIds: chosenPacks, settings: Object.keys(settings).length > 0 ? settings : undefined };
+    const request: RunRequest = { ...rest, steps: steps ? [...steps] : null, selection: !onlyPacks && selection.length > 0 ? [...selection] : null, suiteIds: onlyPacks ? [] : suiteIds.filter((x) => mine(allSuites, x)), packIds: chosenPacks, settings: Object.keys(settings).length > 0 ? settings : undefined, ...(changed && !onlyMeasures && !onlyPacks ? { factoryTests: factory } : {}) };
     if (values.profileId === EARLIER_PROFILE) { request.profileId = null; request.profile = given.profile; }
     setBusy(true);
     try { setPlan({ request, tenantId: tenantId ?? home ?? null, result: await api.planRun(request) }); setKey(crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`); } catch (e) { setFailure(toApiError(e)); form.setServerError(toApiError(e)); } finally { setBusy(false); }
@@ -177,6 +183,21 @@ function NewRunForm({ start: given, from }: { start: RunStart; from?: Pick<Run, 
           <div className="choice-grid">{dimensions.map((d) => <label key={d.id} className="check" {...hint(label('dimensionHelp', d.id), label('dimension', d.id))}><input type="checkbox" checked={selection.includes(d.id)} onChange={() => toggle(selection.filter((x) => !PRESETS.includes(x)), setSelection, d.id)} /><span>{label('dimension', d.id)}</span></label>)}</div>
           {others.length > 0 && <fieldset><legend {...hint(t('hint.otherSelected'), t('newRun.others'))}>{t('newRun.others')}</legend><div className="choice-grid">{others.map((x) => <label key={x} className="check" {...hint(t('hint.otherSelected'), x)}><input type="checkbox" checked onChange={() => toggle(selection, setSelection, x)} /><span className="ltr wrap-anywhere">{x}</span></label>)}</div></fieldset>}
         </section>}
+        {!onlyMeasures && !onlyPacks && changed && (
+          <section className="panel stack-sm">
+            <h2 {...hint(t('testHint.runTests'), t('newRun.factoryTests'))}>{t('newRun.factoryTests')}</h2>
+            <fieldset className="kind-cards">
+              <legend className="sr-only">{t('newRun.factoryTests')}</legend>
+              {(['changed', 'original'] as const).map((x) => (
+                <label key={x} className="kind-card" {...hint(t(`testHint.run_${x}`), t(`newRun.tests_${x}`))}>
+                  <input type="radio" name="factoryTests" value={x} checked={factory === x} onChange={() => setFactory(x)} />
+                  <span><strong>{t(`newRun.tests_${x}`)}</strong><span className="muted small">{x === 'original' ? t('newRun.testsOriginalHelp') : `${t('tests.changedCount', { count: changed.changedTests })}${changed.testsOff > 0 ? ` ${t('tests.offNow', { count: changed.testsOff })}` : ''} ${t('testChange.notRanked')}`}</span></span>
+                </label>
+              ))}
+            </fieldset>
+            {factory === 'changed' && !changed.valid && <Notice tone="warning">{t('newRun.changesInvalid')} <Link to="/tests?changed=true" {...hint(t('testHint.showChanged'), t('tests.showChanged'))}>{t('tests.showChanged')}</Link></Notice>}
+          </section>
+        )}
         {(suites.length > 0 || packs.length > 0 || onlyPacks) && (
           <section className="panel stack-sm">
             <h2 {...hint(t(onlyPacks ? 'about.packs' : 'hint.newRunExtra'), t(onlyPacks ? 'nav.packs' : 'newRun.extra'))}>{t(onlyPacks ? 'nav.packs' : 'newRun.extra')}</h2>
@@ -227,6 +248,7 @@ function Review({ plan, request, subject, busy, failure, onBack, onStart }: { pl
       {failure && <Notice tone="danger">{errorText(failure)}</Notice>}
       {plan.warnings.map((w) => <Notice key={w} tone="warning"><span dir="auto">{sentenceText(w, plan.messages)}</span></Notice>)}
       {!eligible && <Notice tone="warning">{t(waits ? 'newRun.waitsForRunner' : 'newRun.noExecutor')}</Notice>}
+      {plan.factoryTests === 'changed' && plan.changedTests.length > 0 && <Notice>{t('newRun.usesChanges')} {t('testChange.notRanked')} <ChangedTests tests={plan.changedTests} /></Notice>}
       <div className="tiles">
         <Tile label={label('field', 'subjectId')} hint={t('hint.planSubject')} value={subject} />
         {plan.packs && <Tile label={label('field', 'packTrials')} hint={t('hint.planPackTrials')} value={formatNumber(plan.packs.trials)} />}

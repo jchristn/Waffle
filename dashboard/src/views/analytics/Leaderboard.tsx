@@ -18,6 +18,7 @@ import { hint, valueHelp } from '../../i18n/hints.ts';
 import { useText } from '../../i18n/useText.ts';
 import { sentenceText } from '../../utils/messages.ts';
 import { AnalyticsFilters, useAnalyticsFilter } from './common.tsx';
+import { useTestSets } from './testSets.ts';
 import { measure } from './measures.ts';
 import { BestTiles, HostsNotice, MeasureBars, QualityCharts, SideBySide, SpeedCharts, UseCharts, Weigh, WeighCharts } from './ModelCharts.tsx';
 import { behaviorDimensions, countedDimensions, countedSuites, entryKey, entryName, leaders, notCounted, pairsOf, placedName, poolsOf, rankText, scoreOf, shownDimensions, suitesText, type Pair } from './leaderboard.ts';
@@ -36,11 +37,12 @@ export default function Leaderboard() {
   const navigate = useNavigate();
   const { on, tip } = useTip();
   const filter = useAnalyticsFilter(365);
+  const sets = useTestSets(filter), { tests } = sets;
   const subjects = useChoices('subjects');
   const dimensions = useChoices('dimensions');
   const { createdAfterUtc, subjectId, model, dimension } = filter.query;
-  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.list('analytics/leaderboard', { ...q, createdAfterUtc, subjectId, dimension }, s), 1000), [api, createdAfterUtc, subjectId, dimension]));
-  const profiled = useRemote(useCallback((s: AbortSignal) => api.list('analytics/models', { createdAfterUtc, subjectId, dimension, maxResults: 100 }, s), [api, createdAfterUtc, subjectId, dimension]));
+  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.list('analytics/leaderboard', { ...q, createdAfterUtc, subjectId, dimension, tests }, s), 1000), [api, createdAfterUtc, subjectId, dimension, tests]));
+  const profiled = useRemote(useCallback((s: AbortSignal) => api.list('analytics/models', { createdAfterUtc, subjectId, dimension, tests, maxResults: 100 }, s), [api, createdAfterUtc, subjectId, dimension, tests]));
   const view = VIEWS.find((v) => v === filter.value('view')) ?? 'overview';
   const all = data?.objects ?? [];
   // The ranks are those among all models, so the choice of one only hides the others.
@@ -141,11 +143,13 @@ export default function Leaderboard() {
     <>
       <PageHeader page="leaderboard">{can('tenantAdministrator') && <Link className="btn btn-primary" to="/runs/new" {...hint(t('hint.newRun'), t('nav.newRun'))}><Icon name="plus" />{t('nav.newRun')}</Link>}</PageHeader>
       <AnalyticsFilters filter={filter} selects={[
+        ...sets.selects,
         { name: 'dimension', label: label('field', 'dimension'), hint: t('hint.leaderboardDimension'), any: t('leaderboard.shared'), choices: dimensions.map((d) => ({ value: d.id, label: label('dimension', d.id) })) },
         { name: 'subjectId', label: label('field', 'subjectId'), hint: t('hint.filterSubject'), choices: subjects.map((s) => ({ value: s.id, label: s.name })) },
         { name: 'model', label: label('field', 'model'), hint: t('hint.leaderboardModel'), choices: [...new Set(all.map((e) => e.model))].sort().map((m) => ({ value: m, label: m })) },
         ...(pools.length > 1 ? [{ name: 'pool', label: label('field', 'pool'), hint: t('fieldHelp.pool'), any: t('leaderboard.pool', { number: formatNumber(pools[0]!.pool), value: formatNumber(pools[0]!.entries.length) }), choices: pools.slice(1).map((p) => ({ value: String(p.pool), label: t('leaderboard.pool', { number: formatNumber(p.pool), value: formatNumber(p.entries.length) }) })) }] : []),
       ]} />
+      {sets.elsewhere > 0 && <Notice>{t('testSets.elsewhere', { count: sets.elsewhere })}</Notice>}
       {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : matching.length === 0 ? <Empty title={t('analytics.none')} icon="star">{t('analytics.noneHelp')}</Empty> : (
         <>
           {data.total > all.length && <Notice tone="warning">{t('common.moreNotShown', { count: data.total - all.length })}</Notice>}

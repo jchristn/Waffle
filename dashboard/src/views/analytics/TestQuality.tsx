@@ -15,6 +15,7 @@ import { formatNumber, formatPercent } from '../../i18n/formatters.ts';
 import { hint, valueHelp } from '../../i18n/hints.ts';
 import { useText } from '../../i18n/useText.ts';
 import { AnalyticsFilters, useAnalyticsFilter } from './common.tsx';
+import { useTestSets } from './testSets.ts';
 
 const FLAGS = ['nobodySolves', 'everybodySolves', 'negativeDiscrimination'] as const;
 /** Steps of a distribution. */
@@ -34,15 +35,16 @@ export default function TestQuality() {
   const { t, label } = useText();
   const { api } = useSession();
   const filter = useAnalyticsFilter(365);
+  const sets = useTestSets(filter), { tests } = sets;
   const dimensions = useChoices('dimensions');
   const [open, setOpen] = useState<TestQualityEntry | null>(null);
   const { createdAfterUtc, dimension } = filter.query;
   const template = filter.value('template'), flag = filter.value('flag');
-  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.list('analytics/test-quality', { ...q, createdAfterUtc, dimension, template, flag }, s), 5000), [api, createdAfterUtc, dimension, template, flag]));
+  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.list('analytics/test-quality', { ...q, createdAfterUtc, dimension, template, flag, tests }, s), 5000), [api, createdAfterUtc, dimension, template, flag, tests]));
   const rows = data?.objects ?? [];
   const review = rows.filter((r) => r.review).length;
   const nameOf = (r: TestQualityEntry) => r.caseKey ?? r.template;
-  const casesOf = (r: TestQualityEntry) => { const next = new URLSearchParams({ template: r.template, days: String(filter.days) }); return `/analytics/tests?${next.toString()}`; };
+  const casesOf = (r: TestQualityEntry) => { const next = new URLSearchParams({ template: r.template, days: String(filter.days), ...(tests ? { tests } : {}) }); return `/analytics/tests?${next.toString()}`; };
   const field = (name: string) => ({ key: name, label: label('field', name), help: t(`fieldHelp.${name}`) });
   const columns: LocalColumn<TestQualityEntry>[] = [
     { ...field(template ? 'caseKey' : 'template'), help: t(template ? 'hint.testCase' : 'hint.testTemplate'), pinned: true, sortBy: nameOf, render: (r) => (r.caseKey === null ? <Link className="wrap-anywhere" to={casesOf(r)} {...hint(t('hint.testTemplate'), r.template)}><bdi>{r.template}</bdi></Link> : <span className="wrap-anywhere" dir="ltr">{r.caseKey}</span>) },
@@ -63,9 +65,11 @@ export default function TestQuality() {
     <>
       <PageHeader page="testQuality" title={template || undefined} about={template ? t('hint.testOfTemplate') : undefined} crumbs={template ? [{ label: t('nav.testQuality'), to: `/analytics/tests?days=${filter.days}` }] : undefined} summary={template ? <p>{t('testQuality.ofTemplate')}</p> : undefined} />
       <AnalyticsFilters filter={filter} selects={[
+        ...sets.selects,
         ...(template ? [] : [{ name: 'dimension', label: label('field', 'dimension'), hint: t('hint.testFilterDimension'), choices: dimensions.map((d) => ({ value: d.id, label: label('dimension', d.id) })) }]),
         { name: 'flag', label: label('field', 'flags'), hint: t('hint.testFilterFlag'), choices: [...(template ? [] : [{ value: 'review', label: label('field', 'review') }]), ...FLAGS.map((f) => ({ value: f, label: label('testFlag', f) }))] },
       ]} />
+      {sets.elsewhere > 0 && <Notice>{t('testSets.elsewhere', { count: sets.elsewhere })}</Notice>}
       <Notice>{t('testQuality.rule')}</Notice>
       {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : rows.length === 0 ? <Empty title={t('testQuality.none')} icon="book">{t(flag || dimension ? 'testQuality.noneFiltered' : 'testQuality.noneHelp')}</Empty> : (
         <>
