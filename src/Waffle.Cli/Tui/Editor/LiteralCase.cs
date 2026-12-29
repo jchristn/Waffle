@@ -34,12 +34,7 @@ namespace Waffle.Cli.Tui.Editor
         public static string? Problem(CaseInstance c)
         {
             ArgumentNullException.ThrowIfNull(c);
-            if (c.Sessions.Count != 1) return "the case has " + c.Sessions.Count + " separate conversations, and a literal template has one";
-            SessionScript session = c.Sessions[0];
-            if (session.Turns.Count == 0) return "the case has no turns";
-            if (session.Turns.Count > 1 && session.Turns.Any(t => t.Reference.ToolCalls.Count > 0))
-                return "the case's reference calls tools in a multi-turn conversation, which a literal template cannot express";
-            if (session.Tools != null && session.Tools.Actions.Count > 0) return "the case has tools that keep records, which only a generator can set up";
+            if (c.Sessions.Count < 1 || c.Sessions.Any(x => x.Turns.Count < 1)) return "the case has no turns";
             return null;
         }
 
@@ -58,52 +53,14 @@ namespace Waffle.Cli.Tui.Editor
             if (String.IsNullOrWhiteSpace(id)) throw new ArgumentNullException(nameof(id));
             string? problem = Problem(c);
             if (problem != null) throw new InvalidOperationException("This case cannot be written as a literal template: " + problem + ".");
-            SessionScript session = c.Sessions[0];
+            TemplateCase own = TemplateCase.From(c, "copy", null);
 
-            CaseTemplate t = new CaseTemplate();
-            t.Id = id;
-            t.SubDimension = c.SubDimension;
-            t.Kind = c.Kind.ToString().ToLowerInvariant();
-            t.Requires = c.Requires.Select(Requirement).ToList();
-            t.Description = description;
-            t.System = session.System;
-            Dictionary<string, string> hints = new Dictionary<string, string>(c.Hints);
-            TurnScript first = session.Turns[0];
-            bool calls = first.Reference.ToolCalls.Count > 0;
-            if (session.Turns.Count == 1 && (calls || (String.IsNullOrEmpty(first.Tag) && first.Hints.Count == 0)))
+            CaseTemplate t = new CaseTemplate
             {
-                // Reference tool calls exist only in the single-prompt form, so a turn's tag is dropped and its hints
-                // join the case hints.
-                TurnScript turn = first;
-                foreach (KeyValuePair<string, string> h in turn.Hints) if (!hints.ContainsKey(h.Key)) hints[h.Key] = h.Value;
-                t.Prompt = turn.User;
-                t.Reference = turn.Reference.Text;
-                if (turn.Reference.ToolCalls.Count > 0) t.ReferenceToolCalls = turn.Reference.ToolCalls.Select(x => new ToolCallPlan { Name = x.Name, ArgumentsJson = x.ArgumentsJson, Step = x.Step }).ToList();
-            }
-            else
-            {
-                t.Turns = session.Turns.Select(x => new TemplateTurn
-                {
-                    User = x.User,
-                    Tag = x.Tag,
-                    Reference = x.Reference.Text,
-                    Hints = x.Hints.Count > 0 ? new Dictionary<string, string>(x.Hints) : null
-                }).ToList();
-            }
-            if (session.Tools != null)
-            {
-                ToolEnvironment env = session.Tools;
-                t.Tools = new TemplateTools
-                {
-                    Tools = env.Tools.Count > 0 ? new List<string>(env.Tools) : null,
-                    CustomTools = env.CustomTools.Count > 0 ? env.CustomTools : null,
-                    Files = env.Files.Count > 0 ? new Dictionary<string, string>(env.Files) : null,
-                    Scripted = env.Scripted.Count > 0 ? env.Scripted : null,
-                    FailWrites = env.FailWrites.Count > 0 ? new List<string>(env.FailWrites) : null
-                };
-            }
-            t.Graders = c.Graders;
-            t.Hints = hints.Count > 0 ? hints : null;
+                Id = id, SubDimension = c.SubDimension, Kind = c.Kind.ToString().ToLowerInvariant(), Requires = c.Requires.Select(Requirement).ToList(), Description = description,
+                System = own.System, Prompt = own.Prompt, Turns = own.Turns, Sessions = own.Sessions, Tools = own.Tools, ToolIterations = own.ToolIterations,
+                Graders = own.Graders, Reference = own.Reference, ReferenceToolCalls = own.ReferenceToolCalls, Hints = own.Hints
+            };
 
             JsonNode? node = JsonSerializer.SerializeToNode(t, WaffleJsonContext.Default.CaseTemplate);
             if (node is not JsonObject root) throw new InvalidOperationException("The case could not be written as JSON.");

@@ -219,7 +219,7 @@ namespace Waffle.Cli.Tui.Screens
             selection.Dimensions.Add(template.Suite.Dimension);
             selection.Templates.Add(id);
             if (!String.IsNullOrEmpty(template.Template.SubDimension)) selection.SubDimensions.Add(template.Template.SubDimension);
-            return evaluator.GenerateCases(suites, selection, variant + 1, seed, new EvaluationRequest().MaxContextTokens);
+            return evaluator.GenerateCases(suites, selection, variant + 1 + CasePreview.OwnCases(template.Template), seed, new EvaluationRequest().MaxContextTokens);
         }
 
         /// <summary>
