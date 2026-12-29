@@ -513,6 +513,7 @@ const HANDLERS: Record<string, Handler> = {
   'DELETE /api/v1/tests/changes': (c) => { if (c.query.get('changesHash') !== cases.changesHash()) throw new Failure(409, 'conflict', 'The tests changed.', ['changesHash'], 'changed'); return { results: cases.changed().map((x) => cases.restore(tests.find(String(x.suiteId), String(x.testId))!)) }; },
   'POST /api/v1/tests/bulk': bulkTests,
   'GET /api/v1/analytics/test-sets': (c) => {
+    if (c.query.get('ordering')) throw new Failure(400, 'validationFailed', 'This list cannot be put into this order.', ['ordering']);
     const sets = new Map<string, Row[]>();
     for (const r of store.all('Run').filter((x) => x.overallScore !== null && (c.user.role === 'systemAdministrator' || x.tenantId === c.user.tenantId))) sets.set(testsOf(r), [...(sets.get(testsOf(r)) ?? []), r]);
     return page([...sets].sort(([a], [b]) => Number(b === 'original') - Number(a === 'original')).map(([name, runs]) => ({ tests: name, runs: runs.length, changedTests: runs[0]!.changedTests, lastUtc: runs.map((r) => String(r.createdUtc)).sort().at(-1) })), c);

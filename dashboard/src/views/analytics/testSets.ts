@@ -1,5 +1,7 @@
+import { useCallback } from 'react';
 import type { TestSetInfo } from '../../api/types.ts';
-import { useChoices } from '../../hooks/useChoices.ts';
+import { useSession } from '../../context/SessionContext.tsx';
+import { useRemote } from '../../hooks/useRemote.ts';
 import { formatDate, formatNumber } from '../../i18n/formatters.ts';
 import { useText } from '../../i18n/useText.ts';
 import type { useAnalyticsFilter } from './common.tsx';
@@ -15,7 +17,10 @@ export function setName(t: ReturnType<typeof useText>['t'], x: TestSetInfo): str
 /** The choice between the original tests and each set of changes. Results are never mixed. Nobody is asked while there is only one. */
 export function useTestSets(filter: ReturnType<typeof useAnalyticsFilter>) {
   const { t } = useText();
-  const sets = useChoices('analytics/test-sets'), asked = filter.value('tests');
+  const { api } = useSession();
+  // This list has an order of its own, so none is asked for.
+  const { data } = useRemote(useCallback((s: AbortSignal) => api.list('analytics/test-sets', { maxResults: 1000 }, s), [api]));
+  const sets = data?.objects ?? [], asked = filter.value('tests');
   const usual = sets.find((x) => x.tests === ORIGINAL)?.tests ?? sets[0]?.tests ?? ORIGINAL;
   const chosen = sets.some((x) => x.tests === asked) ? asked : usual;
   const others = sets.filter((x) => x.tests !== chosen);

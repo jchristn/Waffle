@@ -269,11 +269,12 @@ test('a built-in test is copied, and a run of only this test starts from its pag
   await settled(page);
   const builtIn = (await api<{ objects: { id: string; suiteId: string }[] }>(page, '/templates?origin=builtIn&dimension=ambiguity&maxResults=1')).objects[0]!;
   await page.goto(`/tests/${builtIn.suiteId}/${builtIn.id}`);
-  await page.locator('.page-head').getByRole('link', { name: 'Copy', exact: true }).click();
-  await part(page, 'suiteId').selectOption(own.suite);
-  await part(page, 'name').fill('My copy');
-  await saveTest(page);
-  await expect(page).toHaveURL(new RegExp(`/tests/${own.suite}/[a-z]+\\.my-copy$`));
+  await page.getByRole('button', { name: 'Make my own copy' }).click();
+  await field(page, 'suite').selectOption(own.suite);
+  await field(page, 'cases').selectOption('one');
+  await page.getByRole('dialog').getByRole('button', { name: 'Copy', exact: true }).click();
+  await page.locator('.toast', { hasText: 'was copied' }).getByRole('button', { name: 'View' }).click();
+  await expect(page).toHaveURL(new RegExp(`/tests/${own.suite}/[^/]+$`));
   const id = new URL(page.url()).pathname.split('/')[3]!;
   await page.getByRole('button', { name: 'Run this test' }).click();
   await expect(page).toHaveURL(/\/runs\/new\?/);
@@ -356,7 +357,8 @@ test('a case of a factory test is changed from its example, and a run asks the n
   await expect(inTable(page, 'Our own words')).toHaveCount(0);
   await page.goto('/analytics/leaderboard');
   await settled(page);
-  await expect(page.locator('.filter', { hasText: 'Version of the tests' }).locator('option')).not.toHaveCount(1);
+  const versions = page.locator('.filter', { hasText: 'Version of the tests' }).locator('option');
+  await expect(versions).toHaveText([/^Original tests/, /^1 changed test/]);
 
   await page.goto(`/tests/${suiteId}/${id}`);
   await page.getByRole('button', { name: 'Restore original' }).first().click();
