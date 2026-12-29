@@ -61,6 +61,7 @@ namespace Waffle.Execution
         {
             _Request = Guard.NotNull(request, nameof(request));
             ArgumentNullException.ThrowIfNull(loaded);
+            foreach (ReportMessage message in loaded.Messages) MessageLog.Add(Warnings, message);
             _Profile = request.Profile ?? new RunProfile { Name = "none" };
             Check(loaded);
             _RequestBehavior = request.ExplicitSettings(RunStepEnum.Behavior);

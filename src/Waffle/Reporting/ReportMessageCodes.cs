@@ -93,6 +93,16 @@ namespace Waffle.Reporting
         public const string SuiteChanged = "suiteChanged";
 
         /// <summary>
+        /// The changes of a built-in suite were made for another version of it. Parameters `suite`, `from` and `to`.
+        /// </summary>
+        public const string SuiteChangesVersion = "suiteChangesVersion";
+
+        /// <summary>
+        /// Replay: the changes of a built-in suite are gone, so its changed tests keep their grades. Parameter `suite`.
+        /// </summary>
+        public const string SuiteChangesMissing = "suiteChangesMissing";
+
+        /// <summary>
         /// Warning: stored conversations were graded again. Parameter `runId`.
         /// </summary>
         public const string Replayed = "replayed";
@@ -385,7 +395,7 @@ namespace Waffle.Reporting
             TimeoutsNoSuccess, TimeoutsMaybeShort, ContextNotSupported, ContextNotReported, ContextNotReached, ContextNoAnswer, ContextReportedSmaller,
             FirstOutputStreamingOff, FirstOutputNotStreamed, FirstOutputNotMeasured, OutputTokensEstimated, InputSizeDiffers, SamplingSeedUnsupported, JudgeUnpriced,
             CompareUnmatched, CompareSeeds, CompareTooFewCases, CompareSettings, CompareSuiteVersion, CompareSuiteContent,
-            CasesAboveWindow, PromptsCut
+            CasesAboveWindow, PromptsCut, SuiteChangesVersion, SuiteChangesMissing
         };
     }
 }

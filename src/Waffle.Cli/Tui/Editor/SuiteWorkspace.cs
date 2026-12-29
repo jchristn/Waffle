@@ -7,7 +7,6 @@ namespace Waffle.Cli.Tui.Editor
     using System.Threading;
     using System.Threading.Tasks;
     using Waffle.Exceptions;
-    using Waffle.Reporting;
     using Waffle.Suites;
 
     /// <summary>
@@ -69,10 +68,10 @@ namespace Waffle.Cli.Tui.Editor
                 SuiteLoader.ParseSource(source.Name, docs, result.Suites, phrases, result.Errors);
             }
 
+            SuiteLoader.ApplyChanges(result.Suites, result.Errors);
             result.Suites.Phrases = new Waffle.Graders.PhraseBook(phrases);
             result.Errors.AddRange(SuiteValidator.Validate(result.Suites, evaluator.Generators, evaluator.Graders));
-            foreach (LoadedSuite s in result.Suites.Suites)
-                result.Suites.Infos.Add(new SuiteInfo { Id = s.Suite.Id, Version = s.Suite.Version, Sha256 = s.Sha256, Source = s.Source });
+            foreach (LoadedSuite s in result.Suites.Suites) result.Suites.Infos.Add(s.ToInfo());
             return result;
         }
 

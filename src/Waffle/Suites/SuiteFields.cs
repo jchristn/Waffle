@@ -27,6 +27,11 @@ namespace Waffle.Suites
         {
             [typeof(SuiteFile)] = new string[] { "schemaVersion", "id", "version", "dimension", "templates" },
             [typeof(CaseTemplate)] = new string[] { "id", "subDimension", "kind", "requires" },
+            [typeof(SuiteChanges)] = new string[] { "changes", "suite", "baseVersion", "templates" },
+            [typeof(TemplateCase)] = new string[] { "id", "graders" },
+            [typeof(TemplateSession)] = new string[] { "turns" },
+            [typeof(ToolAction)] = new string[] { "tool" },
+            [typeof(ToolRule)] = new string[] { "kind", "path", "message" },
             [typeof(TemplateTurn)] = new string[] { "user" },
             [typeof(ToolCallPlan)] = new string[] { "name" },
             [typeof(ToolDefinition)] = new string[] { "name" },
@@ -41,14 +46,15 @@ namespace Waffle.Suites
         /// Problems in the text of a suite file that was read without an error, each with its JSON path.
         /// </summary>
         /// <param name="content">Text of the file. Not null.</param>
+        /// <param name="changes">Whether it is a document with changes of a built-in suite and not a suite file.</param>
         /// <returns>Problems. Empty when there are none.</returns>
-        internal static List<string> Check(string content)
+        internal static List<string> Check(string content, bool changes = false)
         {
             ArgumentNullException.ThrowIfNull(content);
             List<string> ret = new List<string>();
             using (JsonDocument doc = JsonText.Parse(content, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }))
             {
-                Walk(doc.RootElement, WaffleJsonContext.Default.SuiteFile, "$", ret);
+                Walk(doc.RootElement, changes ? WaffleJsonContext.Default.SuiteChanges : WaffleJsonContext.Default.SuiteFile, "$", ret);
             }
             return ret;
         }
@@ -63,7 +69,7 @@ namespace Waffle.Suites
             ArgumentNullException.ThrowIfNull(type);
             JsonTypeInfo? info = WaffleJsonContext.Default.GetTypeInfo(type);
             List<string> ret = info == null ? new List<string>() : Settable(info).Select(p => p.Name).ToList();
-            if (type == typeof(SuiteFile)) ret.Insert(0, SchemaField);
+            if (IsRoot(type)) ret.Insert(0, SchemaField);
             return ret;
         }
 
@@ -115,7 +121,7 @@ namespace Waffle.Suites
                     problems.Add(at + " is given twice.");
                     continue;
                 }
-                if (info.Type == typeof(SuiteFile) && p.Name == SchemaField) continue;
+                if (IsRoot(info.Type) && p.Name == SchemaField) continue;
                 JsonPropertyInfo? field;
                 if (!fields.TryGetValue(p.Name, out field))
                 {
@@ -147,6 +153,11 @@ namespace Waffle.Suites
         {
             Type[] arguments = info.Type.GetGenericArguments();
             return arguments.Length < 1 ? null : WaffleJsonContext.Default.GetTypeInfo(arguments[arguments.Length - 1]);
+        }
+
+        private static bool IsRoot(Type type)
+        {
+            return type == typeof(SuiteFile) || type == typeof(SuiteChanges);
         }
 
         private static string Shorten(string name)

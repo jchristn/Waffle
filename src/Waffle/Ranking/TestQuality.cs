@@ -69,7 +69,7 @@ namespace Waffle.Ranking
 
         private static string Content(SuiteInfo suite)
         {
-            return suite.Version.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + suite.Sha256;
+            return suite.VersionKey();
         }
 
         private static TestQualityRow Row(List<Dictionary<string, RankingCase>> models, List<int> having, List<string> ids, Dictionary<string, RestScores> rests, string? caseId)

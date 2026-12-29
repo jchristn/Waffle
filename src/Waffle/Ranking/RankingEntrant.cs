@@ -94,7 +94,7 @@ namespace Waffle.Ranking
         private static SortedDictionary<string, string> SuitesOf(RankingRun run, IReadOnlyCollection<string> dimensions)
         {
             SortedDictionary<string, string> ret = new SortedDictionary<string, string>(StringComparer.Ordinal);
-            foreach (SuiteInfo suite in run.Suites.Where(s => dimensions.Contains(s.Id) || DimensionCatalog.Get(s.Id) == null)) ret[suite.Id] = suite.Version.ToString(CultureInfo.InvariantCulture) + " " + suite.Sha256;
+            foreach (SuiteInfo suite in run.Suites.Where(s => dimensions.Contains(s.Id) || DimensionCatalog.Get(s.Id) == null)) ret[suite.Id] = suite.VersionKey();
             return ret;
         }
 

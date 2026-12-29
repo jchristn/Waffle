@@ -1342,7 +1342,7 @@ namespace Waffle
             report.ResolvedSettings = config.Rows;
             report.Labels = request.Labels.Count > 0 ? new Dictionary<string, string>(request.Labels, StringComparer.Ordinal) : null;
             HashSet<string> usedSuites = new HashSet<string>(cases.Select(c => c.Dimension), StringComparer.Ordinal);
-            report.Suites = loaded.Suites.Where(s => usedSuites.Contains(s.Suite.Dimension)).Select(s => new SuiteInfo { Id = s.Suite.Id, Version = s.Suite.Version, Sha256 = s.Sha256, Source = s.Source }).ToList();
+            report.Suites = loaded.Suites.Where(s => usedSuites.Contains(s.Suite.Dimension)).Select(s => s.ToInfo()).ToList();
             report.ConfigurationHash = ConfigurationHash.Compute(report);
             return report;
         }

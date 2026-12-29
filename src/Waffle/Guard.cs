@@ -64,6 +64,27 @@ namespace Waffle
             return value;
         }
 
+        // For lists that may be left out: null stays null.
+        internal static List<T>? Items<T>(List<T>? value, int max, [CallerMemberName] string name = "") where T : class
+        {
+            if (value == null) return null;
+            if (value.Count > max) throw new ArgumentException(name + " must have at most " + max.ToString(CultureInfo.InvariantCulture) + " items (had " + value.Count.ToString(CultureInfo.InvariantCulture) + ").", name);
+            return NoNulls(value, name);
+        }
+
+        // For maps that may be left out: null stays null.
+        internal static Dictionary<string, string>? Map(Dictionary<string, string>? value, [CallerMemberName] string name = "")
+        {
+            if (value != null) NoNullValues(value, name);
+            return value;
+        }
+
+        internal static string? AtMost(string? value, int max, [CallerMemberName] string name = "")
+        {
+            if (value != null && value.Length > max) throw new ArgumentException(name + " must have at most " + max.ToString(CultureInfo.InvariantCulture) + " characters (had " + value.Length.ToString(CultureInfo.InvariantCulture) + ").", name);
+            return value;
+        }
+
         // Returns a copy of a lazy sequence, so that it is read once.
         internal static IReadOnlyCollection<T> NoNulls<T>(IEnumerable<T>? value, string name) where T : class
         {

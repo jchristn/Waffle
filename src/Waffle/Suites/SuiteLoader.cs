@@ -2,9 +2,12 @@ namespace Waffle.Suites
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
+    using System.IO;
     using System.Linq;
     using System.Security.Cryptography;
     using System.Text;
+    using System.Text.Encodings.Web;
     using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
@@ -24,6 +27,8 @@ namespace Waffle.Suites
         /// Name of the phrase list file at the root of a source.
         /// </summary>
         public const string PhrasesFile = "phrases.json";
+
+        private const string _Embedded = "embedded";
 
         /// <summary>
         /// Load and validate suites from sources, in order.
@@ -51,18 +56,19 @@ namespace Waffle.Suites
                 ParseSource(source.Name, docs, loaded, phrases, errors);
             }
 
+            ApplyChanges(loaded, errors);
             loaded.Phrases = new PhraseBook(phrases);
             errors.AddRange(SuiteValidator.Validate(loaded, generators, graders));
             if (errors.Count > 0)
                 throw new SuiteValidationException("Suite validation failed with " + errors.Count + " error(s):" + Environment.NewLine + "  " + String.Join(Environment.NewLine + "  ", errors));
 
-            foreach (LoadedSuite s in loaded.Suites)
-                loaded.Infos.Add(new SuiteInfo { Id = s.Suite.Id, Version = s.Suite.Version, Sha256 = s.Sha256, Source = s.Source });
+            foreach (LoadedSuite s in loaded.Suites) loaded.Infos.Add(s.ToInfo());
             return loaded;
         }
 
         /// <summary>
-        /// Parse suite documents from one source into the loaded set without validating. Errors are appended.
+        /// Parse suite documents from one source into the loaded set without validating. Errors are appended. Changes of built-in
+        /// suites are only read. <see cref="ApplyChanges"/> applies them after the last source.
         /// </summary>
         /// <param name="sourceName">Source name.</param>
         /// <param name="docs">Documents.</param>
@@ -87,7 +93,7 @@ namespace Waffle.Suites
                 {
                     // The phrase lists of an own suite decide how its tests are scored, so a change of them is a change of its suites.
                     // The built-in ones raise the versions of the suites that use them.
-                    if (!String.Equals(sourceName, "embedded", StringComparison.Ordinal)) ownPhrases = doc.Content;
+                    if (!String.Equals(sourceName, _Embedded, StringComparison.Ordinal)) ownPhrases = doc.Content;
                     try
                     {
                         Dictionary<string, List<string>>? lists = JsonSerializer.Deserialize(doc.Content, WaffleJsonContext.Default.DictionaryStringListString);
@@ -126,6 +132,11 @@ namespace Waffle.Suites
             foreach (SuiteDocument doc in suiteDocs)
             {
                 string path = doc.Path.Replace('\\', '/');
+                if (!String.Equals(sourceName, _Embedded, StringComparison.Ordinal) && SuiteFeatures.IsChanges(doc.Content))
+                {
+                    ReadChanges(new SuiteDocument { Path = path, Content = doc.Content, Source = sourceName }, loaded, errors);
+                    continue;
+                }
                 SuiteFile? suite = null;
                 try
                 {
@@ -183,7 +194,110 @@ namespace Waffle.Suites
             return Digest(sb.ToString());
         }
 
-        private static string Digest(string text)
+        /// <summary>
+        /// Apply the changes that <see cref="ParseSource"/> read to the built-in suites: each changed template takes the place of the
+        /// one with its id, and the hash of the suite covers the changes. Does nothing without changes. Errors are appended.
+        /// </summary>
+        /// <param name="loaded">Suites of every source. Not null.</param>
+        /// <param name="errors">Errors. Not null.</param>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public static void ApplyChanges(LoadedSuites loaded, List<string> errors)
+        {
+            ArgumentNullException.ThrowIfNull(loaded);
+            ArgumentNullException.ThrowIfNull(errors);
+            Dictionary<LoadedSuite, SortedDictionary<string, string>> texts = new Dictionary<LoadedSuite, SortedDictionary<string, string>>();
+            List<LoadedSuite> builtIn = loaded.Suites.Where(s => String.Equals(s.Source, _Embedded, StringComparison.Ordinal)).ToList();
+            foreach (PendingChanges pending in loaded.Pending)
+            {
+                SuiteChanges changes = pending.Changes;
+                string where = pending.Document.Source + ": " + pending.Document.Path;
+                if (changes.Changes != SuiteChanges.CurrentVersion) errors.Add(where + ": changes must be " + SuiteChanges.CurrentVersion + " (found " + changes.Changes + ").");
+                if (changes.BaseVersion < 1) errors.Add(where + ": baseVersion is missing or below 1. It is the version of the built-in suite that the changes were made for.");
+                if (changes.Templates.Count < 1) errors.Add(where + ": no templates.");
+                LoadedSuite? suite = builtIn.FirstOrDefault(s => String.Equals(s.Suite.Id, changes.Suite, StringComparison.Ordinal));
+                if (suite == null)
+                {
+                    errors.Add(where + ": changes the built-in suite '" + changes.Suite + "', " + (builtIn.Count < 1 ? "but the built-in suites are not loaded." : "which does not exist" + Nearest(changes.Suite, builtIn.Select(s => s.Suite.Id)) + "."));
+                    continue;
+                }
+                if (changes.BaseVersion > 0 && changes.BaseVersion != suite.Suite.Version && !loaded.Messages.Any(m => m.Code == ReportMessageCodes.SuiteChangesVersion && m.Parameters["suite"] == suite.Suite.Id && m.Parameters["from"] == changes.BaseVersion.ToString(CultureInfo.InvariantCulture)))
+                    loaded.Messages.Add(ReportMessages.SuiteChangesVersion(suite.Suite.Id, changes.BaseVersion, suite.Suite.Version));
+                for (int i = 0; i < changes.Templates.Count; i++)
+                {
+                    CaseTemplate changed = changes.Templates[i];
+                    int at = suite.Suite.Templates.FindIndex(t => t != null && String.Equals(t.Id, changed.Id, StringComparison.Ordinal));
+                    if (at < 0) errors.Add(where + ": changes the test '" + changed.Id + "', which the built-in suite '" + suite.Suite.Id + "' does not have" + Nearest(changed.Id, suite.Suite.Templates.Select(t => t.Id)) + ".");
+                    else if (suite.Changed.ContainsKey(changed.Id)) errors.Add(where + ": the test '" + changed.Id + "' is already changed in " + suite.PlaceOf(changed.Id) + ".");
+                    else if (!String.Equals(changed.SubDimension, suite.Suite.Templates[at].SubDimension, StringComparison.Ordinal)) errors.Add(where + ": the test '" + changed.Id + "' must keep the subDimension '" + suite.Suite.Templates[at].SubDimension + "'.");
+                    else
+                    {
+                        suite.Suite.Templates[at] = changed;
+                        suite.Changed[changed.Id] = pending.Document;
+                        if (!texts.TryGetValue(suite, out SortedDictionary<string, string>? own)) texts[suite] = own = new SortedDictionary<string, string>(StringComparer.Ordinal);
+                        own[changed.Id] = pending.Texts[i];
+                    }
+                }
+            }
+            loaded.Pending.Clear();
+            foreach (KeyValuePair<LoadedSuite, SortedDictionary<string, string>> suite in texts)
+            {
+                suite.Key.ChangesHash = Digest(String.Join("\n", suite.Value.Select(t => t.Key + "\n" + t.Value)));
+                suite.Key.Sha256 = Digest(suite.Key.Sha256 + "\nchanges\n" + suite.Key.ChangesHash);
+            }
+        }
+
+        private static string Nearest(string name, IEnumerable<string> known)
+        {
+            string? nearest = NearestName.Find(name, known);
+            return nearest == null ? "" : "; the nearest one is '" + nearest + "'";
+        }
+
+        private static void ReadChanges(SuiteDocument document, LoadedSuites loaded, List<string> errors)
+        {
+            string where = document.Source + ": " + document.Path;
+            SuiteChanges? changes;
+            try
+            {
+                changes = JsonSerializer.Deserialize(document.Content, WaffleJsonContext.Default.SuiteChanges);
+            }
+            catch (JsonException ex)
+            {
+                errors.Add(where + ": invalid JSON: " + DescribeJsonError(ex));
+                return;
+            }
+            catch (Exception ex) when (ex is WaffleConfigurationException || ex is ArgumentException)
+            {
+                errors.Add(where + ": invalid value: " + ex.Message);
+                return;
+            }
+            // A field of the wrong kind or a doubled one makes the texts below meaningless.
+            List<string> problems = SuiteFields.Check(document.Content, true);
+            foreach (string problem in problems) errors.Add(where + ": " + problem);
+            if (changes != null && problems.Count < 1) loaded.Pending.Add(new PendingChanges(document, changes, Texts(document.Content)));
+        }
+
+        // Compact, in the order of the fields as given, because the order of the fields that a tool sets can matter.
+        private static List<string> Texts(string content)
+        {
+            List<string> ret = new List<string>();
+            using (JsonDocument doc = JsonText.Parse(content, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }))
+            {
+                foreach (JsonElement template in doc.RootElement.GetProperty("templates").EnumerateArray())
+                {
+                    using (MemoryStream ms = new MemoryStream())
+                    {
+                        using (Utf8JsonWriter writer = new Utf8JsonWriter(ms, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping })) template.WriteTo(writer);
+                        ret.Add(Encoding.UTF8.GetString(ms.ToArray()));
+                    }
+                }
+            }
+            return ret;
+        }
+
+        /// <summary>
+        /// SHA-256 of a text, lowercase hex.
+        /// </summary>
+        internal static string Digest(string text)
         {
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
         }
