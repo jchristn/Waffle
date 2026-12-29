@@ -216,7 +216,7 @@ original tests. When a new version of Waffle changes the original, the page asks
 
 Check boxes in both tables act on many tests or cases at once: turn on or off, copy, move, delete and restore, up to 200 at a time. The choice stays while you turn the
 pages. An action that does not fit a chosen test is closed, and its hint names the test and the reason. "Undo" in the message afterwards takes back what was done. Very
-large texts are not kept for this, and the message says so. "Make my own copy" and "Copy" ask how many cases the copy gets: all that a run would ask, a number, or the first.
+large texts are not kept for this, and the message says so. A change that ends up equal to the original is removed, and the message says that too. "Make my own copy" and "Copy" ask how many cases the copy gets: all that a run would ask, a number, or the first.
 
 The form for a new run asks "Which version of the tests that come with Waffle" when somebody changed one: with your changes, or original. A run with changes has a tag
 that lists the changed tests. The leaderboard and the quality pages show one version at a time, and offer the choice as soon as runs used more than one.
