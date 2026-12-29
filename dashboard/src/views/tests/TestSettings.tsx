@@ -46,8 +46,8 @@ export default function TestSettings({ test, onChanged }: { test: TestDetail; on
     setBusy(true);
     release(true);
     try {
-      await api.changeTest(test.suiteId, test.id, { testHash: test.testHash, ...(description !== start.description ? { description: description.trim() } : {}), ...(changed.length > 0 ? { options: changed.map((o) => ({ name: o.name, values: texts(o).map(Number) })) } : {}) });
-      notify('success', t('resource.saved'));
+      const now = await api.changeTest(test.suiteId, test.id, { testHash: test.testHash, ...(description !== start.description ? { description: description.trim() } : {}), ...(changed.length > 0 ? { options: changed.map((o) => ({ name: o.name, values: texts(o).map(Number) })) } : {}) });
+      notify('success', t(test.builtIn && now.change === null ? 'testDone.asOriginal' : 'resource.saved'));
       onChanged();
     } catch (e) {
       const error = toApiError(e);

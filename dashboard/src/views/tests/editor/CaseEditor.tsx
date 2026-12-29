@@ -52,7 +52,7 @@ function Form({ test, one, seed }: { test: TestDetail; one: TestCaseDetail | nul
 
   const send = async (d: Draft, testHash: string): Promise<SaveResult> => {
     const definition = fromCaseDraft(d);
-    if (stored) { const now = await api.updateTestCase(suiteId, id, stored.key, { testHash, definition }); return { to: caseAddress(test, now.key, seed) }; }
+    if (stored) { const now = await api.updateTestCase(suiteId, id, stored.key, { testHash, definition }); return { to: caseAddress(test, now.key, seed), ...(now.origin === 'generated' && { told: t('testDone.asOriginal') }) }; }
     const now = await api.addTestCases(suiteId, id, { testHash, cases: [{ position: null, definition }] });
     return { to: now.cases[0] ? caseAddress(test, now.cases[0].key) : testAddress(test) };
   };

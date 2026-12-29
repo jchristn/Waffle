@@ -1,3 +1,4 @@
+import { senderOf } from '../../utils/inParts.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Tag } from '../../components/Badge.tsx';
@@ -31,7 +32,16 @@ export default function CaseTable({ test, seed, onSeed, version, onOpen, onChang
 
   const done = useCallback((text: string, undo?: () => Promise<unknown>) => {
     const at = { id: 0 };
-    at.id = notify('success', text, undo && { label: t('common.undo'), hint: t('testHint.undo'), icon: 'refresh', onSelect: () => { dismiss(at.id); undo().then(() => { notify('success', t('testDone.undone')); onChanged(); }, (e: unknown) => { notifyError(e); onChanged(); }); } });
+    const button = undo && { label: t('common.undo'), hint: t('testHint.undo'), icon: 'refresh' as const, onSelect: () => again() };
+    const again = () => {
+      dismiss(at.id);
+      undo?.().then(() => { notify('success', t('testDone.undone')); onChanged(); }, (e: unknown) => {
+        // What was removed is only in this notice, so the button stays until the server takes it.
+        if (toApiError(e).code === 'tooLarge') at.id = notify('error', t('testDone.undoTooLarge'), button); else notifyError(e);
+        onChanged();
+      });
+    };
+    at.id = notify('success', text, button);
     onChanged();
   }, [t, notify, notifyError, dismiss, onChanged]);
   const failed = useCallback((e: unknown, names: string[]) => {
@@ -45,13 +55,16 @@ export default function CaseTable({ test, seed, onSeed, version, onOpen, onChang
     const names = rows.map((x) => caseTitle(t, x.key, x.name)), one = names[0] ?? '';
     try {
       const r = await send(action, rows.map((x) => x.key));
+      let brought = false;
+      const putBack = senderOf(r.removed, async (cases) => take(await api.addTestCases(suiteId, id, { testHash: hash.current, cases })));
       const back = async () => {
         if (action === 'enable') return send('disable', rows.filter((x) => !x.enabled).map((x) => x.key));
         if (action === 'disable') return send('enable', rows.filter((x) => x.enabled).map((x) => x.key));
         // A generated case comes back by itself. What somebody wrote goes back as it was, in its place.
         const made = action === 'delete' ? rows.filter((x) => x.origin !== 'own').map((x) => x.key) : [];
-        if (made.length > 0) await send('restore', made);
-        return r.removed.length > 0 ? take(await api.addTestCases(suiteId, id, { testHash: hash.current, cases: r.removed })) : null;
+        if (made.length > 0 && !brought) await send('restore', made);
+        brought = true;
+        return putBack();
       };
       done(t(`testDone.case_${action}`, { count: rows.length, name: one }), action === 'duplicate' || (action === 'restore' && r.removed.length === 0) ? undefined : back);
       return true;
@@ -64,7 +77,7 @@ export default function CaseTable({ test, seed, onSeed, version, onOpen, onChang
   const restore = useCallback(async (rows: readonly TestCaseInfo[]) => (await confirm({ title: t('testCase.restoreTitle', { count: rows.length, name: caseTitle(t, rows[0]!.key, rows[0]!.name) }), message: t('testCase.restoreBody'), action: t('testCase.restore'), danger: true })) && act('restore', rows), [confirm, act, t]);
   // The box follows the click at once and the server a moment later.
   const [wished, setWished] = useState<boolean | null>(null);
-  const only = async (casesOnly: boolean) => { setWished(casesOnly); try { const now = await api.changeTest(suiteId, id, { testHash: hash.current, casesOnly }); hash.current = now.testHash; done(t(casesOnly ? 'testDone.onlyOwn' : 'testDone.allCases')); } catch (e) { failed(e, []); } finally { setWished(null); } };
+  const only = async (casesOnly: boolean) => { setWished(casesOnly); try { const now = await api.changeTest(suiteId, id, { testHash: hash.current, casesOnly }); hash.current = now.testHash; done(t(casesOnly ? 'testDone.onlyOwn' : test.builtIn && now.change === null ? 'testDone.asOriginal' : 'testDone.allCases')); } catch (e) { failed(e, []); } finally { setWished(null); } };
 
   /** A generated case that was removed is only off, and what people want then is to have it back. */
   const gone = (x: TestCaseInfo) => x.origin === 'generated' && !x.enabled;

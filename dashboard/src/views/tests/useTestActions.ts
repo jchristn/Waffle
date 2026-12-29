@@ -1,3 +1,4 @@
+import { senderOf } from '../../utils/inParts.ts';
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toApiError, type ApiError } from '../../api/errors.ts';
@@ -37,14 +38,21 @@ export function useTestActions(onChanged: () => void) {
 
   const undoButton = useCallback((undo: () => Promise<unknown>, id: { at: number }): ToastAction => ({
     label: t('common.undo'), hint: t('testHint.undo'), icon: 'refresh',
-    onSelect: () => { dismiss(id.at); undo().then(() => { notify('success', t('testDone.undone')); onChanged(); }, notifyError); },
+    onSelect: function again() {
+      dismiss(id.at);
+      undo().then(() => { notify('success', t('testDone.undone')); onChanged(); }, (e: unknown) => {
+        // What was removed is only in this notice, so the button stays until the server takes it.
+        if (toApiError(e).code === 'tooLarge') id.at = notify('error', t('testDone.undoTooLarge'), { label: t('common.undo'), hint: t('testHint.undo'), icon: 'refresh', onSelect: again }); else notifyError(e);
+        onChanged();
+      });
+    },
   }), [t, dismiss, notify, notifyError, onChanged]);
 
   /** Says what was restored or deleted, with a way back. */
   const told = useCallback((text: string, done: TestBulkResponse, back?: TestAction) => {
     const only = done.results.length === 1 ? done.results[0]! : null, place = only?.newSuiteId && only.newId ? { suiteId: only.newSuiteId, id: only.newId } : null;
     const changed = done.results.filter((r) => r.changed), gone = changed.filter((r) => r.undo !== null && r.undo !== undefined);
-    const undo = gone.length > 0 ? () => api.changeTests({ action: 'putBack', tests: gone.map((r) => ({ suiteId: r.suiteId, id: r.id, testHash: null, undo: r.undo })) })
+    const undo = gone.length > 0 ? senderOf(gone.map((r) => ({ suiteId: r.suiteId, id: r.id, testHash: null, undo: r.undo })), (tests) => api.changeTests({ action: 'putBack', tests }))
       : back && changed.length > 0 ? () => api.changeTests({ action: back, tests: changed.map((r) => ({ suiteId: r.newSuiteId ?? r.suiteId, id: r.newId ?? r.id, testHash: r.testHash, undo: null })) }) : null;
     // A very large text is not sent back, so nothing could restore it.
     const lost = !back && changed.some((r) => r.newSuiteId === null && (r.undo === null || r.undo === undefined));

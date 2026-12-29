@@ -30,7 +30,7 @@ const CASE_SECTIONS: readonly SectionName[] = SECTIONS.filter((s) => s !== 'valu
 /** The version that somebody else saved in the meantime. */
 export interface Theirs { draft: Draft; hash: string }
 /** Where to go after saving, or why the change was not stored. */
-export type SaveResult = { to: string } | { conflict: Theirs | 'gone' };
+export type SaveResult = { to: string; /** What the notice says instead of "Saved". */ told?: string } | { conflict: Theirs | 'gone' };
 export interface CheckInput { seed: number; example: number; reply: string | null }
 
 export interface EditorFormProps {
@@ -153,7 +153,7 @@ export default function EditorForm({ title, lead, crumbs, first, stored, begun =
       if (result === null) { setSaving(false); return; }
       if ('conflict' in result) { setConflict(result.conflict); setSaving(false); window.scrollTo({ top: 0 }); return; }
       release(true);
-      notify('success', t('resource.saved'));
+      notify('success', result.told ?? t('resource.saved'));
       void navigate(result.to);
     } catch (e) {
       const reason = toApiError(e);

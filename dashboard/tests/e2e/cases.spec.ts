@@ -100,6 +100,29 @@ test('cases are turned off, duplicated, removed and brought back', async ({ page
   await expect(page.locator('.notice .change-list li')).toHaveCount(2);
 });
 
+test('an undo that is too large for a request says what to do, and can be tried again', async ({ page }) => {
+  await go(page, `${FACTORY}grounding.answerable.basic`);
+  const rows = page.locator('table.data tbody tr');
+  await choose(page, 'Case 1', 'Duplicate');
+  await expect(rows).toHaveCount(9);
+  await choose(page, 'Own case', 'Remove');
+  await expect(rows).toHaveCount(8);
+  await page.route(/\/cases$/, (route) => (route.request().method() === 'POST' ? route.fulfill({ status: 413, contentType: 'application/json', body: JSON.stringify({ code: 'tooLarge', message: 'The body is larger than 4194304 bytes.', parameters: { limitBytes: '4194304' } }) }) : route.continue()));
+  await toast(page, 'was removed').getByRole('button', { name: 'Undo' }).click();
+  const refused = toast(page, 'more text than the server takes');
+  await expect(refused).toContainText('Largest request body');
+  await page.unroute(/\/cases$/);
+  await refused.getByRole('button', { name: 'Undo' }).click();
+  await expect(rows).toHaveCount(9);
+});
+
+test('the results of a run call a case by the name that somebody gave it', async ({ page }) => {
+  await go(page, '/runs/run_changed/cases');
+  await page.locator('.filter', { hasText: 'Search' }).locator('input').fill('Two orders on one');
+  await expect(page.locator('table.data tbody tr')).toHaveCount(1);
+  await expect(page.locator('table.data tbody tr')).toContainText('Two orders on one invoice');
+});
+
 test('several cases at once, and why an action does not fit', async ({ page }) => {
   await go(page, `${FACTORY}grounding.answerable.trap`);
   for (const n of ['Case 1', 'Case 2']) await row(page, n).getByRole('checkbox').check();
@@ -276,6 +299,7 @@ test('the numbers of a generator are changed and brought back', async ({ page })
   await expect(page.locator('.notice .change-list')).toBeVisible();
   await form.getByRole('button', { name: 'Use the original numbers' }).click();
   await form.getByRole('button', { name: 'Save settings' }).click();
+  await expect(toast(page, 'same as the original, so nothing is changed any more')).toBeVisible();
   await expect(page.locator('.notice .change-list')).toHaveCount(0);
   await expect(row(page, '128,000 tokens')).toHaveCount(3);
 });
