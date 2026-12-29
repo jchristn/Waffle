@@ -7,6 +7,7 @@ namespace Waffle.Server.Core.Responses
     /// </summary>
     public class TestCaseInfo
     {
+        private int? _Variant = null;
         private string _Key = "";
         private string _CaseId = "";
         private TestCaseOriginEnum _Origin = TestCaseOriginEnum.Generated;
@@ -42,7 +43,11 @@ namespace Waffle.Server.Core.Responses
         /// <summary>
         /// Number of the generated case, or null for one of your own.
         /// </summary>
-        public int? Variant { get; set; }
+        public int? Variant
+        {
+            get { return _Variant; }
+            set { _Variant = Require.AtLeastZero(value); }
+        }
 
         /// <summary>
         /// Where it comes from.

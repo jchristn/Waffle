@@ -10,7 +10,7 @@ namespace Waffle.Server.Core.Requests
         private TestCaseOriginEnum? _Origin = null;
 
         /// <summary>
-        /// Seed of the generated cases. Default 1.
+        /// Seed of the generated cases. Default 1. Any value is valid.
         /// </summary>
         public int? Seed { get; set; }
 

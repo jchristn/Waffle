@@ -61,7 +61,7 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// <c>copy</c>: seed of the cases. Default 1.
+        /// <c>copy</c>: seed of the cases. Default 1. Any value is valid.
         /// </summary>
         public int? Seed { get; set; }
     }

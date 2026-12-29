@@ -43,6 +43,7 @@ namespace Test.Shared.Server.Docs
             { "Catalog", "What an evaluation can contain." },
             { "Catalog/Built in", "Dimensions, case templates, graders and recorded fields that come with the server." },
             { "Catalog/Suites", "Your own cases, stored beside the built-in suites." },
+            { "Catalog/Changed tests", "Change the tests that ship with Waffle for one tenant: single cases, on or off, and back to the original. The requests use a tenant of their own and delete it at the end." },
             { "Catalog/Packs", "Task packs. The server stores and validates them. It does not run them, a runner does." },
             { "Catalog/Profiles", "Stored run settings, such as trials, limits and the selection of cases." },
             { "Runs", "Plan, start, follow and control evaluations." },
@@ -94,14 +95,15 @@ namespace Test.Shared.Server.Docs
             return new ApiStep(folder, name, method, url);
         }
 
-        private static IEnumerable<ApiStep> Pages(string folder, string name, string path, string filterName, string query, string body, string? save = null)
+        private static IEnumerable<ApiStep> Pages(string folder, string name, string path, string filterName, string query, string body, string? save = null, string? always = null)
         {
-            ApiStep first = Step(folder, name, "GET", path + "?maxResults={{pageSize}}").Save("continuationToken", "continuationToken").Say("Returns the first page and saves its `continuationToken` for the next request.");
+            string more = always == null ? "" : "&" + always;
+            ApiStep first = Step(folder, name, "GET", path + "?maxResults={{pageSize}}" + more).Save("continuationToken", "continuationToken").Say("Returns the first page and saves its `continuationToken` for the next request.");
             if (save != null) first.Save(save, "objects[0].id");
             yield return first;
-            yield return Step(folder, name + ": next page", "GET", path + "?maxResults={{pageSize}}&continuationToken={{continuationToken}}").Save("continuationToken", "continuationToken").Say("Send it again until `endOfResults` is true. After the last page the token is empty, and the request returns the first page.");
-            yield return Step(folder, name + ": " + filterName, "GET", path + "?maxResults={{pageSize}}&" + query);
-            yield return Step(folder, name + ": filter in the body", "POST", path + "/enumerate").Send("{ \"maxResults\": {{pageSize}}, \"skip\": {{skip}}" + (body.Length > 0 ? ", " + body : "") + " }").Say("The same list with the filter as JSON. It starts at the record number in `skip`.");
+            yield return Step(folder, name + ": next page", "GET", path + "?maxResults={{pageSize}}&continuationToken={{continuationToken}}" + more).Save("continuationToken", "continuationToken").Say("Send it again until `endOfResults` is true. After the last page the token is empty, and the request returns the first page.");
+            yield return Step(folder, name + ": " + filterName, "GET", path + "?maxResults={{pageSize}}&" + query + more);
+            yield return Step(folder, name + ": filter in the body", "POST", path + "/enumerate" + (always == null ? "" : "?" + always)).Send("{ \"maxResults\": {{pageSize}}, \"skip\": {{skip}}" + (body.Length > 0 ? ", " + body : "") + " }").Say("The same list with the filter as JSON. It starts at the record number in `skip`.");
         }
 
         private static IEnumerable<ApiStep> StartHere()
@@ -236,6 +238,28 @@ namespace Test.Shared.Server.Docs
             yield return Step(f, "Change a test", "PUT", "/api/v1/suites/{{testSuiteId}}/tests/{{testId}}").Send("{ \"suiteHash\": \"{{suiteHash}}\", \"definition\": " + test.Replace("6 times 7", "7 times 6", StringComparison.Ordinal) + " }").Save("suiteHash", "suiteHash").Say("`suiteHash` is the one that was read with the test. When the suite changed since then, the answer is 409 `conflict`.");
             yield return Step(f, "Delete a test", "DELETE", "/api/v1/suites/{{testSuiteId}}/tests/{{testId}}?suiteHash={{suiteHash}}");
             yield return Step(f, "Delete the suite for tests", "DELETE", "/api/v1/suites/{{testSuiteId}}");
+            // In a tenant of its own, so that a restore can never take back what somebody changed.
+            f = "Catalog/Changed tests";
+            string changed = "/api/v1/suites/{{builtInSuiteId}}/tests/{{builtInTestId}}";
+            string practice = "tenantId={{otherTenantId}}";
+            string written = "{ \"prompt\": \"What is 6 times 7?\", \"reference\": \"42\", \"graders\": [ { \"type\": \"constraints\", \"checks\": [ { \"id\": \"number\", \"rule\": \"requiredPhrase\", \"value\": \"42\" } ] } ] }";
+            yield return Step(f, "Create a tenant to practice in", "POST", "/api/v1/tenants").Send("{ \"name\": \"Practice {{$timestamp}}\" }").Save("otherTenantId", "id").Say("Changes of the tests that ship with Waffle belong to one tenant. The requests of this folder change nothing in yours.");
+            yield return Step(f, "Find a test that ships with Waffle", "GET", "/api/v1/templates?search=ambiguity.clear&maxResults=1&" + practice).Save("builtInSuiteId", "objects[0].suiteId").Save("builtInTestId", "objects[0].id").Save("testHash", "objects[0].testHash");
+            foreach (ApiStep s in Pages(f, "List the cases of a test", changed + "/cases", "of one origin", "origin=generated", "\"enabled\": true")) yield return s;
+            yield return Step(f, "Read a case of a test", "GET", changed + "/cases/v0?" + practice).Save("testHash", "testHash").Say("`definition` is the case as text. Encode the key in the address, because some keys contain `/`.");
+            yield return Step(f, "Change a case of a test", "PUT", changed + "/cases/v0?" + practice).Send("{ \"testHash\": \"{{testHash}}\", \"definition\": " + written + " }").Save("testHash", "testHash").Say("The case keeps its id, and `original` is what the generator made. When the test changed since `testHash` was read, the answer is 409.");
+            yield return Step(f, "Add a case to a test", "POST", changed + "/cases?" + practice).Send("{ \"testHash\": \"{{testHash}}\", \"cases\": [ { \"definition\": " + written + " } ] }").Save("testHash", "testHash").Say("With `from` or `count` instead of `cases`, generated cases are written out as they are.");
+            yield return Step(f, "Leave out two cases", "POST", changed + "/cases/bulk?" + practice).Send("{ \"testHash\": \"{{testHash}}\", \"keys\": [ \"v1\", \"v2\" ], \"action\": \"delete\" }").Save("testHash", "testHash");
+            yield return Step(f, "Restore a case", "DELETE", changed + "/cases/v0?restore=true&testHash={{testHash}}&" + practice).Save("testHash", "testHash").Say("Without `restore=true`, the generated case is left out as well.");
+            yield return Step(f, "Turn a test off", "PUT", changed + "/changes?" + practice).Send("{ \"testHash\": \"{{testHash}}\", \"enabled\": false }").Save("testHash", "testHash").Say("New runs leave it out. Runs that exist keep it.");
+            foreach (ApiStep s in Pages(f, "List changed tests", "/api/v1/tests/changes", "by text", "search=ambiguity", "", null, practice)) yield return s;
+            yield return Step(f, "Restore the original of a test", "DELETE", changed + "/changes?testHash={{testHash}}&" + practice).Save("testHash", "results[0].testHash");
+            yield return Step(f, "Turn several tests off", "POST", "/api/v1/tests/bulk?" + practice).Send("{ \"action\": \"disable\", \"tests\": [ { \"suiteId\": \"{{builtInSuiteId}}\", \"id\": \"{{builtInTestId}}\", \"testHash\": \"{{testHash}}\" } ] }").Say("Other actions are `enable`, `delete`, `restore`, `copy`, `move` and `putBack`. When one test has a problem, nothing changes.");
+            yield return Step(f, "Count the changes", "GET", "/api/v1/tests/changes/summary?" + practice).Save("changesHash", "changesHash");
+            yield return Step(f, "Restore all originals", "DELETE", "/api/v1/tests/changes?changesHash={{changesHash}}&" + practice).Say("Takes back every change of the tenant. The answer has what is needed to bring them back.");
+            yield return Step(f, "Delete the tenant to practice in", "DELETE", "/api/v1/tenants/{{otherTenantId}}");
+
+            f = "Catalog/Suites";
             yield return Step(f, "Upload a suite as a zip file", "POST", "/api/v1/suites/upload?tenantId={{tenantId}}&name=Uploaded%20suite%20{{$timestamp}}").Upload(SuiteZip).Expect(201, 400).Save("createdId", "id").Say("Choose your own zip file under Body. Without a file the server answers 400 `uploadInvalid`.");
             yield return Step(f, "Create a suite to delete", "POST", "/api/v1/suites?tenantId={{tenantId}}").Send("{ \"name\": \"Spare suite {{$timestamp}}\", \"files\": [ { \"path\": \"mine.json\", \"content\": " + suite + " } ] }").Save("createdId", "id");
             yield return Step(f, "Delete the created suite", "DELETE", "/api/v1/suites/{{createdId}}");
@@ -390,6 +414,7 @@ namespace Test.Shared.Server.Docs
             foreach (ApiStep s in Pages(f, "Leaderboard", "/api/v1/analytics/leaderboard", "by one dimension", "dimension=ambiguity", "\"dimension\": \"ambiguity\"")) yield return s;
             foreach (ApiStep s in Pages(f, "Speed, use and behavior of models", "/api/v1/analytics/models", "in one dimension", "dimension=ambiguity", "\"dimension\": \"ambiguity\"")) yield return s;
             foreach (ApiStep s in Pages(f, "Quality of tests", "/api/v1/analytics/test-quality", "that need a look", "flag=review", "\"dimension\": \"ambiguity\"")) yield return s;
+            foreach (ApiStep s in Pages(f, "Versions of the tests", "/api/v1/analytics/test-sets", "without the first", "skip=1", "")) yield return s;
             foreach (ApiStep s in Pages(f, "Scores over time", "/api/v1/analytics/scores", "of one dimension", "dimension=ambiguity", "\"dimension\": \"ambiguity\"")) yield return s;
             foreach (ApiStep s in Pages(f, "Latency by model", "/api/v1/analytics/latency", "of one model", "model={{modelName}}", "\"model\": \"{{modelName}}\"")) yield return s;
             foreach (ApiStep s in Pages(f, "Tokens and cost", "/api/v1/analytics/usage", "by model", "groupBy=model", "\"groupBy\": \"day\"")) yield return s;

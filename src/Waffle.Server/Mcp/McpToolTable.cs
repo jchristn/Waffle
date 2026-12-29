@@ -14,7 +14,7 @@ namespace Waffle.Server.Mcp
         /// <summary>
         /// Every tool, grouped.
         /// </summary>
-        public static IReadOnlyList<McpTool> All { get; } = IdentityTools.All().Concat(CatalogTools.All()).Concat(PackTools.All()).Concat(SubjectTools.All()).Concat(RunTools.All()).Concat(ResultTools.All()).Concat(TraceTools.All()).Concat(AnalysisTools.All()).ToList();
+        public static IReadOnlyList<McpTool> All { get; } = IdentityTools.All().Concat(CatalogTools.All()).Concat(TestTools.All()).Concat(PackTools.All()).Concat(SubjectTools.All()).Concat(RunTools.All()).Concat(ResultTools.All()).Concat(TraceTools.All()).Concat(AnalysisTools.All()).ToList();
 
         /// <summary>
         /// Find a tool.

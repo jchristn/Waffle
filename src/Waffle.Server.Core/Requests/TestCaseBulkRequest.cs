@@ -41,7 +41,7 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// Seed of the generated cases that <c>duplicate</c> writes out. Default 1.
+        /// Seed of the generated cases that <c>duplicate</c> writes out. Default 1. Any value is valid.
         /// </summary>
         public int? Seed { get; set; }
     }

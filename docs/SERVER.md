@@ -216,6 +216,9 @@ one. Viewers can read, try and copy every test. Tenant administrators can add, c
 | Try one without storing it | `POST /api/v1/tests/check`. It names each problem and its field, shows up to five examples, and grades a reply that you type. It never calls a model. |
 | Start from another test | `POST /api/v1/templates/{id}/copy` |
 | Add, change and delete | `POST`, `PUT` and `DELETE` below `/api/v1/suites/{id}/tests` |
+| See and change single cases | `GET`, `POST`, `PUT` and `DELETE` below `/api/v1/suites/{id}/tests/{testId}/cases` |
+| Turn a test on or off, or use its written cases alone | `PUT /api/v1/suites/{id}/tests/{testId}/changes` |
+| Do one thing with up to 200 tests | `POST /api/v1/tests/bulk` |
 
 - A change is stored only when the test has no problems. A suite that is not valid because of another test can still be changed,
   so it can be repaired one test at a time.
@@ -223,14 +226,36 @@ one. Viewers can read, try and copy every test. Tenant administrators can add, c
   and nothing is overwritten.
 - Only the changed test and the `version` of its document are written. Every other test, comment and file keeps its text. Comments
   inside the changed test are lost, and `hasComments` says so before.
-- Built-in tests never change. Neither do tests that a generator makes. Copy one of its cases instead. A few built-in tests have no
-  copy, because their tools or conversations do more than a written test can, and `copyBlock` names the reason.
-- A run reads its suites when it starts, so a change while it waits in the queue counts. A change while it runs does not. Its report
-  records the version and the hash of the suites it used. A paused or cancelled run cannot go on after its suite changed.
+- The common text of a built-in test, and of one that a generator makes, is read-only. Its cases are not. See the next section.
+- A test has at most 500 written cases and 4,000,000 characters. A copy that would be larger is refused, and `fittingCases` says how
+  many cases fit.
+- A run keeps the tests that it had when it was created. A change, a restored original or a deleted suite has no effect on a run that
+  waits, is paused or is continued. Its report records the version and the hash of the suites it used.
 - A run that loads suites of your own is not ranked together with runs without them, because it did not take the same test. Select
   the built-in tests alone, without `suiteIds`, for the leaderboard.
 
-MCP has the same as tools, from `waffle_get_test` to `waffle_delete_test`. See [MCP_API.md](../MCP_API.md).
+### Change the tests that ship with Waffle
+
+Each built-in test can be changed for one tenant. The original stays, other tenants do not see the change, and an update of Waffle
+does not remove it.
+
+- **Cases**: `GET .../cases` lists what the test asks, each with a `key`. `PUT .../cases/{key}` replaces one, also one that a generator
+  makes: it is written out and keeps its id. `DELETE` leaves it out. `POST .../cases` adds your own, or writes out generated ones as they
+  are, with `from` or `count`. Encode a key in an address, because some contain `/`.
+- **Settings**: `PUT .../changes` turns the test off, changes its description or the numbers of its generator (`options`), or asks only
+  the written cases (`casesOnly`).
+- **Back to the original**: `DELETE .../changes` for one test, `DELETE /api/v1/tests/changes` for all. `GET /api/v1/tests/changes` lists
+  what was changed. All changes of a tenant together have at most 64 MiB.
+- **Conflicts**: every write needs the `testHash` that was read. The answer is 409 when the test changed since.
+- **Runs**: a new run uses the changed tests. Send `factoryTests: "original"` for the originals. The run shows `changesHash` and
+  `changedTests`.
+- **Scores**: runs with changed tests are never ranked with others. Leaderboard, scores, model profiles and test quality show the
+  originals, unless `tests` has a `changesHash`. `GET /api/v1/analytics/test-sets` lists the values.
+- **Runners**: a runner of an earlier version still takes every run with the original tests. For changed tests or written cases it has to
+  be updated, and `suiteChangesUnsupported` says so when a run is planned.
+
+MCP has the same as tools, for example `waffle_get_test`, `waffle_update_test_case` and `waffle_act_on_tests`. See
+[MCP_API.md](../MCP_API.md).
 
 ## Back up and restore
 

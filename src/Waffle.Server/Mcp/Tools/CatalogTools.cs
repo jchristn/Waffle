@@ -41,6 +41,8 @@ namespace Waffle.Server.Mcp.Tools
                     McpParameter.Text("dimension", "Only this dimension id.", 128),
                     McpParameter.Text("subDimension", "Only this sub-dimension id.", 128),
                     McpParameter.Choice("kind", "Only this kind.", new string[] { "trap", "control", "standard" }),
+                    McpParameter.Flag("enabled", "Only tests that are on, or only those that were turned off."),
+                    McpParameter.Flag("changed", "Only tests of the built-in suites that your tenant changed, or only the originals."),
                     McpParameter.Text("search", "Text that must appear in the id or description, ignoring case.", 256)
                 }, _None, null, null, false, (call, filter) => call.Services.Catalog.ListTemplatesAsync(call.Caller, filter, call.Token), true);
             yield return McpLists.Create<SuiteFilter, Suite>(_Group, "waffle_enumerate_suites", "List suites",
@@ -90,7 +92,7 @@ namespace Waffle.Server.Mcp.Tools
                 Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.ProfileInvalid, ErrorCodes.InvalidContinuationToken }
             };
             yield return new McpTool(_Group, "waffle_get_test", "Get a test", RoleEnum.Viewer,
-                "Returns one test of a suite: its definition, what is wrong with it, and whether it can be changed or copied. Keep suiteHash for a change. A built-in or generated test has no written definition: waffle_copy_test makes one from a case of it.",
+                "Returns one test of a suite: its definition, what is wrong with it, and whether it can be changed or copied. Keep suiteHash for waffle_update_test and testHash for the other tools. The common text of a built-in or generated test cannot be changed, but its cases and its use can: see waffle_enumerate_test_cases and waffle_change_test.",
                 new List<McpParameter> { McpParameter.Id("suiteId", "Suite, from waffle_enumerate_suites."), McpParameter.Text("testId", "Test, an id from waffle_enumerate_templates.", 256, true) },
                 async call => McpShape.Object(await call.Services.Tests.ReadAsync(call.Caller, call.Id("suiteId"), call.Id("testId"), call.Token).ConfigureAwait(false)))
             {
@@ -101,6 +103,7 @@ namespace Waffle.Server.Mcp.Tools
                 new List<McpParameter>
                 {
                     McpParameter.Json("definition", _Definition, true),
+                    McpParameter.Json("case", "One case of the test, as waffle_get_test_case returns it, to try that alone."),
                     McpParameter.Id("suiteId", "Stored suite the test is or will be in, whose phrase lists and files it can use.", false),
                     McpParameter.Whole("seed", "Seed of the examples.", Int32.MinValue, Int32.MaxValue, 1),
                     McpParameter.Text("reply", "A reply to grade, for a test with one turn and no tools.", TestLimits.MaxText),
@@ -119,13 +122,16 @@ namespace Waffle.Server.Mcp.Tools
                 },
                 async call => McpShape.Object(await call.Services.Tests.PatternsAsync(call.Caller, call.To<TestPatternRequest>(), call.Token).ConfigureAwait(false)));
             yield return new McpTool(_Group, "waffle_copy_test", "Copy a test", RoleEnum.Viewer,
-                "Turns a case of any template into the definition of a written test, which waffle_create_test can store. A written test is copied whole. Stores nothing. When copyable is false, copyBlock says why.",
+                "Turns a case of any template into the definition of a written test, which waffle_create_test can store. A written test is copied whole. Stores nothing. When copyable is false, copyBlock says why, and fittingCases how many cases fit.",
                 new List<McpParameter>
                 {
                     McpParameter.Text("templateId", "Template, from waffle_enumerate_templates.", 256, true),
                     McpParameter.Whole("seed", "Seed of the case.", Int32.MinValue, Int32.MaxValue, 1),
                     McpParameter.Whole("variant", "Variant of the case.", 0, 19, 0),
                     McpParameter.Text("caseId", "Case, for a template that makes several of one variant. Default: the first.", 512),
+                    McpParameter.Choice("cases", "How many cases the copy has: one, as many as count says, or all of the standard plan.", Enum.GetValues<TestCopyCasesEnum>().Select(c => ServerJson.EnumText(c)).ToList(), "one"),
+                    McpParameter.Whole("count", "Number of cases, with cases count.", 1, TestLimits.MaxCases),
+                    McpParameter.Choice("factoryTests", "For a test that ships with Waffle: with the changes of your tenant, or the original. Default: with its changes.", Enum.GetValues<FactoryTestsEnum>().Select(f => ServerJson.EnumText(f)).ToList()),
                     McpParameter.Texts("suiteIds", "Stored suites to load beside the built-in ones. Needed for a template of an own suite.", 32, 64)
                 },
                 async call => McpShape.Object(await call.Services.Tests.CopyAsync(call.Caller, call.Id("templateId"), call.To<TestCopyRequest>("templateId"), call.Token).ConfigureAwait(false)))
@@ -145,7 +151,7 @@ namespace Waffle.Server.Mcp.Tools
                 Changes = true, Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.Conflict, ErrorCodes.BuiltIn }
             };
             yield return new McpTool(_Group, "waffle_update_test", "Change a test", RoleEnum.TenantAdministrator,
-                "Replaces the definition of a written test in an own suite. Send the whole definition as waffle_get_test returned it, with your changes. Fields you leave out are removed from the test.",
+                "Replaces the definition of a written test in an own suite. Send the whole definition as waffle_get_test returned it, with your changes. Fields you leave out are removed from the test, except its cases, which have tools of their own.",
                 new List<McpParameter>
                 {
                     McpParameter.Id("suiteId", "Own suite, from waffle_enumerate_suites."),
