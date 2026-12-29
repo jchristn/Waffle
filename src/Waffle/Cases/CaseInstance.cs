@@ -9,6 +9,7 @@ namespace Waffle.Cases
     /// </summary>
     public class CaseInstance
     {
+        private string? _Name = null;
         private string _CaseId = "";
         private string _TemplateId = "";
         private string _Dimension = "";
@@ -172,8 +173,12 @@ namespace Waffle.Cases
         }
 
         /// <summary>
-        /// Name of an own case, for people. Null when it has none.
+        /// Name of an own case, for people. Null when it has none; blank becomes null.
         /// </summary>
-        public string? Name { get; set; }
+        public string? Name
+        {
+            get { return _Name; }
+            set { _Name = String.IsNullOrWhiteSpace(value) ? null : value; }
+        }
     }
 }

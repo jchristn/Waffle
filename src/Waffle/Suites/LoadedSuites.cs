@@ -76,6 +76,9 @@ namespace Waffle.Suites
             }
         }
 
+        // The entries of phrase lists, by where they came from.
+        internal AddedPhrases AddedPhrases { get; } = new AddedPhrases();
+
         // Changes that were read and wait until every source is, by document.
         internal List<PendingChanges> Pending { get; } = new List<PendingChanges>();
     }

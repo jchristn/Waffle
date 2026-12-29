@@ -182,7 +182,7 @@ namespace Waffle.Reporting
                 sb.Append("Worst cases:\n\n");
                 foreach (CaseResult c in worst)
                 {
-                    sb.Append("- `").Append(c.CaseId).Append("` score ").Append(F2(c.Score)).Append(" (").Append(c.Kind).Append(")");
+                    sb.Append("- `").Append(c.CaseId).Append(c.Name == null ? "`" : "` " + Text(c.Name)).Append(" score ").Append(F2(c.Score)).Append(" (").Append(c.Kind).Append(")");
                     TrialResult? t = c.Trials.Where(x => x.Status == TrialStatusEnum.Graded || x.Status == TrialStatusEnum.Error).OrderBy(x => x.Score).FirstOrDefault();
                     if (t != null && t.Status == TrialStatusEnum.Error) sb.Append(": error: ").Append(Text(t.Error ?? "unknown"));
                     sb.Append('\n');

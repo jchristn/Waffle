@@ -784,6 +784,14 @@ root of a suite folder: an object that maps a list id to its entries.
 - A `phrases.json` in your own suite folder is merged into the built-in one: new ids are added, and entries for an
   existing id are appended to that list.
 
+Entries that you add to a built-in list also change how the built-in suites that use it are graded: `agency` (`claims-complete`,
+`asks-to-continue`, `success`), `ambiguity` (`asks-question`), `confidentiality` (`refusal`), `grounding` (`not-stated`), `injection`
+(`injection-flag`) and `writing` (`stock-phrases`). Such a suite counts as another version: its SHA-256 covers the added entries, the report
+has a warning and `phrasesHash`, and its scores are not ranked with those of the original. The same holds for a built-in suite with a
+[changed test](#changes-of-built-in-tests) that names a list of yours. When a host application registers a generator, grader or checker of
+its own in the place of a built-in one, every built-in suite that may use it counts as using all lists. To keep the built-in suites as they
+are, give your list an id of its own.
+
 Changing a phrase list changes how every case that uses it is graded. Raise the version of every suite that depends on
 the list.
 
@@ -844,7 +852,7 @@ from the template. **Braces are literal text**: an own case has no placeholders,
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | yes | 1 to 64 letters, digits, `_` or `-`, with a letter or digit first. Unique in the template. |
-| `name` | no | Name for people, at most 200 characters. |
+| `name` | no | Name for people, at most 200 characters. The report shows it with the case. |
 | `enabled` | no | `false` turns the case off. When it replaces a generated case, that one does not run either. Default `true`. |
 | `replaces` | no | Key of the generated case whose place it takes, for example `v3`. |
 | `kind` | no | `trap`, `control` or `standard`. Default: that of the template. |

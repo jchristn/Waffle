@@ -362,6 +362,9 @@
         "caseId": {
           "type": "string"
         },
+        "name": {
+          "type": "string"
+        },
         "template": {
           "type": "string"
         },
@@ -1395,6 +1398,15 @@
           "type": "string"
         },
         "changesSources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "phrasesHash": {
+          "type": "string"
+        },
+        "phrasesSources": {
           "type": "array",
           "items": {
             "type": "string"

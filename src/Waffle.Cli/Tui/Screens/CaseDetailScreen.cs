@@ -31,7 +31,7 @@ namespace Waffle.Cli.Tui.Screens
         /// <inheritdoc />
         public string Title
         {
-            get { return "Case: " + _Case.CaseId; }
+            get { return "Case: " + _Case.CaseId + (_Case.Name == null ? "" : " (" + TuiText.Plain(_Case.Name) + ")"); }
         }
 
         /// <inheritdoc />
@@ -94,7 +94,7 @@ namespace Waffle.Cli.Tui.Screens
             _Tabs.Add("Diff", BuildDiff());
 
             _Root = new FramedStack(SplitOrientation.Vertical)
-                .Add(Pad.Of(new LinesView(HeaderLines())), StackSize.Fixed(3), TuiText.Plain(caseResult.CaseId))
+                .Add(Pad.Of(new LinesView(HeaderLines())), StackSize.Fixed(3), TuiText.Plain(caseResult.CaseId + (caseResult.Name == null ? "" : ": " + caseResult.Name)))
                 .Add(Pad.Of(_Tabs), StackSize.Weighted(1, 5), "Details");
         }
 
