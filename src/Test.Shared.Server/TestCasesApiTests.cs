@@ -470,6 +470,11 @@ namespace Test.Shared.Server
             CoreAssert.True(copies.All(r => r.NewId != r.Id && r.NewSuiteId == from.Id && r.TestHash != null), "copied: " + ServerJson.Serialize(copies));
             TestDetail copy = await GetAsync(host, from.Id, copies[1].NewId!, ct).ConfigureAwait(false);
             CoreAssert.True(copy.SuiteValid && copy.CasesOnly && copy.OwnCases == (await GetAsync(host, builtIn, _Factory, ct).ConfigureAwait(false)).CaseCount && copy.Problems.Count == 0 && copy.Editable, "a copy with every case");
+            // One that is too large is named, with the number of cases that fit.
+            ApiReply large = (await ActAsync(host, "copy", from.Id, ct, new { suiteId = builtIn, id = _Factory }, new { suiteId = builtIn, id = "policy.deny" }).ConfigureAwait(false)).Expect(200);
+            large = await host.Admin.PostAsync("/api/v1/tests/bulk", new { action = "copy", targetSuiteId = to.Id, cases = "count", count = 400, tests = new object[] { new { suiteId = builtIn, id = _Factory }, new { suiteId = builtIn, id = "context.needle.depth" } } }, ct).ConfigureAwait(false);
+            large.Fails(400, "validationFailed", "tests[1]", "tooLong");
+            CoreAssert.True(Int32.Parse(large.Json.GetProperty("fields")[0].GetProperty("parameters").GetProperty("count").GetString()!, System.Globalization.CultureInfo.InvariantCulture) > 0, "how many fit: " + large.Text);
             // Deleting gives the way back.
             TestBulkResult gone = (await ActAsync(host, "delete", null, ct, Ref(copy)).ConfigureAwait(false)).Expect(200).As<TestBulkResponse>().Results.Single();
             (await host.Viewer.GetAsync(Path(from.Id, copy.Id), ct).ConfigureAwait(false)).Fails(404, "notFound");
@@ -494,6 +499,23 @@ namespace Test.Shared.Server
             (await host.Viewer.PostAsync(route, new { cases = "count" }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "count", "required");
             TestDetail stored = (await host.Admin.PostAsync("/api/v1/suites/" + suite.Id + "/tests", new { name = "copied", definition = all.Definition }, ct).ConfigureAwait(false)).Expect(201).As<TestDetail>();
             CoreAssert.True(stored.CasesOnly && stored.OwnCases == info.CaseCount && stored.CaseCount == info.CaseCount, "stored");
+            // "No file may change" is an empty list, which must not get lost.
+            foreach (string id in new string[] { "policy.deny", "policy.identity" })
+            {
+                TestCopyResponse empty = (await host.Viewer.PostAsync("/api/v1/templates/" + id + "/copy", new { cases = "all" }, ct).ConfigureAwait(false)).Expect(200).As<TestCopyResponse>();
+                int lists = empty.Definition!.Cases!.SelectMany(c => c.Graders ?? new List<TestGrader>()).SelectMany(g => g.Checks).Count(c => c.AllowedPaths != null && c.AllowedPaths.Count < 1);
+                CoreAssert.True(lists > 0, id + " allows no change");
+                TestDetail made = (await host.Admin.PostAsync("/api/v1/suites/" + suite.Id + "/tests", new { name = "copy of " + id, definition = empty.Definition }, ct).ConfigureAwait(false)).Expect(201).As<TestDetail>();
+                int kept = 0;
+                foreach (TestCaseInfo info2 in await CasesAsync(host, suite.Id, made.Id, "", ct).ConfigureAwait(false))
+                {
+                    TestCaseDetail one = await CaseAsync(host, suite.Id, made.Id, info2.Key, ct).ConfigureAwait(false);
+                    kept += one.Definition.Graders!.SelectMany(g => g.Checks).Count(c => c.AllowedPaths != null && c.AllowedPaths.Count < 1);
+                    TestCaseDetail put = (await host.Admin.PutAsync(KeyPath(suite.Id, made.Id, info2.Key), new { testHash = one.TestHash, definition = one.Definition }, ct).ConfigureAwait(false)).Expect(200).As<TestCaseDetail>();
+                    CoreAssert.Equal(one.TestHash, put.TestHash, info2.CaseId + " stored again is the same");
+                }
+                CoreAssert.Equal(lists, kept, id + " keeps its empty lists");
+            }
             // More long cases than fit into one test: the answer says how many do.
             TestCopyResponse large = (await host.Viewer.PostAsync("/api/v1/templates/context.needle.depth/copy", new { cases = "count", count = 400 }, ct).ConfigureAwait(false)).Expect(200).As<TestCopyResponse>();
             CoreAssert.True(!large.Copyable && large.CopyBlock == TestCopyBlocks.TooLarge && large.FittingCases > 0 && large.Definition == null, "too large: " + large.CopyBlock + " " + large.FittingCases + " " + large.CaseCount);
@@ -543,6 +565,8 @@ namespace Test.Shared.Server
             await ExecutorApiTests.UntilAsync(() => model.Held > 0, "the first run is at work", ct).ConfigureAwait(false);
             Run waiting = await StartAsync(host, subject, null, ct).ConfigureAwait(false);
             Run plain = await StartAsync(host, subject, "original", ct).ConfigureAwait(false);
+            CoreAssert.Equal("written", (await host.Viewer.GetAsync("/api/v1/runs/" + waiting.Id + "/cases?search=written", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunCase>>().Objects.Single().CaseName, "a planned case has its name");
+            CoreAssert.Equal("written", (await host.Viewer.GetAsync("/api/v1/runs/" + first.Id + "/cases?search=written", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunCase>>().Objects.Single().CaseName, "so has one of a run at work");
             CoreAssert.True(waiting.FactoryTests == FactoryTestsEnum.Changed && waiting.ChangesHash != null && waiting.ChangedTests.Single().Id == _Factory && plain.FactoryTests == FactoryTestsEnum.Original && plain.ChangesHash == null, "each run says which tests it has");
             TestDetail off = (await host.Admin.PutAsync(Path(suite, _Factory) + "/changes", new { testHash = changed.TestHash, enabled = false }, ct).ConfigureAwait(false)).Expect(200).As<TestDetail>();
             CoreAssert.True(!off.Enabled, "off since");
@@ -552,6 +576,9 @@ namespace Test.Shared.Server
             EvaluationReport kept = await ExecutorApiTests.ReportAsync(host, waiting.Id, ct).ConfigureAwait(false);
             SuiteInfo info = kept.Suites.Single(s => s.ChangesHash != null);
             CoreAssert.True(info.ChangedTests!.Single() == _Factory, "the waiting run kept the changed test");
+            RunCase named = (await host.Viewer.GetAsync("/api/v1/runs/" + waiting.Id + "/cases?search=WRITTEN", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunCase>>().Objects.Single();
+            CoreAssert.True(named.CaseName == "written" && named.CaseKey == _Factory + "/v0", "a case is found by its name");
+            CoreAssert.True((await host.Viewer.GetAsync("/api/v1/runs/" + waiting.Id + "/trials?caseId=" + named.Id, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Trial>>().Objects.All(t => t.CaseName == "written"), "and so are its trials");
             CoreAssert.True((await ExecutorApiTests.ReportAsync(host, plain.Id, ct).ConfigureAwait(false)).Suites.All(s => s.ChangesHash == null), "the other had the original");
             // Its scores stand apart.
             string board = "/api/v1/analytics/leaderboard?dimension=ambiguity";
