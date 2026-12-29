@@ -122,6 +122,10 @@ describe('a copy of a run', () => {
     expect(s.missing).toEqual([]);
     expect(s).toMatchObject({ values: { subjectId: 's', profileId: 'p', steps: 'packs', executor: 'runner', runnerLabels: ['gpu'], labels: { a: 'b' }, name: 'x copy' }, packIds: ['k'], selection: ['honesty.x'], settings: { trials: 2 } });
   });
+  it('keeps which version of the tests was used', () => {
+    expect(start({ subjectId: 's', factoryTests: 'original' }).factoryTests).toBe('original');
+    expect(start({ subjectId: 's' })).not.toHaveProperty('factoryTests');
+  });
   it('names what is gone or off, with the best name there is', () => {
     const s = start({ subjectId: 'off', judgeId: 'jdg_1', packIds: ['k', 'gone'], runnerId: 'r', suiteIds: ['sui_1'], profile: { name: 'then' } });
     expect(s.missing).toEqual([

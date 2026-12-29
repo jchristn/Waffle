@@ -1,6 +1,6 @@
 import { argsOf, cardsOf, isJudged, kindOf, limitField, phraseField, wordsOf, type CheckKind } from './catalog.ts';
 import { checkerById } from './checkers.ts';
-import { fromDraft, hasSessions, sharesTools, talksOf, toolNames, viewOf, type CheckValue, type Draft, type DraftAction, type DraftCheck, type DraftItem, type DraftReview, type DraftTools, type FieldValue, type PairRow, type TextRow } from './draft.ts';
+import { fromDraft, hasSessions, noFileMayChange, sharesTools, talksOf, toolNames, viewOf, type CheckValue, type Draft, type DraftAction, type DraftCheck, type DraftItem, type DraftReview, type DraftTools, type FieldValue, type PairRow, type TextRow } from './draft.ts';
 import { CHECK_FIELDS, CHECK_FIELD_NAMES, LIMITS, REVIEW_NUMBERS, REVIEW_WORDS, STANDARD_TOOLS, type CheckFieldInfo, type CheckFieldName, type ReviewNumber } from './fields.ts';
 import { isNumberText, readGrid, type ValueNode } from './jsonValue.ts';
 import { schemaProblems, type SchemaDraft } from './schema.ts';
@@ -143,7 +143,7 @@ function check(f: Finder, d: Draft, path: string, c: DraftCheck, kind: CheckKind
     if (kind.id === 'wordsRange' && Number(c.fields.max) < Number(c.fields.min)) f.add(`${path}.max`, 'testProblem.order');
   }
   if (kind.id === 'confidence' && c.fields.answerable !== false && missing('expected')) f.add(`${path}.expected`, 'testProblem.oneEntry');
-  if (kind.id === 'files' && kind.form.every(missing)) f.add(`${path}.expectedChanged`, 'testProblem.oneCondition');
+  if (kind.id === 'files' && !noFileMayChange(c) && kind.form.every(missing)) f.add(`${path}.expectedChanged`, 'testProblem.oneCondition');
   if (kind.id === 'findItems' && kind.form.every(missing)) f.add(`${path}.items`, 'testProblem.oneCondition');
   if (kind.id === 'csvRoundTrip') { const grid = readGrid(((c.fields.args as PairRow[] | undefined) ?? []).find((x) => x.name === 'expected')?.text ?? ''); if (!grid?.[0]?.length) f.add(`${path}.args.expected`, 'testProblem.table'); }
   const read = argsOf(c);

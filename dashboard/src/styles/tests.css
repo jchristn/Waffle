@@ -246,3 +246,4 @@ td:has(> .cell-text) ~ td > .cell-text { max-width: 170px; }
 .data.cards td:has(> .cell-text) { grid-column: 1 / -1; }
 .data.cards td > .cell-text { max-width: 100%; }
 .factory-note, .change-list, .editor-section p, .case-table p, .test-settings p { overflow-wrap: anywhere; }
+.test-list td .tag { max-inline-size: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

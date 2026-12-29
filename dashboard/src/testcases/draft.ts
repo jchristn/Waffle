@@ -134,6 +134,8 @@ export function fromCheck(check: DraftCheck): TestCheck {
   const fields = Object.fromEntries(CHECK_FIELD_NAMES.map((name) => [name, check.fields[name] === undefined ? null : fromValue(name, check.fields[name])]));
   return { ...fields, id: check.id, required: check.required, session: numberOr(check.session) ?? 0, turn: numberOr(check.turn), group: textOr(check.group) } as unknown as TestCheck;
 }
+/** Whether a check of files forbids every change: its list of allowed files is there and has no entry. */
+export const noFileMayChange = (check: DraftCheck): boolean => Array.isArray(check.fields.allowedPaths) && check.fields.allowedPaths.length === 0;
 export const toGrader = (g: TestGrader): DraftGrader => ({ key: newKey(), type: g.type, schema: g.type === 'jsonSchema' || g.schemaJson ? readSchema(g.schemaJson) : null, allowFence: g.allowFence ?? false, checks: (g.checks ?? []).map(toCheck) });
 export const fromGrader = (g: DraftGrader): TestGrader => ({ type: g.type, schemaJson: g.schema ? textOr(writeSchema(g.schema)) : null, allowFence: g.allowFence, checks: g.checks.map(fromCheck) });
 

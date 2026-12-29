@@ -5,7 +5,7 @@ import contract from '../../mock/contract.json';
 import type { TestCheck, TestDefinition, TestToolAction, TestTurn } from '../../src/api/types.ts';
 import { ENGLISH } from '../../src/i18n/resources.ts';
 import { addCheck, cardsOf, CHECK_GROUPS, CHECK_KINDS, kindById, kindOf, limitField, newCheckId, phraseField, removeCard, RULES, withWords, wordsOf } from '../../src/testcases/catalog.ts';
-import { addParameter, fromCheck, fromDraft, moveTurn, nameParameter, newDraft, newTurn, pair, removeTurn, row, toCheck, toDraft, toolNames, type Draft, type DraftCheck } from '../../src/testcases/draft.ts';
+import { addParameter, noFileMayChange, fromCheck, fromDraft, moveTurn, nameParameter, newDraft, newTurn, pair, removeTurn, row, toCheck, toDraft, toolNames, type Draft, type DraftCheck } from '../../src/testcases/draft.ts';
 import { CHECK_FIELD_NAMES, CHECK_FIELDS, PHRASE_LISTS, REVIEW_FORMATS, REVIEW_MEASURES, STANDARD_TOOLS } from '../../src/testcases/fields.ts';
 import { isNumberText, kindForType, newNode, readGrid, readValue, writeGrid, writeValue } from '../../src/testcases/jsonValue.ts';
 import { numberText } from '../../src/testcases/keys.ts';
@@ -349,5 +349,20 @@ describe('changes that other parts follow', () => {
     let d = newDraft();
     const names = [1, 2, 3].map(() => { const x = addParameter(d); d = x.draft; return x.name; });
     expect(names).toEqual(['value', 'value2', 'value3']);
+  });
+});
+
+describe('a check of files with an empty list of allowed files', () => {
+  const test = define({ graders: [{ type: 'diff', schemaJson: null, allowFence: false, checks: [{ id: 'untouched', allowedPaths: [] } as unknown as TestCheck] }] });
+  it('forbids every change, says so, and is complete', () => {
+    const draft = toDraft(test), grader = draft.graders[0]!, check = grader.checks[0]!;
+    expect(noFileMayChange(check)).toBe(true);
+    expect(speakCheck(grader, check)).toEqual(['No file may be changed, added or deleted.']);
+    expect(problemsOf(draft).filter((x) => x.path.startsWith('graders'))).toEqual([]);
+    expect(fromDraft(draft).graders![0]!.checks[0]!.allowedPaths).toEqual([]);
+  });
+  it('is not the same as no list at all', () => {
+    const draft = toDraft(define({ graders: [{ type: 'diff', schemaJson: null, allowFence: false, checks: [{ id: 'open' } as unknown as TestCheck] }] }));
+    expect(noFileMayChange(draft.graders[0]!.checks[0]!)).toBe(false);
   });
 });

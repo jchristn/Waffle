@@ -80,7 +80,7 @@ export default function TestTable({ suiteId, title, about, version, onChanged }:
   const columns = [
     ...withCell(columnsFor<TemplateInfo>('!id'), 'id', (x) => <Link className="mono nowrap" to={testAddress(x)} {...hint(t('testHint.open'), x.id)}><bdi>{x.id}</bdi></Link>, { label: t('tests.test'), help: t('testHint.testId') }),
     state, ...columnsFor<TemplateInfo>('dimension', 'kind'), ...withCell(columnsFor<TemplateInfo>('caseCount'), 'caseCount', (x) => x.caseCount, { numeric: true, help: t('testHint.caseCount'), label: t('testCase.cases') }),
-    ...(all ? withCell(columnsFor<TemplateInfo>('-suiteName', 'builtIn'), 'builtIn', (x) => <Tag help={t(x.builtIn ? 'testHint.builtIn' : 'testHint.own')}>{t(x.builtIn ? 'testOrigin.builtIn' : 'testOrigin.own')}</Tag>, { label: label('field', 'origin'), help: t('testHint.filterOrigin') }) : []),
+    ...(all ? withCell(columnsFor<TemplateInfo>('-suiteName', 'builtIn'), 'builtIn', (x) => <Tag help={t(x.builtIn ? 'testHint.builtIn' : 'testHint.own')}>{x.builtIn ? t('testOrigin.builtIn') : x.suiteName}</Tag>, { label: label('field', 'origin'), help: t('testHint.filterOrigin') }) : []),
     // Last, so that a narrow screen shows everything else without scrolling.
     ...columnsFor<TemplateInfo>('description', '-subDimension', '-requires', '-suite', '-suiteVersion', '-graders', '-generator', '-source'),
   ];

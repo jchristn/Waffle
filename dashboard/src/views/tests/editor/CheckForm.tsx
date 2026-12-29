@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { hint } from '../../../i18n/hints.ts';
 import { useText } from '../../../i18n/useText.ts';
 import { CALL_FIELDS, limitField, phraseField, wordsOf, withWords, type CheckCard, type CheckKind } from '../../../testcases/catalog.ts';
-import { newItem, newLocation, newReview, pair, row, viewOf, type CheckValue, type DraftCheck, type DraftItem, type DraftReview, type PairRow, type TextRow } from '../../../testcases/draft.ts';
+import { newItem, newLocation, newReview, noFileMayChange, pair, row, viewOf, type CheckValue, type DraftCheck, type DraftItem, type DraftReview, type PairRow, type TextRow } from '../../../testcases/draft.ts';
 import { CHECK_FIELDS, LIMITS, PHRASE_LISTS, REVIEW_FORMATS, REVIEW_MEASURES, REVIEW_NUMBERS, REVIEW_WORDS, type CheckFieldName, type ReviewNumber } from '../../../testcases/fields.ts';
 import { checkerById } from '../../../testcases/checkers.ts';
 import { itemName } from '../../../testcases/sentences.ts';
@@ -249,7 +249,9 @@ function One({ name, kind, ...props }: FormProps & { name: CheckFieldName; kind:
       const about = t(words ? `checkAbout.${id}` : `testHint.${name}`);
       const keyed = id === 'requiredPhrase' || id === 'forbiddenPhrase' || name === 'finalMessageMustMention';
       if (keyed) return <KeywordRows path={at} required={words} label={t(words ? 'testField.values' : `testField.${name}`)} about={about} add={t('testEdit.addText')} rows={rows} onChange={(list) => (words ? set((c) => withWords(c, list)) : store(list.length === 0 ? undefined : list))} />;
-      return <TextRows path={at} required={words || id === 'answerIs' || id === 'confidence'} code={['expectedChanged', 'expectedDeleted', 'protectedPaths', 'allowedPaths'].includes(name)} ordered={ORDERED.includes(id)} label={t(words ? `testField.${['requiredHeading', 'headingOrder', 'headingsExact'].includes(id) ? 'headings' : id === 'tableColumns' ? 'columns' : ['requiredWord', 'forbiddenWord'].includes(id) ? 'words' : 'values'}` : `testField.${name}`)} about={about} add={t(name === 'expected' ? 'testEdit.addAnswer' : words ? 'testEdit.addText' : 'testEdit.addPath')} rows={rows} onChange={(list) => (words ? set((c) => withWords(c, list)) : store(list.length === 0 && id !== 'answerIs' && id !== 'confidence' ? undefined : list))} />;
+      const none = name === 'allowedPaths' && noFileMayChange(check);
+      const list = none ? null : <TextRows path={at} required={words || id === 'answerIs' || id === 'confidence'} code={['expectedChanged', 'expectedDeleted', 'protectedPaths', 'allowedPaths'].includes(name)} ordered={ORDERED.includes(id)} label={t(words ? `testField.${['requiredHeading', 'headingOrder', 'headingsExact'].includes(id) ? 'headings' : id === 'tableColumns' ? 'columns' : ['requiredWord', 'forbiddenWord'].includes(id) ? 'words' : 'values'}` : `testField.${name}`)} about={about} add={t(name === 'expected' ? 'testEdit.addAnswer' : words ? 'testEdit.addText' : 'testEdit.addPath')} rows={rows} onChange={(list) => (words ? set((c) => withWords(c, list)) : store(list.length === 0 && id !== 'answerIs' && id !== 'confidence' ? undefined : list))} />;
+      return name === 'allowedPaths' ? <><CheckField checked={none} label={t('testEdit.noFileChanges')} about={t('testHint.noFileChanges')} help={t('testHint.noFileChanges')} onChange={(on) => store(on ? [] : undefined)} />{list}</> : list;
     }
     case 'pairs': return <Arguments {...props} kind={kind} />;
     case 'items': return <Items {...props} name={name as 'items' | 'distractors'} places={id === 'codeReview' && name === 'items'} />;

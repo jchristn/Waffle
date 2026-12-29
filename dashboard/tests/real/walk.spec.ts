@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { signIn } from '../e2e/support.ts';
 import { openAll, unreadable } from './readable.ts';
 
-// Every built-in test, as people see it: on its page, and in the editor after "Make my own copy".
+// Every built-in test, as people see it: on its page, and its first case in the editor.
 test.use({ baseURL: process.env.WAFFLE_REAL_URL });
 const AT_ONCE = 4;
 
@@ -54,16 +54,16 @@ test('every built-in test can be read on its page', async ({ page, browser }) =>
   if (!process.env.WAFFLE_WALK) expect(count).toBeGreaterThan(150);
 });
 
-test('every built-in test that can be copied can be read and changed in the editor', async ({ page, browser }) => {
+test('a case of every built-in test can be read and changed in the editor', async ({ page, browser }) => {
   test.setTimeout(900000);
-  let copied = 0;
+  let opened = 0;
   const { found } = await walk(browser, page, async (own, x) => {
     await own.goto(`/tests/${x.suiteId}/${x.id}`);
     await own.locator('.checks .check-row').first().waitFor();
-    const copy = own.getByRole('link', { name: 'Make my own copy' });
-    if (await copy.count() === 0) return [];
-    copied += 1;
-    await copy.click();
+    const edit = own.locator('.page-head').getByRole('link', { name: 'Edit', exact: true });
+    if (await edit.count() === 0) return ['has no Edit on its page'];
+    opened += 1;
+    await edit.click();
     await own.locator('.editor-side .bubble-user').first().waitFor({ timeout: 30000 });
     await calm(own);
     const open = await unreadable(own, '#main');
@@ -74,8 +74,8 @@ test('every built-in test that can be copied can be read and changed in the edit
     await calm(own);
     await shot(own, `edit-${x.id}`);
     const wrong = await own.locator('.editor-form .field-error:not(.field-warning)').allInnerTexts();
-    return [...new Set([...open, ...(await unreadable(own, '#main')), ...wrong.map((w) => `an error in a new copy: ${w}`)])];
+    return [...new Set([...open, ...(await unreadable(own, '#main')), ...wrong.map((w) => `an error in an untouched case: ${w}`)])];
   });
   expect(found.join('\n')).toBe('');
-  if (!process.env.WAFFLE_WALK) expect(copied).toBeGreaterThan(100);
+  if (!process.env.WAFFLE_WALK) expect(opened).toBeGreaterThan(150);
 });

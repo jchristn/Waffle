@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { expect, test, type Page } from '@playwright/test';
-import type { TestDefinition } from '../../src/api/types.ts';
-import { fromDraft, toDraft } from '../../src/testcases/draft.ts';
+import type { TestCaseDefinition, TestDefinition } from '../../src/api/types.ts';
+import { fromCaseDraft, fromDraft, toCaseDraft, toDraft } from '../../src/testcases/draft.ts';
 import { settled, showRunColumns, signIn, watch } from '../e2e/support.ts';
 
 // One story on one new server: each test goes on where the last one ended.
@@ -169,6 +169,12 @@ async function addCheck(page: Page, name: string): Promise<void> {
   await page.getByLabel('Find a check').fill(name);
   await page.locator('.kind-choice', { has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) }).click();
 }
+/** Leaves out what means "not set", as the server does. An action of a tool also says so with an empty place or text. */
+function lean(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(lean);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).filter(([k, v]) => v !== null && v !== undefined && !(v === '' && ['path', 'field', 'text'].includes(k))).map(([k, v]) => [k, lean(v)]));
+}
 interface StoredTest { editable: boolean; problems: unknown[]; definition: TestDefinition | null }
 
 test('a test is written in a new suite, tried, changed and found in the list', async ({ page }) => {
@@ -231,17 +237,25 @@ test('every built-in test opens in the form and comes out unchanged', async ({ p
     expect(answer.status(), x.id).toBe(200);
     const { definition } = (await answer.json()) as { definition: TestDefinition | null };
     if (!definition) continue;
-    if (!isDeepStrictEqual(fromDraft(toDraft(definition)), definition)) changed.push(x.id);
+    if (!isDeepStrictEqual(lean(fromDraft(toDraft(definition))), lean(definition))) changed.push(x.id);
     if (!shown.has(x.dimension)) shown.set(x.dimension, x);
   }
   expect(changed).toEqual([]);
-  // One of each dimension also opens on its page and as a copy, without an error and without the stored format.
+  // The first case of every test, also of those from a generator, can be changed and comes out of the form as it went in.
+  for (const x of list) {
+    const cases = await api<{ objects: { key: string }[] }>(page, `/suites/${x.suiteId}/tests/${x.id}/cases?seed=7&maxResults=1`);
+    const one = await api<{ editable: boolean; definition: TestCaseDefinition}>(page, `/suites/${x.suiteId}/tests/${x.id}/cases/${encodeURIComponent(cases.objects[0]!.key)}?seed=7`);
+    const home = { dimension: x.dimension, subDimension: '', kind: one.definition.kind ?? 'standard', requires: [] };
+    if (!one.editable || !isDeepStrictEqual(lean(fromCaseDraft(toCaseDraft(one.definition, home))), lean(one.definition))) changed.push(x.id);
+  }
+  expect(changed).toEqual([]);
+  // One of each dimension also opens on its page and in the editor of a case, without an error and without the stored format.
   for (const x of shown.values()) {
     await page.goto(`/tests/${x.suiteId}/${x.id}`);
     await settled(page);
     await expect(page.locator('.bubble-user').first(), x.id).toBeVisible();
     expect(await page.locator('.checks').innerText(), x.id).not.toMatch(/\{\{|"(rule|expected|type|graders)":/);
-    await page.getByRole('link', { name: 'Make my own copy' }).click();
+    await page.locator('.page-head').getByRole('link', { name: 'Edit', exact: true }).click();
     await expect(page.locator('.editor-side .bubble-user').first(), x.id).toBeVisible();
     await expect(page.locator('.editor-side'), x.id).not.toContainText('to correct');
     await expect(page.locator('.check-card .result-failed'), x.id).toHaveCount(0);
@@ -255,7 +269,7 @@ test('a built-in test is copied, and a run of only this test starts from its pag
   await settled(page);
   const builtIn = (await api<{ objects: { id: string; suiteId: string }[] }>(page, '/templates?origin=builtIn&dimension=ambiguity&maxResults=1')).objects[0]!;
   await page.goto(`/tests/${builtIn.suiteId}/${builtIn.id}`);
-  await page.getByRole('link', { name: 'Make my own copy' }).click();
+  await page.locator('.page-head').getByRole('link', { name: 'Copy', exact: true }).click();
   await part(page, 'suiteId').selectOption(own.suite);
   await part(page, 'name').fill('My copy');
   await saveTest(page);
@@ -281,6 +295,134 @@ test('a built-in test is copied, and a run of only this test starts from its pag
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(page).toHaveURL(new RegExp(`/suites/${own.suite}$`));
   await expect(page.locator('table.data tbody tr')).toHaveCount(1);
+  expect(problems).toEqual([]);
+});
+
+const inTable = (page: Page, text: string | RegExp) => page.locator('table.data tbody tr', { hasText: text });
+const toast = (page: Page, text: string | RegExp) => page.locator('.toast', { hasText: text });
+const bulk = (page: Page, name: string) => page.locator('.bulk').getByRole('button', { name, exact: true });
+const summary = (page: Page) => api<{ changesHash: string | null; changedTests: number; testsOff: number }>(page, '/tests/changes/summary');
+/** Starts a run of what the form holds already and waits for its end. */
+async function startShort(page: Page, name: string): Promise<string> {
+  const subject = (await api<{ objects: { id: string }[] }>(page, '/subjects')).objects[0]!;
+  await field(page, 'subjectId').selectOption(subject.id);
+  await field(page, 'name').fill(name);
+  await page.getByRole('button', { name: 'Review plan' }).click();
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await expect(page).toHaveURL(/\/runs\/run_[^/]+\/live$/);
+  await expect(page.locator('.page-head')).toContainText('Completed', { timeout: 60000 });
+  return page.url().split('/').at(-2)!;
+}
+
+test('a case of a factory test is changed from its example, and a run asks the new question and says so', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  await page.goto('/tests');
+  await settled(page);
+  const { id, suiteId } = (await api<{ objects: { id: string; suiteId: string }[] }>(page, '/templates?origin=builtIn&dimension=ambiguity&maxResults=1')).objects[0]!;
+  await page.goto(`/tests/${suiteId}/${id}`);
+  await settled(page);
+  await page.locator('.page-head').getByRole('link', { name: 'Edit', exact: true }).click();
+  await expect(page.locator('.compare-panel')).toContainText('Nothing differs from the original.');
+  await part(page, 'name').fill('Our own words');
+  await part(page, 'prompt').press('End');
+  await part(page, 'prompt').pressSequentially(' Take your time.');
+  await page.getByRole('button', { name: 'Save case' }).click();
+  await expect(page.locator('.notice', { hasText: 'This test differs from the original.' })).toContainText('Changed by');
+  await expect(page.locator('.case-pane .bubble-user').last()).toContainText('Take your time.');
+  expect(await summary(page)).toMatchObject({ changedTests: 1, testsOff: 0 });
+
+  await page.getByRole('button', { name: 'Run this test' }).click();
+  await settled(page);
+  const choice = page.getByRole('group', { name: 'Which version of the tests that come with Waffle' });
+  await expect(choice.getByRole('radio', { name: /With your changes/ })).toBeChecked();
+  const mine = await startShort(page, 'With our words');
+  expect(await api<object>(page, `/runs/${mine}`)).toMatchObject({ factoryTests: 'changed', changedTests: [{ id, enabled: true }] });
+  await page.goto(`/runs/${mine}`);
+  await page.getByRole('button', { name: '1 changed test' }).click();
+  await expect(page.getByRole('dialog')).toContainText(id);
+  await page.goto(`/runs/${mine}/cases`);
+  await expect(inTable(page, 'Our own words')).toHaveCount(1);
+
+  // The same test once more, as it comes with Waffle.
+  await page.goto(`/tests/${suiteId}/${id}`);
+  await page.getByRole('button', { name: 'Run this test' }).click();
+  await settled(page);
+  await choice.getByRole('radio', { name: /Original/ }).check();
+  const original = await startShort(page, 'With the original words');
+  expect(await api<object>(page, `/runs/${original}`)).toMatchObject({ factoryTests: 'original', changedTests: [] });
+  await page.goto(`/runs/${original}/cases`);
+  await expect(page.locator('table.data tbody tr').first()).toBeVisible();
+  await expect(inTable(page, 'Our own words')).toHaveCount(0);
+  await page.goto('/analytics/leaderboard');
+  await settled(page);
+  await expect(page.locator('.filter', { hasText: 'Version of the tests' }).locator('option')).not.toHaveCount(1);
+
+  await page.goto(`/tests/${suiteId}/${id}`);
+  await page.getByRole('button', { name: 'Restore original' }).first().click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Restore original' }).click();
+  await expect(toast(page, 'The original is back.')).toBeVisible();
+  await expect.poll(async () => (await summary(page)).changedTests).toBe(0);
+  await toast(page, 'The original is back.').getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(async () => (await summary(page)).changedTests).toBe(1);
+  await expect(page.locator('.case-pane .bubble-user').last()).toContainText('Take your time.');
+  await page.goto('/tests');
+  await page.getByRole('button', { name: 'Restore all originals' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Restore all originals' }).click();
+  await expect.poll(async () => (await summary(page)).changedTests).toBe(0);
+  for (const [name, run] of [['With our words', mine], ['With the original words', original]] as const) await deleteRun(page, name, run);
+  expect(problems).toEqual([]);
+});
+
+test('factory tests are turned off and on, copied with all cases, and moved', async ({ page }) => {
+  const problems = watch(page);
+  await signIn(page);
+  await page.goto('/tests');
+  await settled(page);
+  const found = (await api<{ objects: { id: string; suiteId: string; caseCount: number }[] }>(page, '/templates?origin=builtIn&dimension=reasoning&maxResults=2')).objects;
+  expect(found).toHaveLength(2);
+  await page.goto('/tests?dimension=reasoning&origin=builtIn');
+  await settled(page);
+  for (const x of found) await inTable(page, x.id).getByRole('checkbox').check();
+  await bulk(page, 'Turn off').click();
+  await expect(toast(page, '2 tests are off.')).toBeVisible();
+  expect(await summary(page)).toMatchObject({ testsOff: 2 });
+  for (const x of found) await inTable(page, x.id).getByRole('checkbox').check();
+  await bulk(page, 'Turn on').click();
+  await expect(toast(page, '2 tests are on.')).toBeVisible();
+  expect(await summary(page)).toMatchObject({ testsOff: 0 });
+
+  for (const x of found) await inTable(page, x.id).getByRole('checkbox').check();
+  await bulk(page, 'Copy').click();
+  const dialog = page.getByRole('dialog');
+  await field(page, 'suite').selectOption('+');
+  await field(page, 'suiteName').fill('Copies with all cases');
+  await dialog.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(toast(page, '2 tests were copied.')).toBeVisible();
+  const suites = async () => (await api<{ objects: { id: string; name: string }[] }>(page, '/suites?maxResults=100')).objects;
+  const copies = (await suites()).find((x) => x.name === 'Copies with all cases')!.id;
+  const listed = async (suite: string) => (await api<{ objects: { id: string; suiteId: string; caseCount: number }[] }>(page, '/templates?origin=own&maxResults=100')).objects.filter((x) => x.suiteId === suite);
+  // The copies ask as many questions as the originals.
+  expect((await listed(copies)).map((x) => x.caseCount).sort()).toEqual(found.map((x) => x.caseCount).sort());
+
+  await page.goto(`/suites/${copies}`);
+  await settled(page);
+  await expect(page.locator('table.data tbody tr')).toHaveCount(2);
+  for (const box of await page.locator('table.data tbody').getByRole('checkbox').all()) await box.check();
+  await bulk(page, 'Move').click();
+  await field(page, 'suite').selectOption(own.suite);
+  await dialog.getByRole('button', { name: 'Move', exact: true }).click();
+  await expect(toast(page, '2 tests were moved.')).toBeVisible();
+  expect(await listed(copies)).toEqual([]);
+  expect(await listed(own.suite)).toHaveLength(3);
+  await page.goto(`/suites/${own.suite}`);
+  await settled(page);
+  for (const x of (await listed(own.suite)).filter((y) => y.id !== own.first)) await inTable(page, x.id).getByRole('checkbox').check();
+  await bulk(page, 'Delete').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.locator('table.data tbody tr')).toHaveCount(1);
+  await toast(page, 'were deleted').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('table.data tbody tr')).toHaveCount(3);
   expect(problems).toEqual([]);
 });
 

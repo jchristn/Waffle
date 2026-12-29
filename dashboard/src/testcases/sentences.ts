@@ -1,5 +1,5 @@
 import { CALL_FIELDS, kindOf, limitField, phraseField, wordsOf } from './catalog.ts';
-import type { DraftCheck, DraftGrader, DraftItem, DraftReview, PairRow, TextRow } from './draft.ts';
+import { noFileMayChange, type DraftCheck, type DraftGrader, type DraftItem, type DraftReview, type PairRow, type TextRow } from './draft.ts';
 import { REVIEW_MEASURES, type CheckFieldName } from './fields.ts';
 import { checkerById } from './checkers.ts';
 import { asNumber, claim, keywords, like, quote, tell, type Part, type Sentence } from './sentenceParts.ts';
@@ -72,7 +72,9 @@ function ofCondition(check: DraftCheck, name: CheckFieldName): Sentence[] {
 }
 
 function ofFiles(check: DraftCheck): Sentence[] {
-  return (['expectedChanged', 'expectedDeleted', 'protectedPaths', 'allowedPaths'] as const).flatMap((name) => { const items = list(check, name); return items.length === 0 ? [] : [tell(name, { paths: name === 'protectedPaths' ? anyOf(items) : allOf(items) })]; });
+  // A list of allowed files without an entry allows none. Without the list, any may change.
+  const none = noFileMayChange(check) ? [tell('noFileChanges')] : [];
+  return [...none, ...(['expectedChanged', 'expectedDeleted', 'protectedPaths', 'allowedPaths'] as const).flatMap((name) => { const items = list(check, name); return items.length === 0 ? [] : [tell(name, { paths: name === 'protectedPaths' ? anyOf(items) : allOf(items) })]; })];
 }
 
 /** The name of an item in words: its description, or its id without dashes. */
