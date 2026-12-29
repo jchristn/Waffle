@@ -1036,7 +1036,15 @@ Exit: the catalog coverage test passes, no translation key is missing in any lan
 - [x] Ranking that can be defended: the run profile `ranking` with three trials, comparisons over shared cases with a correction for several models, ties shown as ties, no rank for quick runs or for suite versions with known faults, and `docs/VALIDITY.md` with the method, its checks and its limits.
 - [x] All built-in tests reviewed against real replies, with harder templates and levels added (22 suites, 161 templates).
 - [x] Five levels for 49 templates that strong models solved completely in a pilot.
-- [ ] Pilot of the harder levels, then the measured schedule and the full rerun of all models.
+- [x] Pilot of the harder levels with four development models, one attempt at each of 100 cases. Every miss was checked. One template, `code.execution.input`, was solved by none of the four; it is valid and stays.
+- [x] Faults that the pilots and timing runs showed, all fixed:
+  - A model that repeats itself without end, and a tool call that Ollama cannot read, count as an answer of the model instead of an error.
+  - A broken connection is noticed while a model is working, and the request is sent again.
+  - A simulated tool call without a required argument is answered with an error.
+  - The prompts of `agency` say that no other file may change or appear (suite version 5).
+  - Every attempt at a case has a sampling seed of its own. With one seed for all, Ollama gave the same reply each time.
+- [x] Measured schedule for the profile `ranking` (621 cases that apply, three attempts, one request at a time). Eight more models were timed on 17 of the harder cases. The estimate for 12 models is about 690 hours of model time: 14 days on two machines, or 9 to 10 days without the slowest model, which alone needs 150 to 360 hours.
+- [ ] Full rerun of all models with the final build, through the dashboard.
 - [x] Four templates for skills that public benchmarks measure and Waffle did not: following links through a long text, space, the first mistake in a chain, and repairing a table (161 templates).
 - [x] Replies are read fairly: cases that do not fit the context window of a model are left out and counted, a right result in `\boxed{}` counts where the form is not tested, and an approval that lists what was checked is no list of findings.
 - [x] Viewer and editor for tests in the dashboard (`/tests`), without JSON, with own copies of built-in tests, a trial of a reply, and the same operations in the REST and MCP APIs.
