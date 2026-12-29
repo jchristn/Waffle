@@ -51,8 +51,7 @@ namespace Waffle.Cases
         }
 
         /// <summary>
-        /// Results that depend on the files of the session, for tools without a scripted result. See ToolAction. Only
-        /// generators set them; a suite file cannot.
+        /// Results that depend on the files of the session, for tools without a scripted result. See ToolAction.
         /// </summary>
         public List<ToolAction> Actions
         {

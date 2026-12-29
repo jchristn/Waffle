@@ -1,5 +1,10 @@
 namespace Waffle.Reporting
 {
+    using System;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using System.Text.Json.Serialization;
+
     /// <summary>
     /// A suite used by a run.
     /// </summary>
@@ -9,6 +14,9 @@ namespace Waffle.Reporting
         private int _Version = 0;
         private string _Sha256 = "";
         private string _Source = "embedded";
+        private List<string>? _ChangedTests = null;
+        private string? _ChangesHash = null;
+        private List<string>? _ChangesSources = null;
 
         /// <summary>
         /// Suite id.
@@ -29,7 +37,7 @@ namespace Waffle.Reporting
         }
 
         /// <summary>
-        /// SHA-256 of the normalized suite file.
+        /// SHA-256 of the normalized suite file and its fixtures. It covers the changes too.
         /// </summary>
         public string Sha256
         {
@@ -44,6 +52,49 @@ namespace Waffle.Reporting
         {
             get { return _Source; }
             set { _Source = value ?? "embedded"; }
+        }
+
+        /// <summary>
+        /// Ids of the tests of a built-in suite that were changed, in ordinal order. Null (default) when none was; an empty list
+        /// becomes null.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<string>? ChangedTests
+        {
+            get { return _ChangedTests; }
+            set { _ChangedTests = value == null || value.Count < 1 ? null : Guard.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// SHA-256 of the changes, or null (default) when there are none. Blank becomes null. Results with another value must not be
+        /// pooled or ranked together.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? ChangesHash
+        {
+            get { return _ChangesHash; }
+            set { _ChangesHash = String.IsNullOrWhiteSpace(value) ? null : value; }
+        }
+
+        /// <summary>
+        /// Sources of the changes, for example a folder, so that a replay finds them. Null (default) when there are none; an empty
+        /// list becomes null.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<string>? ChangesSources
+        {
+            get { return _ChangesSources; }
+            set { _ChangesSources = value == null || value.Count < 1 ? null : Guard.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// What must be equal for results of this suite to be pooled or ranked together: version, hash and, when the suite was
+        /// changed, the hash of the changes.
+        /// </summary>
+        /// <returns>Key.</returns>
+        public string VersionKey()
+        {
+            return Version.ToString(CultureInfo.InvariantCulture) + " " + Sha256 + (ChangesHash == null ? "" : " " + ChangesHash);
         }
     }
 }

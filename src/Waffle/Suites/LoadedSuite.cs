@@ -1,6 +1,9 @@
 namespace Waffle.Suites
 {
+    using System;
     using System.Collections.Generic;
+    using System.Linq;
+    using Waffle.Reporting;
 
     /// <summary>
     /// One parsed suite and the documents it can reference (fixtures).
@@ -11,6 +14,7 @@ namespace Waffle.Suites
         private string _Path = "";
         private string _Source = "embedded";
         private string _Sha256 = "";
+        private string? _ChangesHash = null;
         private Dictionary<string, string> _Fixtures = new Dictionary<string, string>();
 
         /// <summary>
@@ -41,7 +45,7 @@ namespace Waffle.Suites
         }
 
         /// <summary>
-        /// SHA-256 of the normalized suite file and its fixtures, lowercase hex.
+        /// SHA-256 of the normalized suite file and its fixtures, lowercase hex. When tests were changed, it covers the changes too.
         /// </summary>
         public string Sha256
         {
@@ -56,6 +60,45 @@ namespace Waffle.Suites
         {
             get { return _Fixtures; }
             set { _Fixtures = value ?? new Dictionary<string, string>(); }
+        }
+
+        /// <summary>
+        /// Ids of the tests that a document with changes replaced, in ordinal order. Empty when none was.
+        /// </summary>
+        public List<string> ChangedTests
+        {
+            get { return Changed.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList(); }
+        }
+
+        /// <summary>
+        /// SHA-256 of the changes, or null when there are none. It does not depend on how they were split into documents.
+        /// </summary>
+        public string? ChangesHash
+        {
+            get { return _ChangesHash; }
+            internal set { _ChangesHash = value; }
+        }
+
+        // The document of each changed test, by the id of the test.
+        internal Dictionary<string, SuiteDocument> Changed { get; } = new Dictionary<string, SuiteDocument>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// The suite as a report shows it.
+        /// </summary>
+        /// <returns>Info.</returns>
+        public SuiteInfo ToInfo()
+        {
+            return new SuiteInfo
+            {
+                Id = Suite.Id, Version = Suite.Version, Sha256 = Sha256, Source = Source, ChangedTests = ChangedTests, ChangesHash = ChangesHash,
+                ChangesSources = Changed.Values.Select(d => d.Source).Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal).ToList()
+            };
+        }
+
+        // Where a template stands, for messages.
+        internal string PlaceOf(string templateId)
+        {
+            return Changed.TryGetValue(templateId, out SuiteDocument? document) ? document.Source + ": " + document.Path : Source + ": " + Path;
         }
     }
 }

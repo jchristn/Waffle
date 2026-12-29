@@ -19,6 +19,9 @@ namespace Waffle.Serialization
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         UseStringEnumConverter = true)]
     [JsonSerializable(typeof(SuiteFile))]
+    [JsonSerializable(typeof(SuiteChanges))]
+    [JsonSerializable(typeof(TemplateCase))]
+    [JsonSerializable(typeof(List<TemplateCase>))]
     [JsonSerializable(typeof(string))]
     [JsonSerializable(typeof(Dictionary<string, string>))]
     [JsonSerializable(typeof(Dictionary<string, List<string>>))]

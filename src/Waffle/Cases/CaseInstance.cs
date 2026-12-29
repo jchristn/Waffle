@@ -2,6 +2,7 @@ namespace Waffle.Cases
 {
     using System;
     using System.Collections.Generic;
+    using System.Text.Json.Serialization;
 
     /// <summary>
     /// One instance of a case template with its parameters drawn from the seed: the sessions to run, the checks to grade and a reference response.
@@ -21,6 +22,7 @@ namespace Waffle.Cases
         private int? _ToolIterations = null;
         private Dictionary<string, string> _Hints = new Dictionary<string, string>();
         private CaseKindEnum _Kind = CaseKindEnum.Standard;
+        private CaseOriginEnum _Origin = CaseOriginEnum.Generated;
 
         /// <summary>
         /// Case id, for example instructions.capacity/20/v2. Unique within a run.
@@ -78,7 +80,7 @@ namespace Waffle.Cases
         }
 
         /// <summary>
-        /// Zero-based variant index.
+        /// Zero-based variant index. Of an own case that takes no place of a generated one, its position in the list of own cases.
         /// </summary>
         public int Variant
         {
@@ -157,5 +159,21 @@ namespace Waffle.Cases
             get { return _Hints; }
             set { _Hints = value ?? new Dictionary<string, string>(); }
         }
+
+        /// <summary>
+        /// Whether a generator or the parameters of a template made the case, or it is written out in the suite. Default Generated.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Not a known value.</exception>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public CaseOriginEnum Origin
+        {
+            get { return _Origin; }
+            set { _Origin = Guard.Defined(value); }
+        }
+
+        /// <summary>
+        /// Name of an own case, for people. Null when it has none.
+        /// </summary>
+        public string? Name { get; set; }
     }
 }

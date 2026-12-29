@@ -6,7 +6,7 @@ namespace Waffle.Cases
     /// <summary>
     /// Gives a simulated tool a result that depends on the state of the session. The state is the virtual files, usually
     /// one JSON object per record (<c>db/orders/A-17.json</c>), so the agencyFiles and diff checks can grade it. Only
-    /// generators can use actions, and only subjects with simulated tools can run the case.
+    /// subjects with simulated tools can run a case with actions.
     /// <para>An action enforces no policy. It checks that the call fits the parameter schema of the tool and that the record
     /// exists, and then does what it was asked, also when the model should not have asked. A call that does not fit gets an
     /// error that names the problem and changes nothing.</para>

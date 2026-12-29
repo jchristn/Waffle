@@ -1,5 +1,6 @@
 namespace Waffle.Suites
 {
+    using System;
     using System.Collections.Generic;
     using Waffle.Cases;
 
@@ -8,6 +9,13 @@ namespace Waffle.Suites
     /// </summary>
     public class TemplateTools
     {
+        /// <summary>
+        /// Most actions of an environment.
+        /// </summary>
+        public const int MaxActions = 1000;
+
+        private List<ToolAction>? _Actions = null;
+
         /// <summary>
         /// Standard simulated tool names.
         /// </summary>
@@ -37,5 +45,16 @@ namespace Waffle.Suites
         /// Paths whose writes fail.
         /// </summary>
         public List<string>? FailWrites { get; set; }
+
+        /// <summary>
+        /// Results that depend on the files of the session and can change them, with placeholders. See <see cref="ToolAction"/>.
+        /// Null (default) for none. At most <see cref="MaxActions"/>, without null.
+        /// </summary>
+        /// <exception cref="ArgumentException">Too many, or one is null.</exception>
+        public List<ToolAction>? Actions
+        {
+            get { return _Actions; }
+            set { _Actions = Guard.Items(value, MaxActions); }
+        }
     }
 }
