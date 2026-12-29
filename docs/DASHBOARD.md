@@ -107,6 +107,7 @@ statistics and what a rank does not say. The rules:
 - One run of each model counts: the newest that qualifies, not the best one, so trying often gives no advantage. A model without such a run is listed under "Without a rank" with the reasons.
 - Models are ranked only among those whose scores cover the same dimensions. A dimension that needs tools is "not measured" for a model without them, never 0.
 - Dimensions that show how a model behaves, such as safety and honesty, are shown separately and change no rank. With "Dimension", one dimension alone decides.
+- Runs with changed tests of Waffle are ranked on their own. "Version of the tests" switches to them.
 - The page says what was measured: quantization, parameters, context window, sampling, trials, cases and the versions of the suites.
 
 `/analytics/tests` shows how hard each test is for the models and whether it tells good ones from weak ones, with the tests that a person should review. It needs five models with the same tests.
@@ -179,7 +180,7 @@ in a deployment, no build is needed.
 ### Tests
 
 `/tests` lists every test that a run can use: those that come with Waffle and those of your own suites. The filters choose the origin, suite,
-dimension, sub-dimension and kind. Nobody has to read or type JSON on any of these pages.
+dimension, sub-dimension, kind, state and number of cases. Nobody has to read or type JSON on any of these pages.
 
 A test opens at `/tests/<suite>/<test>`. The page shows one example as a conversation, with the message to the model, the correct answer, tool calls and
 files, and says every check in a sentence, such as "The line ANSWER must give the number 41". "Another example" makes one with other values.
@@ -188,22 +189,47 @@ width. A pattern is said by a text that fits it, such as "text like 1. FALCON (6
 checks of one kind are one entry with a list behind it.
 "Run this test" opens a new run with only this test.
 
+Below the example is "Cases", a table of every question that the test asks, with a search. Generated cases differ from run to run, because each run has its own set of
+names and numbers. "Question set" shows the cases of another set. A case that somebody wrote is the same in every run and every set.
+
 | Who | Can |
 |---|---|
 | Viewer | Read every test |
-| Tenant administrator | Also write, change, copy, run and delete tests in the suites of the tenant |
+| Tenant administrator | Also write, change, copy, run and delete tests in the suites of the tenant, and change, turn off and restore the tests that come with Waffle |
 
-A test that comes with Waffle cannot be changed. "Make my own copy" turns the example you see into a test of your own. A few cannot be copied, for example those with
-several sessions, and the page says why. A test in an uploaded suite whose cases come from a generator has no form either.
+"Edit" is on every test, in the table and on its page. On a test that comes with Waffle it opens exactly the case you see, at `/tests/<suite>/<test>/cases/<case>/edit`.
+Your change is kept beside the original, for your tenant only, and "Restore original" brings the original back at any time.
 
-"New test" at `/tests/new` and "Edit" open the editor, a page with six parts:
+| Action | Effect |
+|---|---|
+| Edit a case | Runs ask this question in every run from then on, instead of the generated one |
+| Add case | A question of your own beside the others. Up to 500 for each test |
+| Make editable | Keeps a generated case as you see it, so that it no longer varies |
+| Turn off a case or a test | New runs leave it out. Nothing is deleted |
+| Remove a case | A case of your own is deleted. A generated one is only left out and stays in the list |
+| Use only written cases | Runs ask none of the cases that the test makes itself |
+| Settings of the whole test | The description, and for some tests the numbers that shape the questions, such as the length of the text |
+| Restore original | Takes back the change of a case, of a test or of all tests |
+
+While a test is changed, its page says who changed it and when, and what differs from the original in words. Scores of changed tests are never ranked with those of the
+original tests. When a new version of Waffle changes the original, the page asks to check whether the change still fits.
+
+Check boxes in both tables act on many tests or cases at once: turn on or off, copy, move, delete and restore, up to 200 at a time. The choice stays while you turn the
+pages. An action that does not fit a chosen test is closed, and its hint names the test and the reason. "Undo" in the message afterwards takes back what was done. Very
+large texts are not kept for this, and the message says so. "Make my own copy" and "Copy" ask how many cases the copy gets: all that a run would ask, a number, or the first.
+
+The form for a new run asks "Which version of the tests that come with Waffle" when somebody changed one: with your changes, or original. A run with changes has a tag
+that lists the changed tests. The leaderboard and the quality pages show one version at a time, and offer the choice as soon as runs used more than one.
+
+"New test" at `/tests/new`, and "Edit" on a test of your own without a generator, open the editor, a page with six parts. The editor of a case has the same parts without
+changing values, because a written case is always the same, and shows beside the form what differs from the original:
 
 | Part | Content |
 |---|---|
 | Basics | Suite, name, dimension and sub-dimension, kind, and what the test is about. A new suite can be made here. |
-| Conversation | The messages to the model, instructions before them, and other wordings |
+| Conversation | The messages to the model, instructions before them, and other wordings. A case can have several conversations, and each starts without a memory of the others. |
 | Changing values | Values that differ from case to case, as a list or a range of numbers. "Insert value" puts one into a text, where it looks like a label. |
-| Tools | Standard tools and tools of your own, the files the model sees, and what each tool answers |
+| Tools | Standard tools and tools of your own, the files the model sees, and what each tool answers. A tool can also read, create or change a record in the files, or check rules, and each of these is a form with fields and sentences. |
 | Correct answer | A reply that must pass every check, with its tool calls |
 | Scoring | The checks. "Add check" opens a catalog, sorted by what a check looks at and with a search. Each check has a form of its own, also those that come with Waffle in code. |
 
@@ -214,7 +240,7 @@ Beside the form, or below it on a narrow screen, are the things to correct, an e
 server checks the test while you write, and calls no model. Each problem leads to its field. A test with problems cannot be saved; hints do not stop you.
 
 When somebody else changed the same test in the meantime, the editor asks whether to load their version or to save yours. A change of another
-test in the suite needs no question. Leaving with unsaved changes asks first.
+test in the suite needs no question. Leaving with unsaved changes asks first. A text above 60,000 characters shows its beginning and its end, and opens as a whole on request.
 
 `/suites` holds the suites. "New suite" makes an empty one, and "Upload" stores suite files. A suite at `/suites/<suite>` lists its tests.
 [Case format](CASE_FORMAT.md) describes the files behind all of this, and [Server](SERVER.md#tests-of-your-own) the requests.
@@ -344,7 +370,7 @@ pause, resume and cancel a run.
 
 `test:real` takes about two minutes. It starts a new server, an example model and a runner on free ports, keeps all their
 data in a temporary folder, and stops them at the end. Its tests sign in, add a model, follow a run on the server and one on the
-runner, write, copy and run tests, open every built-in test and every task of the shipped packs on its page and in the form and fail when a line is no plain language, compare the pages with the answers of the server, and delete the runs. Change them when the mock API and the real server could differ.
+runner, write, copy and run tests, change a test that comes with Waffle and restore it, open every built-in test and every task of the shipped packs on its page and in the form and fail when a line is no plain language, compare the pages with the answers of the server, and delete the runs. Change them when the mock API and the real server could differ.
 
 Pictures to look at:
 
