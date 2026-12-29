@@ -83,6 +83,19 @@ license with restrictions. MRCR and BeyondAIME fit and have a free license. They
 - All models get the same items, drawn with Waffle's seeded sampler (seed 20260601) with a share for each category.
 - **Sizes.** The sizes are fixed after a measurement of time with 10 items of each set, drawn with another seed. Only the times are read then, not the scores. A run should
   take at most about 8 hours for each model, and a set gets at least 60 items. The sizes are added to this page before the first real run.
+
+  | Set | Items |
+  |---|---|
+  | IFEval | 150 |
+  | GSM8K | 100 |
+  | MATH | 100 |
+  | BIG-Bench Extra Hard | 70, five for each of the 14 tasks |
+  | Berkeley Function Calling Leaderboard | 100 |
+  | GraphWalks | 60 |
+  | SQuAD 2.0 | 200 |
+  | CRUXEval | 150 |
+  | MMLU-Pro | 70 |
+
 - All of Waffle's runs come from one version of the suites with the profile `ranking`. It is commit `72cf3c3d` or later, which has the rules for prompts that do not fit and reads boxed answers.
 - Prompts are never cut silently. The input tokens that the server reports are compared with the size of each prompt and the window of the model, on both sides.
 
@@ -137,3 +150,8 @@ Before any pair was compared:
   chain, or repairing a table, which GraphWalks and BIG-Bench Extra Hard have. The tests are Waffle's own.
 - 49 templates got five levels, under rule 3: in a pilot with one attempt, three strong models solved every case of 80 of 112 entries. Which model did what was not known to the one who wrote the levels.
   Only runs with these suites count for the pairs: `agency` 4, `code` 4, `context` 4, `instructions` 5, `reasoning` 6, `tools` 4, `policy` 3, `review` 3, or later.
+- The sizes are set. By the measured times they need 2 to 24 hours for each model and about 51 for nemotron-3-super. The limit of 8 hours could not be kept: even 60 items of each set take
+  most models longer, and the larger sets cost a third more time in all.
+- deepseek-r1:70b is not measured with the public sets. It writes about 5 tokens a second on these machines, so one long reply takes up to two hours. Seven confirmation models remain. This was
+  decided for its speed, before any of its scores was compared.
+- inkling-2-mini and nemotron3:33b had other weights on the two machines as well. Both are fetched again and take part when the digests are equal.
