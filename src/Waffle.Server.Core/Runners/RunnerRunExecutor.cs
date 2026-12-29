@@ -38,6 +38,16 @@ namespace Waffle.Server.Core.Runners
         /// </summary>
         public const string AtCapacityReason = "atCapacity";
 
+        /// <summary>
+        /// The runner is too old for changed or written cases.
+        /// </summary>
+        public const string SuiteChangesReason = "suiteChangesUnsupported";
+
+        /// <summary>
+        /// The suite files are larger than the runner takes.
+        /// </summary>
+        public const string SuitesTooLargeReason = "suitesTooLarge";
+
         private static readonly TimeSpan _Poll = TimeSpan.FromSeconds(1);
         private readonly IDatabase _Database;
         private readonly RunnerHub _Hub;
@@ -131,6 +141,7 @@ namespace Waffle.Server.Core.Runners
         {
             if (work.Subject == null) return "unsupported";
             if (work.RunnerBlocker != null) return work.RunnerBlocker;
+            if (work.SuiteNeeds.TooLarge) return SuitesTooLargeReason;
             if (work.RunnerLabels.Any(l => !runner.Labels.Contains(l))) return "labels";
             // What the runner said in its last handshake. One that never connected is waited for.
             if (runner.ConnectedUtc != null)
@@ -143,6 +154,8 @@ namespace Waffle.Server.Core.Runners
                 if (work.HasPerformance && !Has(RunnerCapabilities.Performance)) return "performanceUnsupported";
                 if (work.JudgeSubject != null && !Has(RunnerCapabilities.Judge)) return "unsupported";
                 if (work.HasSuites && !Has(RunnerCapabilities.Suites)) return "unsupported";
+                if (work.SuiteNeeds.Changes && !Has(RunnerCapabilities.SuiteChanges)) return SuiteChangesReason;
+                if (work.SuiteNeeds.Parts && !Has(RunnerCapabilities.SuiteChanges)) return SuitesTooLargeReason;
                 if (work.HasPacks && !Has(RunnerCapabilities.Packs)) return "unsupported";
                 if (work.HasPacks && work.Subject.Access == SubjectAccessEnum.Api) return "unsupported";
                 if (session != null && work.PackHashes.Any(p => !session.Handshake.Packs.Any(a => a.Sha256 == p))) return RunnerErrorCodes.PackNotAllowed;
@@ -184,6 +197,8 @@ namespace Waffle.Server.Core.Runners
             DateTime? retry = null;
             DateTime? cancelled = null;
             DateTime? unsent = null;
+            RunnerSuiteFiles? suites = null;
+            TimeSpan again = _Poll;
             RunnerTrace trace = new RunnerTrace(execution, _Hub.Leases, lease);
             while (true)
             {
@@ -204,6 +219,8 @@ namespace Waffle.Server.Core.Runners
                     if (session != told)
                     {
                         told = session;
+                        // The runner can be another version now.
+                        suites = null;
                         // A new link starts without what the old one was told.
                         pauseSent = resumeSent = cancelSent = false;
                         unsent = null;
@@ -248,7 +265,9 @@ namespace Waffle.Server.Core.Runners
                         if (lease.Refused is RunnerRunRefused refused)
                         {
                             if (!refused.Retryable) return new RunOutcome(RunStateEnum.Failed, null) { ErrorCode = Short(refused.Code, 64), ErrorMessage = Short(String.Join(" ", new string?[] { refused.Reason ?? "The runner refused the run.", refused.Remedy }.Where(t => !String.IsNullOrWhiteSpace(t))), 2000) };
-                            retry ??= DateTime.UtcNow.Add(_Poll);
+                            // Whoever refuses drops the files that came ahead, so they are not sent every second.
+                            if (retry == null && suites?.InParts == true) again = TimeSpan.FromSeconds(Math.Min(again.TotalSeconds * 2, 60));
+                            retry ??= DateTime.UtcNow.Add(again);
                             if (DateTime.UtcNow >= retry.Value)
                             {
                                 retry = null;
@@ -266,8 +285,11 @@ namespace Waffle.Server.Core.Runners
                             // The link is still opening, or it could not send the offer a moment ago.
                             if (session.IsReady && (unsent == null || DateTime.UtcNow - unsent.Value >= _Poll))
                             {
-                                RunnerRunOffer offer = await OfferAsync(execution, lease, token).ConfigureAwait(false);
-                                if (session.Connection.IsOpen)
+                                suites ??= await RunnerSuiteFiles.ReadAsync(execution.Suites, session.Handshake.Capabilities.Contains(RunnerCapabilities.SuiteChanges), token).ConfigureAwait(false);
+                                RunnerRunOffer offer = await OfferAsync(execution, lease, suites, token).ConfigureAwait(false);
+                                // Files can be large, so none is sent before the runner has room for the run.
+                                bool sent = !suites.InParts || (HasRoom(session, lease) && await SendAsync(session, suites, lease, execution, token).ConfigureAwait(false));
+                                if (sent && session.Connection.IsOpen)
                                 {
                                     // Noted first, because the answer can come before sending returns.
                                     lease.Offered();
@@ -324,7 +346,20 @@ namespace Waffle.Server.Core.Runners
             return _Database.Runs.ReadAsync(TenantScope.All, execution.Run.Id);
         }
 
-        private async Task<RunnerRunOffer> OfferAsync(RunExecution execution, RunnerLease lease, CancellationToken token)
+        private static bool HasRoom(RunnerSession session, RunnerLease lease)
+        {
+            return session.Holds(lease.RunId) || session.Runner.ActiveRuns < session.Runner.MaxRuns;
+        }
+
+        // False when the link broke, or when the run is to stop before all is sent.
+        private static async Task<bool> SendAsync(RunnerSession session, RunnerSuiteFiles suites, RunnerLease lease, RunExecution execution, CancellationToken token)
+        {
+            foreach (RunnerSuitePart part in suites.Parts(lease.RunId, lease.Epoch))
+                if (token.IsCancellationRequested || execution.PauseRequested.IsCancellationRequested || !session.Connection.IsOpen || !await session.Connection.SendAsync(part, token).ConfigureAwait(false)) return false;
+            return true;
+        }
+
+        private async Task<RunnerRunOffer> OfferAsync(RunExecution execution, RunnerLease lease, RunnerSuiteFiles suites, CancellationToken token)
         {
             List<RunnerPackRef> packs = new List<RunnerPackRef>();
             foreach (string id in execution.Request?.PackIds ?? new List<string>())
@@ -336,7 +371,7 @@ namespace Waffle.Server.Core.Runners
             Run run = execution.Run;
             Run spent = new Run { EarlierRequests = run.EarlierRequests, EarlierInputTokens = run.EarlierInputTokens, EarlierOutputTokens = run.EarlierOutputTokens, EarlierCostUsd = run.EarlierCostUsd };
             if (_Hub.Find(lease.RunnerId)?.Holds(run.Id) != true) spent.GiveUp(run);
-            return await RunnerOfferBuilder.BuildAsync(execution, _Subjects, packs, lease.Epoch, spent, token).ConfigureAwait(false);
+            return await RunnerOfferBuilder.BuildAsync(execution, _Subjects, packs, lease.Epoch, spent, suites, token).ConfigureAwait(false);
         }
 
         // Made from what is stored, so it works the same after a restart, and again after the database was away.

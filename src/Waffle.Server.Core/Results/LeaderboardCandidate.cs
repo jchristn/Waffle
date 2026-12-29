@@ -64,7 +64,7 @@ namespace Waffle.Server.Core.Results
                 Id = Run.Id, Model = Key, StartedUtc = Run.StartedUtc ?? Run.CreatedUtc, Complete = Run.Complete, Seed = Run.Seed, Trials = Run.Trials,
                 MaxContextTokens = Leaderboard.Whole(this, "maxContextTokens") ?? 0, MaxToolIterations = Leaderboard.Whole(this, "maxToolIterations") ?? 0, MaxOutputTokens = Leaderboard.Whole(this, "maxTokens"), Temperature = Leaderboard.Number(this, "temperature"), TopP = Leaderboard.Number(this, "topP"),
                 // A run from before the server kept versions has none. They count as 0, which is older than any.
-                Suites = Run.SuiteHashes.Select(h => new SuiteInfo { Id = h.Key, Sha256 = h.Value, Version = System.Int32.TryParse(Run.SuiteVersions.GetValueOrDefault(h.Key), NumberStyles.Integer, CultureInfo.InvariantCulture, out int version) ? version : 0 }).ToList()
+                Suites = Run.SuiteHashes.Select(h => new SuiteInfo { Id = h.Key, Sha256 = h.Value, Version = System.Int32.TryParse(Run.SuiteVersions.GetValueOrDefault(h.Key), NumberStyles.Integer, CultureInfo.InvariantCulture, out int version) ? version : 0, ChangesHash = Run.ChangesHash }).ToList()
             };
         }
 

@@ -4,6 +4,7 @@ namespace Waffle.Server.Core.Results
     using System.Collections.Generic;
     using System.Globalization;
     using System.Linq;
+    using System.Security.Cryptography;
     using System.Text;
     using System.Text.Json;
     using System.Threading;
@@ -272,6 +273,7 @@ namespace Waffle.Server.Core.Results
             run.Messages = RunMessage.From(report.Messages, run.Warnings.Concat(run.Strengths).Concat(run.Weaknesses).Append(run.IncompleteReason));
             run.SuiteHashes = report.Suites.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First().Sha256);
             run.SuiteVersions = report.Suites.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First().Version.ToString(CultureInfo.InvariantCulture));
+            if (run.Source == RunSourceEnum.Import) DescribeTests(run, report);
             run.Quantization = Blank(report.Subject.Quantization);
             run.ParameterSize = Blank(report.Subject.ParameterSize);
             run.ContextTokens = report.Subject.ContextTokens;
@@ -280,6 +282,19 @@ namespace Waffle.Server.Core.Results
             run.Processor = Blank(report.Provenance.Cpu);
             run.Runtime = Blank(report.Provenance.Runtime);
             run.CommandLine = report.Provenance.CommandLine;
+        }
+
+        // A run of this server knows it from its start. The hash is made as for such a run, so that scores with the same changes meet.
+        private static void DescribeTests(Run run, EvaluationReport report)
+        {
+            List<SuiteInfo> changed = report.Suites.Where(s => s.ChangesHash != null).ToList();
+            if (changed.Count < 1) return;
+            string text = String.Join("\n", changed.Select(s => s.Id + " " + s.ChangesHash).Order(StringComparer.Ordinal));
+            run.ChangesHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+            run.FactoryTests = FactoryTestsEnum.Changed;
+            // The report names them and leaves out which were off. A test that was off has no cases.
+            HashSet<string> used = report.Cases.Select(c => c.Template).ToHashSet(StringComparer.Ordinal);
+            run.ChangedTests = changed.SelectMany(s => s.ChangedTests ?? new List<string>()).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Take(1000).Select(t => new ChangedTest { Id = t, Enabled = used.Contains(t) }).ToList();
         }
 
         // The report repeats the usage of the run whose conversations it grades. That run counts it already.

@@ -49,6 +49,15 @@ namespace Waffle.Server.Core.Database
         Task<List<LeaderboardEntry>> LeaderboardAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default);
 
         /// <summary>
+        /// Versions of the tests that ship with Waffle that ended runs with a score used, the originals first and then the newest.
+        /// </summary>
+        /// <param name="scope">Tenant.</param>
+        /// <param name="filter">Filter. Its <c>tests</c> is not used.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Versions.</returns>
+        Task<List<TestSetInfo>> TestSetsAsync(TenantScope scope, AnalyticsFilter filter, CancellationToken token = default);
+
+        /// <summary>
         /// How the tests did over the models. Only tests that at least five models had with the same content are listed.
         /// </summary>
         /// <param name="scope">Tenant scope.</param>

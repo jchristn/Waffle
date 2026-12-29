@@ -13,6 +13,7 @@ namespace Waffle.Server.Core.Runs
     using Waffle.Exceptions;
     using Waffle.Execution;
     using Waffle.Reporting;
+    using Waffle.Server.Core.Catalog;
     using Waffle.Server.Core.Content;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Enums;
@@ -43,6 +44,7 @@ namespace Waffle.Server.Core.Runs
         private readonly ServerMetrics _Metrics;
         private readonly LoggingModule _Logging;
         private readonly ConcurrentDictionary<string, ActiveRun> _Active = new ConcurrentDictionary<string, ActiveRun>();
+        private readonly ConcurrentDictionary<string, SuiteNeeds> _Needs = new ConcurrentDictionary<string, SuiteNeeds>();
         private readonly SemaphoreSlim _Signal = new SemaphoreSlim(0);
         private readonly CancellationTokenSource _Stop = new CancellationTokenSource();
         private Task _Loop = Task.CompletedTask;
@@ -190,7 +192,8 @@ namespace Waffle.Server.Core.Runs
                 PackHashes = await PackHashesAsync(run.TenantId, request?.PackIds, token).ConfigureAwait(false),
                 HasProfile = request?.Profile != null,
                 HasPerformance = PerformanceStep.IsOn(ProfileOf(request)) && run.Source != RunSourceEnum.Replay && run.SubjectAccess != ServerJson.EnumText(SubjectAccessEnum.Harness),
-                HasSuites = request?.SuiteIds?.Count > 0,
+                HasSuites = request?.SuiteIds?.Count > 0 || run.FactoryTests == FactoryTestsEnum.Changed,
+                SuiteNeeds = run.Source == RunSourceEnum.Replay ? SuiteNeeds.None : await NeedsAsync(run, request, token).ConfigureAwait(false),
                 RunnerBlocker = RunnerOfferBuilder.Blocker(named.Count),
                 // A run stays with whoever has its finished trials.
                 Executor = RunResumeCheck.HasWork(run) && run.RunnerId == null && run.Source != RunSourceEnum.Replay ? "server" : run.Executor,
@@ -222,8 +225,38 @@ namespace Waffle.Server.Core.Runs
             return missing == null ? ret : throw new ServerException(ErrorCodes.SubjectInvalid, "The judge " + missing + " of the profile was deleted or turned off.").With("reason", "judgeMissing");
         }
 
+        // The files the run was created with. A run from before that reads its own suites as they are now, because nobody kept them.
+        private async Task<List<ISuiteSource>> SuitesAsync(Run run, List<string>? suiteIds, CancellationToken token)
+        {
+            if (run.TestsStored) return TestSets.Sources(await _Database.TestSets.ReadOfRunAsync(run.Id, token).ConfigureAwait(false));
+            return await _Catalog.SourcesAsync(TenantScope.For(run.TenantId), suiteIds ?? new List<string>(), token).ConfigureAwait(false);
+        }
+
+        // Asked for every waiting run again and again, and the kept files never change.
+        private async Task<SuiteNeeds> NeedsAsync(Run run, RunRequest? request, CancellationToken token)
+        {
+            if (!(request?.SuiteIds?.Count > 0) && run.FactoryTests == FactoryTestsEnum.Original) return SuiteNeeds.None;
+            if (_Needs.TryGetValue(run.Id, out SuiteNeeds? known)) return known;
+            List<string> files = new List<string>();
+            try
+            {
+                foreach (ISuiteSource source in await SuitesAsync(run, request?.SuiteIds, token).ConfigureAwait(false)) files.AddRange((await source.ReadAllAsync(token).ConfigureAwait(false)).Select(d => d.Content));
+            }
+            catch (ServerException e) when (e.Code == ErrorCodes.NotFound)
+            {
+                // The suite of an old run was deleted. The start of the run says so.
+                return SuiteNeeds.None;
+            }
+            SuiteNeeds ret = SuiteNeeds.Of(files);
+            if (!run.TestsStored) return ret;
+            if (_Needs.Count >= 1000) _Needs.Clear();
+            _Needs[run.Id] = ret;
+            return ret;
+        }
+
         private async Task<List<ISuiteSource>> SuitesOfAsync(Run parent, CancellationToken token)
         {
+            if (parent.TestsStored) return await SuitesAsync(parent, null, token).ConfigureAwait(false);
             // Suites deleted since then are left out. Their cases keep the grades they had, and the report says so.
             List<string> ids = new List<string>();
             foreach (string id in parent.RequestDocument == null ? new List<string>() : RunService.ReadRequest(parent).SuiteIds ?? new List<string>())
@@ -443,7 +476,7 @@ namespace Waffle.Server.Core.Runs
             {
                 Run? parent = run.ParentRunId == null ? null : await _Database.Runs.ReadAsync(TenantScope.For(run.TenantId), run.ParentRunId, token).ConfigureAwait(false);
                 if (parent == null) throw new ServerException(ErrorCodes.ContentExpired, "The run to judge again was deleted.");
-                return new RunExecution(run, _Database, _Store, _Events) { Suites = await SuitesOfAsync(parent, token).ConfigureAwait(false), Judge = judge, JudgeSubject = judgeSubject, ReplayOf = ReportStore.Parse(await _Reports.ReadAsync(parent, true, true, token).ConfigureAwait(false)) };
+                return new RunExecution(run, _Database, _Store, _Events) { Suites = await SuitesOfAsync(run.TestsStored ? run : parent, token).ConfigureAwait(false), Judge = judge, JudgeSubject = judgeSubject, ReplayOf = ReportStore.Parse(await _Reports.ReadAsync(parent, true, true, token).ConfigureAwait(false)) };
             }
             RunRequest request = RunService.ReadRequest(run);
             RunProfile? profile = ProfileOf(request);
@@ -460,7 +493,7 @@ namespace Waffle.Server.Core.Runs
                 JudgeSubject = judgeSubject,
                 Profile = profile,
                 Settings = settings,
-                Suites = await _Catalog.SourcesAsync(TenantScope.For(run.TenantId), request.SuiteIds ?? new List<string>(), token).ConfigureAwait(false)
+                Suites = await SuitesAsync(run, request.SuiteIds, token).ConfigureAwait(false)
             };
         }
 

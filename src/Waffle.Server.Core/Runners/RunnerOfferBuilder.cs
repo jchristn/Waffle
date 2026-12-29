@@ -45,9 +45,16 @@ namespace Waffle.Server.Core.Runners
         public static async Task<RunnerRunOffer> BuildAsync(RunExecution execution, SubjectService subjects, IReadOnlyList<RunnerPackRef> packs, int epoch, Run spent, CancellationToken token = default)
         {
             Require.NotNull(execution, nameof(execution));
+            return await BuildAsync(execution, subjects, packs, epoch, spent, await RunnerSuiteFiles.ReadAsync(execution.Suites, false, token).ConfigureAwait(false), token).ConfigureAwait(false);
+        }
+
+        internal static async Task<RunnerRunOffer> BuildAsync(RunExecution execution, SubjectService subjects, IReadOnlyList<RunnerPackRef> packs, int epoch, Run spent, RunnerSuiteFiles suites, CancellationToken token)
+        {
+            Require.NotNull(execution, nameof(execution));
             Require.NotNull(subjects, nameof(subjects));
             Require.NotNull(packs, nameof(packs));
             Require.NotNull(spent, nameof(spent));
+            Require.NotNull(suites, nameof(suites));
             Subject subject = execution.Subject ?? throw new InvalidOperationException("The run has no subject.");
             Run run = execution.Run;
             RunnerRunOffer ret = new RunnerRunOffer
@@ -64,8 +71,7 @@ namespace Waffle.Server.Core.Runners
                 CaptureContent = run.CaptureContent
             };
             if (execution.Judge != null && execution.JudgeSubject != null) ret.Judge = new RunnerJudge { Subject = await SubjectAsync(execution.JudgeSubject, subjects, token).ConfigureAwait(false), Family = execution.Judge.Family, Kappa = execution.Judge.Kappa, InputPerMillionTokens = execution.JudgeSubject.InputPricePerMillionTokens, OutputPerMillionTokens = execution.JudgeSubject.OutputPricePerMillionTokens };
-            foreach (ISuiteSource source in execution.Suites)
-                foreach (SuiteDocument file in await source.ReadAllAsync(token).ConfigureAwait(false)) ret.Settings.Suites.Add(new RunnerSuiteFile { Name = file.Path, Content = file.Content });
+            suites.AddTo(ret.Settings);
             return ret;
         }
 

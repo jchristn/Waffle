@@ -119,7 +119,7 @@ namespace Waffle.Server.Core.Runs
             Require.NotNull(request, nameof(request));
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             caller = await InRunTenantAsync(caller, request, token).ConfigureAwait(false);
-            RunDraft draft = await DraftAsync(caller, request, token).ConfigureAwait(false);
+            RunDraft draft = await DraftAsync(caller, request, null, token).ConfigureAwait(false);
             EvaluationPlan plan = await PlanAsync(draft, 0, token).ConfigureAwait(false);
             string level = Level(draft, false);
             List<RunMessage> warnings = await WarningsAsync(draft, plan, token).ConfigureAwait(false);
@@ -128,6 +128,8 @@ namespace Waffle.Server.Core.Runs
             RunPlanPacks? packs = Packs(draft);
             RunPlanResponse ret = new RunPlanResponse
             {
+                FactoryTests = draft.Tests.FactoryTests,
+                ChangedTests = draft.Tests.Changed,
                 Performance = performance,
                 Packs = packs,
                 Selection = plan.Dimensions,
@@ -245,13 +247,15 @@ namespace Waffle.Server.Core.Runs
             RunWork work = new RunWork(parent.TenantId) { JudgeSubject = subject };
             RunExecutorOption option = await _Router.ChooseAsync(work, token).ConfigureAwait(false);
             string name = Input.Text(request.Name, "name", false) ?? Cut(parent.Name + " (judged by " + judge.Name + ")");
+            List<TestSet> sets = parent.TestsStored ? RunTests.Of(parent, await _Database.TestSets.ReadOfRunAsync(parent.Id, token).ConfigureAwait(false)).Sets : new List<TestSet>();
             Run run = new Run
             {
                 TenantId = parent.TenantId, Name = name, Source = RunSourceEnum.Replay, State = Start(option), ParentRunId = parent.Id, JudgeId = judge.Id, SubjectId = parent.SubjectId, SubjectName = parent.SubjectName, SubjectAccess = parent.SubjectAccess,
                 Provider = parent.Provider, Model = parent.Model, Selection = parent.Selection, Steps = parent.Steps, RecordNames = new Dictionary<string, string>(parent.RecordNames) { [judge.Id] = judge.Name }, Seed = parent.Seed, Trials = parent.Trials, CaseCount = parent.CaseCount, TrialCount = parent.TrialCount, CreatedByUserId = caller.User.Id,
+                FactoryTests = parent.FactoryTests, ChangesHash = parent.ChangesHash, ChangedTests = parent.ChangedTests, TestsStored = parent.TestsStored,
                 IdempotencyKey = request.IdempotencyKey, RequestHash = hash, QueuedUtc = Require.Now(), Labels = parent.Labels
             };
-            return await StoreAsync(owner, run, new List<RunSetting>(), null, token).ConfigureAwait(false);
+            return await StoreAsync(owner, run, new List<RunSetting>(), null, sets, token).ConfigureAwait(false);
         }
 
         /// <summary>Change the name or labels.</summary>
@@ -383,7 +387,8 @@ namespace Waffle.Server.Core.Runs
             if (request.SubjectId != null && await _Database.Subjects.ReadAsync(scope, request.SubjectId, token).ConfigureAwait(false) == null) gone.Add(new string[] { "subjectId", "subject", request.SubjectId });
             if (!String.IsNullOrWhiteSpace(request.JudgeId) && await _Database.Judges.ReadAsync(scope, request.JudgeId, token).ConfigureAwait(false) == null) gone.Add(new string[] { "judgeId", "judge", request.JudgeId });
             if (!String.IsNullOrWhiteSpace(request.RunnerId) && await _Database.Runners.ReadAsync(scope, request.RunnerId, token).ConfigureAwait(false) == null) gone.Add(new string[] { "runnerId", "runner", request.RunnerId });
-            foreach (string id in request.SuiteIds ?? new List<string>()) if (await _Database.Suites.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) == null) gone.Add(new string[] { "suiteIds", "suite", id });
+            // A run that kept its tests needs no suite any more.
+            foreach (string id in parent.TestsStored ? new List<string>() : request.SuiteIds ?? new List<string>()) if (await _Database.Suites.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) == null) gone.Add(new string[] { "suiteIds", "suite", id });
             foreach (string id in request.PackIds ?? new List<string>()) if (await _Database.Packs.ReadAsync(caller.Scope, id, token).ConfigureAwait(false) == null) gone.Add(new string[] { "packIds", "pack", id });
             // A subject that the caller names now is a choice, and not a part of the earlier run.
             gone.RemoveAll(g => g[0] == "subjectId" && g[2] != parent.SubjectId);
@@ -507,7 +512,7 @@ namespace Waffle.Server.Core.Runs
             return ret.Active ? ret : throw ServerException.Invalid("judgeId", "inactive", "The judge " + ret.Name + " is turned off.", "name", ret.Name);
         }
 
-        private async Task<RunDraft> DraftAsync(Caller caller, RunRequest request, CancellationToken token)
+        private async Task<RunDraft> DraftAsync(Caller caller, RunRequest request, Run? parent, CancellationToken token)
         {
             Require.NotNull(request, nameof(request));
             TenantScope scope = TenantScope.For(caller.Scope.TenantId!);
@@ -546,14 +551,17 @@ namespace Waffle.Server.Core.Runs
             if (request.Selection != null && selection.Count < 1) throw ServerException.Invalid("selection", "required", "`selection` is empty. Name at least one dimension, group or template, or leave the field out to run the profile's selection or `" + DimensionCatalog.DefaultSelection + "`.");
             if (selection.Count < 1) selection = profile?.Selection?.ToList() ?? new List<string>();
             if (selection.Count < 1) selection.Add(DimensionCatalog.DefaultSelection);
-            RunWork work = new RunWork(caller.Scope.TenantId!) { Subject = subject, JudgeSubject = named.Values.Select(n => n.Subject).FirstOrDefault(n => n.RunnerOnly) ?? judgeSubject, HasPacks = packs.Count > 0, PackHashes = hashes, HasProfile = profile != null, HasPerformance = PerformanceStep.IsOn(profile) && PerformanceStep.CanMeasure(subject), HasSuites = request.SuiteIds?.Count > 0, RunnerBlocker = RunnerOfferBuilder.Blocker(named.Count), Executor = executor, RunnerId = runnerId, RunnerLabels = Input.Texts(request.RunnerLabels, new List<string>(), "runnerLabels") };
-            Input.Map(request.Labels, new Dictionary<string, string>(), "labels", 256);
             List<string> suiteIds = Input.Texts(request.SuiteIds, new List<string>(), "suiteIds");
-            foreach (string id in suiteIds) names[id] = (await _Catalog.ReadSuiteAsync(caller, id, token).ConfigureAwait(false)).Name;
+            foreach (string id in suiteIds) names[id] = parent != null && parent.TestsStored ? NameIn(parent, "suiteIds", id) : (await _Catalog.ReadSuiteAsync(caller, id, token).ConfigureAwait(false)).Name;
+            RunTests tests = parent != null && parent.TestsStored
+                ? RunTests.Of(parent, await _Database.TestSets.ReadOfRunAsync(parent.Id, token).ConfigureAwait(false))
+                : await RunTests.ReadAsync(_Catalog, caller, suiteIds, parent != null ? FactoryTestsEnum.Original : request.FactoryTests, PerformanceStep.HasCases(profile) ? selection : null, token).ConfigureAwait(false);
+            RunWork work = new RunWork(caller.Scope.TenantId!) { Subject = subject, JudgeSubject = named.Values.Select(n => n.Subject).FirstOrDefault(n => n.RunnerOnly) ?? judgeSubject, HasPacks = packs.Count > 0, PackHashes = hashes, HasProfile = profile != null, HasPerformance = PerformanceStep.IsOn(profile) && PerformanceStep.CanMeasure(subject), HasSuites = tests.Sets.Count > 0 || request.SuiteIds?.Count > 0, SuiteNeeds = SuiteNeeds.Of(tests.Sets.SelectMany(s => s.Files.Values)), RunnerBlocker = RunnerOfferBuilder.Blocker(named.Count), Executor = executor, RunnerId = runnerId, RunnerLabels = Input.Texts(request.RunnerLabels, new List<string>(), "runnerLabels") };
+            Input.Map(request.Labels, new Dictionary<string, string>(), "labels", 256);
             RunDraft ret = new RunDraft(request, subject, work)
             {
                 Judge = judge, JudgeSubject = judgeSubject, Profile = profile, Settings = settings, NamedJudges = named, Selection = selection, Packs = packs, Outlines = outlines, Names = names,
-                Suites = await _Catalog.SourcesAsync(caller, suiteIds, token).ConfigureAwait(false)
+                Tests = tests
             };
             if (MainStep(ret) == RunStepEnum.Packs && !work.HasPerformance && Packs(ret)!.Trials < 1) throw ServerException.Invalid("packIds", "invalid", "The profile turns off every task of these packs, so the run would do nothing.");
             return ret;
@@ -581,7 +589,7 @@ namespace Waffle.Server.Core.Runs
             EvaluationRequest request;
             try
             {
-                request = EvaluationRequestBuilder.Build(draft.Selection, draft.Profile, draft.Settings, draft.Suites, draft.Subject);
+                request = EvaluationRequestBuilder.Build(draft.Selection, draft.Profile, draft.Settings, TestSets.Sources(draft.Tests.Sets), draft.Subject);
                 request.Seed ??= seed;
                 request.Judge = draft.Judge == null ? null : new PlanJudge(draft.JudgeSubject);
                 foreach (KeyValuePair<string, RunJudge> named in draft.NamedJudges) request.Judges[named.Key] = new PlanJudge(named.Value.Subject);
@@ -677,7 +685,7 @@ namespace Waffle.Server.Core.Runs
             Run? first = await RepeatedAsync(caller, key, hash, token).ConfigureAwait(false);
             if (first != null) return new RunCreated(first, true);
 
-            RunDraft draft = await DraftAsync(caller, request, token).ConfigureAwait(false);
+            RunDraft draft = await DraftAsync(caller, request, parent, token).ConfigureAwait(false);
             // The run gets the cases that are planned here, so both have one seed.
             EvaluationPlan plan = await PlanAsync(draft, RandomNumberGenerator.GetInt32(1, Int32.MaxValue), token).ConfigureAwait(false);
             // Also here, so that a step which cannot work is refused now and not after the cases.
@@ -696,6 +704,7 @@ namespace Waffle.Server.Core.Runs
             request.Steps = null;
             // Written out, so that a later change of the default does not alter a clone.
             request.Selection = draft.Selection;
+            request.FactoryTests = draft.Tests.FactoryTests;
             string level = Level(draft, warnings.Any(w => w.Code == RunMessageCodes.ContentStorageFull));
             Run run = new Run
             {
@@ -738,18 +747,23 @@ namespace Waffle.Server.Core.Runs
                 Warnings = warnings.ConvertAll(w => w.Text),
                 Messages = warnings,
                 SuiteHashes = plan.Suites.GroupBy(i => i.Id).ToDictionary(g => g.Key, g => g.First().Sha256),
+                FactoryTests = draft.Tests.FactoryTests,
+                ChangesHash = draft.Tests.ChangesHash,
+                ChangedTests = draft.Tests.Changed,
+                TestsStored = true,
                 Labels = request.Labels ?? new Dictionary<string, string>(),
                 QueuedUtc = Require.Now()
             };
             run.ReplayBlockedBy = ReportStore.WithoutReport(run.Steps);
             int position = 0;
             List<RunSetting> settings = Resolve(draft, level).Select(r => new RunSetting { TenantId = run.TenantId, RunId = run.Id, Position = position++, Step = r.Step, Scope = r.Scope, Name = r.Name, Value = r.Name == "seed" && r.Value == null ? run.Seed.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : r.Value, Origin = r.Name == "seed" && r.Value == null ? SettingOrigins.Drawn : r.Origin, OriginName = r.OriginName, Group = r.Group, Unit = r.Unit, AffectsResults = r.AffectsResults }).ToList();
-            return await StoreAsync(caller, run, settings, Standing.Planned(run, plan), token).ConfigureAwait(false);
+            return await StoreAsync(caller, run, settings, Standing.Planned(run, plan), draft.Tests.Sets, token).ConfigureAwait(false);
         }
 
-        private async Task<RunCreated> StoreAsync(Caller caller, Run run, List<RunSetting> settings, Standing? planned, CancellationToken token)
+        private async Task<RunCreated> StoreAsync(Caller caller, Run run, List<RunSetting> settings, Standing? planned, IReadOnlyList<TestSet> sets, CancellationToken token)
         {
             WriteBatch batch = new WriteBatch().Add(new List<Run> { run }).Add(settings).Add(run.Labels.Select(l => new RunLabel { TenantId = run.TenantId, RunId = run.Id, Name = l.Key, Value = l.Value }).ToList());
+            batch.UseTestSets(run, sets);
             if (planned != null) batch.Add(planned.Changed).Add(planned.Rows.Dimensions).Add(planned.Rows.SubDimensions);
             try
             {

@@ -59,7 +59,7 @@ namespace Test.Shared.Server
             suite.Add("Origin", "One list shows the tests of Waffle and the own ones", OriginAsync);
             suite.Add("Trace", "Every change is in the audit log and reaches listeners", TraceAsync);
             suite.Add("Tools", "The MCP tools do the same", ToolsAsync);
-            suite.Add("Runs", "A run uses the suite as it was when the run started, says which one that was, and is not continued with another", RunsAsync);
+            suite.Add("Runs", "A run keeps the suite it was created with through edits and deletions, says which one that was, and so does its clone", RunsAsync);
             suite.Add("Phrases", "Phrase lists of an own suite are a part of its hash, and count only with a test", PhrasesAsync);
             suite.Add("Leaderboard", "A run with own tests is not ranked or compared beside runs without them", LeaderboardAsync);
             return suite.Build();
@@ -577,11 +577,11 @@ namespace Test.Shared.Server
             Run done = await ExecutorApiTests.WaitAsync(host, second.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
             SuiteInfo before = await UsedAsync(host, first.Id, test.Suite, ct).ConfigureAwait(false);
             SuiteInfo after = await UsedAsync(host, second.Id, test.Suite, ct).ConfigureAwait(false);
-            CoreAssert.True(before.Version == 1 && after.Version == 2 && before.Sha256 != after.Sha256, "each report names the suite it used: " + before.Version + ", " + after.Version);
-            CoreAssert.True(done.SuiteHashes[test.Suite] == after.Sha256 && done.SuiteVersions[test.Suite] == "2", "the run record too");
-            CoreAssert.True((await ExecutorApiTests.ReportAsync(host, first.Id, ct).ConfigureAwait(false)).Cases.All(c => c.Trials[0].Checks.Count == 1) && (await ExecutorApiTests.ReportAsync(host, second.Id, ct).ConfigureAwait(false)).Cases.All(c => c.Trials[0].Checks.Count == 2), "each was graded by its own checks");
+            CoreAssert.True(before.Version == 1 && after.Version == 1 && before.Sha256 == after.Sha256, "a waiting run keeps the suite it was created with: " + before.Version + ", " + after.Version);
+            CoreAssert.True(done.SuiteHashes[test.Suite] == after.Sha256 && done.SuiteVersions[test.Suite] == "1", "the run record too");
+            foreach (string id in new string[] { first.Id, second.Id }) CoreAssert.True((await ExecutorApiTests.ReportAsync(host, id, ct).ConfigureAwait(false)).Cases.All(c => c.Trials[0].Checks.Count == 1), "graded by the checks from its creation");
 
-            // A paused run does not go on with another test.
+            // A paused run goes on with its own test, also when that test was changed and deleted since.
             model.HoldAfter(1);
             Run third = await StartAsync(host, subject, suite.Id, test.Id, ct).ConfigureAwait(false);
             await ExecutorApiTests.UntilAsync(() => model.Held > 0, "the third run is at work", ct).ConfigureAwait(false);
@@ -589,14 +589,19 @@ namespace Test.Shared.Server
             model.Release();
             await ExecutorApiTests.WaitAsync(host, third.Id, RunStateEnum.Paused, ct).ConfigureAwait(false);
             (await PutAsync(host.Admin, suite.Id, test.Id, changed.SuiteHash, definition, ct).ConfigureAwait(false)).Expect(200);
-            (await host.Admin.PostAsync("/api/v1/runs/" + third.Id + "/resume", new { }, ct).ConfigureAwait(false)).Expect(202);
-            Run refused = await ExecutorApiTests.WaitAsync(host, third.Id, RunStateEnum.Failed, ct).ConfigureAwait(false);
-            CoreAssert.True(refused.ErrorMessage!.Contains(test.Suite, StringComparison.Ordinal) && !refused.Complete, "it says which suite changed: " + refused.ErrorMessage);
-            // Neither does one whose test is gone.
             Suite now = await ReadAsync(host, suite.Id, ct).ConfigureAwait(false);
             (await host.Admin.DeleteAsync("/api/v1/suites/" + suite.Id + "/tests/" + test.Id + "?suiteHash=" + now.Hash, ct).ConfigureAwait(false)).Expect(204);
+            (await host.Admin.PostAsync("/api/v1/runs/" + third.Id + "/resume", new { }, ct).ConfigureAwait(false)).Expect(202);
+            await ExecutorApiTests.WaitAsync(host, third.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            CoreAssert.True((await UsedAsync(host, third.Id, test.Suite, ct).ConfigureAwait(false)).Version == 2 && (await ExecutorApiTests.ReportAsync(host, third.Id, ct).ConfigureAwait(false)).Cases.All(c => c.Trials[0].Checks.Count == 2), "the paused run kept the second version");
             CoreAssert.True((await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, suiteIds = new string[] { suite.Id }, selection = new string[] { test.Id } }, ct).ConfigureAwait(false)).Status == 400, "a deleted test cannot be selected");
             CoreAssert.True((await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = subject, suiteIds = new string[] { suite.Id }, selection = new string[] { "ambiguity" }, settings = new { variants = 1 } }, ct).ConfigureAwait(false)).Expect(200).Json.GetProperty("cases").GetInt32() > 0, "an empty suite does not stop a run");
+
+            // A clone runs what its parent ran, also after the whole suite is gone.
+            (await host.Admin.DeleteAsync("/api/v1/suites/" + suite.Id, ct).ConfigureAwait(false)).Expect(204);
+            Run again = (await host.Admin.PostAsync("/api/v1/runs/" + first.Id + "/clone", new { }, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            await ExecutorApiTests.WaitAsync(host, again.Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
+            CoreAssert.Equal(before.Sha256, (await UsedAsync(host, again.Id, test.Suite, ct).ConfigureAwait(false)).Sha256, "the clone has the suite of its parent");
         }
 
         private static async Task PhrasesAsync(ServerHost host, CancellationToken ct)

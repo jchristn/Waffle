@@ -139,7 +139,10 @@ namespace Waffle.Cli.Commands
             }
 
             List<CaseTemplate> rows = all.Where(t => sel.Templates.Contains(t.Id)).OrderBy(t => DimensionCatalog.IndexOf(dim[t.Id])).ThenBy(t => t.Id, StringComparer.Ordinal).ToList();
-            List<string> graderTexts = rows.Select(t => t.Graders != null && t.Graders.Count > 0 ? String.Join(",", t.Graders.Select(g => g.Type).Distinct()) : (t.Generator != null ? "generated:" + t.Generator : "-")).ToList();
+            List<string> graderTexts = rows.Select(t => t.Graders != null && t.Graders.Count > 0 ? String.Join(",", t.Graders.Select(g => g.Type).Distinct())
+                : t.Generator != null && !t.CasesOnly ? "generated:" + t.Generator
+                : t.Cases != null && t.Cases.Count > 0 ? String.Join(",", t.Cases.SelectMany(c => c.Graders).Select(g => g.Type).Distinct()) : "-").ToList();
+            HashSet<string> changed = new HashSet<string>(suites.Suites.SelectMany(s => s.ChangedTests), StringComparer.Ordinal);
             int idWidth = Math.Max(8, rows.Count > 0 ? rows.Max(t => t.Id.Length) : 0) + 2;
             int graderWidth = Math.Max(6, graderTexts.Count > 0 ? graderTexts.Max(g => g.Length) : 0) + 2;
             StringBuilder sb = new StringBuilder();
@@ -148,11 +151,27 @@ namespace Waffle.Cli.Commands
             {
                 CaseTemplate t = rows[i];
                 string needs = t.Requires.Count > 0 ? String.Join(",", t.Requires) : "text";
+                List<string> notes = Notes(t, changed.Contains(t.Id));
+                if (notes.Count > 0) needs += "  (" + String.Join(", ", notes) + ")";
                 sb.AppendLine(t.Id.PadRight(idWidth) + t.Kind.PadRight(9) + graderTexts[i].PadRight(graderWidth) + needs);
             }
             await env.Stdout.WriteAsync(sb.ToString()).ConfigureAwait(false);
             await env.Stdout.FlushAsync(token).ConfigureAwait(false);
             return ExitCodes.Success;
+        }
+
+        // What sets a test apart from the usual. Empty for a test without own cases and changes.
+        private static List<string> Notes(CaseTemplate t, bool changed)
+        {
+            List<string> ret = new List<string>();
+            if (!t.IsEnabled) ret.Add("off");
+            if (changed) ret.Add("changed");
+            int own = t.Cases == null ? 0 : t.Cases.Count;
+            if (own > 0) ret.Add(own + (own == 1 ? " own case" : " own cases") + (t.CasesOnly ? " only" : ""));
+            int off = t.Cases == null ? 0 : t.Cases.Count(c => !c.IsEnabled);
+            if (off > 0) ret.Add(off + " of them off");
+            if (t.Without != null && t.Without.Count > 0) ret.Add(t.Without.Count + " left out");
+            return ret;
         }
 
         private static async Task<int> HarnessesAsync(CliEnvironment env)
