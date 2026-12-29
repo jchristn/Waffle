@@ -51,7 +51,7 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// Seed of the generated cases in <c>from</c> and <c>count</c>. Default 1.
+        /// Seed of the generated cases in <c>from</c> and <c>count</c>. Default 1. Any value is valid.
         /// </summary>
         public int? Seed { get; set; }
     }

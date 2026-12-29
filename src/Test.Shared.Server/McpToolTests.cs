@@ -23,6 +23,7 @@ namespace Test.Shared.Server
     {
         private const string _Definition = "{\"dimension\":\"ambiguity\",\"subDimension\":\"ambiguity.clear\",\"prompt\":\"What is 6 times 7?\",\"reference\":\"42\",\"graders\":[{\"type\":\"constraints\",\"checks\":[{\"id\":\"number\",\"rule\":\"requiredPhrase\",\"value\":\"42\"}]}]}";
 
+        private const string _Case = "{\"prompt\":\"What is 6 times 7?\",\"reference\":\"42\",\"graders\":[{\"type\":\"constraints\",\"checks\":[{\"id\":\"n\",\"rule\":\"requiredPhrase\",\"value\":\"42\"}]}]}";
         private const string _Task = "{\"title\":\"Made by a tool\",\"prompt\":\"Do it.\",\"grader\":{\"type\":\"command\",\"commands\":[{\"executable\":\"true\"}]}}";
 
         /// <summary>
@@ -47,6 +48,16 @@ namespace Test.Shared.Server
             // Nobody can know the hash after the tools before it. TestEditorApiTests changes and deletes with the right one.
             { "waffle_update_test", Row(RoleEnum.TenantAdministrator, "{\"suiteId\":\"@suites\",\"testId\":\"ambiguity.mine\",\"suiteHash\":\"old\",\"definition\":" + _Definition + "}") },
             { "waffle_delete_test", Row(RoleEnum.TenantAdministrator, "{\"suiteId\":\"@suites\",\"testId\":\"ambiguity.mine\",\"suiteHash\":\"old\"}") },
+            { "waffle_enumerate_test_cases", Row(RoleEnum.Viewer, "{\"suiteId\":\"@suites\",\"testId\":\"ambiguity.mine\"}") },
+            { "waffle_get_test_case", Row(RoleEnum.Viewer, "{\"suiteId\":\"@suites\",\"testId\":\"ambiguity.mine\",\"key\":\"v0\"}") },
+            // As above. TestCasesApiTests uses the right hash over REST, and Cases below over MCP.
+            { "waffle_add_test_cases", Row(RoleEnum.TenantAdministrator, "{\"suiteId\":\"@suites\",\"testId\":\"ambiguity.mine\",\"testHash\":\"old\",\"definition\":" + _Case + "}") },
+            { "waffle_update_test_case", Row(RoleEnum.TenantAdministrator, "{\"suiteId\":\"@suites\",\"testId\":\"ambiguity.mine\",\"key\":\"v0\",\"testHash\":\"old\",\"definition\":" + _Case + "}") },
+            { "waffle_act_on_test_cases", Row(RoleEnum.TenantAdministrator, "{\"suiteId\":\"@suites\",\"testId\":\"ambiguity.mine\",\"testHash\":\"old\",\"keys\":[\"v0\"],\"action\":\"duplicate\"}") },
+            { "waffle_change_test", Row(RoleEnum.TenantAdministrator, "{\"suiteId\":\"@suites\",\"testId\":\"ambiguity.mine\",\"testHash\":\"old\",\"enabled\":true}") },
+            { "waffle_act_on_tests", Row(RoleEnum.TenantAdministrator, "{\"suiteId\":\"@suites\",\"tests\":{\"ambiguity.mine\":\"old\"},\"action\":\"disable\"}") },
+            { "waffle_enumerate_test_changes", Row(RoleEnum.Viewer, "{}") },
+            { "waffle_enumerate_test_sets", Row(RoleEnum.Viewer, "{}") },
             { "waffle_get_pack", Row(RoleEnum.Viewer, "{\"packId\":\"@packs\"}") },
             { "waffle_get_pack_task", Row(RoleEnum.Viewer, "{\"packId\":\"@packs\",\"taskId\":\"t1\"}") },
             { "waffle_get_pack_file", Row(RoleEnum.Viewer, "{\"packId\":\"@packs\",\"path\":\"t1/task.md\"}") },
@@ -100,6 +111,7 @@ namespace Test.Shared.Server
         private static readonly Dictionary<string, string> _Values = new Dictionary<string, string>
         {
             { "settings", "{\"trials\":1}" }, { "selection", "[\"agency\"]" }, { "steps", "[\"behavior\",\"performance\"]" }, { "runnerLabels", "[\"gpu\"]" }, { "labels", "{\"team\":\"x\"}" }, { "subDimension", "\"ambiguity.clear\"" }, { "template", "\"ambiguity.clear.basic\"" },
+            { "case", _Case }, { "definition", _Case }, { "from", "[\"v0\"]" }, { "options", "{\"levels\":[1]}" }, { "tests", "{\"ambiguity.mine\":\"old\"}" },
             { "task", _Task }, { "pack", "{\"id\":\"p\",\"name\":\"Pack\",\"fixture\":{\"path\":\"t1\"}}" }, { "files", "{\"notes/a.md\":\"x\"}" }, { "removeFiles", "[\"t1/task.md\"]" }, { "taskOrder", "[\"t1\"]" }
         };
 
@@ -108,7 +120,8 @@ namespace Test.Shared.Server
         /// </summary>
         private static readonly Dictionary<string, string> _Expected = new Dictionary<string, string>
         {
-            { "waffle_update_test", ErrorCodes.Conflict }, { "waffle_delete_test", ErrorCodes.Conflict },
+            { "waffle_update_test", ErrorCodes.Conflict }, { "waffle_delete_test", ErrorCodes.Conflict }, { "waffle_add_test_cases", ErrorCodes.Conflict }, { "waffle_update_test_case", ErrorCodes.Conflict },
+            { "waffle_act_on_test_cases", ErrorCodes.Conflict }, { "waffle_change_test", ErrorCodes.Conflict }, { "waffle_act_on_tests", ErrorCodes.Conflict },
             { "waffle_update_pack", ErrorCodes.Conflict }, { "waffle_update_pack_task", ErrorCodes.Conflict }, { "waffle_delete_pack_task", ErrorCodes.Conflict },
             { "waffle_pause_run", ErrorCodes.InvalidState }, { "waffle_resume_run", ErrorCodes.InvalidState }, { "waffle_cancel_run", ErrorCodes.InvalidState },
             // The run of the sample world is an import. McpApiTests reads the request of runs that started here.
@@ -137,6 +150,7 @@ namespace Test.Shared.Server
             suite.Add("Missing", "Every tool with an id reports notFound for an id that does not exist", MissingAsync);
             suite.Add("Invalid", "Every parameter refuses a wrong type and values beyond its limits, by name", (host, ct) => InvalidAsync(host, world!, ct));
             suite.Add("Parameters", "Every optional parameter is read", (host, ct) => ParametersAsync(host, world!, ct));
+            suite.Add("Cases", "Cases and changes of tests can be made and taken back with tools alone", CasesAsync);
             suite.Add("Paging", "Every list gives the same records in one page, in many pages and with skip", (host, ct) => PagingAsync(host, world!, ct));
             suite.Add("Withheld", "Viewers get no captured content from any tool", (host, ct) => WithheldAsync(host, world!, ct));
             return suite.Build();
@@ -167,7 +181,7 @@ namespace Test.Shared.Server
             SortedSet<string> table = new SortedSet<string>(McpToolTable.All.Select(t => t.Name + " " + t.Role), StringComparer.Ordinal);
             SortedSet<string> matrix = new SortedSet<string>(_Matrix.Select(m => m.Key + " " + m.Value.Key), StringComparer.Ordinal);
             CoreAssert.Equal(String.Join("\n", table), String.Join("\n", matrix), "tools and roles");
-            CoreAssert.Equal(60, table.Count, "tools of the plan");
+            CoreAssert.Equal(69, table.Count, "tools of the plan");
             foreach (McpTool tool in McpToolTable.All)
             {
                 foreach (string word in new string[] { "secret", "tenant", "user", "credential", "setting", "policy" }) CoreAssert.True(!tool.Name.Contains(word, StringComparison.Ordinal), tool.Name + " must not exist as a tool");
@@ -250,6 +264,7 @@ namespace Test.Shared.Server
                 McpToolReply result = await other.CallAsync(tool, arguments, ct).ConfigureAwait(false);
                 if (arguments.Count < 1 || tool == "waffle_check_test" || tool == "waffle_explain_patterns" || tool == "waffle_create_pack") result.Good();
                 else if (tool == "waffle_plan_run" || tool == "waffle_start_run") result.Fails(ErrorCodes.ValidationFailed, "subjectId");
+                else if (tool == "waffle_act_on_tests") result.Fails(ErrorCodes.ValidationFailed, "tests[0]", "notFound");
                 else if (tool == "waffle_compare_runs") result.Fails(ErrorCodes.ValidationFailed, "baselineRunId");
                 else result.Fails(ErrorCodes.NotFound);
                 // A notFound error repeats the id that was asked for, which the caller knew already.
@@ -276,10 +291,10 @@ namespace Test.Shared.Server
         {
             using McpTestClient admin = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
             int count = 0;
-            foreach (McpTool tool in McpToolTable.All.Where(t => t.Parameters.Any(p => p.Required) && t.Name != "waffle_check_test" && t.Name != "waffle_explain_patterns" && t.Name != "waffle_create_pack"))
+            foreach (McpTool tool in McpToolTable.All.Where(t => t.Parameters.Any(p => p.Required) && t.Name != "waffle_check_test" && t.Name != "waffle_explain_patterns" && t.Name != "waffle_create_pack" && t.Name != "waffle_act_on_tests"))
             {
                 JsonObject arguments = new JsonObject();
-                foreach (McpParameter parameter in tool.Parameters.Where(p => p.Required)) arguments[parameter.Name] = parameter.Type == McpParameterTypeEnum.Json ? new JsonObject() : JsonValue.Create("nothing_here");
+                foreach (McpParameter parameter in tool.Parameters.Where(p => p.Required)) arguments[parameter.Name] = parameter.Type == McpParameterTypeEnum.Json ? new JsonObject() : parameter.Type == McpParameterTypeEnum.Texts ? new JsonArray("nothing_here") : JsonValue.Create("nothing_here");
                 if (tool.Name == "waffle_compare_runs") arguments["baselineRunId"] = "nothing_either";
                 McpToolReply result = await admin.CallAsync(tool.Name, arguments, ct).ConfigureAwait(false);
                 if (tool.Errors.Contains(ErrorCodes.NotFound) && tool.Name != "waffle_plan_run" && tool.Name != "waffle_start_run") result.Fails(ErrorCodes.NotFound);
@@ -376,6 +391,39 @@ namespace Test.Shared.Server
             CoreAssert.True(read > 250, "values tried: " + read);
         }
 
+        private static async Task CasesAsync(ServerHost host, CancellationToken ct)
+        {
+            using McpTestClient admin = await McpTestClient.ConnectAsync(host.OtherAdmin, ct).ConfigureAwait(false);
+            async Task<JsonElement> CallAsync(string tool, object arguments) => (await admin.CallAsync(tool, arguments, ct).ConfigureAwait(false)).Good().Json;
+            string suiteId = (await host.OtherViewer.GetAsync("/api/v1/suites?builtIn=true", ct).ConfigureAwait(false)).Expect(200).Json.GetProperty("objects")[0].GetProperty("id").GetString()!;
+            string testId = "ambiguity.clear";
+            string original = (await CallAsync("waffle_get_test", new { suiteId, testId }).ConfigureAwait(false)).GetProperty("testHash").GetString()!;
+            JsonElement one = await CallAsync("waffle_get_test_case", new { suiteId, testId, key = "v0" }).ConfigureAwait(false);
+            JsonObject definition = (JsonObject)JsonNode.Parse(one.GetProperty("definition").GetRawText())!;
+            definition["name"] = "by a tool";
+            string testHash = (await CallAsync("waffle_update_test_case", new { suiteId, testId, key = "v0", testHash = original, definition }).ConfigureAwait(false)).GetProperty("testHash").GetString()!;
+            testHash = (await CallAsync("waffle_add_test_cases", new { suiteId, testId, testHash, definition = JsonNode.Parse(_Case) }).ConfigureAwait(false)).GetProperty("testHash").GetString()!;
+            testHash = (await CallAsync("waffle_add_test_cases", new { suiteId, testId, testHash, from = new string[] { "v1" } }).ConfigureAwait(false)).GetProperty("testHash").GetString()!;
+            (await admin.CallAsync("waffle_add_test_cases", new { suiteId, testId, testHash, definition = JsonNode.Parse(_Case), count = 2 }, ct).ConfigureAwait(false)).Fails(ErrorCodes.ValidationFailed, "cases");
+            testHash = (await CallAsync("waffle_act_on_test_cases", new { suiteId, testId, testHash, keys = new string[] { "v2" }, action = "delete" }).ConfigureAwait(false)).GetProperty("testHash").GetString()!;
+            JsonElement cases = await CallAsync("waffle_enumerate_test_cases", new { suiteId, testId, origin = "changed" }).ConfigureAwait(false);
+            CoreAssert.Equal(2L, cases.GetProperty("totalRecords").GetInt64(), "changed cases");
+            CoreAssert.Equal(1L, (await CallAsync("waffle_enumerate_test_cases", new { suiteId, testId, enabled = false }).ConfigureAwait(false)).GetProperty("totalRecords").GetInt64(), "left out");
+            testHash = (await CallAsync("waffle_change_test", new { suiteId, testId, testHash, enabled = false }).ConfigureAwait(false)).GetProperty("testHash").GetString()!;
+            JsonElement changes = await CallAsync("waffle_enumerate_test_changes", new { }).ConfigureAwait(false);
+            CoreAssert.True(changes.GetProperty("totalRecords").GetInt64() == 1 && changes.GetProperty("objects")[0].GetProperty("testId").GetString() == testId, "one change");
+            JsonElement done = await CallAsync("waffle_act_on_tests", new { suiteId, tests = new Dictionary<string, string> { { testId, testHash } }, action = "restore" }).ConfigureAwait(false);
+            CoreAssert.Equal(original, done.GetProperty("results")[0].GetProperty("testHash").GetString(), "the original is back");
+            // Numbers of a generator.
+            testId = "context.needle.depth";
+            JsonElement needle = await CallAsync("waffle_get_test", new { suiteId, testId }).ConfigureAwait(false);
+            JsonElement option = needle.GetProperty("options").EnumerateArray().First(o => o.GetProperty("list").GetBoolean());
+            JsonObject options = new JsonObject { [option.GetProperty("name").GetString()!] = new JsonArray(option.GetProperty("values")[0].GetInt32()) };
+            testHash = (await CallAsync("waffle_change_test", new { suiteId, testId, testHash = needle.GetProperty("testHash").GetString(), options }).ConfigureAwait(false)).GetProperty("testHash").GetString()!;
+            (await admin.CallAsync("waffle_change_test", new { suiteId, testId, testHash, options = new JsonObject { ["levels"] = "many" } }, ct).ConfigureAwait(false)).Fails(ErrorCodes.ValidationFailed, "options", "invalid");
+            await CallAsync("waffle_act_on_tests", new { suiteId, tests = new Dictionary<string, string> { { testId, testHash } }, action = "restore" }).ConfigureAwait(false);
+        }
+
         private static async Task PagingAsync(ServerHost host, SampleWorld world, CancellationToken ct)
         {
             using McpTestClient admin = await McpTestClient.ConnectAsync(host.Admin, ct).ConfigureAwait(false);
@@ -433,8 +481,8 @@ namespace Test.Shared.Server
                 McpToolReply result = await viewer.CallAsync(tool.Name, With(tool, world, tool.IsList ? "maxResults" : "none", JsonValue.Create(100)), ct).ConfigureAwait(false);
                 if (!tool.IsList) result = await viewer.CallAsync(tool.Name, Arguments(tool.Name, world), ct).ConfigureAwait(false);
                 foreach (string word in new string[] { "private words", "sk-world", "cipher", "tokenHash", "passwordHash" }) CoreAssert.True(!result.Text.Contains(word, StringComparison.OrdinalIgnoreCase), tool.Name + " shows " + word);
-                // The evidence of a tried test comes only from the definition and the reply of the caller, and a copy from a suite. Neither is captured.
-                foreach (string field in new string[] { "evidence", "expected", "observed", "argumentsPreview", "resultPreview", "example" }.Where(f => tool.Name != "waffle_check_test" && tool.Name != "waffle_copy_test")) CoreAssert.True(!result.Text.Contains("\"" + field + "\":\"", StringComparison.Ordinal), tool.Name + " shows " + field);
+                // The evidence of a tried test comes only from the definition and the reply of the caller, and a copy or a case of a test from a suite. None is captured.
+                foreach (string field in new string[] { "evidence", "expected", "observed", "argumentsPreview", "resultPreview", "example" }.Where(f => tool.Name != "waffle_check_test" && tool.Name != "waffle_copy_test" && tool.Name != "waffle_get_test_case")) CoreAssert.True(!result.Text.Contains("\"" + field + "\":\"", StringComparison.Ordinal), tool.Name + " shows " + field);
                 if (!result.IsError) CoreAssert.Equal(tool.HasContent, result.Json.TryGetProperty("notice", out _), tool.Name + " marks text from outside");
                 if (tool.HasContent) notices++;
             }

@@ -86,6 +86,7 @@ namespace Waffle.Server.Mcp.Tools
                 {
                     McpParameter.Text("dimension", "Rank by this dimension id alone, such as instructions.", 128),
                     McpParameter.Text("model", "Only this model name. It keeps the rank it has among all.", 256),
+                    McpParameter.Text("tests", "Runs with these versions of the tests that ship with Waffle: original, or a value from waffle_enumerate_test_sets.", 64),
                     McpParameter.Id("subjectId", "Only runs of this subject.", false)
                 }.Concat(McpLists.Paging()).ToList(), async call =>
                     McpShape.Page(await call.Services.Analysis.LeaderboardAsync(call.Caller, call.To<AnalyticsFilter>(), call.Token).ConfigureAwait(false), McpShape.FieldsOf(typeof(LeaderboardEntry)).Except(new string[] { "comparisons" }, StringComparer.Ordinal).ToList(), "waffle_get_test_quality shows which tests need a look. GET /api/v1/analytics/leaderboard has every pair of models with its p-value. waffle_explain_score with the runId of a score shows how it was made."))
@@ -98,6 +99,7 @@ namespace Waffle.Server.Mcp.Tools
                 {
                     McpParameter.Text("dimension", "Only the tests of this dimension id, such as instructions.", 128),
                     McpParameter.Text("model", "Only this model name.", 256),
+                    McpParameter.Text("tests", "Runs with these versions of the tests that ship with Waffle: original, or a value from waffle_enumerate_test_sets.", 64),
                     McpParameter.Id("subjectId", "Only runs of this subject.", false)
                 }.Concat(McpLists.Paging()).ToList(), async call =>
                     McpShape.Page(await call.Services.Analysis.ModelProfilesAsync(call.Caller, call.To<AnalyticsFilter>(), call.Token).ConfigureAwait(false), McpShape.FieldsOf(typeof(ModelProfile)).Except(new string[] { "subDimensions", "tests" }, StringComparer.Ordinal).ToList(), "waffle_get_leaderboard has the scores with their intervals."))
@@ -111,12 +113,17 @@ namespace Waffle.Server.Mcp.Tools
                     McpParameter.Text("dimension", "Only tests of this dimension id, such as instructions.", 128),
                     McpParameter.Text("template", "Return the cases of this template id instead of the templates.", 256),
                     McpParameter.Choice("flag", "Only tests with this flag. review means every template that needs a look.", new string[] { "review" }.Concat(TestFlags.All).ToArray(), null),
+                    McpParameter.Text("tests", "Runs with these versions of the tests that ship with Waffle: original, or a value from waffle_enumerate_test_sets.", 64),
                     McpParameter.Id("subjectId", "Only runs of this subject.", false)
                 }.Concat(McpLists.Paging()).ToList(), async call =>
                     McpShape.Page(await call.Services.Analysis.TestQualityAsync(call.Caller, call.To<TestQualityFilter>(), call.Token).ConfigureAwait(false), McpShape.FieldsOf(typeof(TestQualityEntry)), "Read a flagged test before you trust it: waffle_enumerate_cases with its template shows runs of it, and waffle_get_trial the replies."))
             {
                 IsList = true, Errors = new List<string> { ErrorCodes.InvalidContinuationToken, ErrorCodes.ValidationFailed }
             };
+            yield return McpLists.Create<EnumerationQuery, TestSetInfo>(_Group, "waffle_enumerate_test_sets", "List versions of the tests",
+                "Lists the versions of the tests that ship with Waffle that runs with scores used: the originals and each set of changes, with the number of runs. Scores of different versions are never ranked together. Pass one as tests to the ranking tools.",
+                new List<McpParameter>(), Array.Empty<string>(), null, null, false,
+                (call, filter) => call.Services.Analysis.TestSetsAsync(call.Caller, filter, call.Token));
             yield return new McpTool(_Group, "waffle_explain_score", "Explain a score", RoleEnum.Viewer,
                 "Explains how a run got its score. Without a dimension it shows how the overall score is made up, lowest dimension first. With a dimension it shows the sub-dimensions, why the confidence label is not higher, the cases that lost most and the failed checks with their evidence.",
                 new List<McpParameter>

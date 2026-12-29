@@ -14,8 +14,10 @@ namespace Test.Shared.Server
     using Waffle.Reporting;
     using Waffle.Server.Core;
     using Waffle.Server.Core.Authoring;
+    using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
     using Waffle.Suites;
 
@@ -40,6 +42,7 @@ namespace Test.Shared.Server
             suite.Add("Own", "Cases of an own test are added, listed, found, changed, duplicated and removed", OwnAsync);
             suite.Add("Undo", "What was removed goes back to its place", UndoAsync);
             suite.Add("Refused", "Wrong requests are refused with the place of each problem", RefusedAsync);
+            suite.Add("Limits", "500 cases of a test, 200 at once, and 64 MiB of changes of a tenant fit, and no more", LimitsAsync);
             suite.Add("Conflicts", "Every write needs the hash that was read, and other tests of the suite do not matter", ConflictsAsync);
             suite.Add("Tenants", "A change belongs to one tenant, and viewers only read", TenantsAsync);
             suite.Add("Settings", "A test is turned off, described anew, and its generator gets other numbers", SettingsAsync);
@@ -268,6 +271,62 @@ namespace Test.Shared.Server
             for (int i = 0; i < 4; i++) testHash = (await host.Admin.PostAsync(path + "/cases", new { testHash, cases = new object[] { new { definition = Case(new string('x', 990000)) } } }, ct).ConfigureAwait(false)).Expect(201).As<TestCasesResponse>().TestHash;
             (await host.Admin.PostAsync(path + "/cases", new { testHash, cases = new object[] { new { definition = Case(new string('x', 990000)) } } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "definition", "tooLong");
             await RestoreAllAsync(host, ct).ConfigureAwait(false);
+        }
+
+        private static async Task LimitsAsync(ServerHost host, CancellationToken ct)
+        {
+            string suite = await BuiltInAsync(host, ct).ConfigureAwait(false);
+            string path = Path(suite, _Factory);
+            string testHash = (await GetAsync(host, suite, _Factory, ct).ConfigureAwait(false)).TestHash;
+            // 200 at once, and one more.
+            (await host.Admin.PostAsync(path + "/cases", new { testHash, cases = Many(TestLimits.MaxBulk + 1, "a") }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "cases");
+            (await host.Admin.PostAsync(path + "/cases/bulk", new { testHash, action = "delete", keys = Enumerable.Range(0, TestLimits.MaxBulk + 1).Select(i => "v" + i).ToArray() }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "keys");
+            (await host.Admin.PostAsync("/api/v1/tests/bulk", new { action = "enable", tests = Enumerable.Range(0, TestLimits.MaxBulk + 1).Select(i => new { suiteId = suite, id = "t" + i, testHash }).ToArray() }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "tests");
+            foreach (string part in new string[] { "a", "b", "c" })
+            {
+                testHash = (await host.Admin.PostAsync(path + "/cases", new { testHash, cases = Many(part == "c" ? TestLimits.MaxCases - (2 * TestLimits.MaxBulk) : TestLimits.MaxBulk, part) }, ct).ConfigureAwait(false)).Expect(201).As<TestCasesResponse>().TestHash;
+            }
+            CoreAssert.Equal((long)TestLimits.MaxCases, (await host.Viewer.GetAsync(path + "/cases?origin=own&maxResults=1", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<TestCaseInfo>>().TotalRecords, "a full test");
+            (await host.Admin.PostAsync(path + "/cases", new { testHash, cases = Many(1, "d") }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "cases", "tooLong");
+            (await host.Admin.PostAsync(path + "/cases/bulk", new { testHash, action = "duplicate", keys = new string[] { "a0" } }, ct).ConfigureAwait(false)).Fails(400, "validationFailed");
+            CoreAssert.Equal(testHash, (await GetAsync(host, suite, _Factory, ct).ConfigureAwait(false)).TestHash, "a refused action changes nothing");
+            await RestoreAllAsync(host, ct).ConfigureAwait(false);
+
+            // The recorded size of one change stands for 64 MiB of changes.
+            List<string> ids = (await host.Viewer.GetAsync("/api/v1/templates?suiteId=" + suite + "&maxResults=3", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<TemplateInfo>>().Objects.Select(t => t.Id).ToList();
+            foreach (string id in ids.Take(2)) await OffAsync(host.Admin, host, suite, id, 200, ct).ConfigureAwait(false);
+            IDatabase database = host.Server.Services.Database;
+            List<StoredTestChange> stored = (await database.TestChanges.EnumerateAsync(TenantScope.All, new EnumerationQuery(), true, ct).ConfigureAwait(false)).Objects.Where(c => ids.Contains(c.TestId)).ToList();
+            CoreAssert.Equal(2, stored.Count, "changes");
+            StoredTestChange large = stored.Single(c => c.TestId == ids[0]);
+            long second = stored.Single(c => c.TestId == ids[1]).SizeChars;
+            (await host.Admin.DeleteAsync(Path(suite, ids[1]) + "/changes?testHash=" + (await GetAsync(host, suite, ids[1], ct).ConfigureAwait(false)).TestHash, ct).ConfigureAwait(false)).Expect(200);
+            large.SizeChars = TestLimits.MaxChanges - second;
+            await database.TestChanges.UpdateAsync(large, ct).ConfigureAwait(false);
+            await OffAsync(host.Admin, host, suite, ids[1], 200, ct).ConfigureAwait(false);
+            await OffAsync(host.Admin, host, suite, ids[2], 400, ct).ConfigureAwait(false);
+            CoreAssert.True((await GetAsync(host, suite, ids[2], ct).ConfigureAwait(false)).Enabled, "the refused change is not stored");
+            // Another tenant has room of its own, and a restore always works.
+            string other = (await host.OtherAdmin.GetAsync(Path(suite, ids[2]), ct).ConfigureAwait(false)).Expect(200).As<TestDetail>().TestHash!;
+            (await host.OtherAdmin.PutAsync(Path(suite, ids[2]) + "/changes", new { testHash = other, enabled = false }, ct).ConfigureAwait(false)).Expect(200);
+            string? changesHash = (await host.OtherAdmin.GetAsync("/api/v1/tests/changes/summary", ct).ConfigureAwait(false)).Expect(200).As<TestChangesSummary>().ChangesHash;
+            (await host.OtherAdmin.DeleteAsync("/api/v1/tests/changes?changesHash=" + changesHash, ct).ConfigureAwait(false)).Expect(200);
+            await RestoreAllAsync(host, ct).ConfigureAwait(false);
+            await OffAsync(host.Admin, host, suite, ids[2], 200, ct).ConfigureAwait(false);
+            await RestoreAllAsync(host, ct).ConfigureAwait(false);
+        }
+
+        private static object[] Many(int count, string name)
+        {
+            return Enumerable.Range(0, count).Select(i => (object)new { definition = Case("Question " + name + i + "?", name + i) }).ToArray();
+        }
+
+        private static async Task OffAsync(ApiClient client, ServerHost host, string suite, string id, int status, CancellationToken ct)
+        {
+            string testHash = (await GetAsync(host, suite, id, ct).ConfigureAwait(false)).TestHash;
+            ApiReply reply = await client.PutAsync(Path(suite, id) + "/changes", new { testHash, enabled = false }, ct).ConfigureAwait(false);
+            if (status == 200) reply.Expect(200);
+            else reply.Fails(status, "validationFailed", "definition", "tooLong");
         }
 
         private static async Task ConflictsAsync(ServerHost host, CancellationToken ct)

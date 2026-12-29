@@ -11,6 +11,10 @@ alpha and may contain breaking changes.
 - Changed: when a `phrases.json` of your own adds entries to a list that a built-in suite uses, that suite has another hash, the report says so (`suitePhrasesAdded`, `phrasesHash`, `phrasesSources`), and its scores are not ranked with those of the original. Before, this changed the grading without a trace. A run with such lists that was paused before this change cannot go on.
 - Reports have the name of an own case (`name`), and the Markdown report and the terminal interface show it.
 - Literal templates can have several conversations (`sessions`), tools that keep records (`tools.actions`), `toolIterations`, and `referenceToolCalls` per turn.
+- The server can change the tests that ship with Waffle for one tenant: single cases, on or off, and the numbers of a generator. Originals can be restored, and scores with changes are ranked apart (`tests`).
+- The server reads and writes single cases of a test, acts on up to 200 tests at once, and copies a test with one, some or all cases. MCP has nine new tools for it. The database has version 6.
+- Changed: a run keeps the tests that it had when it was created, also when its suites are changed or deleted while it waits. Every built-in test can be copied.
+- Results of a run have the name of an own case (`caseName`), and the lists of cases and trials find it.
 - The runner protocol has the capability `suiteChanges` and the message `suitePart`, with which a server sends large suite files ahead of an offer.
 - Added run profiles: settings for each step, dimension, sub-dimension, template, probe, pack and task.
 - Added `waffle perf` and `PerformanceEvaluator`: latency, throughput, input scaling, concurrency, context window and cached prompt measurements, with suggested timeouts. Results are separate and never change a score.

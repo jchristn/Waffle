@@ -116,6 +116,7 @@ namespace Waffle.Server.Mcp.Tools
                 McpParameter.Id("subjectId", "Subject to evaluate, from waffle_enumerate_subjects."),
                 McpParameter.Id("judgeId", "Judge for checks that code cannot decide, from waffle_enumerate_judges. Default: none.", false),
                 McpParameter.Id("profileId", "Run profile, from waffle_enumerate_profiles. Default: none.", false),
+                McpParameter.Choice("factoryTests", "Tests that ship with Waffle: with the changes of your tenant, or the originals. Only runs with the same changes are ranked with each other. Default: with the changes, when there are any.", Enum.GetValues<FactoryTestsEnum>().Select(f => ServerJson.EnumText(f)).ToList()),
                 McpParameter.Texts("steps", "Steps to run: behavior for the cases, performance for speed measurements, packs for the task packs in packIds. Only behavior gives scores. packs alone runs just the packs. A harness cannot be measured. Default: behavior, performance when the profile turns it on, and packs when packIds names some.", 3, 16),
                 McpParameter.Texts("selection", "Dimension ids, group names or template ids to run. Default: the selection of the profile, otherwise quick, as in waffle run. all runs every dimension. An empty list is refused.", 500, 256),
                 McpParameter.Whole("maxTokens", "Stop when the run has used this many input and output tokens, those of the judge included unless settings.limits.includeJudge is false.", 1, 9000000000000000),

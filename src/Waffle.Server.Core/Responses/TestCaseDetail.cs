@@ -66,7 +66,7 @@ namespace Waffle.Server.Core.Responses
         }
 
         /// <summary>
-        /// Seed of the generated case. A case of your own does not depend on it.
+        /// Seed of the generated case. A case of your own does not depend on it. Any value is valid.
         /// </summary>
         public int Seed { get; set; }
 

@@ -48,6 +48,7 @@ namespace Waffle.Server.Core.Runners
             Require.NotNull(subjects, nameof(subjects));
             Require.NotNull(packs, nameof(packs));
             Require.NotNull(spent, nameof(spent));
+            Require.Range(epoch, 1, Int32.MaxValue, nameof(epoch));
             return await BuildAsync(execution, subjects, packs, epoch, spent, await RunnerSuiteFiles.ReadAsync(execution.Suites, false, token).ConfigureAwait(false), token).ConfigureAwait(false);
         }
 
