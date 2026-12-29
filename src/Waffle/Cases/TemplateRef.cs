@@ -8,6 +8,8 @@ namespace Waffle.Cases
     /// </summary>
     public class TemplateRef
     {
+        private OwnCases? _Own = null;
+
         /// <summary>
         /// Instantiate.
         /// </summary>
@@ -28,5 +30,11 @@ namespace Waffle.Cases
         /// Template.
         /// </summary>
         public CaseTemplate Template { get; }
+
+        // Own cases of the template, and which generated ones they replace.
+        internal OwnCases Own
+        {
+            get { return _Own ??= new OwnCases(Suite, Template); }
+        }
     }
 }
