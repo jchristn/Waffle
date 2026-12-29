@@ -23,6 +23,13 @@ namespace Waffle.Catalog
         /// <exception cref="WaffleConfigurationException">An item is unknown or the selection is empty; the message lists valid names.</exception>
         public static Selection Parse(IEnumerable<string?> items, IEnumerable<string> templates, IDictionary<string, string> templateDimension, IDictionary<string, string> templateSubDimension)
         {
+            return Parse(items, templates, templateDimension, templateSubDimension, name => false);
+        }
+
+        // A name of tests that are off is known, so leaving it out does nothing and asking for it says why it cannot run.
+        internal static Selection Parse(IEnumerable<string?> items, IEnumerable<string> templates, IDictionary<string, string> templateDimension, IDictionary<string, string> templateSubDimension, Func<string, bool> isOff)
+        {
+            ArgumentNullException.ThrowIfNull(isOff);
             ArgumentNullException.ThrowIfNull(items);
             templates = Guard.NoNulls(templates, nameof(templates));
             Guard.NoNullValues(templateDimension, nameof(templateDimension));
@@ -44,6 +51,7 @@ namespace Waffle.Catalog
             HashSet<string> selected = new HashSet<string>(StringComparer.Ordinal);
             List<string> namedSubs = new List<string>();
             List<string> unknown = new List<string>();
+            List<string> off = new List<string>();
             foreach (string token in tokens)
             {
                 bool exclude = token.StartsWith("-", StringComparison.Ordinal);
@@ -51,7 +59,8 @@ namespace Waffle.Catalog
                 List<string> matched = Resolve(name, allTemplates, templateDimension, templateSubDimension);
                 if (matched.Count < 1 && DimensionCatalog.GetPreset(name) == null && DimensionCatalog.Get(name) == null)
                 {
-                    unknown.Add(name);
+                    if (!isOff(name)) unknown.Add(name);
+                    else if (!exclude) off.Add(name);
                     continue;
                 }
                 if (!exclude && templateSubDimension.Values.Contains(name)) namedSubs.Add(name);
@@ -68,6 +77,8 @@ namespace Waffle.Catalog
                     + String.Join(", ", DimensionCatalog.PresetNames) + ". Valid dimensions: " + String.Join(", ", DimensionCatalog.Dimensions.Select(d => d.Id))
                     + ". Sub-dimensions and template ids are listed by 'waffle list dimensions' and 'waffle list cases'.");
             }
+
+            if (off.Count > 0) throw new WaffleConfigurationException("The selection names tests that are turned off (enabled is false): " + String.Join(", ", off) + ".");
 
             Selection sel = new Selection();
             sel.Requested = String.Join(",", tokens);

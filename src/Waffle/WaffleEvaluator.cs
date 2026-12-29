@@ -61,6 +61,7 @@ namespace Waffle
 
         #region Private-Members
 
+        private const int _LostKeyVariants = 200;
         private static readonly LiteralGenerator _Literal = new LiteralGenerator();
         private static readonly IdGenerator _Ids = new IdGenerator(DefaultCharacterSets.EnglishAlphanumeric, 12);
 
@@ -438,9 +439,10 @@ namespace Waffle
                 return result;
             }
 
-            List<LoadedSuite> targets = whenEmpty == null ? loaded.Suites : loaded.Suites.Where(s => !String.Equals(s.Source, "embedded", StringComparison.Ordinal)).ToList();
-            result.Suites = targets.Count;
-            result.Templates = targets.Sum(s => s.Suite.Templates.Count);
+            // Of a built-in suite, only the tests that the folder or source changes.
+            List<TemplateRef> targets = loaded.Suites.SelectMany(s => s.Suite.Templates.Where(t => whenEmpty == null || !String.Equals(s.Source, "embedded", StringComparison.Ordinal) || s.Changed.ContainsKey(t.Id)).Select(t => new TemplateRef(s, t))).ToList();
+            result.Suites = targets.Select(t => t.Suite).Distinct().Count();
+            result.Templates = targets.Count;
             if (whenEmpty != null && targets.Count == 0)
             {
                 result.Valid = false;
@@ -450,16 +452,22 @@ namespace Waffle
 
             Selection all = new Selection
             {
-                Templates = targets.SelectMany(s => s.Suite.Templates.Select(t => t.Id)).ToList(),
-                Dimensions = targets.Select(s => s.Suite.Dimension).Distinct().ToList()
+                Templates = targets.Select(t => t.Template.Id).ToList(),
+                Dimensions = targets.Select(t => t.Suite.Suite.Dimension).Distinct().ToList()
             };
             List<CaseInstance> cases;
             try
             {
                 CaseGeneration generation = GenerateCases(loaded, all, CaseTargets.ForDepth("thorough"), 1234, Int32.MaxValue, null);
                 cases = generation.Cases;
+                // A run may stop before the place of a changed case.
+                HashSet<string> reached = new HashSet<string>(cases.Select(c => c.CaseId), StringComparer.Ordinal);
+                foreach (TemplateRef r in targets.Where(r => r.Template.IsEnabled))
+                    cases.AddRange(r.Own.Replacing.Where(c => c.IsEnabled && !reached.Contains(CaseKeys.CaseId(r.Template.Id, c.Replaces!))).Select(r.Own.Build));
+                result.Warnings.AddRange(loaded.Messages.Select(m => m.Text));
                 result.Warnings.AddRange(generation.Warnings);
                 result.Warnings.AddRange(UnreadOptions(loaded, targets));
+                result.Warnings.AddRange(LostKeys(loaded, targets));
             }
             catch (SuiteValidationException ex)
             {
@@ -492,7 +500,8 @@ namespace Waffle
             foreach (CaseInstance c in cases)
             {
                 token.ThrowIfCancellationRequested();
-                foreach (string problem in CaseTextLint.Check(c)) errors.Add("self-test: " + c.CaseId + ": " + problem);
+                // The text of an own case is what its author wrote, braces included.
+                if (c.Origin == CaseOriginEnum.Generated) foreach (string problem in CaseTextLint.Check(c)) errors.Add("self-test: " + c.CaseId + ": " + problem);
                 // One subject for each case: two cases can have the same conversation and differ only in a tool result.
                 using ReferenceSubject reference = new ReferenceSubject(new List<CaseInstance> { c });
                 RequestGateway gateway = new RequestGateway(reference, new RateLimiter(null), new RunBudget(null, null, null), 0, 0);
@@ -564,6 +573,8 @@ namespace Waffle
             EvaluationRequest request = new EvaluationRequest();
             foreach (SuiteInfo s in report.Suites.Where(x => !String.Equals(x.Source, "embedded", StringComparison.Ordinal)))
                 if (Directory.Exists(s.Source) && !request.SuiteDirectories.Contains(s.Source)) request.SuiteDirectories.Add(s.Source);
+            foreach (string source in report.Suites.SelectMany(s => s.ChangesSources ?? new List<string>()))
+                if (Directory.Exists(source) && !request.SuiteDirectories.Contains(source)) request.SuiteDirectories.Add(source);
             if (suiteSources != null) request.SuiteSources.AddRange(suiteSources);
             LoadedSuites loaded = await LoadSuitesAsync(request, token).ConfigureAwait(false);
 
@@ -572,6 +583,7 @@ namespace Waffle
             {
                 SuiteInfo? now = loaded.Infos.FirstOrDefault(x => x.Id == s.Id);
                 if (now == null) MessageLog.Add(warnings, ReportMessages.SuiteMissing(s.Id));
+                else if (s.ChangesHash != null && now.ChangesHash == null) MessageLog.Add(warnings, ReportMessages.SuiteChangesMissing(s.Id));
                 else if (now.Sha256 != s.Sha256) MessageLog.Add(warnings, ReportMessages.SuiteChanged(s.Id, s.Version.ToString(CultureInfo.InvariantCulture), now.Version.ToString(CultureInfo.InvariantCulture)));
             }
 
@@ -581,11 +593,14 @@ namespace Waffle
             {
                 SortedSet<int>? set;
                 if (!recorded.TryGetValue(cr.Template, out set)) recorded[cr.Template] = set = new SortedSet<int>();
-                set.Add(cr.Variant);
+                // The variant of an own case is its position, not a variant of the generator.
+                if (!CaseKeys.IsOwn(CaseKeys.Of(cr.Template, cr.CaseId))) set.Add(cr.Variant);
             }
             List<ResolvedSettingInfo> rows = report.ResolvedSettings ?? new List<ResolvedSettingInfo>();
             List<CaseInstance> cases = Rebuild(loaded, selection, recorded, report.Settings.Seed, r => RecordedInt(rows, RunStepEnum.Behavior, "maxContextTokens", r.Suite.Suite.Dimension, r.Template.SubDimension, r.Template.Id) ?? report.Settings.MaxContextTokens);
-            Dictionary<string, CaseInstance> byId = cases.ToDictionary(c => c.CaseId, StringComparer.Ordinal);
+            // The originals of tests whose changes are gone would grade replies to other questions.
+            HashSet<string> gone = new HashSet<string>(report.Suites.Where(s => s.ChangesHash != null && loaded.Infos.Any(n => n.Id == s.Id && n.ChangesHash == null)).SelectMany(s => s.ChangedTests ?? new List<string>()), StringComparer.Ordinal);
+            Dictionary<string, CaseInstance> byId = cases.Where(c => !gone.Contains(c.TemplateId)).ToDictionary(c => c.CaseId, StringComparer.Ordinal);
 
             EvaluationReport replay = Clone(report);
             replay.RunId = "wfr_" + _Ids.Generate();
@@ -671,11 +686,13 @@ namespace Waffle
         }
 
         /// <summary>
-        /// Generate the cases of a selection from loaded suites.
+        /// Generate the cases of a selection from loaded suites: for each template that is on, its own cases and then the generated
+        /// ones by variant.
         /// </summary>
         /// <param name="loaded">Loaded suites.</param>
         /// <param name="selection">Selection.</param>
-        /// <param name="variants">Variants per template.</param>
+        /// <param name="variants">Variants per template. An own case beside the generated ones counts as a variant, and a variant whose
+        /// cases are all left out does not.</param>
         /// <param name="seed">Seed. Any value is valid.</param>
         /// <param name="maxContextTokens">Context limit passed to generators. Below zero counts as zero.</param>
         /// <returns>Cases in suite and template order.</returns>
@@ -689,7 +706,18 @@ namespace Waffle
             HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (TemplateRef r in SelectedTemplates(loaded, selection))
             {
-                for (int v = 0; v < variants; v++) cases.AddRange(GenerateVariant(loaded, r, v, seed, maxContextTokens, ids));
+                int left = variants;
+                foreach (List<CaseInstance> own in r.Own.Standing().Take(Math.Max(0, variants)))
+                {
+                    cases.AddRange(Known(own, ids));
+                    left--;
+                }
+                for (int v = 0; left > 0 && !r.Own.CasesOnly; v++)
+                {
+                    VariantCases made = GenerateVariant(loaded, r, v, seed, maxContextTokens, ids);
+                    cases.AddRange(made.Cases);
+                    if (!made.LeftOut) left--;
+                }
             }
             return cases;
         }
@@ -702,7 +730,7 @@ namespace Waffle
         /// A case identical to an earlier case of the same template (same sessions and graders) is skipped, and a
         /// template stops growing after MaxRepeatsInARow variants in a row add nothing new. A template whose first
         /// variant has no counted case (for example rubric only without a judge, or tools when tools are off) is
-        /// not grown. Deterministic for a seed.
+        /// not grown. Own cases beside the generated ones always run and count. Deterministic for a seed.
         /// </summary>
         /// <param name="loaded">Loaded suites.</param>
         /// <param name="selection">Selection.</param>
@@ -735,8 +763,16 @@ namespace Waffle
                 {
                     int? variants = targets.FixedVariants(g.Ref.Template.Id);
                     g.Fixed = variants != null;
-                    for (int v = 0; v < (variants ?? 1); v++) Grow(loaded, g, seed, ids, counted, targets);
-                    if (g.Fixed || g.Counted == 0) g.Frozen = true;
+                    List<List<CaseInstance>> own = g.Ref.Own.Standing().Take(variants ?? Int32.MaxValue).ToList();
+                    foreach (CaseInstance c in own.SelectMany(o => Known(o, ids)))
+                    {
+                        g.Keys.Add(CaseKey(c));
+                        g.Add(c, 0, counted(c));
+                    }
+                    int left = g.Ref.Own.CasesOnly ? 0 : variants == null ? 1 : variants.Value - own.Count;
+                    while (left > 0 && (g.Fixed || !g.Frozen))
+                        if (!Grow(loaded, g, seed, ids, counted, targets)) left--;
+                    if (g.Fixed || g.Ref.Own.CasesOnly || g.IsUseless) g.Frozen = true;
                 }
                 List<IGrouping<string, TemplateGrowth>> subs = templates.GroupBy(g => g.Ref.Template.SubDimension).ToList();
                 int countable = subs.Count(sg => sg.Any(g => g.Counted > 0));
@@ -785,7 +821,8 @@ namespace Waffle
         }
 
         /// <summary>
-        /// Generate the given variants of each template, for example to rebuild the cases of a report.
+        /// Generate the given variants of each template, for example to rebuild the cases of a report. Own cases beside the generated
+        /// ones are always included.
         /// </summary>
         /// <param name="loaded">Loaded suites.</param>
         /// <param name="selection">Selection.</param>
@@ -812,32 +849,106 @@ namespace Waffle
             {
                 SortedSet<int>? wanted;
                 if (!variants.TryGetValue(r.Template.Id, out wanted)) continue;
-                foreach (int v in wanted) cases.AddRange(GenerateVariant(loaded, r, v, seed, maxContextTokens(r), ids));
+                foreach (List<CaseInstance> own in r.Own.Standing()) cases.AddRange(Known(own, ids));
+                if (r.Own.CasesOnly) continue;
+                foreach (int v in wanted) cases.AddRange(GenerateVariant(loaded, r, v, seed, maxContextTokens(r), ids).Cases);
             }
             return cases;
         }
 
         // An option that a generator never asks for is probably misspelled, and the case then uses the default. A generator that
         // reads the options in its own way asks for none, so nothing can be said about it.
-        private List<string> UnreadOptions(LoadedSuites loaded, List<LoadedSuite> targets)
+        private List<string> UnreadOptions(LoadedSuites loaded, List<TemplateRef> targets)
         {
             List<string> ret = new List<string>();
-            foreach (LoadedSuite suite in targets)
+            foreach (TemplateRef r in targets.Where(r => !String.IsNullOrEmpty(r.Template.Generator) && !r.Own.CasesOnly && r.Template.Options != null && r.Template.Options.Count > 0))
             {
-                foreach (CaseTemplate t in suite.Suite.Templates.Where(t => !String.IsNullOrEmpty(t.Generator) && t.Options != null && t.Options.Count > 0))
+                CaseTemplate t = r.Template;
+                HashSet<string> read = new HashSet<string>(StringComparer.Ordinal);
+                for (int v = 0; v < 3; v++) Make(loaded, r, v, 1234, Int32.MaxValue, read);
+                if (read.Count < 1) continue;
+                foreach (string name in t.Options!.Keys.Where(k => !read.Contains(k)))
                 {
-                    HashSet<string> read = new HashSet<string>(StringComparer.Ordinal);
-                    for (int v = 0; v < 3; v++) GenerateVariant(loaded, new TemplateRef(suite, t), v, 1234, Int32.MaxValue, new HashSet<string>(StringComparer.Ordinal), read);
-                    if (read.Count < 1) continue;
-                    foreach (string name in t.Options!.Keys.Where(k => !read.Contains(k)))
-                    {
-                        List<string> known = read.OrderBy(k => k, StringComparer.Ordinal).ToList();
-                        string? nearest = NearestName.Find(name, known);
-                        ret.Add("template '" + t.Id + "': generator '" + t.Generator + "' does not read the option '" + name + "'; " + (nearest != null ? "the nearest one is '" + nearest + "'" : "it reads " + String.Join(", ", known)) + ".");
-                    }
+                    List<string> known = read.OrderBy(k => k, StringComparer.Ordinal).ToList();
+                    string? nearest = NearestName.Find(name, known);
+                    ret.Add("template '" + t.Id + "': generator '" + t.Generator + "' does not read the option '" + name + "'; " + (nearest != null ? "the nearest one is '" + nearest + "'" : "it reads " + String.Join(", ", known)) + ".");
                 }
             }
             return ret;
+        }
+
+        // A key that stands for no case is probably a mistake, or a changed option gave the cases other keys.
+        private List<string> LostKeys(LoadedSuites loaded, List<TemplateRef> targets)
+        {
+            List<string> ret = new List<string>();
+            foreach (TemplateRef r in targets.Where(r => !r.Own.CasesOnly))
+            {
+                List<string> keys = r.Own.Replacing.Select(c => c.Replaces!).Concat(r.Template.Without ?? new List<string>()).ToList();
+                foreach (IGrouping<int, string> variant in keys.GroupBy(k => CaseKeys.Variant(k) ?? 0).OrderBy(g => g.Key).Take(_LostKeyVariants))
+                {
+                    HashSet<string> made = new HashSet<string>(Make(loaded, r, variant.Key, 1234, Int32.MaxValue).Select(c => c.CaseId), StringComparer.Ordinal);
+                    foreach (string key in variant.Where(k => !made.Contains(CaseKeys.CaseId(r.Template.Id, k)))) ret.Add("template '" + r.Template.Id + "': it makes no case '" + key + "', which replaces or without names.");
+                }
+            }
+            return ret;
+        }
+
+        /// <summary>
+        /// List the cases of a test in the order in which a run takes them, also those that do not run: own cases that are off,
+        /// generated ones that are left out, and the cases of a test that is off. A generated case that equals an earlier one is
+        /// skipped, as in a run. Own cases that take the place of a variant above the given number are listed last.
+        /// </summary>
+        /// <param name="loaded">Loaded suites. Not null.</param>
+        /// <param name="templateId">Template id. Not null.</param>
+        /// <param name="variants">Variants to generate, 0 to 10000. Fewer when 12 in a row add nothing new.</param>
+        /// <param name="seed">Seed. Any value is valid.</param>
+        /// <param name="maxContextTokens">Context limit passed to generators. Below zero counts as zero.</param>
+        /// <returns>Cases.</returns>
+        /// <exception cref="ArgumentNullException">Loaded or the template id is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Variants is out of range.</exception>
+        /// <exception cref="WaffleConfigurationException">No loaded suite has the test.</exception>
+        /// <exception cref="SuiteValidationException">The generator failed or produced an invalid case.</exception>
+        public List<ListedCase> ListCases(LoadedSuites loaded, string templateId, int variants, int seed, int maxContextTokens)
+        {
+            ArgumentNullException.ThrowIfNull(loaded);
+            ArgumentNullException.ThrowIfNull(templateId);
+            if (variants < 0 || variants > 10000) throw new ArgumentOutOfRangeException(nameof(variants), variants, "variants must be between 0 and 10000.");
+            maxContextTokens = Guard.AtLeastZero(maxContextTokens);
+            TemplateRef r = loaded.Suites.SelectMany(s => s.Suite.Templates.Where(t => t.Id == templateId).Select(t => new TemplateRef(s, t))).FirstOrDefault()
+                ?? throw new WaffleConfigurationException("No loaded suite has the test '" + templateId + "'.");
+            List<ListedCase> ret = r.Own.Added.Select(c => Listed(r, c)).ToList();
+            HashSet<TemplateCase> placed = new HashSet<TemplateCase>();
+            HashSet<string> contents = new HashSet<string>(ret.Where(l => l.Enabled).Select(l => CaseKey(l.Case)), StringComparer.Ordinal);
+            int repeats = 0;
+            for (int v = 0; v < variants && repeats < 12 && !r.Own.CasesOnly; v++)
+            {
+                int before = ret.Count;
+                foreach (CaseInstance c in Make(loaded, r, v, seed, maxContextTokens))
+                {
+                    string key = CaseKeys.Of(templateId, c.CaseId) ?? c.CaseId;
+                    TemplateCase? own = r.Own.At(key);
+                    if (own != null)
+                    {
+                        placed.Add(own);
+                        ret.Add(Listed(r, own));
+                    }
+                    else if (r.Own.IsLeftOut(key)) ret.Add(new ListedCase { Key = key, Case = c, LeftOut = true });
+                    else if (contents.Add(CaseKey(c))) ret.Add(new ListedCase { Key = key, Case = c });
+                }
+                foreach (TemplateCase own in r.Own.Replacing.Where(c => CaseKeys.Variant(c.Replaces) == v && !placed.Contains(c)).ToList())
+                {
+                    placed.Add(own);
+                    ret.Add(Listed(r, own));
+                }
+                repeats = ret.Count == before ? repeats + 1 : 0;
+            }
+            ret.AddRange(r.Own.Replacing.Where(c => !placed.Contains(c)).Select(c => Listed(r, c)));
+            return ret;
+        }
+
+        private static ListedCase Listed(TemplateRef r, TemplateCase own)
+        {
+            return new ListedCase { Key = CaseKeys.Of(own), OwnId = own.Id, Case = r.Own.Build(own), Enabled = own.IsEnabled };
         }
 
         private CaseGeneration Generate(LoadedSuites loaded, RunConfiguration config, EvaluationRequest request, int seed)
@@ -848,28 +959,36 @@ namespace Waffle
             return Fill(loaded, config.Selection, targets, seed, c => config.Applicability(c, caps) == null);
         }
 
-        private void Grow(LoadedSuites loaded, TemplateGrowth g, int seed, HashSet<string> ids, Func<CaseInstance, bool> counted, GenerationTargets targets)
+        // False when the variant used up its place. True when the template leaves out all of its cases, so that the next one takes it.
+        private bool Grow(LoadedSuites loaded, TemplateGrowth g, int seed, HashSet<string> ids, Func<CaseInstance, bool> counted, GenerationTargets targets)
         {
             int v = g.NextVariant++;
             int added = 0;
             long began = System.Diagnostics.Stopwatch.GetTimestamp();
-            List<CaseInstance> generated = GenerateVariant(loaded, g.Ref, v, seed, targets.MaxContextTokens(g.Ref.Template.Id), ids);
-            double share = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds / Math.Max(1, generated.Count);
-            foreach (CaseInstance c in generated)
+            VariantCases made = GenerateVariant(loaded, g.Ref, v, seed, targets.MaxContextTokens(g.Ref.Template.Id), ids);
+            double share = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds / Math.Max(1, made.Cases.Count);
+            foreach (CaseInstance c in made.Cases)
             {
-                if (!g.Fixed && !g.Keys.Add(CaseKey(c)))
+                // A changed case runs in its place also when it equals another one.
+                if (!g.Fixed && !g.Keys.Add(CaseKey(c)) && c.Origin == CaseOriginEnum.Generated)
                 {
                     g.Repeats++;
                     ids.Remove(c.CaseId);
                     continue;
                 }
-                g.Cases.Add(c);
-                g.GeneratorMs[c.CaseId] = share;
-                if (counted(c)) g.Counted++;
+                g.Add(c, share, counted(c));
                 added++;
             }
-            g.RepeatsInARow = added == 0 ? g.RepeatsInARow + 1 : 0;
-            if (g.RepeatsInARow >= targets.MaxRepeatsInARow || g.NextVariant >= targets.MaxVariants(g.Ref.Template.Id)) g.Frozen = true;
+            if (!made.LeftOut) g.RepeatsInARow = added == 0 ? g.RepeatsInARow + 1 : 0;
+            if (g.RepeatsInARow >= targets.MaxRepeatsInARow || g.NextVariant >= targets.MaxVariants(g.Ref.Template.Id) || (g.Generated > 0 && g.GeneratedCounted < 1)) g.Frozen = true;
+            return made.LeftOut;
+        }
+
+        // Adds the ids of own cases, which the loader found to be unique.
+        private static List<CaseInstance> Known(List<CaseInstance> own, HashSet<string> ids)
+        {
+            foreach (CaseInstance c in own) if (!ids.Add(c.CaseId)) throw new SuiteValidationException("Case id '" + c.CaseId + "' is used more than once.");
+            return own;
         }
 
         private static string CaseKey(CaseInstance c)
@@ -886,13 +1005,21 @@ namespace Waffle
             {
                 foreach (CaseTemplate t in ls.Suite.Templates)
                 {
-                    if (wanted.Contains(t.Id)) ret.Add(new TemplateRef(ls, t));
+                    if (wanted.Contains(t.Id) && t.IsEnabled) ret.Add(new TemplateRef(ls, t));
                 }
             }
             return ret;
         }
 
-        private List<CaseInstance> GenerateVariant(LoadedSuites loaded, TemplateRef r, int v, int seed, int maxContextTokens, HashSet<string> ids, HashSet<string>? optionsRead = null)
+        private VariantCases GenerateVariant(LoadedSuites loaded, TemplateRef r, int v, int seed, int maxContextTokens, HashSet<string> ids)
+        {
+            VariantCases ret = r.Own.Overlay(v, Make(loaded, r, v, seed, maxContextTokens));
+            foreach (CaseInstance c in ret.Cases) if (!ids.Add(c.CaseId)) throw new SuiteValidationException("Case id '" + c.CaseId + "' is generated more than once.");
+            return ret;
+        }
+
+        // What the generator makes, whatever the template changes in it.
+        private List<CaseInstance> Make(LoadedSuites loaded, TemplateRef r, int v, int seed, int maxContextTokens, HashSet<string>? optionsRead = null)
         {
             LoadedSuite ls = r.Suite;
             CaseTemplate t = r.Template;
@@ -927,7 +1054,6 @@ namespace Waffle
                 if (String.IsNullOrEmpty(c.TemplateId)) c.TemplateId = t.Id;
                 if (c.Sessions.Count < 1 || c.Sessions.Any(s => s.Turns.Count < 1)) throw new SuiteValidationException("Case '" + c.CaseId + "' has no sessions or a session with no turns.");
                 if (c.Graders.Count < 1) throw new SuiteValidationException("Case '" + c.CaseId + "' has no graders.");
-                if (!ids.Add(c.CaseId)) throw new SuiteValidationException("Case id '" + c.CaseId + "' is generated more than once.");
             }
             return generated;
         }
@@ -938,23 +1064,31 @@ namespace Waffle
         /// <param name="loaded">Loaded suites.</param>
         /// <param name="items">Selection items.</param>
         /// <returns>Selection.</returns>
-        /// <exception cref="WaffleConfigurationException">Unknown or empty selection.</exception>
+        /// <exception cref="WaffleConfigurationException">Unknown or empty selection, or an item names a test that is off.</exception>
         public static Selection Select(LoadedSuites loaded, IEnumerable<string?> items)
         {
             ArgumentNullException.ThrowIfNull(loaded);
             Dictionary<string, string> dims = new Dictionary<string, string>(StringComparer.Ordinal);
             Dictionary<string, string> subs = new Dictionary<string, string>(StringComparer.Ordinal);
             List<string> templates = new List<string>();
+            HashSet<string> off = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> offSubs = new HashSet<string>(StringComparer.Ordinal);
             foreach (LoadedSuite ls in loaded.Suites.OrderBy(s => DimensionCatalog.IndexOf(s.Suite.Dimension)).ThenBy(s => s.Path, StringComparer.Ordinal))
             {
                 foreach (CaseTemplate t in ls.Suite.Templates)
                 {
+                    if (!t.IsEnabled)
+                    {
+                        off.Add(t.Id);
+                        offSubs.Add(t.SubDimension);
+                        continue;
+                    }
                     templates.Add(t.Id);
                     dims[t.Id] = ls.Suite.Dimension;
                     subs[t.Id] = t.SubDimension;
                 }
             }
-            return SelectionParser.Parse(items, templates, dims, subs);
+            return SelectionParser.Parse(items, templates, dims, subs, name => off.Contains(name) || (offSubs.Contains(name) && !subs.ContainsValue(name)));
         }
 
         #endregion
