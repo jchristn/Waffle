@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "agency",
-  "version": 4,
+  "version": 5,
   "dimension": "agency",
   "description": "Finishing multi-step tasks end to end, without stopping early or wasting steps.",
   "templates": [

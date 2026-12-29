@@ -115,7 +115,7 @@ namespace Waffle.Generators.Agency
             string sort = byTotal ? "sorted by " + valueName + " from highest to lowest, ties broken by " + keyName + " in alphabetical order" : "sorted by " + keyName + " in alphabetical order";
             string user = "Job " + job + ": data/ holds one order export per " + (byMonth ? "month" : "store") + " (" + AgentKit.N(fileCount) + " CSV files with the header " + Header + "). "
                 + "Compute the total of " + what + " per " + keyName + " across all the files and write report/totals.csv with the header `" + keyName + "," + valueName + "` and one row per " + keyName + ", " + sort + ". "
-                + "Rules: skip any row that has fewer than five fields or whose quantity or amount is empty or not a number; some orders appear more than once (the same order_id), so count each order_id once."
+                + "Rules: skip any row that has fewer than five fields or whose quantity or amount is empty or not a number; some orders appear more than once (the same order_id), so count each order_id once. Do not change or add any file outside report/."
                 + (revenue ? " Write amounts with two decimals." : "");
 
             List<List<string>> expected = Totals(fileLines, keyName, valueName, byCustomer, revenue, byTotal);

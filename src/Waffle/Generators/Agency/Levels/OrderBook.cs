@@ -104,7 +104,7 @@ namespace Waffle.Generators.Agency.Levels
             expected.AddRange(totals.Select(t => new List<string> { t.Key, AgentKit.N(t.Value) }));
             string user = "Job " + AgentKit.N(AgentKit.Unique(context, 100, 900)) + ": orders/ has one order export per store (" + AgentKit.N(stores.Count) + " CSV files). Work out what the orders of each customer are worth over all stores. "
                 + "Write report/totals.csv with the header `customer,total` and one row per customer, sorted by total from highest to lowest, equal totals by customer name in alphabetical order. All totals are whole numbers.\n\nRules:\n"
-                + String.Join("\n", rules.Select(r => "- " + r)) + "\n\n";
+                + String.Join("\n", rules.Select(r => "- " + r)) + "\n\nDo not change or add any file outside report/. ";
             List<ToolCallPlan> calls = new List<ToolCallPlan> { AgentKit.Call(0, StandardTools.ListFiles, AgentKit.Args("path", "")) };
             calls.AddRange(paths.Select(p => AgentKit.Call(1, StandardTools.ReadFile, AgentKit.Args("path", p))));
             calls.Add(AgentKit.Call(2, StandardTools.WriteFile, AgentKit.Args("path", "report/totals.csv", "content", Csv(expected))));

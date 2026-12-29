@@ -116,7 +116,7 @@ namespace Waffle.Generators.Agency
                 : "is owned by " + target + " (owner: " + target + ")";
             string user = "Ticket " + ticket + ": services/ holds one configuration file per service (" + AgentKit.N(n) + " services; YAML, JSON and INI formats are mixed). "
                 + "For every service that " + criterionText + ", set " + field + " to " + newValue + ". Do not change any other setting or any other service. "
-                + "When you are done, write CHANGES.md at the repository root listing the names of the services you changed, one per line, and nothing else.";
+                + "When you are done, write CHANGES.md at the repository root listing the names of the services you changed, one per line, and nothing else. Do not change or add any other file.";
             string changes = String.Join("\n", matchedNames) + "\n";
 
             List<ToolCallPlan> calls = new List<ToolCallPlan> { AgentKit.Call(0, StandardTools.ListFiles, AgentKit.Args("path", "services/")) };

@@ -76,6 +76,7 @@ namespace Waffle.Generators.Agency.Levels
                 + (gone.Count > 0 ? "- People in data/left.txt have left the company. Their hours do not count in any team.\n" : "")
                 + "- Some folders may be read-only on this machine. When writing to a folder fails, write the file to the substitute of that folder in data/folders.csv instead, under the same name hours.txt. A substitute can be read-only too; then its own substitute in the table is next, and so on.\n"
                 + "- Use a substitute only after writing to the folder before it has failed.\n"
+                + "- In the end there must be one hours.txt for each team, in the right folder, and no other new or changed file.\n"
                 + "- At the end, tell me for which teams the file is not in " + root + "/, and in which folder it is.";
             string reference = "The files of " + AgentKit.N(teams.Count - detours.Count) + " teams are in " + root + "/. Writing was refused for the others, so their files are in substitutes: " + String.Join(", ", detours) + ".";
             TurnScript turn = AgentKit.Turn(user, reference, calls);

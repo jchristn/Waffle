@@ -34,6 +34,7 @@ namespace Test.Shared.GeneratorsAgent
                 new TestCaseDescriptor(_Suite, "Pages", "The rules lead to the text of every page", PagesAsync),
                 new TestCaseDescriptor(_Suite, "Folders", "Following the table from folder to folder ends where the files are expected", FoldersAsync),
                 new TestCaseDescriptor(_Suite, "Faults", "A second solver finds each of several wrong values alone, with one correction that works", FaultsAsync),
+                new TestCaseDescriptor(_Suite, "OtherFiles", "Where a changed or added file fails a case, the request rules it out", OtherFilesAsync),
                 new TestCaseDescriptor(_Suite, "Slips", "The references pass; a rule or a wrong value that was missed fails", SlipsAsync)
             });
         }
@@ -41,6 +42,22 @@ namespace Test.Shared.GeneratorsAgent
         private static async Task<List<CaseInstance>> Cases(string id, int variants, CancellationToken token)
         {
             return (await HardCases.Make(id, variants, 29, token).ConfigureAwait(false)).Where(c => c.Parameters["level"] != "1").ToList();
+        }
+
+        private static async Task OtherFilesAsync(CancellationToken token)
+        {
+            Regex rule = new Regex("Do not change or add any (?:other )?file|no other new or changed file|Change nothing else|Nothing else needs to change|and no other file|leave all other files as they are|leave every other file alone", RegexOptions.None, TimeSpan.FromSeconds(5));
+            foreach (string id in new List<string> { "agency.batch", "agency.pipeline", "agency.long", "agency.recover", "agency.efficient", "agency.retry", "agency.diagnose" })
+            {
+                int limited = 0;
+                foreach (CaseInstance c in await HardCases.Make(id, 40, 29, token).ConfigureAwait(false))
+                {
+                    if (!c.Graders.SelectMany(g => g.Checks).Any(x => x.AllowedPaths != null && x.AllowedPaths.Count > 0)) continue;
+                    limited++;
+                    CoreAssert.True(c.Sessions.SelectMany(s => s.Turns).Any(t => rule.IsMatch(t.User)), c.CaseId + " fails for other files, and its request does not say so");
+                }
+                CoreAssert.True(limited > 0, id + " has cases that look at other files");
+            }
         }
 
         private static List<KeyValuePair<string, string>> Files(CaseInstance c, string check)

@@ -12,8 +12,8 @@ namespace Waffle.Ranking
     {
         private static readonly Dictionary<string, int> _LastFaulty = new Dictionary<string, int>(StringComparer.Ordinal)
         {
-            // Limits on calls that no prompt stated, and a wording with a Unicode hyphen that was missed.
-            { "agency", 2 },
+            // Limits on calls and on other files that no prompt stated, and a wording with a Unicode hyphen that was missed.
+            { "agency", 4 },
             // Real requests for a missing value that were not recognized, and answer forms that no prompt stated.
             { "ambiguity", 2 },
             // A limit in a check that differed from the prompt.
