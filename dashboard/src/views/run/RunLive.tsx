@@ -13,6 +13,7 @@ import { useRemote } from '../../hooks/useRemote.ts';
 import { formatCompact, formatDuration, formatList, formatNumber, formatOf, formatRate, formatTime, formatTimestamp } from '../../i18n/formatters.ts';
 import { hint } from '../../i18n/hints.ts';
 import { labelFor, useText } from '../../i18n/useText.ts';
+import { caseTitle } from '../../utils/caseTitle.ts';
 import { runEventText } from '../../utils/messages.ts';
 import { counted } from './progress.ts';
 import { countHint, durationHint } from './exact.ts';
@@ -135,7 +136,7 @@ export function Timeline({ run }: { run: Run }) {
     ]);
     const bars: (Bar & { trialId?: string | null })[] = [
       ...phases.objects.map((p) => ({ id: p.id, kind: 'phase', name: labelFor('phase', p.name), status: p.status, start: p.startOffsetMs, duration: p.durationMs })),
-      ...trials.objects.map((x) => ({ id: x.id, kind: 'trial', name: `${x.caseKey} #${x.trialNumber}`, status: x.status, start: trialStart(x), duration: x.durationMs, depth: 1, trialId: x.id })),
+      ...trials.objects.map((x) => ({ id: x.id, kind: 'trial', name: `${caseTitle(x)} #${x.trialNumber}`, status: x.status, start: trialStart(x), duration: x.durationMs, depth: 1, trialId: x.id })),
       ...(requests?.objects.map((x) => ({ id: x.id, kind: 'request', name: x.servedModel ?? x.requestedModel ?? labelFor('purpose', x.purpose), status: x.status, start: x.startOffsetMs, duration: x.durationMs, depth: 2, trialId: x.trialId })) ?? []),
       ...(tools?.objects.map((x) => ({ id: x.id, kind: 'toolCall', ...namedStatus(x.name, x.malformed ? 'malformed' : x.isError ? 'failed' : null), start: x.startOffsetMs, duration: x.durationMs, depth: 2, trialId: x.trialId })) ?? []),
       ...(commands?.objects.map((x) => ({ id: x.id, kind: 'command', ...namedStatus(x.executable, x.timedOut ? 'timedOut' : x.exitCode ? 'failed' : null), start: x.startOffsetMs, duration: x.durationMs, depth: 2, trialId: x.trialId })) ?? []),

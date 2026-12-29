@@ -11,6 +11,7 @@ import { useRemote } from '../../hooks/useRemote.ts';
 import { formatNumber, formatPercent } from '../../i18n/formatters.ts';
 import { fieldHelp, hint } from '../../i18n/hints.ts';
 import { dimensionText, labelFor, useText } from '../../i18n/useText.ts';
+import { caseTitle } from '../../utils/caseTitle.ts';
 import { trialStatus } from '../../utils/verdict.ts';
 import { Conversation, type TrialRecords } from '../TrialPage.tsx';
 import { caseAddress } from './ChangedCases.tsx';
@@ -54,7 +55,7 @@ export default function ComparedCase() {
   const step = (offset: number, text: string, icon: 'prev' | 'next') => { const to = at < 0 ? undefined : changed[at + offset]; return to && <Link className="btn" {...hint(t(offset < 0 ? 'hint.previousCase' : 'hint.nextCase'), to.caseId)} to={caseAddress(id, to.caseId)}><Icon name={icon} />{text}</Link>; };
   return (
     <>
-      <PageHeader title={key} crumbs={crumbs} summary={<div className="row"><span {...hint(t('hint.caseDimension'), dimensionText(any.dimension))}>{dimensionText(any.dimension)}</span><code className="ltr" {...hint(fieldHelp('subDimension'), any.subDimension)}>{any.subDimension}</code>{row && <span {...hint(label('kindHelp', row.kind), label('kind', row.kind))}>{label('kind', row.kind)}</span>}{row && <span {...hint(t('hint.caseDifference'), t('compare.difference'))}>{t('compare.difference')}: <span className="num">{t('compare.pointsValue', { value: `\u2066${pointsText(row.candidate - row.baseline)}\u2069` })}</span></span>}</div>}>
+      <PageHeader title={caseTitle(any)} crumbs={crumbs} summary={<div className="row"><span {...hint(t('hint.caseDimension'), dimensionText(any.dimension))}>{dimensionText(any.dimension)}</span><code className="ltr" {...hint(fieldHelp('subDimension'), any.subDimension)}>{any.subDimension}</code>{row && <span {...hint(label('kindHelp', row.kind), label('kind', row.kind))}>{label('kind', row.kind)}</span>}{row && <span {...hint(t('hint.caseDifference'), t('compare.difference'))}>{t('compare.difference')}: <span className="num">{t('compare.pointsValue', { value: `\u2066${pointsText(row.candidate - row.baseline)}\u2069` })}</span></span>}</div>}>
         {step(-1, t('compare.previousCase'), 'prev')}{step(1, t('compare.nextCase'), 'next')}
       </PageHeader>
       {numbers.length > 1 && (

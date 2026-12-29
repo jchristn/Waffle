@@ -18,6 +18,7 @@ import { useRemote } from '../hooks/useRemote.ts';
 import { formatCompactCount, formatDuration, formatNumber, formatOf, formatPercent } from '../i18n/formatters.ts';
 import { fieldHelp, hint } from '../i18n/hints.ts';
 import { dimensionText, labelFor, recordText, useText } from '../i18n/useText.ts';
+import { caseTitle } from '../utils/caseTitle.ts';
 import { trialStatus } from '../utils/verdict.ts';
 import ExplainScore, { type ScorePath } from './run/ExplainScore.tsx';
 import { countHint, durationHint, ratioHint } from './run/exact.ts';
@@ -101,7 +102,7 @@ export default function TrialPage() {
   return (
     <>
       <PageHeader
-        title={`${x.caseKey} #${x.trialNumber}`} crumbs={[{ label: t('nav.runs'), to: '/runs' }, { label: run.data.name, to: `/runs/${id}` }, { label: t('run.tab.cases'), to: `/runs/${id}/cases` }]}
+        title={`${caseTitle(x)} #${x.trialNumber}`} crumbs={[{ label: t('nav.runs'), to: '/runs' }, { label: run.data.name, to: `/runs/${id}` }, { label: t('run.tab.cases'), to: `/runs/${id}/cases` }]}
         summary={<div className="row"><Badge status={trialStatus(x)} /><span {...hint(t('hint.caseDimension'), dimensionText(x.dimension))}>{dimensionText(x.dimension)}</span><code className="ltr" {...hint(fieldHelp('subDimension'), x.subDimension)}>{x.subDimension}</code></div>}
       >
         {!task && <button type="button" className="btn" data-hint={t('hint.explainTrial')} onClick={() => setExplain(path)}><Icon name="info" />{t('explain.title')}</button>}

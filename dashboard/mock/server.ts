@@ -116,7 +116,7 @@ function select(rows: Row[], c: Call): Row[] {
   if (after) result = result.filter((r) => Date.parse(String(r.createdUtc ?? r.atUtc)) >= Date.parse(after));
   if (before) result = result.filter((r) => Date.parse(String(r.createdUtc ?? r.atUtc)) < Date.parse(before));
   const search = c.query.get('search')?.toLowerCase();
-  if (search) result = result.filter((r) => ['id', 'name', 'email', 'description', 'caseKey', 'template', 'path', 'model', 'message', 'eventType', 'principal', 'resourceName', 'checkKey', 'executable', 'labels'].some((k) => r[k] !== undefined && r[k] !== null && JSON.stringify(r[k]).toLowerCase().includes(search)));
+  if (search) result = result.filter((r) => ['id', 'name', 'email', 'description', 'caseKey', 'caseName', 'template', 'path', 'model', 'message', 'eventType', 'principal', 'resourceName', 'checkKey', 'executable', 'labels'].some((k) => r[k] !== undefined && r[k] !== null && JSON.stringify(r[k]).toLowerCase().includes(search)));
   const ordering = c.query.get('ordering') ?? list.order;
   const parts = /^(\w+?)(Ascending|Descending)$/.exec(ordering);
   if (ordering && (!parts || !list.sorts.includes(parts[1]!))) throw new Failure(400, 'validationFailed', 'This list cannot be sorted that way.', ['ordering']);

@@ -28,6 +28,7 @@ import { fieldHelp, fieldHint, hint } from '../../i18n/hints.ts';
 import { labelFor, useText } from '../../i18n/useText.ts';
 import i18next from '../../i18n/index.ts';
 import { saveBlob } from '../../utils/save.ts';
+import { caseTitle } from '../../utils/caseTitle.ts';
 import { trialStatus } from '../../utils/verdict.ts';
 import { sentenceText } from '../../utils/messages.ts';
 import { noScoreKey, onlyPacks } from '../../utils/runResult.ts';
@@ -194,19 +195,19 @@ export function Cases({ run }: Props) {
       <div className="segmented" role="group" aria-label={t('run.tab.cases')}><button type="button" aria-pressed={!trials} {...hint(t('hint.showCases'), label('field', 'caseCount'))} onClick={() => setTrials(false)}>{label('field', 'caseCount')}</button><button type="button" aria-pressed={trials} {...hint(t('hint.showTrials'), label('field', 'trialCount'))} onClick={() => setTrials(true)}>{label('field', 'trialCount')}</button></div>
       {!trials ? (
         <RunTable
-          runId={run.id} kind="cases" record="RunCase" title={label('field', 'caseCount')} about={t('hint.showCases')} name={(c) => c.caseKey} onOpen={setOpen} viewOpens={active}
+          runId={run.id} kind="cases" record="RunCase" title={label('field', 'caseCount')} about={t('hint.showCases')} name={caseTitle} onOpen={setOpen} viewOpens={active}
           columns={caseColumns(active)}
           filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), textFilter('template'), choiceFilter('kind', 'kind', ['trap', 'control', 'standard']), { ...choiceFilter('status', 'status', []), choices: ['graded', 'error', 'running', 'notRun', 'notApplicable'].map((status) => ({ value: status, label: label('status', caseStatus(active, { status })) })) }, ...scoreFilters(), yesNoFilter('passAll')]}
         />
       ) : (
         <RunTable
-          runId={run.id} kind="trials" record="Trial" prefix="t." title={label('field', 'trialCount')} about={t('hint.showTrials')} name={(x) => `${x.caseKey} #${x.trialNumber}`} onOpen={openTrial}
-          columns={withCell(columnsFor<Trial>('!caseKey', 'trialNumber', 'dimension', 'status', 'score=score', 'checksPassed', 'checksTotal', 'durationMs=duration', 'errorClass', 'inputTokens', 'outputTokens=tokens', '-totalMs', 'modelMs', '-queueMs', '-requestWaitMs', '-retryWaitMs', '-firstOutputWaitMs', '-generatingMs', '-toolMs', '-gradingMs', '-retries', '-stopReason', '-error'), 'status', (x) => <Badge status={trialStatus(x)} />)}
+          runId={run.id} kind="trials" record="Trial" prefix="t." title={label('field', 'trialCount')} about={t('hint.showTrials')} name={(x) => `${caseTitle(x)} #${x.trialNumber}`} onOpen={openTrial}
+          columns={withCell(withCell(columnsFor<Trial>('!caseKey', 'trialNumber', 'dimension', 'status', 'score=score', 'checksPassed', 'checksTotal', 'durationMs=duration', 'errorClass', 'inputTokens', 'outputTokens=tokens', '-totalMs', 'modelMs', '-queueMs', '-requestWaitMs', '-retryWaitMs', '-firstOutputWaitMs', '-generatingMs', '-toolMs', '-gradingMs', '-retries', '-stopReason', '-error'), 'status', (x) => <Badge status={trialStatus(x)} />), 'caseKey', caseTitle)}
           filters={[searchFilter(), textFilter('dimension'), textFilter('subDimension'), choiceFilter('status', 'status', ['graded', 'error', 'notApplicable', 'notRun']), textFilter('errorClass'), ...scoreFilters(), yesNoFilter('hasTranscript')]}
         />
       )}
       {open && (
-        <Modal title={open.caseKey} subtitle={`${label('dimension', open.dimension)}, ${label('kind', open.kind)}`} about={t('hint.caseDialog')} size="large" onClose={() => setOpen(null)}>
+        <Modal title={caseTitle(open)} subtitle={`${label('dimension', open.dimension)}, ${label('kind', open.kind)}`} about={t('hint.caseDialog')} size="large" onClose={() => setOpen(null)}>
           <CaseTrials run={run} row={open} />
           <h3 data-hint={t('hint.fieldList')}>{t('inspector.allFields')}</h3>
           <RecordFields kind="RunCase" record={caseRecord(active, open)} />
@@ -227,6 +228,7 @@ function caseRecord(active: boolean, row: RunCase): object {
 function caseColumns(active: boolean) {
   const columns = columnsFor<RunCase>('!caseKey=name', 'dimension', 'subDimension', 'kind', 'status', 'score=score', 'passAll', 'trialCount', 'errorCount', 'durationMs=duration', '-parameters', '-template', '-variant', '-inputTokens', '-outputTokens=tokens', '-reason');
   return columns.map((c) => ({ ...c, render: (row: RunCase) => {
+    if (c.key === 'caseKey') return caseTitle(row);
     if (c.key === 'status') return <Badge status={caseStatus(active, row)} />;
     if (c.key === 'trialCount' && row.trialCount > 1 && row.completedTrials < row.trialCount) return <span className="nowrap" {...fieldHint('completedTrials')}>{formatOf(row.completedTrials, row.trialCount)}</span>;
     const why = pendingCase(active, row, c.key);

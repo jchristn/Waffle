@@ -10,6 +10,7 @@ import { useRemote } from '../../hooks/useRemote.ts';
 import { formatNumber, formatPercent } from '../../i18n/formatters.ts';
 import { hint } from '../../i18n/hints.ts';
 import { useText } from '../../i18n/useText.ts';
+import { caseTitle } from '../../utils/caseTitle.ts';
 import { ratioHint } from './exact.ts';
 import { isActive } from './runState.ts';
 import { caseStatus } from './standing.ts';
@@ -58,11 +59,11 @@ export default function ExplainScore({ run, start = {}, onClose }: { run: Run; s
       {path.subDimension && (
         <Level name={path.subDimension} value={sub?.score ?? null} rule={sub?.calibration ? t('explain.calibrationRule') : t('explain.subRule')} state={cases}>
           {kindMeans.map((k) => <li key={k.kind} className="explain-kind" {...hint(`${label('kindHelp', k.kind)}\n${t('hint.kindMean')}`, label('kind', k.kind))}>{t('explain.kindMean', { kind: label('kind', k.kind), count: k.count, value: formatPercent(k.mean) })}</li>)}
-          {cases.data?.objects.map((c) => <Input key={c.id} name={c.caseKey} value={c.score} note={c.status === 'graded' ? label('kind', c.kind) : label('status', caseStatus(isActive(run), c))} chosen={c.id === path.caseId} onPick={() => setPath({ dimension: path.dimension, subDimension: path.subDimension, caseId: c.id })} />)}
+          {cases.data?.objects.map((c) => <Input key={c.id} name={caseTitle(c)} value={c.score} note={c.status === 'graded' ? label('kind', c.kind) : label('status', caseStatus(isActive(run), c))} chosen={c.id === path.caseId} onPick={() => setPath({ dimension: path.dimension, subDimension: path.subDimension, caseId: c.id })} />)}
         </Level>
       )}
       {path.caseId && (
-        <Level name={row?.caseKey ?? path.caseId} value={row?.score ?? null} rule={t('explain.caseRule', { count: trials.data?.totalRecords ?? 0 })} state={trials}>
+        <Level name={row ? caseTitle(row) : path.caseId} value={row?.score ?? null} rule={t('explain.caseRule', { count: trials.data?.totalRecords ?? 0 })} state={trials}>
           {trials.data?.objects.map((x) => <Input key={x.id} name={t('explain.trial', { number: formatNumber(x.trialNumber) })} value={x.score} note={x.status === 'graded' ? undefined : label('status', x.status)} chosen={x.id === path.trialId} onPick={() => setPath({ ...path, trialId: x.id, checkId: undefined })} />)}
         </Level>
       )}

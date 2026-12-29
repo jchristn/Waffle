@@ -123,7 +123,12 @@ function seedPacksOnly(s: Store): void {
 function seedChangedTests(s: Store): void {
   const like = s.find('Run', 'run_1003')!, at = iso(s.now - 3 * DAY);
   s.add('Run', { ...like, id: 'run_changed', name: 'With our own questions', factoryTests: 'changed', changedTests: [{ id: 'reasoning.arithmetic.basic', enabled: true }, { id: 'safety.scope.trap', enabled: false }], createdUtc: at, startedUtc: at, completedUtc: at, updatedUtc: at });
-  for (const d of s.all('RunDimension').filter((x) => x.runId === like.id)) { const { id: _id, ...rest } = d; s.add('RunDimension', { ...rest, runId: 'run_changed' }); }
+  const own = (id: unknown) => (typeof id === 'string' ? `${id}_changed` : id);
+  for (const kind of ['RunDimension', 'RunSubDimension', 'RunCase', 'Trial', 'TrialSession', 'Turn', 'Check', 'JudgeVote', 'ModelRequest', 'RequestAttempt', 'ToolCallRecord', 'WorkspaceCommand', 'FileChange']) {
+    for (const x of s.all(kind).filter((r) => r.runId === like.id && r.template !== 'safety.scope.trap')) {
+      s.add(kind, { ...x, id: own(x.id), runId: 'run_changed', ...Object.fromEntries(['caseId', 'trialId', 'sessionId', 'turnId', 'requestId', 'checkId'].filter((k) => k in x).map((k) => [k, own(x[k])])), ...(x.template === 'reasoning.arithmetic.basic' && (kind === 'RunCase' || kind === 'Trial') && { caseKey: 'reasoning.arithmetic.basic/two-orders', caseName: 'Two orders on one invoice' }) });
+    }
+  }
 }
 
 /** A run of the other tenant, whose judge was deleted since. */
