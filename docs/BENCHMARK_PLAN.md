@@ -79,6 +79,8 @@ license with restrictions. MRCR and BeyondAIME fit and have a free license. They
 
 - The same as in the run profile `ranking`: the sampling of the provider, at most 32,768 output tokens with thinking included, the reasoning effort of the provider. One
   request at a time. Benchmarks normally use temperature 0. Here the two sides have to be alike.
+- All models get the same cases from Waffle, those of the seed 2026. Two runs of `ranking` that ended before 2026-12-30 05:00 UTC, of gemma3:4b and phi4:14b, had other seeds
+  because of a fault in the server. They are not used, and both models run again.
 - A reply that is cut off is scored as it is and reported. A failed request is asked again. A result with a missing reply is not compared.
 - All models get the same items, drawn with Waffle's seeded sampler (seed 20260601) with a share for each category.
 - **Sizes.** The sizes are fixed after a measurement of time with 10 items of each set, drawn with another seed. Only the times are read then, not the scores. A run should

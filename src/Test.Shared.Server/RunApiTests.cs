@@ -40,6 +40,7 @@ namespace Test.Shared.Server
             suite.Add("Plan", "A plan counts cases, trials and cost and sends nothing", PlanAsync);
             suite.Add("Validation", "Wrong start requests are refused with the field", ValidationAsync);
             suite.Add("Complete", "A run is queued, executed and stored with its results, settings and events", (h, ct) => CompleteAsync(h, executor, ct));
+            suite.Add("Seed", "The seed of the request, the profile or the ranking is the one that the run uses, and only a run without any draws one", (h, ct) => SeedAsync(h, executor, ct));
             suite.Add("Idempotency", "An idempotency key gives the first run again, also under concurrency", IdempotencyAsync);
             suite.Add("Failure", "A crash and a known failure end as failed, without details of the crash", FailureAsync);
             suite.Add("Control", "Runs can be paused, continued and cancelled in every state that allows it", (h, ct) => ControlAsync(h, executor, ct));
@@ -185,6 +186,42 @@ namespace Test.Shared.Server
             // Changing the profile afterwards must not change the run.
             await host.Admin.PutAsync("/api/v1/profiles/" + profile, new { document = new { schemaVersion = "1.0", name = "p", defaults = new { trials = 7 } } }, ct).ConfigureAwait(false);
             CoreAssert.Equal(2, (await ReadAsync(host.Viewer, created.Id, ct).ConfigureAwait(false)).Trials, "trials after the profile changed");
+        }
+
+        private static async Task SeedAsync(ServerHost host, ScriptedExecutor executor, CancellationToken ct)
+        {
+            string subject = await SubjectAsync(host.Admin, ct).ConfigureAwait(false);
+            string profile = await SampleWorld.IdAsync(host.Admin, "profiles", new { name = "seeded", document = new { schemaVersion = "1.0", name = "seeded", selection = new string[] { "ambiguity" }, defaults = new { seed = 4711 } } }, ct).ConfigureAwait(false);
+            string plain = await SampleWorld.IdAsync(host.Admin, "profiles", new { name = "no seed", document = new { schemaVersion = "1.0", name = "plain", selection = new string[] { "ambiguity" } } }, ct).ConfigureAwait(false);
+
+            Run first = await SeededAsync(host, executor, new { name = "profile 1", subjectId = subject, profileId = profile }, 4711, "4711", ct).ConfigureAwait(false);
+            Run second = await SeededAsync(host, executor, new { name = "profile 2", subjectId = subject, profileId = profile }, 4711, "4711", ct).ConfigureAwait(false);
+            CoreAssert.Equal(await CasesAsync(host, first, ct).ConfigureAwait(false), await CasesAsync(host, second, ct).ConfigureAwait(false), "two runs of one profile have the same cases");
+            await SeededAsync(host, executor, new { name = "request", subjectId = subject, profileId = profile, settings = new { seed = 0 } }, 0, "0", ct).ConfigureAwait(false);
+            await SeededAsync(host, executor, new { name = "ranking", subjectId = subject, selection = new string[] { "ranking" } }, DimensionCatalog.RankingSeed, null, ct).ConfigureAwait(false);
+
+            Run drawn = await SeededAsync(host, executor, new { name = "drawn 1", subjectId = subject, profileId = plain }, null, null, ct).ConfigureAwait(false);
+            Run other = await SeededAsync(host, executor, new { name = "drawn 2", subjectId = subject, profileId = plain }, null, null, ct).ConfigureAwait(false);
+            CoreAssert.True(drawn.Seed > 0 && other.Seed > 0 && drawn.Seed != other.Seed, "drawn seeds");
+        }
+
+        // The run, what its executor got and the stored setting have to say the same seed.
+        private static async Task<Run> SeededAsync(ServerHost host, ScriptedExecutor executor, object request, int? expected, string? setting, CancellationToken ct)
+        {
+            Run created = (await host.Admin.PostAsync("/api/v1/runs", request, ct).ConfigureAwait(false)).Expect(201).As<Run>();
+            if (expected != null) CoreAssert.True(created.Seed == expected, created.Name + " has the seed " + created.Seed);
+            RunExecution seen = await ExecutionAsync(executor, created.Id, 1, ct).ConfigureAwait(false);
+            CoreAssert.True(seen.Settings!.Seed == created.Seed, created.Name + ": the executor got " + seen.Settings!.Seed);
+            List<RunSetting> settings = (await host.Viewer.GetAsync("/api/v1/runs/" + created.Id + "/settings?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunSetting>>().Objects;
+            CoreAssert.True(settings.Any(s => s.Name == "seed" && s.Value == (setting ?? created.Seed.ToString()) && (s.Origin == "drawn") == (setting == null)), created.Name + ": stored setting");
+            return created;
+        }
+
+        private static async Task<string> CasesAsync(ServerHost host, Run run, CancellationToken ct)
+        {
+            List<RunCase> cases = (await host.Viewer.GetAsync("/api/v1/runs/" + run.Id + "/cases?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunCase>>().Objects;
+            CoreAssert.True(cases.Count > 0, "cases of " + run.Name);
+            return String.Join("\n", cases.OrderBy(c => c.CaseKey, StringComparer.Ordinal).Select(c => c.CaseKey + " " + String.Join(",", c.Parameters.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "=" + p.Value))));
         }
 
         private static async Task IdempotencyAsync(ServerHost host, CancellationToken ct)

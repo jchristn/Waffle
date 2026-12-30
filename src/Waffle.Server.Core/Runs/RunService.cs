@@ -580,6 +580,12 @@ namespace Waffle.Server.Core.Runs
             }
         }
 
+        // Models are ranked on the same cases, so the selection for rankings has a seed of its own.
+        private static bool SaysSeed(RunDraft draft)
+        {
+            return RunProfileResolver.Resolve(draft.Profile, draft.Settings, RunStepEnum.Behavior, null).Values.Seed != null || (draft.Selection.Count == 1 && draft.Selection[0] == DimensionCatalog.RankingSelection);
+        }
+
         private async Task<EvaluationPlan> PlanAsync(RunDraft draft, int seed, CancellationToken token)
         {
             if (Main(draft).Limits?.MaxCostUsd != null && draft.Subject.InputPricePerMillionTokens == null && draft.Subject.OutputPricePerMillionTokens == null)
@@ -590,7 +596,8 @@ namespace Waffle.Server.Core.Runs
             try
             {
                 request = EvaluationRequestBuilder.Build(draft.Selection, draft.Profile, draft.Settings, TestSets.Sources(draft.Tests.Sets), draft.Subject);
-                request.Seed ??= seed;
+                // Without a seed in the request, the profile or the selection, plans use this one. A seed given here would override theirs.
+                if (!SaysSeed(draft)) request.Seed = seed;
                 request.Judge = draft.Judge == null ? null : new PlanJudge(draft.JudgeSubject);
                 foreach (KeyValuePair<string, RunJudge> named in draft.NamedJudges) request.Judges[named.Key] = new PlanJudge(named.Value.Subject);
                 using ISubject? subject = draft.Subject.Access == SubjectAccessEnum.Api ? SubjectFactory.Create(new SubjectSpec { Access = "api", Provider = draft.Subject.Provider ?? "openai", Endpoint = draft.Subject.Endpoint, Model = draft.Subject.Model ?? "", EnableTools = draft.Subject.EnableTools }, name => null, null).Subject : new PlanSubject(draft.Subject);
