@@ -108,6 +108,7 @@ namespace Waffle.Subjects.Api
                             calls.Add((JsonNode)call);
                         }
                         a["tool_calls"] = calls;
+                        OpenAiReasoning.Restore(m.ProviderContent, a);
                     }
                     messages.Add((JsonNode)a);
                 }
@@ -294,7 +295,8 @@ namespace Waffle.Subjects.Api
             ret.FinishReason = ApiJson.GetString(choice, "finish_reason");
             JsonElement message = ApiJson.Get(choice, "message");
             ret.Content = ApiJson.GetString(message, "content") ?? "";
-            ret.Reasoning = ApiJson.GetString(message, "reasoning_content") ?? ApiJson.GetString(message, "reasoning");
+            string? reasoning = OpenAiReasoning.Field(message);
+            ret.Reasoning = reasoning == null ? null : ApiJson.GetString(message, reasoning);
             JsonElement calls = ApiJson.Get(message, "tool_calls");
             if (calls.ValueKind == JsonValueKind.Array)
             {
@@ -315,6 +317,7 @@ namespace Waffle.Subjects.Api
                     i++;
                 }
             }
+            if (ret.ToolCalls.Count > 0) ret.ProviderContent = OpenAiReasoning.Keep(message);
             return ret;
         }
     }

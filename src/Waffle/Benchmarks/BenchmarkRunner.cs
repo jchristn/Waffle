@@ -162,7 +162,7 @@ namespace Waffle.Benchmarks
                 SubjectResponse response = await gateway.SendAsync(request, new TrialCounters(), token).ConfigureAwait(false);
                 ret.InputTokens = response.Usage?.InputTokens;
                 ret.OutputTokens = response.Usage?.OutputTokens;
-                ret.LeftOut = Cut(request, response.Usage, window, sampling.MaxTokens);
+                ret.LeftOut = Cut(request, gateway.Subject.Capabilities.InputIncludesCached, response.Usage, window, sampling.MaxTokens);
                 if (ret.LeftOut != null)
                 {
                     ret.DurationMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
@@ -184,17 +184,17 @@ namespace Waffle.Benchmarks
         }
 
         // The estimate before the request can be too low, so the count of the endpoint decides once more. It is the window at most when a prompt was cut.
-        private static string? Cut(SubjectRequest request, TokenUsage? usage, ContextWindowFinding? window, int? maxTokens)
+        private static string? Cut(SubjectRequest request, bool inputIncludesCached, TokenUsage? usage, ContextWindowFinding? window, int? maxTokens)
         {
             try
             {
-                new PromptWatch().Check(null, request.Messages, 0, usage);
+                new PromptWatch(inputIncludesCached).Check(null, request.Messages, 0, usage);
             }
             catch (PromptCutException ex)
             {
                 return ex.Message;
             }
-            return window == null || usage == null ? null : WindowFit.Reason(usage.InputTokens + (usage.CachedInputTokens ?? 0) + (usage.CacheWriteTokens ?? 0), window, maxTokens);
+            return window == null || usage == null ? null : WindowFit.Reason(PromptWatch.Reported(usage, inputIncludesCached), window, maxTokens);
         }
 
         // The window that decides which items fit, or null when the subject cannot tell.

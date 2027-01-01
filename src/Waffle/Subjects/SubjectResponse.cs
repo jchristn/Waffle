@@ -65,7 +65,7 @@ namespace Waffle.Subjects
         public string? Reasoning { get; set; }
 
         /// <summary>
-        /// The reply exactly as the provider sent it, as a JSON array, when it holds signed reasoning that
+        /// The reply exactly as the provider sent it, as a JSON array, when it holds reasoning that
         /// has to go back with the next request; otherwise null. Copy it to
         /// ChatMessage.ProviderContent.
         /// Default null. Blank becomes null.

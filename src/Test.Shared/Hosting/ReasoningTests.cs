@@ -43,7 +43,10 @@ namespace Test.Shared.Hosting
                 new TestCaseDescriptor(_Suite, "GeminiReplay", "Thought signatures go back on their parts, streamed or not", ct => ReplayAsync("gemini", ct)),
                 new TestCaseDescriptor(_Suite, "ToolLoop", "The tool loop sends signed reasoning back and keeps it out of the transcript", ToolLoopAsync),
                 new TestCaseDescriptor(_Suite, "NotReplayed", "Unsigned, unfinished or malformed replies are rebuilt", NotReplayedAsync),
-                new TestCaseDescriptor(_Suite, "BadProviderContent", "Invalid provider content falls back to the message text", BadProviderContentAsync)
+                new TestCaseDescriptor(_Suite, "BadProviderContent", "Invalid provider content falls back to the message text", BadProviderContentAsync),
+                new TestCaseDescriptor(_Suite, "OpenAiReplay", "Reasoning goes back with a tool call under the name it came with, streamed or not", OpenAiReplayAsync),
+                new TestCaseDescriptor(_Suite, "OpenAiToolLoop", "The tool loop sends the reasoning of Ollama back and keeps it out of the transcript", OpenAiToolLoopAsync),
+                new TestCaseDescriptor(_Suite, "OpenAiNotReplayed", "Without a tool call, reasoning or valid content nothing is added to a message", OpenAiNotReplayedAsync)
             });
         }
 
@@ -234,6 +237,101 @@ namespace Test.Shared.Hosting
                 using (ScriptedHandler h = new ScriptedHandler(n => Json(Reply("anthropic", content))))
                 using (ApiSubjectBase s = Subject("anthropic", "claude-opus-5-6", h))
                     CoreAssert.True((await s.SendAsync(Ask(), token).ConfigureAwait(false)).ProviderContent == null, content);
+            }
+        }
+
+        private static OpenAiCompatibleSubject Compatible(bool ollama, HttpMessageHandler handler)
+        {
+            ApiSubjectOptions o = new ApiSubjectOptions { Endpoint = new Uri("http://model.test/v1"), Model = "m", ApiKey = ollama ? null : "k", Transport = new HandlerTransport(handler) };
+            return ollama ? new OllamaSubject(o) : new OpenAiCompatibleSubject(o);
+        }
+
+        private static string Completion(string message)
+        {
+            return "{\"model\":\"m\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":" + message + "}],\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":9}}";
+        }
+
+        private static string CallWith(string fields)
+        {
+            return "{\"role\":\"assistant\",\"content\":\"\"," + fields + "\"tool_calls\":[{\"id\":\"t1\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{\\\"path\\\":\\\"a\\\"}\"}}]}";
+        }
+
+        private static async Task OpenAiReplayAsync(CancellationToken token)
+        {
+            foreach (bool ollama in new bool[] { false, true })
+            foreach (string field in new string[] { "reasoning", "reasoning_content" })
+            foreach (bool streamed in new bool[] { false, true })
+            {
+                string what = field + (streamed ? " streamed" : "") + (ollama ? " ollama" : "");
+                HttpResponseMessage First()
+                {
+                    if (!streamed) return Json(Completion(CallWith("\"" + field + "\":\"Plan \\\"A\\\", then B.\",")));
+                    return ScriptedHandler.Reply(200, "text/event-stream", new List<ScriptedChunk>
+                    {
+                        ScriptedChunk.Text("data: {\"choices\":[{\"index\":0,\"delta\":{\"" + field + "\":\"Plan \\\"A\\\",\"}}]}\n\n"),
+                        ScriptedChunk.Text("data: {\"choices\":[{\"index\":0,\"delta\":{\"" + field + "\":\" then B.\"}}]}\n\n"),
+                        ScriptedChunk.Text("data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"t1\",\"function\":{\"name\":\"read_file\",\"arguments\":\"{}\"}}]}}]}\n\n"),
+                        ScriptedChunk.Text("data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n")
+                    });
+                }
+                using (ScriptedHandler h = new ScriptedHandler(n => n == 0 ? First() : Json(Completion("{\"content\":\"Done.\"}"))))
+                using (OpenAiCompatibleSubject s = Compatible(ollama, h))
+                {
+                    SubjectRequest r = Ask();
+                    r.Streaming = streamed ? StreamingModeEnum.On : StreamingModeEnum.Off;
+                    SubjectResponse first = await s.SendAsync(r, token).ConfigureAwait(false);
+                    CoreAssert.Equal("Plan \"A\", then B.", first.Reasoning, what);
+                    r.Streaming = StreamingModeEnum.Off;
+                    r.Messages.Add(new ChatMessage { Role = MessageRoleEnum.Assistant, Content = first.Content, ToolCalls = first.ToolCalls, ProviderContent = first.ProviderContent });
+                    r.Messages.Add(new ChatMessage { Role = MessageRoleEnum.Tool, Content = "text", ToolCallId = first.ToolCalls[0].Id });
+                    await s.SendAsync(r, token).ConfigureAwait(false);
+                    JsonObject sent = (JsonObject)JsonNode.Parse(h.Bodies[1])!["messages"]![1]!;
+                    CoreAssert.Equal("Plan \"A\", then B.", (string?)sent[field], what + ": " + sent.ToJsonString());
+                    CoreAssert.True(!sent.ContainsKey(field == "reasoning" ? "reasoning_content" : "reasoning"), what + " got both names");
+                    CoreAssert.Equal("t1", (string?)sent["tool_calls"]![0]!["id"], what);
+                }
+            }
+        }
+
+        private static async Task OpenAiToolLoopAsync(CancellationToken token)
+        {
+            CaseInstance testCase = new CaseInstance();
+            SessionScript session = new SessionScript { Tools = new ToolEnvironment { Files = new Dictionary<string, string> { { "a", "text" } } } };
+            session.Turns.Add(new TurnScript { User = "Read it twice." });
+            testCase.Sessions = new List<SessionScript> { session };
+            using (ScriptedHandler h = new ScriptedHandler(n => Json(Completion(n < 2 ? CallWith("\"reasoning\":\"secret plan " + n + "\",") : "{\"content\":\"Done.\",\"reasoning\":\"secret end\"}"))))
+            using (OpenAiCompatibleSubject s = Compatible(true, h))
+            {
+                RequestGateway gateway = new RequestGateway(s, new RateLimiter(null), new RunBudget(null, null, null), 0, 0);
+                TrialOutcome outcome = await TrialRunner.RunAsync(testCase, gateway, new TrialRunSettings { MaxToolIterations = 5 }, token).ConfigureAwait(false);
+                CoreAssert.True(outcome.Error == null, "error: " + outcome.Error);
+                CoreAssert.Equal(3, h.Bodies.Count, "requests");
+                JsonNode last = JsonNode.Parse(h.Bodies[2])!["messages"]!;
+                CoreAssert.Equal("secret plan 0", (string?)last[1]!["reasoning"], h.Bodies[2]);
+                CoreAssert.Equal("secret plan 1", (string?)last[3]!["reasoning"], h.Bodies[2]);
+                string saved = JsonSerializer.Serialize(outcome.Transcript.Sessions[0].Messages, ReportJsonContext.Default.ListChatMessage);
+                CoreAssert.True(!saved.Contains("secret", StringComparison.Ordinal), saved);
+            }
+        }
+
+        private static async Task OpenAiNotReplayedAsync(CancellationToken token)
+        {
+            foreach (string message in new string[] { "{\"content\":\"a\",\"reasoning\":\"r\"}", CallWith(""), CallWith("\"reasoning\":\"\","), CallWith("\"reasoning\":null,"), CallWith("\"reasoning\":{\"x\":1},") })
+            {
+                using (ScriptedHandler h = new ScriptedHandler(n => Json(Completion(message))))
+                using (OpenAiCompatibleSubject s = Compatible(true, h))
+                    CoreAssert.True((await s.SendAsync(Ask(), token).ConfigureAwait(false)).ProviderContent == null, message);
+            }
+            foreach (string? bad in new string?[] { null, "", "nope", "{}", "[]", "[1]", "[{}]", "[{\"reasoning\":1}]", "[{\"reasoning\":\"\"}]", "[{\"role\":\"system\"}]", _AnthropicCall })
+            {
+                using (ScriptedHandler h = new ScriptedHandler(n => Json("{}")))
+                using (OpenAiCompatibleSubject s = Compatible(true, h))
+                {
+                    SubjectRequest r = Ask();
+                    r.Messages.Add(new ChatMessage { Role = MessageRoleEnum.Assistant, ToolCalls = new List<ToolCall> { new ToolCall { Id = "t1", Name = "read" } }, ProviderContent = bad });
+                    JsonObject sent = (JsonObject)JsonNode.Parse(s.BuildBody(r))!["messages"]![1]!;
+                    CoreAssert.True(sent.Count == 3 && (string?)sent["role"] == "assistant", bad + " gave " + sent.ToJsonString());
+                }
             }
         }
 

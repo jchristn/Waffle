@@ -48,7 +48,7 @@ namespace Waffle.Cases
         public string? Name { get; set; }
 
         /// <summary>
-        /// The assistant message exactly as the provider sent it, as a JSON array, when it holds signed reasoning that
+        /// The assistant message exactly as the provider sent it, as a JSON array, when it holds reasoning that
         /// has to go back with the next request; otherwise null. Not part of transcripts or reports.
         /// Default null. Blank becomes null.
         /// </summary>

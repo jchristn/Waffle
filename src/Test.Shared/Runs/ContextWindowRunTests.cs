@@ -198,31 +198,37 @@ namespace Test.Shared.Runs
 
         private static void FirstRequest()
         {
-            CoreAssert.True(Cut(new PromptWatch(), History(22000), 0, 8194), "the prompt of the pilot");
-            CoreAssert.True(!Cut(new PromptWatch(), History(22000), 0, 13201) && Cut(new PromptWatch(), History(22000), 0, 13199), "the limit of 60%");
-            CoreAssert.True(!Cut(new PromptWatch(), History(22000), 0, 30000), "more than estimated");
-            CoreAssert.True(!Cut(new PromptWatch(), History(990), 0, 513), "a short prompt");
-            CoreAssert.True(!Cut(new PromptWatch(), History(22000), 0, null) && !Cut(new PromptWatch(), History(22000), 0, 0), "no count");
+            CoreAssert.True(Cut(new PromptWatch(true), History(22000), 0, 8194), "the prompt of the pilot");
+            CoreAssert.True(!Cut(new PromptWatch(true), History(22000), 0, 13201) && Cut(new PromptWatch(true), History(22000), 0, 13199), "the limit of 60%");
+            CoreAssert.True(!Cut(new PromptWatch(true), History(22000), 0, 30000), "more than estimated");
+            CoreAssert.True(!Cut(new PromptWatch(true), History(990), 0, 513), "a short prompt");
+            CoreAssert.True(!Cut(new PromptWatch(true), History(22000), 0, null) && !Cut(new PromptWatch(true), History(22000), 0, 0), "no count");
         }
 
         private static void ToolRounds()
         {
-            PromptWatch grows = new PromptWatch();
+            PromptWatch grows = new PromptWatch(true);
             CoreAssert.True(!Cut(grows, History(3000), 0, 3000) && !Cut(grows, History(3000, 2000), 0, 4200) && !Cut(grows, History(3000, 2000, 3000), 0, 7000), "a conversation that grows");
-            PromptWatch falls = new PromptWatch();
+            PromptWatch falls = new PromptWatch(true);
             CoreAssert.True(!Cut(falls, History(3000, 5000), 0, 8000) && Cut(falls, History(3000, 5000, 200), 0, 6000), "a count that falls");
-            PromptWatch stays = new PromptWatch();
+            PromptWatch stays = new PromptWatch(true);
             CoreAssert.True(!Cut(stays, History(3000, 5000), 0, 8100) && Cut(stays, History(3000, 5000, 3000), 0, 8190), "a count that stays at the window");
-            PromptWatch turns = new PromptWatch();
+            PromptWatch turns = new PromptWatch(true);
             CoreAssert.True(!Cut(turns, History(3000, 5000), 0, 11000) && !Cut(turns, History(3000, 5000, 100), 1, 7900), "thoughts of an earlier turn may be dropped");
         }
 
         private static void OtherCounts()
         {
-            PromptWatch added = new PromptWatch();
+            PromptWatch added = new PromptWatch(true);
             CoreAssert.True(!Cut(added, History(6000), 0, 6000) && !Cut(added, History(6000, 800), 0, 810), "only the new text is counted");
-            CoreAssert.True(!Cut(new PromptWatch(), History(6000), 0, 40), "a cached prompt of which the server counts the rest");
-            CoreAssert.True(!Cut(new PromptWatch(), History(6000), 0, 600, 5400), "cached tokens that are counted apart");
+            CoreAssert.True(!Cut(new PromptWatch(true), History(6000), 0, 40), "a cached prompt of which the server counts the rest");
+            CoreAssert.True(!Cut(new PromptWatch(false), History(6000), 0, 600, 5400), "cached tokens that are counted apart");
+            // Requests 10 and 11 of a trial whose prompt grew while less of it came from the cache. It was once taken for a cut prompt.
+            PromptWatch cached = new PromptWatch(true);
+            CoreAssert.True(!Cut(cached, History(700, 343), 0, 1043, 971) && !Cut(cached, History(700, 343, 64), 0, 1107, 562), "cached tokens are counted once when the input includes them");
+            PromptWatch apart = new PromptWatch(false);
+            CoreAssert.True(!Cut(apart, History(3000, 5000), 0, 1000, 7000) && !Cut(apart, History(3000, 5000, 200), 0, 8200, 0), "a cache that is counted apart and lost");
+            CoreAssert.True(Cut(new PromptWatch(true), History(22000), 0, 8194, 8000), "a cut prompt that came from the cache");
         }
 
         private static void Limit()

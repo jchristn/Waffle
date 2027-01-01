@@ -139,6 +139,8 @@ alpha and may contain breaking changes.
 - Fixed: a reasoning effort failed on Claude 4.7 and later, which refuse a thinking budget. Claude 4.6 and later now get adaptive thinking with the effort.
 - Fixed: a Claude 4.7 or later model could not be used as the judge or pass `waffle check`, because Waffle sent temperature 0, which those models refuse.
 - Fixed: signed reasoning from Claude and Gemini was dropped between tool calls. It now goes back unchanged. Agent scores of models that reason between calls can change.
+- Fixed: the reasoning of models behind Ollama, vLLM and other OpenAI-compatible servers was dropped between tool calls. It now goes back with the result of the tool, under the name the server gave it. Models that plan before a call, such as gpt-oss, scored far too low in `tools`, `agency` and `policy`. Results of these dimensions from before this change should not be compared with new ones.
+- Fixed: a prompt could be taken for cut, and its trial left out of the score, when less of it came from the cache of the endpoint than of the prompt before. Cached tokens were counted twice.
 - Fixed: links that an agent created in its sandbox were followed. Waffle could read files outside the sandbox into the transcript, and change permissions of folders outside it during cleanup.
 - Fixed: a user name, password or key inside an endpoint URL was written to the report and the recorded command line.
 - Property setters now check their values. `EvaluationRequest` and the settings below it throw `WaffleConfigurationException` when a value is assigned, where 0.1.0 threw when the run started. Null collections and text in other types become empty.

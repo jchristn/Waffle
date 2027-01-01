@@ -53,6 +53,8 @@ Behavior common to the four providers:
   route a request to a different model. `waffle check` prints both.
 - Tool definitions are sent for tool cases (native tool calling) unless `--tools off` is given. The tools are simulated
   in memory; nothing outside the process is touched.
+- Reasoning that the model returns with a tool call goes back to the same provider together with the result of the tool, as the
+  providers ask for. Waffle does not grade it, and leaves it out of transcripts and reports.
 - Token usage is read from the response.
 - Sampling options (`--temperature`, `--top-p`, `--max-tokens`, `--seed`) are sent only when given and are recorded in
   the report.

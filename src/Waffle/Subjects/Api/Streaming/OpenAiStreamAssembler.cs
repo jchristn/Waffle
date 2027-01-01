@@ -15,6 +15,7 @@ namespace Waffle.Subjects.Api.Streaming
         private readonly StringBuilder _Content = new StringBuilder();
         private readonly StringBuilder _Reasoning = new StringBuilder();
         private readonly List<StreamToolCall> _Calls = new List<StreamToolCall>();
+        private string _ReasoningField = "reasoning_content";
         private string? _Id = null;
         private string? _Model = null;
         private string? _FinishReason = null;
@@ -41,9 +42,11 @@ namespace Waffle.Subjects.Api.Streaming
                 _AnyChoice = true;
                 _FinishReason = ApiJson.GetString(choice, "finish_reason") ?? _FinishReason;
                 JsonElement delta = ApiJson.Get(choice, "delta");
-                string? reasoning = ApiJson.GetString(delta, "reasoning_content") ?? ApiJson.GetString(delta, "reasoning");
+                string? field = OpenAiReasoning.Field(delta);
+                string? reasoning = field == null ? null : ApiJson.GetString(delta, field);
                 if (!String.IsNullOrEmpty(reasoning))
                 {
+                    if (_Reasoning.Length < 1) _ReasoningField = field!;
                     _Reasoning.Append(reasoning);
                     ret = StreamPartEnum.Reasoning;
                 }
@@ -69,7 +72,7 @@ namespace Waffle.Subjects.Api.Streaming
             JsonObject message = new JsonObject();
             message["role"] = "assistant";
             message["content"] = _Content.Length > 0 ? _Content.ToString() : null;
-            if (_Reasoning.Length > 0) message["reasoning_content"] = _Reasoning.ToString();
+            if (_Reasoning.Length > 0) message[_ReasoningField] = _Reasoning.ToString();
             if (_Calls.Count > 0)
             {
                 JsonArray calls = new JsonArray();

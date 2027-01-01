@@ -120,7 +120,7 @@ namespace Waffle.Execution
             if (!String.IsNullOrEmpty(session.System)) st.Messages.Add(new ChatMessage { Role = MessageRoleEnum.System, Content = session.System });
 
             List<ChatMessage> history = new List<ChatMessage>();
-            PromptWatch watch = new PromptWatch();
+            PromptWatch watch = new PromptWatch(gateway.Subject.Capabilities.InputIncludesCached);
             for (int turnIndex = 0; turnIndex < session.Turns.Count; turnIndex++)
             {
                 TurnScript turn = session.Turns[turnIndex];
