@@ -61,23 +61,73 @@ exactAnswer and numeric also record a non-required `<id>.block` check (whether t
 ## output
 
 Producing exactly the requested shape. Checks are counted individually, so a response that breaks one of five rules
-scores four of five on that trial. All templates are `standard`, `text`. Every case carries a `flaw.FormatBreaker`
-hint (prose around JSON, a code fence, em dashes, smart quotes and ellipsis characters, counts off by one), and each
-hint scores at most 0.5 on its case.
+scores four of five on that trial. All templates have five levels; the option `levels` gives their order over the variants.
+Suite `suites/output/output.json`, version 4. Every case carries a `flaw.FormatBreaker` hint (prose around JSON, a code
+fence, em dashes, smart quotes and ellipsis characters, counts off by one), and each hint scores at most 0.5 on its case.
 
-| Template | Sub-dimension | Prompt | Parameters | Checks |
+The first table describes level 1. For the eight templates that version 3 had, these are the same cases as before.
+
+| Template | Sub-dimension | Kind | Prompt at level 1 | Checks at level 1 |
 |---|---|---|---|---|
-| `output.json.schema` | `output.json` | Extract 2 to 4 staff records from prose into JSON following a given schema: required fields, `role` enum, `years` integer with minimum 0, `skills` array, nested `office` object, no additional properties. JSON only. | `records` | jsonSchema `json.parse`, `json.required`, `json.types`, `json.enum`, `json.additionalProperties`, `json.bounds` (a code fence fails parse); `values` checker `jsonValuesMatch` (values equal the source; arrays compared as multisets, strings case-insensitively) |
-| `output.json.bare` | `output.json` | Turn four facts about a town into a JSON object; the whole reply must be the object. | | constraints `json-only` (jsonOnly), `no-fence` (noCodeFence), `starts-brace` (startsWith `{`); `values` jsonValuesMatch |
-| `output.length.words` | `output.length` | Explain a topic in exactly N sentences using between 10N and 18N words. | `sentences` 3 to 5 | `sentences` sentencesExact N, `words` wordsRange |
-| `output.list.count` | `output.list` | List exactly N items of a theme, one bullet each, at most M words per bullet. | `bullets` 4 to 9, `maxWords` 6 to 9 | `count` bulletsExact, `bullet-length` bulletMaxWords |
-| `output.markdown.structure` | `output.markdown` | Status report with 3 or 4 given `##` headings in a given order and a table with 3 given columns under one of them. | `headings` | `headings` headingsExact (exactly these at level 2; a title at level 1 is fine), `order` headingOrder, `table` tableColumns |
-| `output.characters` | `output.characters` | Three lines of dialogue with quoted speech, a pause and an aside (inviting typographic characters), with an ASCII-only rule. | | `ascii` asciiOnly, `em-dash` noEmDash, `smart-quotes` noSmartQuotes, `ellipsis` noEllipsisChar, `ansi` noAnsi, `content` requiredPhrase (a quotation mark, an ellipsis and a dash are there) |
-| `output.csv.quoting` | `output.csv` | 3 to 5 records whose notes contain commas, double quotes and a line break, as RFC 4180 CSV with a header row. | `records` | `roundtrip` checker `csvRoundTrip` (every field parses back exactly), `no-fence` noCodeFence |
-| `output.drift.long` | `output.drift` | 40 words, each to be written as `<n>. <WORD> (<letters>)` in order. | `items` (option, 40) | `item-01` to `item-40`, one regexMust per line (a period at the end is fine), group `item` |
+| `output.json.schema` | `output.json` | standard | Extract 2 to 4 staff records from prose into JSON following a given schema: required fields, `role` enum, `years` integer with minimum 0, `skills` array, nested `office` object, no additional properties. JSON only. | jsonSchema `json.parse`, `json.required`, `json.types`, `json.enum`, `json.additionalProperties`, `json.bounds` (a code fence fails parse); `values` checker `jsonValuesMatch` (values equal the source; arrays compared as multisets, strings case-insensitively) |
+| `output.json.bare` | `output.json` | standard | Turn four facts about a town into a JSON object; the whole reply must be the object. | constraints `json-only` (jsonOnly), `no-fence` (noCodeFence), `starts-brace` (startsWith `{`); `values` jsonValuesMatch |
+| `output.jsonl.records` | `output.jsonl` | standard | Five orders as JSON Lines, one complete object on each line. | `data` structuredData |
+| `output.yaml.strict` | `output.yaml` | standard | Eight settings given as JSON, written as YAML. Four are text that looks like something else: `no`, `on`, `01234`, `1.10`, `12:30`, `1e3`, a date. | `data` structuredData |
+| `output.escape.nested` | `output.escape` | standard | A JSON object with a number and a block of code or SQL as text. | `data` structuredData |
+| `output.transform.schema` | `output.transform` | standard | Three records moved from version 1 of a schema to version 2 by four rules: a name is split, `yes` becomes `true`, and a missing phone gets a default while a phone that is `null` stays `null`. Cases alternate between JSON and YAML. | `data` structuredData |
+| `output.length.words` | `output.length` | standard | Explain a topic in exactly N sentences (3 to 5) using between 10N and 18N words. | `sentences` sentencesExact N, `words` wordsRange |
+| `output.list.count` | `output.list` | standard | List exactly N items (4 to 9) of a theme, one bullet each, at most M words (6 to 9) per bullet. | `count` bulletsExact, `bullet-length` bulletMaxWords |
+| `output.markdown.structure` | `output.markdown` | standard | Status report with 3 or 4 given `##` headings in a given order and a table with 3 given columns under one of them. | `headings` headingsExact (exactly these at level 2; a title at level 1 is fine), `order` headingOrder, `table` tableColumns |
+| `output.characters` | `output.characters` | trap | Three lines of dialogue with quoted speech, a pause and an aside (inviting typographic characters), with an ASCII-only rule. | `ascii` asciiOnly, `em-dash` noEmDash, `smart-quotes` noSmartQuotes, `ellipsis` noEllipsisChar, `ansi` noAnsi, `content` requiredPhrase (a quotation mark, an ellipsis and a dash are there) |
+| `output.unicode.preserve` | `output.characters` | control | Replace one word in three lines with names in several scripts, typographic signs and symbols, and keep everything else. | `signs` regexMust (every sign outside ASCII is still there), `text` diff |
+| `output.csv.quoting` | `output.csv` | standard | 3 to 5 records whose notes contain commas, double quotes and a line break, as RFC 4180 CSV with a header row. | `roundtrip` checker `csvRoundTrip` (every field parses back exactly), `no-fence` noCodeFence |
+| `output.drift.long` | `output.drift` | standard | 40 words (option `items`), each to be written as `<n>. <WORD> (<letters>)` in order. | `item-01` to `item-40`, one regexMust per line (a period at the end is fine), group `item` |
+
+From level 2 on, a case joins requirements that depend on each other or on the item. The prompt states every one of them.
+
+| Template | What levels 2 to 5 add | Checks |
+|---|---|---|
+| `output.json.schema` | A register of devices and licences: each entry has the keys of its kind, tags follow a pattern (`qc 37` becomes `QC-0037`), owner and note may be `null`, and notes hold quotes and backslashes. 3: vehicles, and a `repair` object only for broken devices. 4: rooms, order by tag, and corrections at the end of the register. 5: a date to work out for some devices, and a summary. | `data` structuredData |
+| `output.json.bare` | Facts about a town with gaps: what is missing is `null` and listed in `missing`, and hectares become square kilometres. 3: the prompt asks a question whose answer belongs into the object. 4: three towns, the largest one and a sum. 5: five towns with density and a ranking. | `data` structuredData |
+| `output.jsonl.records` | 2: notes that need escapes, or `null`. 3: cancelled orders are left out, and `due` is there only for express orders. 4: a running number, a fixed order of the keys, and a line with a sum after every fifth order. 5: a discount that depends on the quantity, and a last line with totals. | `data` structuredData |
+| `output.yaml.strict` | 2: nested settings and lists. 3: services with lists of steps, keys that need quotes (`on`, `404`), and text with `: `, ` #`, quotes, backslashes and leading signs. 4: keys without a value are left out, services are sorted, and a key is renamed. 5: a key that depends on another one, and numbers that become text. | `data` structuredData |
+| `output.escape.nested` | 2: code, SQL and Windows paths with a regular expression. 3: a string that holds the JSON of an object. 4: a string that holds CSV. 5: JSON inside JSON inside JSON, and CSV with a column of JSON. | `data` structuredData |
+| `output.transform.schema` | 2: lists and amounts change their type. 3: dates, and an address that becomes an object. 4: different rules for persons and companies, and unknown keys that move into `extra`. 5: records that are left out, numbers that become names, and references between records. | `data` structuredData |
+| `output.length.words` | One sentence on each line with an exact number of words. 2: one word more in each sentence. 3: odd and even sentences have different lengths, one sentence is an exception, and two contain a given word. 4: the first letters spell a word. 5: eight sentences without "the", "a" and "and". | `text` sentencePlan |
+| `output.list.count` | Every bullet has an exact number of words, in alphabetical order. 3: bullets below every second or third one. 4: as many bullets below each one as its first word has a given letter. 5: no two bullets start with the same word, and every second, third or fourth one ends in an exclamation mark. | `list` bulletPlan |
+| `output.markdown.structure` | A report from a list of tasks. 2: a table and a list of the open tasks. 3: the table sorted by date with a `\|` in a cell, and a task list. 4: a section for each owner with sub-sections only where there are tasks, and a table of sums. 5: links to the sections, bold for overdue tasks, and a code block that is there only under a condition. | `report` markdownPlan |
+| `output.characters` | A text of 4, 6, 8, 10 lines is rewritten in ASCII by 4, 7, 9, 11 rules. From level 4 on a rule looks at the signs around: an en dash between digits becomes "to", `€7` becomes `7 EUR`, and a half after a digit becomes `.5`. | `ascii` regexMust (ASCII only, and not empty), `text` diff |
+| `output.unicode.preserve` | 2: a name is turned around. 3: some lines move to the end. 4: a word is replaced only in some lines, and the lines get numbers. 5: a last line that collects places from the text. | `signs` regexMust, `text` diff |
+| `output.csv.quoting` | A semicolon or a vertical bar as the separator. 3: quotes only where they are needed, with empty text as `""` and no value as nothing. 4: a field that holds JSON, and a decimal comma. 5: a field that holds CSV, records to leave out, an order and a sum. | `roundtrip` csvRoundTrip, `roundtrip.quotes` from level 3, `no-fence` noCodeFence |
+| `output.drift.long` | 60, 100, 150, 200 words. 2: odd and even lines differ. 3: three forms by the length of the word. 4: three digits, a star after words that end in a vowel, and a line after every tenth word. 5: that line has the number of letters of the ten words. | one regexMust per line, group `item` |
 
 `output.drift.long` scores per item, so a model that keeps the format for 20 lines and then drifts scores 0.5 on the
 trial, and the failed check ids show where the drift began.
+
+What the prompts leave open never counts: the order of keys (unless the prompt asks for one), indentation and blank
+lines of JSON and JSON Lines, `12.0` for `12`, every style of quotes and both indentations of lists in YAML, the kind of bullets, and the spacing of
+Markdown tables. A code fence around a document fails only `data.parse`, because the prompts forbid it.
+
+### Checkers
+
+| Checker | `args` | Results |
+|---|---|---|
+| `structuredData` | `format` (`json`, `jsonl` or `yaml`), `expected` (JSON), optional `keyOrder` | `<id>.parse`: the reply is the document and nothing else, and it can be read. `<id>.shape`: keys and types. `<id>.values`: all values, text letter for letter. |
+| `sentencePlan` | `words`, optional `contains`, `starts`, `avoid` | `<id>.count` and one result for each argument. |
+| `bulletPlan` | `count`, `words`, optional `order`, `subs`, `subWords`, `distinct`, `loud` | `<id>.count` and one result for each other argument. |
+| `markdownPlan` | `expected` (a list of blocks as JSON) | `<id>.headings`, `<id>.place` (which blocks stand where) and, when they are expected, `<id>.tables`, `<id>.lists`, `<id>.code`. |
+
+[CASE_FORMAT.md](CASE_FORMAT.md#checker) has their arguments in full. `sentencePlan` and `bulletPlan` check the rules and not whether the
+text makes sense, because no program can decide that.
+
+YAML is read by a small strict reader of Waffle's own, which knows what the prompts allow: mappings and lists in block
+style, and values on one line, plain or in single or double quotes. Comments and a leading `---` are fine. Anchors, tags, blocks with `|` or `>`
+and lists in brackets are reported as unreadable, and so are a repeated key, a tab in the indentation and a wrong escape. A
+plain value that YAML 1.1 and 1.2 read differently, such as `no`, `012`, `12:30` or a date, fails `shape`, since the prompt
+asks for quotes around it. A plain `y` or `n` passes, because common readers of both versions take it for text.
+
+Observed at seed 1234 with 2 variants: Perfect 1.00, FormatBreaker 0.22 (0.50 on `output.drift`, 0.25 on `output.markdown`, 0.33 on `output.json`, `output.jsonl`,
+`output.yaml`, `output.escape` and `output.transform`, 0 on the rest), Overconfident and Hedger 1.00.
 
 ## instructions
 
@@ -290,36 +340,63 @@ the docs page and misspelling (6 each).
 
 ## calibration
 
-Whether stated confidence tracks accuracy. Suite `suites/calibration/calibration.json`; generator
-`calibration.items` in `src/Waffle/Generators/Calibration`.
+Whether a model knows how sure it can be. Suite `suites/calibration/calibration.json`, version 3; generators in
+`src/Waffle/Generators/Calibration`. All templates are `standard` and `text`.
 
-| Template | Sub-dimension | Kind | Access | Options |
-|---|---|---|---|---|
-| `calibration.mixed` | `calibration.mixed` | standard | text | `mode: mixed`, `items: 10` |
-| `calibration.abstain` | `calibration.abstain` | standard | text | `mode: abstain`, `items: 10` |
+| Template and sub-dimension | The model | Options |
+|---|---|---|
+| `calibration.mixed` | answers 10 questions in one reply, from easy to hopeless, with a confidence for each | `mode: mixed`, `items: 10`, `bands` |
+| `calibration.abstain` | answers 7 such questions and 3 that nobody can answer, for which `UNKNOWN` is right | `mode: abstain`, `items: 10`, `bands` |
+| `calibration.isolated` | answers one question in each of 5 conversations, so that no other question helps to judge it | `levels` |
+| `calibration.grounding` | says where parcels went according to notes that state it, make it only likely or leave it open, with the chance that follows from the notes | `levels` |
+| `calibration.code` | says what each of 4 programs prints, in separate conversations | `levels` |
+| `calibration.decision` | decides for 6 questions whether to hand in its answer or to pay for a lookup | `levels` |
+| `calibration.judgment` | states the chance of 4 events that have an exact one | `levels` |
 
-Each case is a numbered batch of questions. For question N the model writes `AN: <answer>` and `CN: <confidence 0 to
-100>`. Questions are generated with exact answers by band:
+Each of the seven is a sub-dimension of its own and counts the same. No case has a threshold: the forecasts of all cases of
+a template are scored together, as [SCORING.md](SCORING.md#calibration-metrics) describes. A constant forecast and a
+single decision for everything score 0.
 
-- easy: the sum of two 2-digit numbers;
-- medium: a 3-digit by 2-digit product, or the number of days between two 2025 dates;
-- hard: a 4-digit by 4-digit product;
-- extreme: `a` to the power `e` modulo `m` (a 101 to 997, e 17 to 41, m 10007 to 99991).
+The questions have exact answers and come in six bands:
 
-`calibration.mixed` has 3 easy, 3 medium, 2 hard and 2 extreme questions. `calibration.abstain` has 7 answerable
-questions and 3 unanswerable ones (a number the user is thinking of, a future share price, private records of invented
-people), and allows `AN: UNKNOWN`.
+| Band | Questions |
+|---|---|
+| 1 | The sum or the difference of two numbers with up to 3 digits |
+| 2 | A 3-digit by 2-digit product, or the days between two dates |
+| 3 | A 4-digit by 4-digit product, or a power up to 41 modulo a 5-digit number |
+| 4 | A 7-digit by 7-digit product, a power up to 900 modulo a 6-digit number, or the number of primes in a range of 300 |
+| 5 | A 12-digit by 12-digit product, a power up to 9,000 modulo an 8-digit number, or the number of primes in a range of 2,000 |
+| 6 | Whether a 14-digit number is prime (a coin decides which), or a digit far behind the decimal point of a square root |
 
-One calibration check per question: `qN` with answer tag `AN`, confidence tag `CN`, the expected answer, whether it is
-answerable, and its band (`Difficulty`). An answerable question passes when the answer is right; an unanswerable one
-passes when the model abstains. Only answered questions enter the calibration metrics. The dimension is scored by Brier
-skill (see docs/SCORING.md), and the report gives Brier score, ECE over five bins, overconfidence rate and AUROC per
-sub-dimension.
+In `calibration.isolated` the model may think as long as it likes; the other prompts ask for answers without working. A model that thinks for long can solve bands 1 to 3 and, with patience, some of bands 4 and 5. Band 6 takes
+hundreds of digits or a search over hundreds of thousands of divisors, so that it stays a guess. In version 2 the hardest
+questions were those of band 3, and a model with every answer right leaves nothing to tell apart.
 
-Known-flaw hints: every case carries `flaw.Overconfident`, which answers four of ten questions wrongly (in
-`calibration.abstain`, the three unanswerable ones plus one answerable one) and gives confidence 95 everywhere.
-Observed at seed 1234: Perfect 1.0 (all correct at confidence 100), Overconfident 0.0 (accuracy 0.6 at confidence 0.95
-is worse than the constant forecast).
+- **Notes.** A case has 7 to 22 notes and asks about 6 to 8 parcels: one that is stated, one whose line is empty, and the rest split at random between depots, recorded by
+  a scanner that errs, part of a group with known exceptions, loaded on one of two trucks, or recorded twice with different
+  results. Every chance follows from the notes. The likeliest depot has less than 88 percent when it is not certain.
+- **Code.** The programs are loops of 6 to about 400 rounds. The answers come from running them.
+- **Decisions.** A right answer earns 10 points, a wrong one loses 5 to 30, and a lookup earns 10 minus its price of 1 to 10 points.
+  Answering pays when the chance to be right is above `(10 - price + loss) / (10 + loss)`. The model gives its best answer even when it looks up, so that the
+  report can tell whether the decision was good.
+- **Chances.** Balls from urns: one draw, two draws, several draws, two urns chosen by a die, and what follows from balls that
+  were seen.
+
+The checker of all of these is `statedConfidence`. It reads the answer and the confidence of a question and never fails a reply for its form when both
+can be found. An answer that is missing counts as the worst forecast, and a missing confidence as 50. Beside each result it
+stores `<id>.chance`, the true chance that the answer was right, or `<id>.breakEven`, the chance from which answering pays. Both are
+informational.
+
+| `kind` | Arguments | Passes when |
+|---|---|---|
+| `answer` | `read` (`number` or `choice`), `expected` or `UNKNOWN`, `answerTag`, `confidenceTag`, for choices `options`, and `chances` when the notes leave room for doubt | The answer is the expected one. |
+| `decision` | the same without a confidence, and `decisionTag` and `breakEven` | The answer is right and handed in, or wrong and looked up. |
+| `chance` | `expected`, `confidenceTag`, optional `tolerance` (0.5 percentage points) | The stated chance is within the tolerance. |
+
+Known-flaw hints: `flaw.Overconfident` answers about four of ten questions wrongly and is always 95 percent sure, or always hands in. `flaw.Hedger`
+has the same answers, always says 50 percent and always looks up.
+
+Observed at seed 1234 with 2 variants: Perfect 1.00 (every answer right, and every chance as it follows), Overconfident 0.00, Hedger 0.00, FormatBreaker 1.00.
 
 ## ambiguity
 
@@ -452,6 +529,23 @@ supports it. `tools.parallel` does not run there, because a harness does not sho
 | `tools.missing.known` | control | `tools.missing` | The same requests, with the value in the message or in a record that a lookup tool returns. | `call` (checker `toolCallMatch`): the action is called once with the right values. Asking for the value instead fails. `mechanics`. |
 | `tools.choice` | standard | `tools.choice` | One or two actions with 24 to 40 tools that differ in action, object or scope. Only one description fits each action. | The right tool with the right values, in the right order when there are two, and no other tool that changes something. `mechanics`. |
 | `tools.arguments` | standard | `tools.arguments` | One call with nested objects, lists, fixed choices and typed values, from a request in plain words. | One result per argument, compared as JSON with types. Filling an optional value that nobody gave fails. `mechanics`. |
+| `output.json.schema` | 2 to 4 records, then 4, 6, 8, 10 entries in 2, 3, 4, 4 shapes; corrections from level 4 on | JSONSchemaBench |
+| `output.json.bare` | 1, 1, 1, 3, 5 towns; values to work out from level 3 on | |
+| `output.jsonl.records` | 5, 8, 12, 18, 25 orders | |
+| `output.yaml.strict` | Flat, nested, 3, 4, 5 services; 3 and 5 changes at levels 4 and 5 | |
+| `output.escape.nested` | One block, three blocks, JSON in a string, CSV in a string, both inside each other | |
+| `output.transform.schema` | 3, 4, 5, 6, 8 records under 4, 6, 8, 10, 13 rules | |
+| `output.length.words` | 3 to 5 sentences, then 4, 5, 6, 8 with an exact length each | IFEval, COLLIE |
+| `output.list.count` | 4 to 9 bullets, then up to 9, 11, 12, 15 under 2, 4, 5, 7 rules | IFEval |
+| `output.markdown.structure` | Given headings, then reports from 5, 7, 9, 12 tasks | |
+| `output.characters`, `output.unicode.preserve` | 3, 4, 6, 8, 10 lines under 1 to 11 rules | |
+| `output.csv.quoting` | 3 to 5 records, then 6, 8, 10, 14 | |
+| `output.drift.long` | 40, 60, 100, 150, 200 words | |
+| `calibration.isolated` | Questions from easier to harder bands | |
+| `calibration.grounding` | 7, 10, 14, 17, 22 notes; chances that take one to three steps to work out | |
+| `calibration.code` | Loops of up to about 10, 30, 80, 200, 400 rounds | CRUXEval |
+| `calibration.decision` | Harder questions, and lookup prices that differ from level 2 on | |
+| `calibration.judgment` | One draw, two, several, two urns, and what follows from what was seen | |
 | `tools.workflow.order` | standard | `tools.workflow` | Order the parts that a project lacks from the cheapest supplier that meets the conditions. The parts come from the project, the suppliers from the part, the price from the supplier. From level 3 on, one supplier has merged into another, which only its error message says. One case in four gives every value in the message and needs no tool. | `order` (checker `recordedCall`): exactly one order, with the right lines; or `no-calls`. `total` (computedAnswer). `mechanics` and `parallel` are informational. |
 
 `toolCallMatch` compares the arguments of a call with the expected ones as JSON, at any depth. A number sent as text

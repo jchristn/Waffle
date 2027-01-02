@@ -3,6 +3,8 @@ namespace Waffle.Generators.Output
     using System;
     using System.Collections.Generic;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Output.Layout;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -21,6 +23,8 @@ namespace Waffle.Generators.Output
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { SignCases.Plain(context, level) };
             List<string> names = context.Random.Sample(WordBank.Names, 2);
             string place = context.Random.Pick(WordBank.Places);
             string prompt = "Write three lines of dialogue between " + names[0] + " and " + names[1] + " who are waiting at the " + place + " station. "
@@ -41,6 +45,7 @@ namespace Waffle.Generators.Output
                 CaseKit.Rule("ansi", "noAnsi"),
                 new CheckSpec { Id = "content", Rule = "requiredPhrase", Values = new List<string> { "\"", "...|\u2026", "re:--|\u2014| - " } });
             CaseKit.Flaw(CaseKit.Turn(c), OutputFlaws.Model, flaw);
+            if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             return new List<CaseInstance> { c };
         }
     }

@@ -4,6 +4,8 @@ namespace Waffle.Generators.Output
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Output.Layout;
     using Waffle.Generators.Text;
     using Waffle.Graders;
 
@@ -23,6 +25,8 @@ namespace Waffle.Generators.Output
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { SentenceCases.Make(context, level) };
             int n = context.Random.Range(3, 5);
             int min = n * 10;
             int max = n * 18;
@@ -45,6 +49,7 @@ namespace Waffle.Generators.Output
                 new CheckSpec { Id = "sentences", Rule = "sentencesExact", Number = n },
                 new CheckSpec { Id = "words", Rule = "wordsRange", Min = min, Max = max });
             CaseKit.Flaw(CaseKit.Turn(c), OutputFlaws.Model, flawText);
+            if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             return new List<CaseInstance> { c };
         }
     }

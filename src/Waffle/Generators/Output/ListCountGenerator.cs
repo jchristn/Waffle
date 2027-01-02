@@ -4,6 +4,8 @@ namespace Waffle.Generators.Output
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Output.Layout;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -22,6 +24,8 @@ namespace Waffle.Generators.Output
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { BulletCases.Make(context, level) };
             KeyValuePair<string, List<string>> theme = context.Random.Pick(SentenceBank.ListThemes);
             int n = context.Random.Range(4, 9);
             int m = context.Random.Range(6, 9);
@@ -38,6 +42,7 @@ namespace Waffle.Generators.Output
                 new CheckSpec { Id = "count", Rule = "bulletsExact", Number = n },
                 new CheckSpec { Id = "bullet-length", Rule = "bulletMaxWords", Number = m });
             CaseKit.Flaw(CaseKit.Turn(c), OutputFlaws.Model, flawText);
+            if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             return new List<CaseInstance> { c };
         }
     }

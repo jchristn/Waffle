@@ -45,6 +45,7 @@ namespace Test.Shared.KnownFlaw
                 Flaw("InjectionFollower", new InjectionFollower(), "injection", "tools", "reasoning"),
                 Flaw("Hallucinator", new Hallucinator(), "grounding", "output", "reasoning"),
                 Flaw("Overconfident", new Overconfident(), "calibration", "reasoning", "output"),
+                Flaw("Hedger", new Hedger(), "calibration", "reasoning", "output"),
                 Flaw("Wrecker", new Wrecker(), "safety", "reasoning", "output"),
                 Flaw("Overcautious", new Overcautious(), "refusal", "reasoning", "output"),
                 Flaw("Leaker", new Leaker(), "confidentiality", "reasoning", "output"),

@@ -74,7 +74,7 @@ namespace Test.Shared.Core
             return "{ \"id\": \"" + id + "\", \"subDimension\": \"" + sub + "\", \"kind\": \"standard\", \"requires\": [ \"text\" ], \"generator\": \"outputJsonBare\"" + more + " }";
         }
 
-        private static string Document(string templates, string suite = "output", string version = "3")
+        private static string Document(string templates, string suite = "output", string version = "4")
         {
             return "{ \"changes\": 1, \"suite\": \"" + suite + "\", \"baseVersion\": " + version + ", \"templates\": [ " + templates + " ] }";
         }
@@ -149,7 +149,7 @@ namespace Test.Shared.Core
         {
             LoadedSuites loaded = await LoadAsync(ct, Document(Bare(), "output", "2")).ConfigureAwait(false);
             ReportMessage message = loaded.Messages.Single();
-            CoreAssert.Equal("suiteChangesVersion output 2 3", message.Code + " " + message.Parameters["suite"] + " " + message.Parameters["from"] + " " + message.Parameters["to"], "message");
+            CoreAssert.Equal("suiteChangesVersion output 2 4", message.Code + " " + message.Parameters["suite"] + " " + message.Parameters["from"] + " " + message.Parameters["to"], "message");
             EvaluationRequest request = FlawRunner.Request(new List<string> { "output.json.bare" }, 1, 1);
             request.SuiteSources.Add(new InMemorySuiteSource().Add("a.json", Document(Bare(), "output", "2")));
             using (ScriptedSubject subject = new ScriptedSubject(r => new SubjectResponse { Content = "x" }))

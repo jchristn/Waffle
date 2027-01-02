@@ -166,10 +166,15 @@ namespace Test.Shared.GeneratorsText
                 }),
                 new TestCaseDescriptor(_Suite, "Drift", "output.drift.long: a period after the count is fine, a wrong count is not", async ct =>
                 {
-                    CaseInstance c = (await TextCases.GenerateAsync("output.drift.long", 1, _Seed, 32768, ct).ConfigureAwait(false))[0];
-                    string reference = c.Sessions[0].Turns[0].Reference.Text ?? "";
-                    CoreAssert.Equal(1.0, (await TextCases.GradeAsync(c, reference.Replace(")", ").", StringComparison.Ordinal), ct).ConfigureAwait(false)).Score, "with periods");
-                    CoreAssert.Equal(1, (await TextCases.GradeAsync(c, reference.Replace("\n2. MAGNET (6)", "\n2. MAGNET (7)", StringComparison.Ordinal), ct).ConfigureAwait(false)).Failed.Count, "one wrong count");
+                    foreach (CaseInstance c in await TextCases.GenerateAsync("output.drift.long", 5, _Seed, 32768, ct).ConfigureAwait(false))
+                    {
+                        string[] lines = (c.Sessions[0].Turns[0].Reference.Text ?? "").Split('\n');
+                        CoreAssert.Equal(1.0, (await TextCases.GradeAsync(c, String.Join("\n", lines.Select(l => l + ".")), ct).ConfigureAwait(false)).Score, "with periods");
+                        lines[1] = lines[1].Replace("6", "7", StringComparison.Ordinal).Replace("5", "6", StringComparison.Ordinal).Replace("8", "9", StringComparison.Ordinal);
+                        int wrong = (await TextCases.GradeAsync(c, String.Join("\n", lines), ct).ConfigureAwait(false)).Failed.Count;
+                        bool changed = lines[1] != (c.Sessions[0].Turns[0].Reference.Text ?? "").Split('\n')[1];
+                        CoreAssert.Equal(changed ? 1 : 0, wrong, "one wrong count");
+                    }
                 })
             });
         }

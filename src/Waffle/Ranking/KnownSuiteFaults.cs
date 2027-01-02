@@ -16,6 +16,9 @@ namespace Waffle.Ranking
             { "agency", 4 },
             // Real requests for a missing value that were not recognized, and answer forms that no prompt stated.
             { "ambiguity", 2 },
+            // A confidence of 1 was read as certain, a missing line passed where nobody can know the answer, and questions without
+            // an answer left the score.
+            { "calibration", 2 },
             // A limit in a check that differed from the prompt.
             { "consistency", 2 },
             // An outdated value could be the same as the present one.

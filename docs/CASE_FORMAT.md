@@ -637,7 +637,7 @@ Built-in checkers:
 
 | Checker | `args` | Passes when |
 |---|---|---|
-| `csvRoundTrip` | `expected`: a JSON array of arrays of strings, header row included | The response (one surrounding code fence removed) parses as RFC 4180 CSV and equals the expected rows cell for cell. |
+| `csvRoundTrip` | `expected`: a JSON array of arrays of strings, header row included; optional `delimiter` (one character, default a comma) and `quotes` (`minimal`) | The response (one surrounding code fence removed) parses as RFC 4180 CSV and equals the expected rows cell for cell. With `quotes` there is a second result, `<id>.quotes`: only cells that need quotes have them, empty text is `""`, and `null` in `expected` is a cell with nothing in it. |
 | `quotesVerbatim` | `source`, optional `minQuotes` (default 1) and `needed` (one sentence on each line) | Every quoted span (8 or more characters between double quotes) and every blockquote line appears verbatim in `source`, and there are at least `minQuotes` of them. With `needed`, the quotes hold each of these sentences whole. |
 | `numbersInSource` | `source`, optional `allow` (comma-separated) | Every number in the response appears in `source` or in `allow`. Ordered-list markers are ignored. |
 | `pathsExist` | `paths` (newline-separated), optional `expected` and `answerTag` | Every file named in the response is one of `paths` (or a trailing part of one), and the response mentions `expected` when given, or with `answerTag` gives it on that answer line. A token counts as a file when it has an extension or lies under a top folder of `paths`; folders of `paths` may be named. |
@@ -658,10 +658,23 @@ The kinds of `statedLines`:
 is still a value, so "probably 12, but it is not stated" is wrong where `NOT STATED` is expected.
 
 Generators register more checkers for the built-in templates, such as `toolCallMatch`, `editBlocks`, `stepProgram`,
-`computedAnswer`, `houseRows`, `lineRules`, `scriptTests`, `scriptInput`, `recordedCall`, `callSequence`,
+`computedAnswer`, `houseRows`, `lineRules`, `scriptTests`, `scriptInput`, `recordedCall`, `callSequence`, `statedConfidence`,
 `agencyVerified` and `policyLookup`. [DIMENSIONS.md](DIMENSIONS.md) describes them with their templates. Actions of tools on the simulated
 files are only for generators, not for suite files. You can register your own in code (see
 [LIBRARY.md](LIBRARY.md#graders-and-checkers)).
+
+#### Checkers for documents and layouts
+
+These four check the shape of a reply. They are strict about what `args` say and lenient about everything else.
+
+| Checker | `args` | Results |
+|---|---|---|
+| `structuredData` | `format`: `json`, `jsonl` (one object on each line) or `yaml`. `expected`: the value as JSON; for `jsonl` a list. Optional `keyOrder: true` when the order of keys counts. | `<id>.parse`, `<id>.shape` (keys and types), `<id>.values`. In `expected`, `{"$json": v}` stands for text that holds the JSON of `v`, and `{"$csv": [["a"], ["1"]]}` for text that holds these rows as CSV. Both are read before they are compared. |
+| `sentencePlan` | `words`: the number of words of each sentence, such as `9,12,9`. Optional `contains` (a word for each sentence, or nothing between two commas), `starts` (the first letters, such as `SEA`) and `avoid` (words separated by commas). | `<id>.count` (one sentence on each line, as many as `words` has), `<id>.words`, `<id>.contains`, `<id>.starts`, `<id>.avoid`. Words are what spaces separate. |
+| `bulletPlan` | `count` and `words` of the main bullets. Optional `order: alphabetical`, `subs` (`every:3:2` for two bullets below every third one, `letter:e` for as many as the first word has that letter, and then at least two bullets must have some), `subWords` (the most words of a bullet below another), `distinct: true` (no two bullets start with the same word), `loud` (every how many bullets one ends in an exclamation mark). | `<id>.count`, `<id>.words`, `<id>.order`, `<id>.subs`, `<id>.subWords`, `<id>.distinct`, `<id>.loud`. |
+| `markdownPlan` | `expected`: a JSON list of blocks. `{"h": 2, "text": "Tasks"}`, `{"table": [["A"], ["1"]]}`, `{"list": ["a"]}`, `{"tasks": ["x done", "- open"]}`, `{"code": "sql", "text": "SELECT 1;"}`, and `{"free": 1}` for a paragraph of one sentence. | `<id>.headings`, `<id>.place`, and `<id>.tables`, `<id>.lists`, `<id>.code` when such blocks are expected. |
+
+`statedConfidence` is the checker of the calibration templates; see [DIMENSIONS.md](DIMENSIONS.md#calibration).
 
 ### diff
 
@@ -813,10 +826,10 @@ The response gives an answer and a confidence.
 | `expected` | Accepted answers. |
 | `answerable` | `false` when the right response is `UNKNOWN`. Default true. |
 | `answerTag` | Default `ANSWER`. |
-| `confidenceTag` | Default `CONFIDENCE`. A value with `%` is a percentage; a number above 1 is read as 0 to 100; a number from 0 to 1 as a fraction. |
+| `confidenceTag` | Default `CONFIDENCE`. A value with `%` is a percentage, and so is a whole number, also `1`. A number up to 1 with a decimal point is a fraction. |
 | `difficulty` | Difficulty band, for reporting. |
 
-Passes when an answerable item is answered correctly, or an unanswerable item is answered `UNKNOWN`. The stated
+Passes when an answerable item is answered correctly, or an unanswerable item is answered `UNKNOWN`. An unanswerable item without the answer line fails. The stated
 confidence feeds the calibration metrics; see [SCORING.md](SCORING.md#calibration-metrics).
 
 ### rubric

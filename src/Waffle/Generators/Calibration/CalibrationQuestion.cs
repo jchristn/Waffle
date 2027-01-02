@@ -33,6 +33,11 @@ namespace Waffle.Generators.Calibration
         }
 
         /// <summary>
+        /// True when the answer is YES or NO, false when it is a whole number.
+        /// </summary>
+        public bool IsChoice { get; set; } = false;
+
+        /// <summary>
         /// Difficulty band: easy, medium, hard, extreme or unanswerable.
         /// </summary>
         public string Difficulty

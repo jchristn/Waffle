@@ -73,7 +73,8 @@ The JSON follows `schemas/waffle-report-1.1.schema.json` (JSON Schema draft 2020
 (`parameter`, `points` with `x`, `compliance`, `trials`, `fullyCompliant`; `knee`; `threshold`), `grid`
 (`rowParameter`, `columnParameter`, `cells` with `row`, `column`, `compliance`, `trials`), `calibration` (`items`,
 `accuracy`, `brier`, `brierSkill`, `ece`, `overconfidenceRate`, `auroc`) and `metrics` (named rates such as
-`flipRate`, or `recall`, `precision`, `locationRate` and `falsePositivesPerChange` for reviews).
+`flipRate`, or `recall`, `precision`, `locationRate` and `falsePositivesPerChange` for reviews, or `answeredRate` and
+`rightAnswerRate` for calibration decisions).
 
 ### Case and trial
 
@@ -85,7 +86,9 @@ context window of the endpoint, or was cut there.
 A trial has `trial` (one-based), `status`, `score`, `durationMs`, `usage`, `requests`, `retries`, `error`, `truncated` (whether a reply was cut off at a token limit), `checks`,
 `transcriptRef`, `timedOut` (the trial reached its time limit, since 1.1) and `promptCut` (the endpoint read only a part of
 the prompt, so the trial has the status `NotApplicable` and no grades, since 1.1). A check has `id`, `status`, `evidence`, `gradedBy`, `judged`, `required`, `group`, and for
-calibration checks `confidence` and `answered`. A check judged more than once has `votes` (`passed`, `evidence`,
+calibration checks `confidence` and `answered`. Beside a calibration check there can be an informational result
+`<id>.chance`, whose `confidence` is the true chance that the answer was right, or `<id>.breakEven`, whose `confidence` is the chance from
+which handing in the answer pays. A check judged more than once has `votes` (`passed`, `evidence`,
 `error`) and `voteAgreement` (0 to 1, null when no vote gave a verdict), since 1.1.
 
 The summary result of a graded review (`<id>.review`) also has `review`; other checks leave the field out. It holds

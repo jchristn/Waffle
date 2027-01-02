@@ -7,6 +7,8 @@ namespace Waffle.Generators.Output
     using System.Text;
     using System.Text.Json;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Output.Layout;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -37,6 +39,8 @@ namespace Waffle.Generators.Output
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { CsvCases.Make(context, level) };
             int count = context.Random.Range(3, 5);
             List<string> items = context.Random.Sample(_Items, count);
             List<string> notes = context.Random.Sample(_Notes, count);
@@ -59,6 +63,7 @@ namespace Waffle.Generators.Output
             CaseKit.Grader(c, "checker", CaseKit.Checker("roundtrip", "csvRoundTrip", new Dictionary<string, string> { ["expected"] = ToJson(rows) }));
             CaseKit.Grader(c, "constraints", CaseKit.Rule("no-fence", "noCodeFence"));
             CaseKit.Flaw(CaseKit.Turn(c), OutputFlaws.Model, flaw);
+            if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             return new List<CaseInstance> { c };
         }
 
