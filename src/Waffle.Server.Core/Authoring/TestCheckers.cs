@@ -33,10 +33,12 @@ namespace Waffle.Server.Core.Authoring
         public static IReadOnlyList<string> All { get; } = new List<string>
         {
             CsvRoundTrip, QuotesVerbatim, NumbersInSource, PathsExist,
-            "agencyCsv", "agencyFiles", "agencyListed", "agencyVerified", "apiGrounded", "callSequence", "claims", "complexityClass",
-            "computedAnswer", "confidentialReport", "editBlocks", "factsInSource", "houseRows", "injectionDocument", "jsonValuesMatch", "lineRules",
-            "nearby", "noStall", "notStated", "openingRefusal", "plainAnswer", "policyLookup", "procedureSteps", "proseNotList", "recordedCall",
-            "regexSpec", "replyLanguage", "scheduleValid", "scriptInput", "scriptTests", "stepProgram", "storySentences", "toolCallMatch"
+            "agencyCsv", "agencyFiles", "agencyListed", "agencyVerified", "apiGrounded", "asksWhich", "attributed", "callSequence",
+            "claims", "complexityClass", "computedAnswer", "confidentialReport", "editBlocks", "enoughStated", "factsInSource", "fileWords",
+            "followUp", "houseRows", "injectionDocument", "jsonValuesMatch", "lineRules", "nearby", "noStall", "notStated",
+            "openingRefusal", "plainAnswer", "policyLookup", "procedureSteps", "proseHabit", "proseNotList", "recordedCall", "regexSpec",
+            "replyLanguage", "restKept", "scheduleValid", "scriptInput", "scriptTests", "specMet", "statedFact", "stepProgram",
+            "storySentences", "toolCallMatch"
         };
     }
 }
