@@ -358,6 +358,9 @@ test('files that go on, a search, and results that run out', async ({ page }) =>
 test('the settings of the newer checkers are fields, and a change keeps the rest', async ({ page }) => {
   await signIn(page);
   const url = '/suites/suite_support/tests/instructions.every-plan', args = async () => Object.fromEntries(((await api<{ definition: { graders: { checks: { id: string; args: Record<string, string> }[] }[] } }>(page, url)).definition.graders[0]!.checks).map((c) => [c.id, c.args]));
+  await go(page, `${EDIT}instructions.every-plan`);
+  // A pattern in a wanted call is shown by what fits it.
+  await expect(page.locator('.checks .call-card', { hasText: 'order_id' }).first()).toContainText('similar to 7741');
   await go(page, `${EDIT}instructions.every-plan/edit`);
   const wanted = structuredClone(await args()), ids = Object.keys(wanted), places = (id: string) => `graders[0].checks[${ids.indexOf(id)}].args`;
   const open = async (id: string) => { await page.locator('.check-card').filter({ has: page.locator(`[data-check="${id}"], .check-head`) }).nth(ids.indexOf(id)).locator('.check-head button[aria-expanded="false"]').click(); };
@@ -386,6 +389,12 @@ test('the settings of the newer checkers are fields, and a change keeps the rest
   await open('guardedWork');
   await at(page, `${places('guardedWork')}.calls[0].1`).fill('notes');
   wanted.guardedWork!.calls = wanted.guardedWork!.calls!.replace('delete_file', 'delete_file notes');
+  await page.getByLabel('What counts as right').first().selectOption({ label: 'exactly this text' });
+  await page.getByLabel('Value of order_id').fill('7742');
+  wanted.guardedWork!.made = wanted.guardedWork!.made!.replace('re:(?<!\\\\d)7741(?!\\\\d)', '7742');
+  // A text that holds data is changed as names with values.
+  await page.getByLabel('Value of paid').fill('6');
+  wanted.guardedWork!.made = wanted.guardedWork!.made!.replace('paid\\":5', 'paid\\":6');
   await open('sameAnswer');
   await set('sameAnswer', 'expected.1[0]', 'C');
   wanted.sameAnswer!['expected.1'] = 'C/Halden';

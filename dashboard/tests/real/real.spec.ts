@@ -29,6 +29,9 @@ async function api<T>(page: Page, path: string): Promise<T> {
   return (await answer.json()) as T;
 }
 
+// The example model knows two cases of each test with this seed. The run asks more, so some of its replies are wrong.
+const SETTINGS = { seed: '1234', trials: '1', concurrency: '1', minCases: '30', pauseBetweenTrialsMs: '300' };
+
 /** Fill the form of a new run that takes a few seconds, start it and return its id. */
 async function startRun(page: Page, name: string, onRunner: string | null): Promise<string> {
   await page.goto('/runs/new');
@@ -42,7 +45,7 @@ async function startRun(page: Page, name: string, onRunner: string | null): Prom
   }
   await page.locator('.choice-grid label', { hasText: 'Ambiguity' }).click();
   await page.getByLabel('Show all settings').check();
-  for (const [setting, value] of Object.entries({ seed: '1234', trials: '1', concurrency: '1', minCases: '8', pauseBetweenTrialsMs: '700' })) await field(page, setting).fill(value);
+  for (const [setting, value] of Object.entries(SETTINGS)) await field(page, setting).fill(value);
   await page.getByRole('button', { name: 'Review plan' }).click();
   await page.getByRole('button', { name: 'Start run' }).click();
   await expect(page).toHaveURL(/\/runs\/run_[^/]+\/live$/);
@@ -64,8 +67,8 @@ async function followRun(page: Page, id: string): Promise<Stored> {
   await expect(page.locator('.page-head')).toContainText('Completed', { timeout: 60000 });
   const stored = await api<Stored>(page, `/runs/${id}`);
   expect(stored).toMatchObject({ state: 'completed', completedTrials: stored.trialCount, telemetryComplete: true });
-  expect(stored.trialCount).toBeGreaterThanOrEqual(8);
-  // The example model knows most cases of this seed, so a page that shows 0% or 100% is wrong.
+  expect(stored.trialCount).toBeGreaterThanOrEqual(Number(SETTINGS.minCases));
+  // The model knows most cases but not all, so a page that shows 0% or 100% is wrong.
   expect(stored.overallScore).toBeGreaterThan(0.5);
   expect(stored.overallScore).toBeLessThan(1);
   expect(await progress(page)).toBe(stored.trialCount);
@@ -147,7 +150,7 @@ test('a run is copied with its settings, and a session that ended does not lose 
   await page.goto(`/runs/new?from=${run.server}`);
   await settled(page);
   await expect(field(page, 'name')).toHaveValue('Real server run copy');
-  for (const [setting, value] of Object.entries({ seed: '1234', trials: '1', concurrency: '1', minCases: '8', pauseBetweenTrialsMs: '700' })) await expect(field(page, setting)).toHaveValue(value);
+  for (const [setting, value] of Object.entries(SETTINGS)) await expect(field(page, setting)).toHaveValue(value);
   await expect(page.getByRole('checkbox', { name: 'Ambiguity' })).toBeChecked();
   await field(page, 'name').fill('Changed copy');
   const token = await page.evaluate(() => localStorage.getItem('waffle.token'));

@@ -23,9 +23,9 @@ function useKept<T>(value: string, read: (text: string) => T, write: (next: T) =
 }
 
 /** Tells the form about names that stand twice and numbers that are none, which the stored text cannot show. */
-function useNodeProblems(path: string, node: ValueNode | null): void {
+function useNodeProblems(path: string, node: ValueNode | null, fits = false): void {
   const { flag } = useFields();
-  const found = JSON.stringify(node ? valueNodeProblems(path, node) : []);
+  const found = JSON.stringify(node ? valueNodeProblems(path, node, fits) : []);
   useEffect(() => { flag(path, JSON.parse(found) as ReturnType<typeof valueNodeProblems>); return () => flag(path, []); }, [flag, path, found]);
 }
 
@@ -63,7 +63,7 @@ export function StoredData({ path, value, onChange, label, about, required, shap
   const start = () => newNode(GROUPS.includes(shape) ? 'group' : 'list');
   // No rows at all can be the right result, so an empty table is stored.
   const [root, set] = useKept<ValueNode>(value, (text) => (text === '' ? start() : readValue(text)) ?? start(), (n) => (n.children.length === 0 && (n.kind === 'group' || n.kind === 'list') && shape !== 'value' && shape !== 'matrix' ? '' : writeValue(n)), onChange);
-  useNodeProblems(path, root);
+  useNodeProblems(path, root, shape === 'ways');
   return (
     <div className="field" role="group" aria-label={label} data-path={path} tabIndex={-1}>
       <span className="field-title" {...hint(about, label)}>{label}{required && <span className="required" data-hint={t('form.required')} aria-hidden="true"> *</span>}</span>
@@ -75,7 +75,7 @@ export function StoredData({ path, value, onChange, label, about, required, shap
 }
 
 /** The entries of data with a known shape, one card for each. */
-function NodeEdit({ path, root, set, shape, name, label }: { path: string; root: ValueNode; set: (next: ValueNode) => void; shape: DataShape; name: string; label: string }): ReactNode {
+function NodeEdit({ path, root, set, shape, name, label, fits = false }: { path: string; /** Whether texts of wanted calls can be patterns. */ fits?: boolean; root: ValueNode; set: (next: ValueNode) => void; shape: DataShape; name: string; label: string }): ReactNode {
   const { t } = useText();
   const change = (child: ValueNode, next: ValueNode) => set({ ...root, children: replaced(root.children, child.key, next) });
   const card = (c: ValueNode, title: string, inner: ReactNode) => {
@@ -105,10 +105,10 @@ function NodeEdit({ path, root, set, shape, name, label }: { path: string; root:
     case 'testSets': return <>{root.children.map((c) => card(c, c.name || number('testEdit.entryNumber', c), (
       <><PlainField path={`${path}#${c.key}.name`} code required label={t('checkArg.function')} about={t('checkArgHelp.function')} value={c.name} onChange={(text) => change(c, { ...c, name: text })} /><NodeEdit path={path} root={c} set={(next) => change(c, next)} shape="functionTests" name={c.name || t('checkArg.function')} label={c.name} /></>
     )))}{add(() => newNode('list'), t('testEdit.addFunction'))}</>;
-    case 'ways': return <>{root.children.map((c) => { const title = number('testEdit.wayNumber', c); return card(c, title, <NodeEdit path={path} root={c} set={(next) => change(c, next)} shape="calls" name="" label={title} />); })}{add(() => ({ ...newNode('list'), children: [newWanted()] }), t('testEdit.addWay'))}</>;
+    case 'ways': return <>{root.children.map((c) => { const title = number('testEdit.wayNumber', c); return card(c, title, <NodeEdit path={path} root={c} set={(next) => change(c, next)} shape="calls" name="" label={title} fits />); })}{add(() => ({ ...newNode('list'), children: [newWanted()] }), t('testEdit.addWay'))}</>;
     case 'calls': return <>{root.children.map((c) => { const tool = node(c, 'tool'); return card(c, `${number('testEdit.callNumber', c)}${tool.text ? `: ${tool.text}` : ''}`, (
       <><ToolField path={`${path}#${c.key}.tool`} required label={t('testField.callTool')} about={t('testHint.callTool')} value={tool.text} onChange={(text) => change(c, withChild(c, { ...newNode('text', 'tool'), text }))} />
-        {part(t('testField.callArguments'), t('testHint.callArguments'), <Entries path={path} label={t('testField.callArguments')} node={{ ...node(c, 'arguments'), kind: 'group' }} onChange={(next) => change(c, withChild(c, next))} />)}</>
+        {part(t('testField.callArguments'), t('testHint.callArguments'), <Entries path={path} fits={fits} label={t('testField.callArguments')} node={{ ...node(c, 'arguments'), kind: 'group' }} onChange={(next) => change(c, withChild(c, next))} />)}</>
     )); })}{add(newWanted, t('testEdit.addCall'))}</>;
     case 'functionTests': return <>{root.children.map((c) => card(c, number('testEdit.entryNumber', c), (
       <>{part(t('tests.functionGets', { name }), t('testHint.functionGets'), <Entries path={path} label={t('testField.value')} node={{ ...node(c, 'args'), kind: 'list' }} onChange={(next) => change(c, withChild(c, next))} />)}

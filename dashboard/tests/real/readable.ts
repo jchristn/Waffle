@@ -43,10 +43,10 @@ export function unreadable(page: Page, root: string): Promise<string[]> {
     for (const f of Array.from(box.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type=checkbox]):not([type=radio]), textarea'))) {
       const path = f.getAttribute('data-path') ?? f.name;
       // Of a text that the model reads or writes, and of a program, only stored data counts.
-      const own = /^(system|prompt|reference|paraphrases|turns)|expectedText$|\.args\.(source|context)$|\.text$|\.result$|#\w+$|^task\.(system|prompt|reference\.output|grader\.rubric)$|\.commands\[\d+\]$|\.mutants\[\d+\]\.(find|replace)$|^pack\.(checks\.\w+|toolchain)\[\d+\]$/.test(path) && f instanceof HTMLTextAreaElement;
+      const own = /^(system|prompt|reference|paraphrases|turns)|^sessions\[\d+\]\.turns\[\d+\]\.user$|expectedText$|\.args\.(source|context)$|\.text$|\.result$|#\w+$|^task\.(system|prompt|reference\.output|grader\.rubric)$|\.commands\[\d+\]$|\.mutants\[\d+\]\.(find|replace)$|^pack\.(checks\.\w+|toolchain)\[\d+\]$/.test(path) && f instanceof HTMLTextAreaElement;
       if (f.closest(skip)) continue;
       if (!own) look(f.value, path);
-      else if (!/^(system|prompt|reference|paraphrases|turns)|expectedText$/.test(path) && /^\s*[[{][\s\S]*[\]}]\s*$/.test(f.value)) { try { JSON.parse(f.value); found.push(`data in a text field (${path}): ${f.value.slice(0, 80)}`); } catch { /* A program or a sentence. */ } }
+      else if (!/^(system|prompt|reference|paraphrases|turns)|^sessions\[\d+\]\.turns\[\d+\]\.user$|expectedText$/.test(path) && /^\s*[[{][\s\S]*[\]}]\s*$/.test(f.value)) { try { JSON.parse(f.value); found.push(`data in a text field (${path}): ${f.value.slice(0, 80)}`); } catch { /* A program or a sentence. */ } }
     }
     for (const f of Array.from(box.querySelectorAll('select'))) if (!f.closest(skip)) look(f.selectedOptions[0]?.textContent ?? '', f.getAttribute('data-path') ?? 'select');
     return found;

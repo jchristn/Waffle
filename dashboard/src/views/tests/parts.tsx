@@ -9,7 +9,7 @@ import { useText } from '../../i18n/useText.ts';
 import { actionSentences, ruleSentence } from '../../testcases/actions.ts';
 import { toAction } from '../../testcases/draft.ts';
 import { STANDARD_TOOLS } from '../../testcases/fields.ts';
-import { columnsOf, isMatrix, isShortList, readData, readValue, type ValueNode } from '../../testcases/jsonValue.ts';
+import { columnsOf, heldIn, isMatrix, isShortList, readData, readValue, type ValueNode } from '../../testcases/jsonValue.ts';
 import { likeText, speak } from '../../testcases/speak.ts';
 import { blocksOf, hasCode, layOut } from '../../testcases/textBlocks.ts';
 import { patternsInSchema } from '../../testcases/patterns.ts';
@@ -83,6 +83,8 @@ export function ReadableValue({ node }: { node: ValueNode }) {
     return inner ? <ReadableValue node={inner} /> : node.text === '' ? <span className="muted">{t('tests.emptyText')}</span> : <LongText text={node.text} code={node.text.includes('\n')} />;
   }
   if (node.children.length === 0) return <span className="muted">{t('tests.emptyList')}</span>;
+  const held = heldIn(node);
+  if (held) return <div className="stack-xs"><span className="muted small" {...hint(t('testHint.holdsData'), t(`tests.${held.says}`))}>{t(`tests.${held.says}`)}</span><ReadableValue node={held.inner} /></div>;
   if (node.kind === 'group') return <dl className="value-group">{node.children.map((c) => <div key={c.key}><dt {...hint(t('testHint.valueName'), c.name)}><ChipText text={c.name} /></dt><dd {...hint(t('testHint.value'), c.name)}><ReadableValue node={c} /></dd></div>)}</dl>;
   if (isShortList(node)) return <Some list={node.children} first={40}>{(shown) => <ul className="value-line">{shown.map((c) => <li key={c.key}><ReadableValue node={c} /></li>)}</ul>}</Some>;
   const columns = columnsOf(node);
@@ -107,13 +109,13 @@ export function Table({ head, rows, label }: { head?: readonly string[]; rows: r
 }
 
 /** A call to a tool: its name and what the model hands over, as stored text or as a value that was read. */
-export function ToolCall({ name, args, node: given, step }: { name: string; args?: string; node?: ValueNode | null; step?: ReactNode }) {
+export function ToolCall({ name, args, node: given, step, children }: { name: string; args?: string; node?: ValueNode | null; step?: ReactNode; /** Shown instead of the plain values. */ children?: ReactNode }) {
   const { t } = useText();
   const node = useMemo(() => (given === undefined ? readValue(args ?? '{}') : given), [args, given]);
   return (
     <div className="call-card">
       <div className="row"><Icon name="tool" size={14} /><strong className="mono ltr"><ChipText text={name} /></strong>{step}</div>
-      {node === null ? <p className="muted small">{t('tests.argumentsKept')}</p> : node.children.length > 0 && <ReadableValue node={node} />}
+      {children ?? (node === null ? <p className="muted small">{t('tests.argumentsKept')}</p> : node.children.length > 0 && <ReadableValue node={node} />)}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { checkerById, splitList, type CheckerArg, type ReadArg } from './checker
 import { fromDraft, hasSessions, noFileMayChange, sharesTools, talksOf, toolNames, viewOf, type CheckValue, type Draft, type DraftAction, type DraftBranch, type DraftCheck, type DraftItem, type DraftReview, type DraftRule, type DraftTools, type FieldValue, type PairRow, type TextRow } from './draft.ts';
 import { CHECK_FIELDS, CHECK_FIELD_NAMES, LIMITS, REVIEW_NUMBERS, REVIEW_WORDS, STANDARD_TOOLS, type CheckFieldInfo, type CheckFieldName, type ReviewNumber } from './fields.ts';
 import { isNumberText, readGrid, readValue, type ValueNode } from './jsonValue.ts';
+import { isPattern } from './sentenceParts.ts';
 import { schemaProblems, type SchemaDraft } from './schema.ts';
 import { argumentsOf } from './toolArgs.ts';
 import { isValueName, namesIn, textsIn } from './values.ts';
@@ -77,22 +78,25 @@ class Finder {
 }
 
 /** Problems of data that is still being written: names that stand twice and numbers that are none. */
-export function valueNodeProblems(path: string, node: ValueNode): Problem[] { const f = new Finder(); values(f, path, node); return f.found; }
+/** With `fits`, a text that starts with `re:` is a pattern. */
+export function valueNodeProblems(path: string, node: ValueNode, fits = false): Problem[] { const f = new Finder(); values(f, path, node, fits); return f.found; }
 
-function values(f: Finder, path: string, node: ValueNode) {
+function values(f: Finder, path: string, node: ValueNode, fits = false) {
   if (node.kind === 'number' && !isNumberText(node.text)) f.add(`${path}#${node.key}`, 'testProblem.numberOrValue');
+  if (fits && node.kind === 'text' && isPattern(node.text)) { if (node.text.length > 3) pattern(f, `${path}#${node.key}`, node.text.slice(3)); else f.add(`${path}#${node.key}`, 'validation.required'); }
   if (node.kind === 'group') node.children.forEach((c, i) => {
     if (blank(c.name)) f.add(`${path}#${c.key}.name`, 'validation.required');
     else if (node.children.findIndex((x) => x.name === c.name) < i) f.add(`${path}#${c.key}.name`, 'testProblem.twice');
   });
-  node.children.forEach((c) => values(f, path, c));
+  node.children.forEach((c) => values(f, path, c, fits));
 }
 
-/** A pattern that the browser cannot read is refused too, unless a changing value stands in it. */
+/** The pattern without what only the server knows: options such as `(?im)` in any place, options for a group, and groups that keep what they took. */
+const forBrowser = (text: string): string => text.replace(/\\[\s\S]|\(\?[imnsx-]+\)|\(\?[imnsx-]+:|\(\?>/g, (x) => (x.startsWith('\\') ? x : x.endsWith(')') ? '' : '(?:'));
+/** A pattern that the browser cannot read is refused too, unless a changing value stands in it. The server reads every pattern itself. */
 function pattern(f: Finder, path: string, text: string) {
   if (blank(text) || namesIn(text).length > 0) return;
-  // The server knows inline options that browsers do not, such as `(?i)`.
-  try { new RegExp(text.replace(/^\(\?[a-z]+\)/, '')); } catch { f.add(path, 'testProblem.pattern'); }
+  try { new RegExp(forBrowser(text)); } catch { f.add(path, 'testProblem.pattern'); }
 }
 
 function item(f: Finder, path: string, x: DraftItem, all: readonly DraftItem[], index: number, places: boolean) {

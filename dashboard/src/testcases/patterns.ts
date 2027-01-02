@@ -3,6 +3,7 @@ import { cardsOf } from './catalog.ts';
 import { entriesOf } from './argParts.ts';
 import { checkerById, splitList, type CheckerArg } from './checkers.ts';
 import type { DraftBranch, DraftCheck, DraftGrader, DraftItem, PairRow, TextRow } from './draft.ts';
+import { readValue, type ValueNode } from './jsonValue.ts';
 import type { SchemaDraft, SchemaNode } from './schema.ts';
 import { isPattern } from './sentenceParts.ts';
 import { piecesOf } from './values.ts';
@@ -26,6 +27,9 @@ function inSchema(node: SchemaNode | null | undefined): string[] {
 }
 export const patternsInSchema = (schema: SchemaDraft | null): string[] => [...new Set(inSchema(schema?.node))];
 
+/** The patterns among the arguments of wanted calls. */
+const inCalls = (node: ValueNode | null): string[] => (node ? [...(node.kind === 'text' && isPattern(node.text) ? [node.text] : []), ...node.children.flatMap(inCalls)] : []);
+
 /** The patterns of one setting. Those of parts stand in keywords. */
 function inArg(a: CheckerArg, text: string): string[] {
   if (text === '') return [];
@@ -33,6 +37,7 @@ function inArg(a: CheckerArg, text: string): string[] {
   if (a.shape === 'keyword') return [text];
   if (a.shape === 'patterns') return splitList(text, a.sep).map((x) => `re:${x}`);
   if (a.shape === 'pattern') return a.exact ? [] : [`re:${text}`];
+  if (a.shape === 'ways') return inCalls(readValue(text));
   const { parts } = a;
   return parts ? entriesOf(parts, text, a.sep).flatMap((entry) => parts.columns(entry).flatMap((c, i) => (c.kind === 'keyword' ? [entry[i] ?? ''] : []))) : [];
 }

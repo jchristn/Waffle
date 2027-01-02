@@ -96,7 +96,7 @@ function Shown({ test, version, onChanged }: { test: TestDetail; version: number
   const draft = useMemo(() => toDraft(plain && !chosen ? definition : { ...definition, graders: shown?.graders ?? [], turns: null, sessions: null }), [plain, chosen, definition, shown]);
   const turns = useMemo(() => shown?.sessions.map((s) => s.turns.length) ?? [1], [shown]);
   const patterns = useMemo(() => patternsOf(draft.graders, draft.tools?.custom.map((c) => c.schema), talksOf(draft).flatMap((s) => s.turns.flatMap((x) => x.branches ?? []))), [draft]);
-  const book = useExplained(patterns, shown?.patterns ?? NONE);
+  const { book, waiting } = useExplained(patterns, shown?.patterns ?? NONE);
   const admin = can('tenantAdministrator'), change = admin && test.casesEditable;
   const fixed = written && definition.parameters === null && (definition.paraphrases ?? []).length === 0 && test.ownCases === 0;
   const title = key === null ? '' : caseTitle(t, key, detail?.definition.name ?? null);
@@ -144,7 +144,7 @@ function Shown({ test, version, onChanged }: { test: TestDetail; version: number
           )}
           {problem ? <Notice tone="warning" action={chosen !== null ? <button type="button" className="btn btn-small" {...hint(t('testHint.firstCase'), t('testCase.first'))} onClick={() => { setAt(0); go({ case: null }); }}>{t('testCase.first')}</button> : undefined}>{chosen !== null && problem.status === 404 ? t('testCase.gone') : errorText(problem)}</Notice> : shown ? <CaseView shown={shown} /> : busy ? <Loading /> : <p className="muted">{t('tests.noExample')}</p>}
         </section>
-        <div className="stack">
+        <div className="stack" aria-busy={waiting}>
           {detail?.original && (
             <section className="panel stack-sm">
               <h2 {...hint(t('testHint.compare'), t('testCompare.title'))}>{t('testCompare.title')}</h2>

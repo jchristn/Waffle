@@ -14,6 +14,14 @@ export interface ValueNode extends Keyed {
   children: ValueNode[];
 }
 
+/** Names that stand for a text which holds data itself, in the checker of structured data. */
+const HOLDS: Readonly<Record<string, 'holdsJson' | 'holdsCsv'>> = { $json: 'holdsJson', $csv: 'holdsCsv' };
+/** The data inside of such a text, and the name of the sentence about it. */
+export function heldIn(node: ValueNode): { says: 'holdsJson' | 'holdsCsv'; inner: ValueNode } | null {
+  const inner = node.kind === 'group' && node.children.length === 1 ? node.children[0]! : null, says = inner && Object.hasOwn(HOLDS, inner.name) ? HOLDS[inner.name] : undefined;
+  return inner && says ? { says, inner } : null;
+}
+
 /** Stands for a changing value outside of quotes while the text is read. */
 const LOOSE = '\u0001';
 

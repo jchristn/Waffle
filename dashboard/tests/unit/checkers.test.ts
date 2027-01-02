@@ -7,7 +7,7 @@ import { groupsOf, kindById, kindOf, type CheckCard } from '../../src/testcases/
 import { checkerById, CHECKERS, COMPLEXITIES, LINE_RULES, lineRule, splitList, type ReadArg } from '../../src/testcases/checkers.ts';
 import { CALL_PARTS, CHANCE_PARTS, FIELD_KINDS, FIELD_PARTS, PLACE_PARTS, POOL_RULE, SUBS_PARTS, THEN_PARTS, VALUE_PARTS, type PartsSpec } from '../../src/testcases/argParts.ts';
 import { toCheck, type DraftGrader } from '../../src/testcases/draft.ts';
-import { columnsOf, isMatrix, isShortList, readData, writeLike } from '../../src/testcases/jsonValue.ts';
+import { columnsOf, heldIn, isMatrix, isShortList, readData, writeLike } from '../../src/testcases/jsonValue.ts';
 import { bookOf, examplesOf, patternsIn, patternsOf, readKeyword, readPattern, writeKeyword, writePattern } from '../../src/testcases/patterns.ts';
 import { itemName } from '../../src/testcases/sentences.ts';
 import { likeText, speak, withoutPatterns } from '../../src/testcases/speak.ts';
@@ -189,6 +189,8 @@ describe('patterns', () => {
     expect(patternsIn(check({ checker: 'proseHabit', args: { pattern: '\\bnot only\\b', min: '5' } }))).toEqual(['\\bnot only\\b']);
     expect(patternsIn(check({ checker: 'followUp', args: { ask: 're:cost|price', then: '1' } }))).toEqual(['re:cost|price']);
     expect(patternsIn(check({ checker: 'statedFact', args: { value: 'name:re:A+\nnumber:5', old: 'name:Bo' } }))).toEqual(['re:A+']);
+    // Only the texts of wanted calls can be patterns, not the names.
+    expect(patternsIn(check({ checker: 'guardedWork', args: { made: '[[{"tool":"t","arguments":{"re:n":"re:\\\\d+","to":"a","in":["re:b"]}}]]' } }))).toEqual(['re:\\d+', 're:b']);
     expect(patternsOf([], [], [{ said: [{ key: 'a', text: 're:x' }, { key: 'b', text: 'y' }] }, { said: null }])).toEqual(['re:x']);
     expect(patternsIn(null)).toEqual([]);
   });
@@ -219,6 +221,21 @@ describe('data in a text', () => {
     expect(valueNodeProblems('p', node)).toEqual([]);
     node.children[1]!.name = 'a'; node.children[0]!.text = 'x';
     expect(valueNodeProblems('p', node).map((p) => p.key).sort()).toEqual(['testProblem.numberOrValue', 'testProblem.twice']);
+  });
+  it('knows a text that holds data itself', () => {
+    expect(heldIn(readData('{"$json":{"a":1}}')!)?.says).toBe('holdsJson');
+    expect(heldIn(readData('{"$csv":[["a"]]}')!)?.inner.kind).toBe('list');
+    for (const x of ['{"$json":1,"b":2}', '{"toString":1}', '{}', '[1]']) expect(heldIn(readData(x)!), x).toBeNull();
+  });
+  it('leaves what only the server knows in a pattern to the server', () => {
+    const wrong = (pattern: string) => valueNodeProblems('p', readData(JSON.stringify({ a: `re:${pattern}` }))!, true).length;
+    for (const x of ['(?im)^a$|(?im)^b$', '(?-i:AB)', '(?i-s:x)c', '(?>a+)b', '\\(?i', '(?<word>x)\\z']) expect(wrong(x), x).toBe(0);
+    for (const x of ['(?im)^a$|(', '(?i:a', 'a)', '[']) expect(wrong(x), x).toBe(1);
+  });
+  it('finds patterns that cannot be read in wanted calls only', () => {
+    const node = readData('{"a":"re:(","b":"re:","c":"re:x"}')!;
+    expect(valueNodeProblems('p', node)).toEqual([]);
+    expect(valueNodeProblems('p', node, true).map((p) => p.key)).toEqual(['testProblem.pattern', 'validation.required']);
   });
 });
 
