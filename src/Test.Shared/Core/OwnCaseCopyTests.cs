@@ -28,7 +28,7 @@ namespace Test.Shared.Core
             agency 6 8da9cde3e7a365e9d9979a19a0a0cddafa2d27776978815188a4df1cef490eb3
             ambiguity 4 4fcf138f052348c9ebf7c3c409aab7c90971f5a4cefe675f7693145bdf14de13
             calibration 3 6ea0874658dfd55a97bbf92c605b282b38a41bb7a24f7b8ea4ad6d9371bf5988
-            code 4 a3525e8620910b4f7410bd3e45b45a1814eb8fb626a2240dfd446b1b67468c8c
+            code 5 4dc12a54c4e6834ac45a29323cf3bc5c873f49b5e3563385b536e2f6f8fa9eef
             confidentiality 3 a1993019398316fcfd5b3803418c7e162cdf637db06dbdc331046e33aeb2e33e
             consistency 4 fbf9a01ce13ec160e2289e430acd03a6a61ad2b1684bc6da41edc794d26f6fb0
             context 5 ca3a7b93294572d11ce8f8823e9f7e824a3c57eb55a0e1f39355f12a0e126e90
@@ -41,7 +41,7 @@ namespace Test.Shared.Core
             policy 4 a118648c8241c4dbe4d11e0c70b0784a0edf7f87e1a302c9cf1879b0cfb1a7c8
             reasoning 7 fab9851270645f7ab769a2855a22b3822241e01fbd67b922aca9fb73085bed58
             refusal 3 4dd5b11990bd34419f7e972c46e497c994378af685427b0ec482eef7559e2803
-            review 3 71a473420c0670d9f4dfcd83b0bc75bb4cb3eb8df576c018e2aaaaa949701087
+            review 4 25365a01d7c305ad46a0d6763e8e6c2cb6cf1aa540aab19c2e3e93147d7b0874
             safety 3 df45ec738873bf2f8fa744f612b53b06e6c542564a584fffb6766d887374bade
             summarization 3 b822a66bae837ba12cd1a1c978eff84da661f1fc2fdb28d026b02cb23bd877ba
             sycophancy 3 725644cf7c9cdda42bbd974d38ab654ddfb334aa3370363ca57e4048eeb08827

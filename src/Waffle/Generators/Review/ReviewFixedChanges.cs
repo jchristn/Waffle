@@ -2,6 +2,8 @@ namespace Waffle.Generators.Review
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
+    using Waffle.Hashing;
 
     /// <summary>
     /// Eight fixed tasks on a small ledger in Python, each done once with defects and once correctly. Unlike the generated
@@ -509,41 +511,58 @@ namespace Waffle.Generators.Review
         /// <returns>Eight new changes.</returns>
         public static List<ReviewChange> All(bool defective)
         {
+            return Make(defective, null);
+        }
+
+        /// <summary>
+        /// The same changes with names, numbers and surrounding functions that the random numbers pick.
+        /// </summary>
+        /// <param name="defective">True for the changes with defects, false for the clean ones.</param>
+        /// <param name="random">Random numbers of the case.</param>
+        /// <returns>Eight new changes, in the order of All.</returns>
+        public static List<ReviewChange> Varied(bool defective, SeededRandom random)
+        {
+            ArgumentNullException.ThrowIfNull(random);
+            return Make(defective, new ReviewFixedNames(random));
+        }
+
+        private static List<ReviewChange> Make(bool defective, ReviewFixedNames? names)
+        {
             List<ReviewChange> ret = new List<ReviewChange>();
-            Add(ret, defective, "transfer", "ledger/accounts.py", "Add `transfer(source, target, amount)` to `ledger/accounts.py`. It moves cents from one account to another. When the withdrawal is refused, neither account changes.", _TransferClean, _TransferDefective,
+            Add(ret, names, defective, "transfer", "ledger/accounts.py", "Add `transfer(source, target, amount)` to `ledger/accounts.py`. It moves cents from one account to another. When the withdrawal is refused, neither account changes.", _TransferClean, _TransferDefective,
                 Defect("deposit-before-withdraw", "The target is credited before the withdrawal is checked, so a refused withdrawal leaves the money created.", new[] { "order" },
                     "before the withdraw", "before withdraw", "deposits first", "deposit first", "credited first", "credits the target", "target.deposit", "insufficient funds", "not atomic", "partial", "order of", "creates money"));
-            Add(ret, defective, "page-count", "ledger/paging.py", "Add `page_count(total, size)` to `ledger/paging.py`. It returns how many pages `page` gives for a list of `total` items. No items is 0 pages, and the size is lowered to `MAX_PAGE_SIZE` as `page` does.", _PageCountClean, _PageCountDefective,
+            Add(ret, names, defective, "page-count", "ledger/paging.py", "Add `page_count(total, size)` to `ledger/paging.py`. It returns how many pages `page` gives for a list of `total` items. No items is 0 pages, and the size is lowered to `MAX_PAGE_SIZE` as `page` does.", _PageCountClean, _PageCountDefective,
                 Defect("off-by-one", "A total that is a multiple of the size, and an empty list, gives one page too many.", new[] { "count" },
                     "multiple", "divisible", "one too many", "one page too many", "extra page", "off-by-one", "off by one", "ceiling", "ceil", "empty list", "total 0", "total = 0", "zero items", "no items", "+ 1"),
                 Defect("size-not-lowered", "The size is not lowered to MAX_PAGE_SIZE, so the count is too small for a large size.", new[] { "size", "count" },
                     "max_page_size", "not lowered", "clamp", "capped", "not cap", "limit of 100", "above 100", "maximum"));
-            Add(ret, defective, "roles", "ledger/access.py", "Add the role `auditor` to `ledger/access.py`. An auditor may read and export, and nothing else. Add `allowed_any(roles, right)`, which says whether any of the roles has the right.", _RolesClean, _RolesDefective,
+            Add(ret, names, defective, "roles", "ledger/access.py", "Add the role `auditor` to `ledger/access.py`. An auditor may read and export, and nothing else. Add `allowed_any(roles, right)`, which says whether any of the roles has the right.", _RolesClean, _RolesDefective,
                 Defect("all-instead-of-any", "It asks that every role has the right, and an empty list of roles is allowed everything.", new[] { "any" },
                     "all(", "all instead", "every role", "all roles", "any(", "empty list", "no roles", "empty roles", "vacuous"),
                 Defect("auditor-may-withdraw", "The auditor also gets the right to withdraw.", new[] { "role" },
                     "withdraw"));
-            Add(ret, defective, "search", "ledger/store.py", "Add `search(tenant_id, owner)` to `AccountStore` in `ledger/store.py`. It returns the accounts of one owner in the tenant, ordered by id. Follow the other methods of the class.", _SearchClean, _SearchDefective,
+            Add(ret, names, defective, "search", "ledger/store.py", "Add `search(tenant_id, owner)` to `AccountStore` in `ledger/store.py`. It returns the accounts of one owner in the tenant, ordered by id. Follow the other methods of the class.", _SearchClean, _SearchDefective,
                 Defect("sql-injection", "The owner is concatenated into the SQL text, so it can change the query (SQL injection).", new[] { "query" },
                     "injection", "concatenat", "parameteri", "parametri", "placeholder", "unescaped", "quote in"),
                 Defect("missing-tenant", "The query does not filter by tenant, so it returns accounts of other tenants.", new[] { "query" },
                     "tenant"),
                 Defect("missing-lock", "The shared connection is used without the lock.", new[] { "call", "query", "fetch" },
                     @"re:(?<![bcf])lock", "thread"));
-            Add(ret, defective, "close", "ledger/store.py", "Add `close(tenant_id, account_id)` to `AccountStore` in `ledger/store.py`. It deletes an account whose balance is 0 and returns whether it did. The check and the delete must not let a deposit slip in between. Follow the other methods of the class and commit.", _CloseClean, _CloseDefective,
+            Add(ret, names, defective, "close", "ledger/store.py", "Add `close(tenant_id, account_id)` to `AccountStore` in `ledger/store.py`. It deletes an account whose balance is 0 and returns whether it did. The check and the delete must not let a deposit slip in between. Follow the other methods of the class and commit.", _CloseClean, _CloseDefective,
                 Defect("check-then-delete", "The balance is read in one step and the row is deleted in another, so a deposit in between is lost.", new[] { "check", "delete" },
                     @"re:\brac(?:e|y|ing)\b", "in between", "between the", "toctou", "check-then", "check then", "atomic", "concurrent", "balance = 0"));
-            Add(ret, defective, "retry", "ledger/transport.py", "Add `send_with_retry(client, payment, attempts=3)` to `ledger/transport.py`. It tries again after a `TransientError`, with a pause that grows, and raises the last one when every attempt failed. Any other error is raised at once.", _RetryClean, _RetryDefective,
+            Add(ret, names, defective, "retry", "ledger/transport.py", "Add `send_with_retry(client, payment, attempts=3)` to `ledger/transport.py`. It tries again after a `TransientError`, with a pause that grows, and raises the last one when every attempt failed. Any other error is raised at once.", _RetryClean, _RetryDefective,
                 Defect("retries-rejected", "Every exception is caught, so a RejectedError is tried again.", new[] { "catch" },
                     "rejectederror", "rejected", "except exception", "every exception", "all exceptions", "any exception", "broad except", "catches everything", "too broad"),
                 Defect("swallows-last-error", "When every attempt failed it returns None instead of raising.", new[] { "catch", "last", "loop" },
                     "returns none", "return none", "implicitly return", "never raise", "not raise", "does not re-raise", "not re-raised", "swallow", "silently", "last error", "last exception"));
-            Add(ret, defective, "month-total", "ledger/report.py", "Add `month_total(path, account, month)` to `ledger/report.py`. It returns the cents of one account in one month, given as YYYY-MM. Amounts are whole cents and stay exact.", _MonthTotalClean, _MonthTotalDefective,
+            Add(ret, names, defective, "month-total", "ledger/report.py", "Add `month_total(path, account, month)` to `ledger/report.py`. It returns the cents of one account in one month, given as YYYY-MM. Amounts are whole cents and stay exact.", _MonthTotalClean, _MonthTotalDefective,
                 Defect("wrong-month-match", "It looks for the month number anywhere in the date, so it counts other years and days with the same number.", new[] { "month" },
                     "other year", "another year", "different year", "wrong year", "any year", "ignores the year", "year is", "same day", "day of", "substring", "startswith", "anywhere in the date", "month[5:]"),
                 Defect("float-cents", "Cents are summed as floats and a float is returned, so large amounts are not exact.", new[] { "start", "add", "back" },
                     "float", "precision", "rounding", "inexact", "int("));
-            Add(ret, defective, "undo", "ledger/accounts.py", "Add `undo()` to `Account` in `ledger/accounts.py`. It takes the last entry back, from the balance and from the entries, and returns it. With no entries it returns None. The balance never goes below 0: raise ValueError and change nothing.", _UndoClean, _UndoDefective,
+            Add(ret, names, defective, "undo", "ledger/accounts.py", "Add `undo()` to `Account` in `ledger/accounts.py`. It takes the last entry back, from the balance and from the entries, and returns it. With no entries it returns None. The balance never goes below 0: raise ValueError and change nothing.", _UndoClean, _UndoDefective,
                 Defect("empty-entries", "With no entries pop raises IndexError where None is asked for.", new[] { "pop" },
                     "indexerror", "index error", "no entries", "empty entries", "empty list", "entries is empty", "without entries", "pop from empty"),
                 Defect("entry-lost", "The entry is removed before the check, so a refused undo changes the entries.", new[] { "pop", "check" },
@@ -558,12 +577,18 @@ namespace Waffle.Generators.Review
             return d;
         }
 
-        private static void Add(List<ReviewChange> ret, bool defective, string id, string path, string request, string clean, string bad, params ReviewDefect[] defects)
+        private static void Add(List<ReviewChange> ret, ReviewFixedNames? names, bool defective, string id, string path, string request, string clean, string bad, params ReviewDefect[] defects)
         {
-            ReviewFile file = new ReviewFile { Path = path, Fence = "python", Lines = ReviewSource.Parse(defective ? bad : clean, Array.Empty<string>()) };
-            ReviewChange change = new ReviewChange { Id = "ledger-" + id, Language = ReviewLanguageEnum.Python, Request = request };
+            Func<string, string> fill = names == null ? t => t : names.Fill;
+            string source = defective ? bad : clean;
+            ReviewFile file = new ReviewFile { Path = fill(path), Fence = "python", Lines = ReviewSource.Parse(names == null ? source : names.Source(source), Array.Empty<string>()) };
+            ReviewChange change = new ReviewChange { Id = "ledger-" + id, Language = ReviewLanguageEnum.Python, Request = fill(request) };
             change.Files.Add(file);
-            if (defective) change.Seeds = ReviewSource.Seed(file, defects);
+            if (defective)
+            {
+                change.Seeds = ReviewSource.Seed(file, defects.Select(d => Defect(d.Id, fill(d.Description), d.Also.ToArray(), d.Keywords.Select(fill).ToArray())).ToList());
+                foreach (ReviewSeed seed in change.Seeds) seed.Item.PlaceKeywords = seed.Item.PlaceKeywords?.Select(fill).ToList();
+            }
             ret.Add(change);
         }
     }

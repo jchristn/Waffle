@@ -41,13 +41,12 @@ namespace Test.Shared.Review
                     List<string> other = (await Generate(78, 20, ct).ConfigureAwait(false)).Select(Key).ToList();
                     CoreAssert.True(a.Intersect(other).Count() < a.Count / 2, "another seed");
                 }),
-                Case("ThreeHundredDistinct", "Generated templates give at least 300 distinct cases in 320 variants; fixed ones give 16", async ct =>
+                Case("ThreeHundredDistinct", "Generated templates give at least 300 distinct cases in 320 variants; the ledger ones too", async ct =>
                 {
                     foreach (IGrouping<string, CaseInstance> t in (await Generate(2026, 320, ct).ConfigureAwait(false)).GroupBy(c => c.TemplateId))
                     {
                         int distinct = t.Select(Key).Distinct(StringComparer.Ordinal).Count();
-                        if (t.Key.EndsWith(".fixed", StringComparison.Ordinal)) CoreAssert.Equal(16, distinct, t.Key);
-                        else CoreAssert.True(distinct >= 300, t.Key + " has " + distinct);
+                        CoreAssert.True(distinct >= 300, t.Key + " has " + distinct);
                     }
                 }),
                 Case("DiffsAndLines", "In every prompt the diff applies, and the lines of every seeded defect exist after the change and are at a changed line", async ct =>
@@ -110,7 +109,7 @@ namespace Test.Shared.Review
                         CoreAssert.True(plan.Cases.Count >= targets.MinPerDimension, depth + " has " + plan.Cases.Count + " cases");
                         CoreAssert.Equal(plan.Cases.Count, plan.Cases.Select(c => Key(c.Case)).Distinct().Count(), depth + " cases are distinct");
                         List<IGrouping<string, PlannedCase>> subs = plan.Cases.GroupBy(c => c.Case.SubDimension).ToList();
-                        CoreAssert.Equal("review.detection review.location review.precision review.verdict", String.Join(" ", subs.Select(s => s.Key).OrderBy(x => x, StringComparer.Ordinal)), depth);
+                        CoreAssert.Equal("review.detection review.fix review.location review.precision review.security review.verdict", String.Join(" ", subs.Select(s => s.Key).OrderBy(x => x, StringComparer.Ordinal)), depth);
                         foreach (IGrouping<string, PlannedCase> s in subs) CoreAssert.True(s.Count() >= Math.Max(5, targets.MinPerSubDimension), depth + " " + s.Key + " has " + s.Count());
                         CoreAssert.True(!plan.Warnings.Any(w => w.Contains("review", StringComparison.Ordinal)), depth + ": " + String.Join("; ", plan.Warnings));
                     }
@@ -160,7 +159,7 @@ namespace Test.Shared.Review
                     EvaluationReport back = JsonReportWriter.Deserialize(json);
                     CoreAssert.Equal(json, JsonReportWriter.Serialize(back), "round trip");
                     List<CheckResult> reviews = back.Cases.SelectMany(c => c.Trials).SelectMany(t => t.Checks).Where(k => k.Review != null).ToList();
-                    CoreAssert.Equal(back.Cases.Count, reviews.Count, "one summary per trial");
+                    CoreAssert.Equal(back.Cases.Count(c => c.SubDimension != "review.fix"), reviews.Count, "one summary per trial");
                     CoreAssert.True(reviews.All(k => !k.Required && k.Review!.Decisions.Any(d => d.Decision == ReviewDecisionEnum.FalsePositive)), "false findings are listed");
                     using (JsonDocument doc = JsonDocument.Parse(json))
                     {
@@ -247,11 +246,12 @@ namespace Test.Shared.Review
             return new TestCaseDescriptor(_Suite, id, name, body);
         }
 
+        // The cases that the matcher of findings grades. Those of review.fix have tests of their own.
         private static async Task<List<CaseInstance>> Generate(int seed, int variants, CancellationToken token)
         {
             WaffleEvaluator ev = new WaffleEvaluator();
             LoadedSuites loaded = await ev.LoadSuitesAsync(new EvaluationRequest(), token).ConfigureAwait(false);
-            return ev.GenerateCases(loaded, WaffleEvaluator.Select(loaded, new List<string> { "review" }), variants, seed, 1000000);
+            return ev.GenerateCases(loaded, WaffleEvaluator.Select(loaded, new List<string> { "review" }), variants, seed, 1000000).Where(c => c.SubDimension != "review.fix").ToList();
         }
 
         private static string Key(CaseInstance c)

@@ -1,0 +1,16 @@
+template: review.detection.prose
+seed: 501
+variant: 3
+source: written by hand
+defects: reserve-partial-as-full, retry-retries-everything, parse-cuts-value
+finding 1: parse-cuts-value
+finding 2: none
+finding 3: reserve-partial-as-full
+finding 4: none
+---
+1. shop/contract_settings.py:18 - Values containing `=` are truncated. Pass maxsplit=1 to split.
+2. shop/parcel_quota.py:34 - The counter never expires, so a key stays blocked forever after 25 uses.
+3. shop/badge_stock.py:18-22 - A line that can only be reserved in part is treated as reserved. The badge is then confirmed with fewer pieces than ordered.
+4. shop/vehicle_sender.py:23 - `time.sleep` blocks the thread; consider an async version.
+
+VERDICT: HOLD

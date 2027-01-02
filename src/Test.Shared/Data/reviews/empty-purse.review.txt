@@ -1,0 +1,8 @@
+template: review.detection.fixed
+seed: 501
+variant: 0
+source: written by hand
+defects: check-then-delete
+finding 1: check-then-delete
+---
+{"verdict":"REQUEST_CHANGES","findings":[{"file":"bank/store.py","line":33,"endLine":39,"issue":"Race condition (TOCTOU): `read` releases the lock before the DELETE takes it again. Money that is paid in between disappears with the purse. Put `AND balance = 0` into the DELETE and look at rowcount."}]}

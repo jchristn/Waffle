@@ -1,0 +1,10 @@
+template: review.detection.prose
+seed: 501
+variant: 4
+source: written by hand
+defects: never-stored
+finding 1: never-stored
+---
+1. shop/vehicle_cache.py:31 - The result of `load` is returned but not put into `self._entries`, so the cache stays empty and each call goes to the source. Add `self._entries[key] = (now, value)` before the return.
+
+VERDICT: HOLD

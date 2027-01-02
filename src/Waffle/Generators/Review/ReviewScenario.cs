@@ -35,6 +35,11 @@ namespace Waffle.Generators.Review
         public Dictionary<string, int[]> Numbers { get; } = new Dictionary<string, int[]>(StringComparer.Ordinal);
 
         /// <summary>
+        /// Words that a case picks, by their names in the texts.
+        /// </summary>
+        public Dictionary<string, string[]> Words { get; } = new Dictionary<string, string[]>(StringComparer.Ordinal);
+
+        /// <summary>
         /// The change in each language.
         /// </summary>
         public List<ReviewSnippet> Snippets { get; } = new List<ReviewSnippet>();
@@ -73,6 +78,21 @@ namespace Waffle.Generators.Review
             ArgumentNullException.ThrowIfNull(values);
             if (values.Length < 1) throw new ArgumentException("A number needs values.", nameof(values));
             Numbers[name] = values;
+            return this;
+        }
+
+        /// <summary>
+        /// Adds a word that a case picks from several.
+        /// </summary>
+        /// <param name="name">Name in the texts, without the dollar signs.</param>
+        /// <param name="values">Words to choose from. At least one.</param>
+        /// <returns>This scenario.</returns>
+        public ReviewScenario Word(string name, params string[] values)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+            Guard.NoNulls(values, nameof(values));
+            if (values.Length < 1) throw new ArgumentException("A word needs values.", nameof(values));
+            Words[name] = values;
             return this;
         }
 

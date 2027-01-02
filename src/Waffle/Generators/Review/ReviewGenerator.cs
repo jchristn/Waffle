@@ -7,6 +7,7 @@ namespace Waffle.Generators.Review
     using Waffle.Cases;
     using Waffle.Exceptions;
     using Waffle.Generators.Computed;
+    using Waffle.Generators.Review.Security;
     using Waffle.Generators.Text;
     using Waffle.Hashing;
 
@@ -23,6 +24,9 @@ namespace Waffle.Generators.Review
     {
         // Tasks that stand alone and defects in them, tasks that have to fit another file and defects in those.
         private static readonly int[][] _Levels = new int[][] { new int[] { 1, 1, 0, 0 }, new int[] { 2, 2, 0, 0 }, new int[] { 2, 1, 1, 1 }, new int[] { 3, 2, 1, 1 }, new int[] { 3, 2, 2, 2 } };
+
+        // Tasks and defects of the changes about security.
+        private static readonly int[][] _Security = new int[][] { new int[] { 1, 1 }, new int[] { 2, 1 }, new int[] { 2, 2 }, new int[] { 3, 2 }, new int[] { 3, 3 } };
 
         private static readonly string[][] _Verdicts = new string[][]
         {
@@ -60,8 +64,8 @@ namespace Waffle.Generators.Review
             int level = 0;
             if (isFixed)
             {
-                // Sixteen cases in all: every change in both formats, starting at a change that depends on the seed.
-                List<ReviewChange> all = ReviewFixedChanges.All(planted);
+                // Every change in both formats, starting at a change that depends on the seed, with names of its own each time.
+                List<ReviewChange> all = ReviewFixedChanges.Varied(planted, context.Random);
                 turn = (SeededRandom.From(context.Seed, "review", context.Template.Id).Next(2 * all.Count) + context.Variant) % (2 * all.Count);
                 int index = turn / 2;
                 change = all[index];
@@ -72,7 +76,12 @@ namespace Waffle.Generators.Review
                 int tasks = context.GetInt("tasks", 0);
                 if (tasks < 0 || tasks > 3) throw new SuiteValidationException("Template '" + context.Template.Id + "' option tasks must be between 0 and 3 (was " + tasks.ToString(CultureInfo.InvariantCulture) + ").");
                 level = LevelKit.PickOrNone(context, _Levels.Length);
-                if (level > 0) change = Leveled(context.Random, _Levels[level - 1], planted, score == ReviewMeasureEnum.Verdict);
+                if (Security(context))
+                {
+                    int[] size = _Security[Math.Max(level, 1) - 1];
+                    change = ReviewBuilder.Build(context.Random, ReviewSecurityScenarios.All, size[0], planted ? size[1] : 0);
+                }
+                else if (level > 0) change = Leveled(context.Random, _Levels[level - 1], planted, score == ReviewMeasureEnum.Verdict);
                 else
                 {
                     if (tasks == 0) tasks = context.Random.Range(1, 2);
@@ -147,6 +156,13 @@ namespace Waffle.Generators.Review
                 case "both": return turn % 2 == 0;
                 default: throw new SuiteValidationException("Template '" + context.Template.Id + "' option format must be json, prose or both (was '" + format + "').");
             }
+        }
+
+        private static bool Security(GeneratorContext context)
+        {
+            string family = context.GetString("family", "general");
+            if (family != "general" && family != "security") throw new SuiteValidationException("Template '" + context.Template.Id + "' option family must be general or security (was '" + family + "').");
+            return family == "security";
         }
 
         private static ReviewMeasureEnum Score(GeneratorContext context)

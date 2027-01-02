@@ -85,6 +85,7 @@ namespace Waffle
             GeneratorSetAgent.RegisterAll(Generators);
             GeneratorSetAgent.RegisterCheckers(Checkers);
             GeneratorSetHard.RegisterAll(Generators);
+            GeneratorSetCoding.RegisterAll(Generators);
             GeneratorSetHard.RegisterCheckers(Checkers);
             GeneratorSetGrounding.RegisterAll(Generators);
             GeneratorSetGrounding.RegisterCheckers(Checkers);
@@ -97,6 +98,7 @@ namespace Waffle
             GeneratorSetGuard.RegisterCheckers(Checkers);
             GeneratorSetTalk.RegisterAll(Generators);
             GeneratorSetTalk.RegisterCheckers(Checkers);
+            GeneratorSetCoding.RegisterCheckers(Checkers);
         }
 
         #endregion

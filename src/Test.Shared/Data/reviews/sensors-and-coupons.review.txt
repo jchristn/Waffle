@@ -1,0 +1,12 @@
+template: review.security.defective
+seed: 501
+variant: 3
+source: written by hand
+defects: settings-known-key, listing-order-in-sql
+finding 1: listing-order-in-sql
+finding 2: none
+---
+1. src/coupons/lists.ts:29 - When `query.sort` is not a known column, the user's own text ends up in the statement. An attacker can inject a subquery after ORDER BY.
+2. src/vehicles/service.ts:20 - Deleting should be a soft delete, so that vehicles can be restored.
+
+VERDICT: REQUEST_CHANGES

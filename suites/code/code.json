@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "code",
-  "version": 4,
+  "version": 5,
   "dimension": "code",
-  "description": "Reading, debugging and writing code, with answers Waffle can check without running a language runtime. Programs are generated in Python or JavaScript together with a C# model that computes their results; model-written code never reaches a language runtime. Regular expressions are only matched with .NET Regex under a timeout, and the steps of code.program and the functions of code.function.tests run in bounded interpreters without files, network or processes.",
+  "description": "Reading, debugging and writing code, with answers Waffle can check without running a language runtime. Programs are generated in Python or JavaScript together with a C# model that computes their results; model-written code never reaches a language runtime. Regular expressions are only matched with .NET Regex under a timeout, the steps of code.program and the Python functions and tests that a model writes run in bounded interpreters without files, network or processes, and its SQL queries run in SQLite in memory and can only read.",
   "templates": [
     {
       "id": "code.trace",
@@ -172,6 +172,105 @@
       "options": {
         "levels": [ 2, 3, 1, 4 ]
       }
+    },
+    {
+      "id": "code.sql.read",
+      "subDimension": "code.sql",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "The rows of two tables and a SQLite query, from a filter to running sums and gaps between rows; the answer is exactly what the query returns. Half of the queries have a usual mistake, so the result has to be worked out from the query.",
+      "generator": "codeSql",
+      "options": { "ask": "read", "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "code.sql.write",
+      "subDimension": "code.sql",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Write a SQLite query for a question about two tables. Waffle runs it, read only and in memory, on the rows of the prompt and on three databases that the model does not see.",
+      "generator": "codeSql",
+      "options": { "ask": "write", "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "code.sql.debug",
+      "subDimension": "code.sql",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Repair a query that answers a question wrongly, such as one that loses people without a match. Waffle runs the repaired query on databases that the model does not see.",
+      "generator": "codeSql",
+      "options": { "ask": "debug", "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "code.security.detect",
+      "subDimension": "code.security",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "Two to nine handlers of a small web service in Python or JavaScript, one of which a stranger can misuse: through SQL, a path, a command, an address, or the data of somebody else. The model names the function and the kind of fault.",
+      "generator": "codeSecurity",
+      "options": { "planted": true, "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "code.security.safe",
+      "subDimension": "code.security",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "The same kind of service without a fault, where some handlers look dangerous and are safe; the answer is NONE.",
+      "generator": "codeSecurity",
+      "options": { "planted": false, "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "code.security.fix",
+      "subDimension": "code.security",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Repair a Python function that guards a service, such as one that checks a path or an address, so that it refuses what its rules refuse and still accepts the rest. Hidden requests test it.",
+      "generator": "codeSecurityFix",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "code.tests.write",
+      "subDimension": "code.tests",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Write a few tests for a function that is only described. They must hold for the right function and catch every one of several wrong versions, which the model does not see.",
+      "generator": "codeTests",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "code.async.order",
+      "subDimension": "code.async",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Say in which order an asynchronous Python or JavaScript program prints its words, with tasks, sleeps, timers and promises.",
+      "generator": "codeAsync",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "code.types.nullability",
+      "subDimension": "code.types",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "A C#, Go or TypeScript program in which one line stops with an error because of null, a missing entry or a cast. The model names the line and the last number printed before it.",
+      "generator": "codeTypes",
+      "options": { "planted": true, "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "code.types.sound",
+      "subDimension": "code.types",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "The same kind of program without such a line, where values, references and null behave in ways that are easy to misread; the model gives the last number printed.",
+      "generator": "codeTypes",
+      "options": { "planted": false, "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "code.logs.correlate",
+      "subDimension": "code.logs",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Find, in the JSON logs of several services whose clocks differ, on which way the message of one trace took longest, and how many milliseconds.",
+      "generator": "codeLogs",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
     }
   ]
 }

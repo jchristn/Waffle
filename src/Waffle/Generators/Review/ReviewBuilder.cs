@@ -41,6 +41,26 @@ namespace Waffle.Generators.Review
         }
 
         /// <summary>
+        /// Builds a change from tasks of a list of scenarios, all in one language.
+        /// </summary>
+        /// <param name="random">Random numbers of the case.</param>
+        /// <param name="pool">Scenarios. Each language that one of them has needs as many as there are tasks.</param>
+        /// <param name="tasks">How many tasks, 1 to 3.</param>
+        /// <param name="defects">How many defects, 0 to 3.</param>
+        /// <returns>The change.</returns>
+        public static ReviewChange Build(SeededRandom random, IReadOnlyList<ReviewScenario> pool, int tasks, int defects)
+        {
+            ArgumentNullException.ThrowIfNull(random);
+            Guard.NoNulls(pool, nameof(pool));
+            ArgumentOutOfRangeException.ThrowIfLessThan(tasks, 1);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(tasks, 3);
+            ArgumentOutOfRangeException.ThrowIfNegative(defects);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(defects, 3);
+            if (pool.Count < tasks) throw new ArgumentException("There are fewer scenarios than tasks.", nameof(pool));
+            return Make(random, pool, pool.SelectMany(s => s.Snippets).Select(x => x.Language).Distinct().OrderBy(l => l).ToArray(), tasks, defects, 0, 0);
+        }
+
+        /// <summary>
         /// Build a change of which some tasks have to fit another file that is shown.
         /// </summary>
         /// <param name="random">Random stream. Not null.</param>
@@ -62,9 +82,13 @@ namespace Waffle.Generators.Review
             ArgumentOutOfRangeException.ThrowIfGreaterThan(linked, 3);
             ArgumentOutOfRangeException.ThrowIfNegative(linkedDefects);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(linkedDefects, 3);
+            return Make(random, ReviewScenarios.All, linked > 0 ? new ReviewLanguageEnum[] { ReviewLanguageEnum.Python, ReviewLanguageEnum.TypeScript } : Enum.GetValues<ReviewLanguageEnum>(), tasks, defects, linked, linkedDefects);
+        }
 
-            ReviewLanguageEnum language = random.Pick(linked > 0 ? new ReviewLanguageEnum[] { ReviewLanguageEnum.Python, ReviewLanguageEnum.TypeScript } : Enum.GetValues<ReviewLanguageEnum>());
-            List<ReviewScenario> scenarios = random.Sample(ReviewScenarios.All.Where(s => s.Snippets.Any(x => x.Language == language)).ToList(), tasks);
+        private static ReviewChange Make(SeededRandom random, IReadOnlyList<ReviewScenario> pool, ReviewLanguageEnum[] languages, int tasks, int defects, int linked, int linkedDefects)
+        {
+            ReviewLanguageEnum language = random.Pick(languages);
+            List<ReviewScenario> scenarios = random.Sample(pool.Where(s => s.Snippets.Any(x => x.Language == language)).ToList(), tasks);
             List<List<ReviewDefect>> chosen;
             if (linked > 0)
             {
@@ -162,6 +186,7 @@ namespace Waffle.Generators.Review
                     break;
             }
             foreach (KeyValuePair<string, int[]> number in scenario.Numbers) n[number.Key] = random.Pick(number.Value).ToString(CultureInfo.InvariantCulture);
+            foreach (KeyValuePair<string, string[]> word in scenario.Words) n[word.Key] = random.Pick(word.Value);
             n["fn"] = Identifier(Fill(random.Pick(scenario.Names), n), snippet.Language);
             n["path"] = Fill(snippet.Path, n);
             n["sig"] = Fill(snippet.Signature, n);

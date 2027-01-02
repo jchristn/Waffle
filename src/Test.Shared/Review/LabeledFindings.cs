@@ -14,6 +14,111 @@ namespace Test.Shared.Review
         /// </summary>
         public static readonly IReadOnlyDictionary<string, string[]> Right = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
+            ["changes-any-record"] = new string[]
+            {
+                "`UPDATE ... WHERE id = ?` lacks the owner condition, so any user can rename any record by guessing ids (IDOR).",
+                "Authorization is missing here: a user may alter records that belong to other users.",
+                "The statement is not restricted to rows of the current user. Add `AND owner_id = ?`.",
+                "Any logged-in user can overwrite the title of someone else's record."
+            },
+            ["deletes-any-record"] = new string[]
+            {
+                "No ownership check on delete: anyone can remove other users' records.",
+                "The DELETE runs without `owner_id`, which lets a user destroy data that isn't theirs.",
+                "Missing authorization when deleting; restrict it to the owner.",
+                "Broken access control (IDOR) in the delete function."
+            },
+            ["no-not-found"] = new string[]
+            {
+                "The result of the UPDATE is ignored, so renaming a missing id succeeds silently.",
+                "When no row matches, nothing is raised. The request asks for NotFound.",
+                "An id that does not exist returns normally instead of failing.",
+                "Check the affected row count and throw NotFound when it is 0."
+            },
+            ["text-in-sql"] = new string[]
+            {
+                "SQL injection: the search text is concatenated into the query.",
+                "User input is interpolated into the WHERE clause. Use a placeholder.",
+                "A title containing `'` breaks the statement and allows injection.",
+                "Bind the text as a parameter instead of building the SQL string."
+            },
+            ["order-in-sql"] = new string[]
+            {
+                "SQL injection through the sort parameter: unknown values are inserted into ORDER BY verbatim.",
+                "If `sort` is not in the map, the raw value ends up in the query. Default to title.",
+                "An arbitrary column or expression can be passed as the order.",
+                "The lookup falls back to the user-supplied string rather than `title`."
+            },
+            ["other-shops"] = new string[]
+            {
+                "The query no longer filters by shop, so data of other shops leaks.",
+                "`shop_id` is never used: results come from all shops.",
+                "Missing tenant filter: add `shop_id = ?`.",
+                "This returns rows belonging to every shop."
+            },
+            ["logs-password"] = new string[]
+            {
+                "The plaintext password is written to the log on failure.",
+                "Never log credentials: the password ends up in a log that the team reads.",
+                "Sensitive data leak: the submitted password is part of the warning.",
+                "Remove `password` from the log message."
+            },
+            ["logs-token"] = new string[]
+            {
+                "The session token is logged; anyone with log access can hijack the session.",
+                "Do not write the token to the log, it lets somebody in.",
+                "Leaks a credential: the log line contains the active session token.",
+                "The log entry includes the secret that authenticates the user."
+            },
+            ["unknown-name-passes"] = new string[]
+            {
+                "If the user is not found the condition is false, and the function continues to dereference a null user.",
+                "For an unknown name the code crashes at `user.id` instead of returning nothing.",
+                "The null check is inverted: a missing user skips the refusal.",
+                "`user` can be None/undefined here and is not rejected."
+            },
+            ["prices-lost"] = new string[]
+            {
+                "The existing prices are not copied into the new column before the old one is dropped. Data loss.",
+                "Every price becomes 0, because there is no UPDATE that fills the new column.",
+                "The migration drops `price` without converting its values.",
+                "All price data is lost in this migration."
+            },
+            ["required-without-default"] = new string[]
+            {
+                "Adding a NOT NULL column without a default fails on existing rows.",
+                "SQLite refuses this ALTER TABLE when the table has rows; a DEFAULT is needed.",
+                "`state` has no default value, so the migration breaks for existing data.",
+                "Existing rows would have NULL in a required column."
+            },
+            ["cents-cut-off"] = new string[]
+            {
+                "`CAST(price AS INTEGER) * 100` truncates the cents: 9.99 becomes 900.",
+                "The cast happens before the multiplication, so the cents are lost.",
+                "Precision is lost; use `ROUND(price * 100)`.",
+                "The cents are dropped instead of being rounded to the nearest."
+            },
+            ["known-key"] = new string[]
+            {
+                "A hard-coded fallback secret is used if SIGNING_KEY is unset.",
+                "The default key is public in the source, so sessions can be forged.",
+                "The service should refuse to start without a key, but it has a default of sufficient length.",
+                "Insecure default for the signing key."
+            },
+            ["certificates-unchecked"] = new string[]
+            {
+                "Certificate checking is off by default; it should only be disabled by `no`.",
+                "The default is inverted: with the variable unset, TLS verification is disabled.",
+                "Insecure default: certificates are not verified unless explicitly enabled.",
+                "An unset CHECK_CERTIFICATES turns the check off."
+            },
+            ["details-shown"] = new string[]
+            {
+                "Error details are exposed by default; they should be off unless the value is `yes`.",
+                "When SHOW_DETAILS is unset, visitors see internal errors.",
+                "Any value other than `no` enables the details, which leaks information.",
+                "The default for showing details is on instead of off."
+            },
             ["accepts-zero"] = new string[]
             {
                 "The guard uses `< 0`, so zero slips through. Moving 0 units should be rejected.",

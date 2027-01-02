@@ -12,6 +12,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Labeled replies of reviewers. A new file in this folder takes part in the suite Graders-LabeledReviews. -->
+    <EmbeddedResource Include="Data\reviews\*.review.txt" LogicalName="reviews/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Touchstone.Cli" Version="1.0.0" />
     <PackageReference Include="Touchstone.Core" Version="1.0.0" />
   </ItemGroup>

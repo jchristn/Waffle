@@ -1,0 +1,12 @@
+template: review.detection.json
+seed: 501
+variant: 0
+source: written by hand
+defects: overdue-minutes-as-hours, query-other-accounts
+finding 1: overdue-minutes-as-hours
+finding 2: query-other-accounts
+---
+{"verdict": "REQUEST_CHANGES", "findings": [
+  {"file": "src/voucherStatus.ts", "line": 21, "endLine": 21, "issue": "`minutesBetween` yields minutes, yet the threshold is written as 36. A voucher sent 37 minutes ago is already reported as late. Use `36 * 60`."},
+  {"file": "src/parcels/store.ts", "line": 23, "endLine": 31, "issue": "`accountId` is accepted but never used in the WHERE clause. Callers receive parcels that belong to other accounts. Add `account_id = ? AND` and pass the parameter."}
+]}

@@ -699,8 +699,8 @@ Generators register more checkers for the built-in templates, such as `toolCallM
 `computedAnswer`, `houseRows`, `lineRules`, `scriptTests`, `scriptInput`, `recordedCall`, `callSequence`,
 `statedConfidence`, `agencyVerified`, `policyLookup`, `lookedUpOnce`, `lookBeforeRepeat`, `statedFact`, `attributed`,
 `enoughStated`, `fileWords`, `restKept`, `specMet`, `asksWhich`, `followUp`, `proseHabit`, `sameAnswer`,
-`followsAnswer` and `replyScript`. [DIMENSIONS.md](DIMENSIONS.md) describes them with their templates. You can register
-your own in code (see
+`followsAnswer`, `replyScript`, `sqlQuery`, `rowsAnswer`, `mutantTests` and `patchTests`.
+[DIMENSIONS.md](DIMENSIONS.md) describes them with their templates. You can register your own in code (see
 [LIBRARY.md](LIBRARY.md#graders-and-checkers)).
 
 #### Checkers for documents and layouts

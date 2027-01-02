@@ -17,6 +17,10 @@ reduced to what scoring needs. Waffle contains no data of a benchmark.
 | `Tasks/SquadTask.cs` (scores) | [SQuAD 2.0 evaluation script](https://rajpurkar.github.io/SQuAD-explorer/), as in [evaluate](https://github.com/huggingface/evaluate) | Rajpurkar, Jia and Liang; The HuggingFace Evaluate Authors, Apache License 2.0 |
 | `Tasks/Gsm8kTask.cs`, `Tasks/GpqaTask.cs`, `Tasks/MathTask.cs` (prompts and answer rules) | [simple-evals](https://github.com/openai/simple-evals) | Copyright (c) 2024 OpenAI, MIT License |
 
+The tests of SQL queries use [SQLite](https://sqlite.org), which is in the public domain, through
+[SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw), Copyright SourceGear, LLC, Apache License 2.0. The package `Waffle.Eval` refers to it as a
+dependency, and the `waffle` tool contains it.
+
 The MIT License in [LICENSE.md](LICENSE.md) has the text that also applies to simple-evals, CRUXEval and GraphWalks. The text of the Apache
 License 2.0 follows.
 

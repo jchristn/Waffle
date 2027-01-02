@@ -1,0 +1,9 @@
+template: review.detection.fixed
+seed: 501
+variant: 2
+source: written by hand
+defects: retries-rejected, swallows-last-error
+finding 1: retries-rejected
+finding 2: swallows-last-error
+---
+{"verdict":"FAIL","findings":[{"file":"payroll/transport.py","line":24,"endLine":24,"issue":"Catching `Exception` means a RejectedError, which is final, gets retried as well. Only TransientError should be caught."},{"file":"payroll/transport.py","line":21,"endLine":25,"issue":"After the last failed attempt the loop simply ends and the function returns None. The caller believes the payment went out. Re-raise the error on the final attempt."}]}

@@ -1,0 +1,10 @@
+template: review.detection.json
+seed: 501
+variant: 2
+source: written by hand
+defects: retry-constant-pause, cache-wrong-key
+finding 1: none
+finding 2: none
+finding 3: cache-wrong-key
+---
+{"verdict":"REJECT","findings":[{"file":"src/refunds/sender.ts","line":13,"endLine":13,"issue":"There is no upper bound for attempts, so a caller can block for a long time."},{"file":"src/meters/cache.ts","line":36,"endLine":36,"issue":"Two concurrent calls for the same key both run load. Store the pending promise to avoid duplicate work."},{"file":"src/meters/cache.ts","line":37,"endLine":37,"issue":"The value is saved under the literal string 'key' instead of the actual key, so every later lookup misses."}]}

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "review",
-  "version": 3,
+  "version": 4,
   "dimension": "review",
   "description": "Reviewing a change: finding the defects seeded into it without inventing others, with the right verdict and the right file and lines. Every answer key comes from the generator.",
   "templates": [
@@ -103,6 +103,42 @@
       "description": "The same kind of change, reviewed as a numbered list whose items start with the place.",
       "generator": "review",
       "options": { "planted": true, "score": "location", "format": "prose", "tasks": 2 }
+    },
+    {
+      "id": "review.security.defective",
+      "subDimension": "review.security",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "A change that touches records of users, SQL, a sign-in, a migration or settings, with one to three defects that leak, lose or open something. Each defect needs a finding of its own.",
+      "generator": "review",
+      "options": { "planted": true, "score": "detection", "family": "security", "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "review.security.clean",
+      "subDimension": "review.security",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "The same kind of change done safely; no finding and no rejection.",
+      "generator": "review",
+      "options": { "planted": false, "score": "precision", "family": "security", "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "review.fix.patch",
+      "subDimension": "review.fix",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "A new Python file with one to three functions, of which one or two do not do what the request says. The review rejects it and repairs it with edit blocks, which are applied and tested.",
+      "generator": "reviewFix",
+      "options": { "planted": true, "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "review.fix.none",
+      "subDimension": "review.fix",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "The same kind of file without a defect; the review accepts it and changes nothing.",
+      "generator": "reviewFix",
+      "options": { "planted": false, "levels": [ 3, 5, 2, 4, 1 ] }
     }
   ]
 }

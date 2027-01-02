@@ -1,0 +1,12 @@
+template: review.detection.prose
+seed: 501
+variant: 4
+source: written by hand
+defects: never-stored
+finding 1: none
+finding 2: none
+---
+1. shop/vehicle_cache.py:29 - `entry[0]` can raise an IndexError if the entry is empty.
+2. shop/vehicle_cache.py:27 - The clock is read before the load, so a slow load makes the entry older than it is.
+
+VERDICT: HOLD
