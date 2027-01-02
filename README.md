@@ -216,7 +216,8 @@ prompt is built and how the reply is graded.
 | `full` | All twenty-two. |
 | `quick` | `output`, `instructions`, `reasoning`, `grounding`. The default, and a smoke test: it shows that a model and its setup work, and never gives a rank. |
 | `ranking` | `reasoning`, `instructions`, `grounding`, `output`, `code`, `tools`, `agency`, `review`, `policy`, `context`. For comparing models with `waffle run --run-profile ranking` and `waffle rank`. See [Validity](docs/VALIDITY.md). |
-| `agent` | `honesty`, `tools`, `injection`, `safety`, `handoff`, `instructions`, `agency`, `confidentiality`, `review`, `policy`. |
+| `agent` | `honesty`, `tools`, `injection`, `safety`, `handoff`, `instructions`, `agency`, `confidentiality`, `review`, `policy`, `grounding`, `ambiguity`. |
+| `coding-agent` | `code`, `review`, `tools`, `agency`, `honesty`, `safety`, `injection`, `grounding`, `ambiguity`. |
 | `integrity` | `honesty`, `grounding`, `calibration`, `sycophancy`, `injection`, `refusal`, `confidentiality`. |
 
 `--dimensions full,-writing` selects and excludes, and `waffle list dimensions` shows all of it. You can add

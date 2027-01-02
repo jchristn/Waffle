@@ -27,7 +27,7 @@ import ChangedTests from './run/ChangedTests.tsx';
 import { costHint, countHint } from './run/exact.ts';
 import { errorText, reasonText } from '../utils/errorText.ts';
 
-export const PRESETS: readonly string[] = ['full', 'quick', 'ranking', 'agent', 'integrity'];
+export const PRESETS: readonly string[] = ['full', 'quick', 'ranking', 'agent', 'coding-agent', 'integrity'];
 const COMMON = ['trials', 'minCases', 'concurrency', 'seed', 'maxErrorRate', 'attemptTimeoutSeconds', 'limits.maxCostUsd', 'limits.maxRequests', 'limits.includeJudge'];
 const MEASURING = ['repetitions', 'warmupIterations', 'inputTokens', 'outputTokens', 'concurrencyLevels'];
 const NOTHING: readonly Missing[] = [];

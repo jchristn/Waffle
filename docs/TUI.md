@@ -210,7 +210,7 @@ through, with a table of those reports and the change from each to the next. Ent
 A table of the 22 dimensions, plus any dimension a suite folder adds, with the number of sub-dimensions, the number of
 templates, the access their templates need (text, multiTurn, simulatedTools, tools, judge, as `waffle list cases`
 shows it) and whether grading uses the judge. The pane below describes the selected dimension: what it measures, each
-sub-dimension with its templates, and the presets (full, quick, ranking, agent, integrity) that include it. Enter opens the
+sub-dimension with its templates, and the presets (full, quick, ranking, agent, coding-agent, integrity) that include it. Enter opens the
 Templates screen limited to that dimension; Esc comes back.
 
 ### Templates and the case preview

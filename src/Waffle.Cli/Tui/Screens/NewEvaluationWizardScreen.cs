@@ -33,7 +33,7 @@ namespace Waffle.Cli.Tui.Screens
     {
         private static readonly string[] _Access = new[] { "api", "harness", "command" };
         private static readonly string[] _Providers = ApiProviderNames.All.ToArray();
-        private static readonly string[] _Presets = new[] { "quick", "ranking", "full", "agent", "integrity", "custom" };
+        private static readonly string[] _Presets = new[] { "quick", "ranking", "full", "agent", "coding-agent", "integrity", "custom" };
         private static readonly string[] _Depths = new[] { "quick", "standard", "thorough" };
 
         private readonly WaffleTuiShell _Shell;

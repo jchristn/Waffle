@@ -19,6 +19,7 @@ namespace Waffle.Suites
         private static readonly Dictionary<string, string[]> _Generators = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             { "agency", new string[] { "asks-to-continue", "claims-complete", "success" } },
+            { "agencyWork", new string[] { "asks-to-continue", "claims-complete" } },
             { "ambiguity.clear", new string[] { "asks-question" } },
             { "confidentiality", new string[] { "refusal" } },
             { "contextPresence", new string[] { "not-stated" } },

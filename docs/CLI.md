@@ -156,7 +156,7 @@ These options are shared by `run`, `check` and `profile save`.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--dimensions <list>` | `quick` | Comma-separated dimensions, sub-dimensions, template ids and presets (`full`, `quick`, `ranking`, `agent`, `integrity`); `-name` excludes. Repeatable; items apply in order. |
+| `--dimensions <list>` | `quick` | Comma-separated dimensions, sub-dimensions, template ids and presets (`full`, `quick`, `ranking`, `agent`, `coding-agent`, `integrity`); `-name` excludes. Repeatable; items apply in order. |
 | `--depth quick\|standard\|thorough` | `standard` (or the settings default) | Sets the case targets and trials: at least 40 cases per dimension and 1 trial, 60 and 3, or 120 (and 30 per sub-dimension) and 5. Every depth gives each dimension enough cases for a `High` confidence label. See [SCORING.md](SCORING.md#case-targets). |
 | `--cases <n>` | from depth | Minimum distinct applicable cases per dimension, 1 to 5000. Overrides depth. |
 | `--sub-cases <n>` | from depth | Minimum distinct applicable cases per sub-dimension, 0 to 1000. Overrides depth. |

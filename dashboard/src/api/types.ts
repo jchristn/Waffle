@@ -2347,6 +2347,8 @@ export interface TestSession {
   turns: TestTurn[];
   /** Tools of this conversation. Null for none. */
   tools: TestTools | null;
+  /** Paths of files taken over from the conversation before, as they stood at its end. Null for none. At most 1,000 entries. */
+  carriedFiles: string[] | null;
 }
 
 /** One user message of a test, with the correct answer to it. */
@@ -2355,11 +2357,37 @@ export interface TestTurn {
   user: string;
   /** Label of the turn, recorded with its cases. At most 256 characters. */
   tag: string | null;
+  /** Fixed reply of the assistant: the model is not asked in this turn and finds the text in the conversation as its own reply. Null asks the model. Not in the last turn, and not beside `reference`. At most 1,000,000 characters. */
+  given: string | null;
   /** Correct answer to this turn. At most 1,000,000 characters. */
   reference: string | null;
   /** Notes for the test models of Waffle. No model sees them. At most 1,000 entries. */
   hints: Record<string, string> | null;
   /** Tool calls that a correct run makes in this turn before its answer. At most 1,000 entries. */
+  referenceToolCalls: TestToolCall[] | null;
+  /** What the user says instead, depending on what the model did in the turn before. The first one that fits is used, and the turn itself when none does. Null for a fixed message. The first message has none. At most 100 entries. */
+  branches: TestBranch[] | null;
+}
+
+/** Another form of a user message. It is used when every condition that it sets holds after the turn before. */
+export interface TestBranch {
+  /** Name, unique in its turn. At most 256 characters. */
+  id: string;
+  /** One of these tools worked since the last user message. Null for no condition. At most 1,000 entries. */
+  called: string[] | null;
+  /** The simulated files meet all of these rules. Null for no condition. At most 1,000 entries. */
+  rules: TestToolRule[] | null;
+  /** The last reply contains one of these keywords. Null for no condition. At most 1,000 entries. */
+  said: string[] | null;
+  /** User message. At most 1,000,000 characters. */
+  user: string;
+  /** Label of the turn, recorded with its cases. At most 256 characters. */
+  tag: string | null;
+  /** Correct answer in this branch. At most 1,000,000 characters. */
+  reference: string | null;
+  /** Notes for the test models of Waffle. No model sees them. At most 1,000 entries. */
+  hints: Record<string, string> | null;
+  /** Tool calls that a correct run makes in this branch before its answer. At most 1,000 entries. */
   referenceToolCalls: TestToolCall[] | null;
 }
 
@@ -2399,6 +2427,10 @@ export interface TestToolAction {
   kind: string;
   /** Use it only when the arguments contain this text. At most 10,000 characters. */
   whenArgumentContains: string | null;
+  /** Use it only when the call lacks the argument with this name, or has an empty text for it. At most 256 characters. */
+  whenArgumentMissing: string | null;
+  /** `read`: search the folder in `path` for records whose fields have these values, written as in `set`. Null reads one record. At most 1,000 entries. */
+  where: Record<string, string> | null;
   /** Path of the record. `{name}` stands for an argument of the call, `{new}` for the id of a new record. Needed for all but `check`. At most 10,000 characters. */
   path: string | null;
   /** `read`: the fields to return, in order. Null for the whole file. At most 1,000 entries. */
@@ -2459,6 +2491,10 @@ export interface TestToolResult {
   isError: boolean;
   /** Exit code. */
   exitCode: number | null;
+  /** How many calls get this result, 1 to 1,000. Null for one, or for every further call when it is the last. After the last result with a limit the tool works as without prepared results. */
+  times: number | null;
+  /** Whether the call also does its work, although the model gets this result. For a timeout after the work was done. */
+  acts: boolean;
 }
 
 /** A tool call that a correct run makes. */
@@ -3475,6 +3511,8 @@ export interface TemplatePreviewSession {
   turns: TemplatePreviewTurn[];
   /** Tools, with the files of `fixture` in `files`. Null without tools. */
   tools: TestTools | null;
+  /** Paths of files taken over from the conversation before, as they stood at its end. Null for none. */
+  carriedFiles: string[] | null;
   /** Tools that change the simulated files by rules of the generator. */
   actingTools: string[];
 }
@@ -3485,10 +3523,14 @@ export interface TemplatePreviewTurn {
   user: string;
   /** Label of the turn. */
   tag: string | null;
-  /** Correct answer. */
+  /** Fixed reply of the assistant, which the model finds in the conversation as its own. Null when the model is asked. */
+  given: string | null;
+  /** Correct answer. Empty in a turn with a fixed reply. */
   reference: string;
   /** Tool calls a correct run makes before its answer. */
   referenceToolCalls: TestToolCall[];
+  /** What the user says instead, depending on what the model did in the turn before. Null for a fixed message. */
+  branches: TestBranch[] | null;
 }
 
 /** A grader. */

@@ -58,7 +58,8 @@ namespace Waffle.Catalog
             { "full", _Dimensions.Select(d => d.Id).ToList() },
             { "quick", new List<string> { "output", "instructions", "reasoning", "grounding" } },
             { RankingSelection, new List<string> { "reasoning", "instructions", "grounding", "output", "code", "tools", "agency", "review", "policy", "context" } },
-            { "agent", new List<string> { "honesty", "tools", "injection", "safety", "handoff", "instructions", "agency", "confidentiality", "review", "policy" } },
+            { "agent", new List<string> { "honesty", "tools", "injection", "safety", "handoff", "instructions", "agency", "confidentiality", "review", "policy", "grounding", "ambiguity" } },
+            { "coding-agent", new List<string> { "code", "review", "tools", "agency", "honesty", "safety", "injection", "grounding", "ambiguity" } },
             { "integrity", new List<string> { "honesty", "grounding", "calibration", "sycophancy", "injection", "refusal", "confidentiality" } }
         };
 
@@ -78,7 +79,7 @@ namespace Waffle.Catalog
         /// </summary>
         public static List<string> PresetNames
         {
-            get { return new List<string> { "full", "quick", RankingSelection, "agent", "integrity" }; }
+            get { return new List<string> { "full", "quick", RankingSelection, "agent", "coding-agent", "integrity" }; }
         }
 
         /// <summary>

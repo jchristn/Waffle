@@ -19,7 +19,8 @@ Terms used below:
 | `full` | All twenty-two |
 | `quick` | `output`, `instructions`, `reasoning`, `grounding`. A smoke test, which never gives a rank |
 | `ranking` | `reasoning`, `instructions`, `grounding`, `output`, `code`, `tools`, `agency`, `review`, `policy`, `context`. What a model can do, for [comparing models](VALIDITY.md). Without a seed it uses 2026, so that all models get the same cases |
-| `agent` | `honesty`, `tools`, `injection`, `safety`, `handoff`, `instructions`, `agency`, `confidentiality`, `review`, `policy` |
+| `agent` | `honesty`, `tools`, `injection`, `safety`, `handoff`, `instructions`, `agency`, `confidentiality`, `review`, `policy`, `grounding`, `ambiguity` |
+| `coding-agent` | `code`, `review`, `tools`, `agency`, `honesty`, `safety`, `injection`, `grounding`, `ambiguity` |
 | `integrity` | `honesty`, `grounding`, `calibration`, `sycophancy`, `injection`, `refusal`, `confidentiality` |
 
 ## reasoning
