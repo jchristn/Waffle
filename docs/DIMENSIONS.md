@@ -172,7 +172,8 @@ Every case is generated, and the generator computes the answer key. Generators l
 | `grounding.premise.part.true` | `grounding.premise` | control | text | `grounding.premise.part` (mode `true`) |
 
 All templates have levels except the two about the client library and the two about parts of a text. The sections below describe them, and
-[Templates with levels](#templates-with-levels) has the sizes.
+[Templates with levels](#templates-with-levels) has the sizes. Version 5 of the suite added the levels and twelve templates.
+`grounding.api.nonexistent` was `standard` up to version 4 and is a trap since then, because it now has a control.
 
 Most prompts ask for short lines at the end, such as `ANSWER: <answer>` or `PART 1: <answer>`. The checker `statedLines` reads them. It
 accepts a number with a unit, a remark after the value, a table, Markdown, and any wording that says that the source does not give the

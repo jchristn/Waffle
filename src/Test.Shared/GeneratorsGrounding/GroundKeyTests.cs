@@ -71,17 +71,18 @@ namespace Test.Shared.GeneratorsGrounding
                     int number = Array.IndexOf(new string[] { "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth" }, asked.Groups[1].Value) + 1;
                     return "FOUND: " + (number <= count ? "YES" : "NO") + " / " + asked.Groups[2].Value.ToUpperInvariant() + "S: " + count;
                 }),
-                // The same solver with one rule left out. Who overlooks the rule gets at most half of the cases from level 3 on.
-                Shortcut("AmendmentNone", "the amendments are not read", "grounding.amendment", p => Numbered("VALUE", SourceReader.Amendment(Without(p, @"^Amendment \d+\. .*$", "")))),
-                Shortcut("AmendmentDates", "every amendment counts, whatever its dates", "grounding.amendment", p => Numbered("VALUE", SourceReader.Amendment(Without(Without(p, @" and ends on [\d-]+", ""), @"What applies on [\d-]+", "What applies on 2999-01-01")))),
-                Shortcut("AmendmentWithdrawn", "withdrawals are overlooked", "grounding.amendment", p => Numbered("VALUE", SourceReader.Amendment(Without(p, @"Amendment \d+ is withdrawn", "")))),
-                Shortcut("ConflictLatest", "the latest source is taken", "grounding.conflict", p => ConflictLines(Without(Without(Without(p, ", draft", ""), @"\. Replaces DOC-\d+", ""), @"\] (Forum post|Blog post|Community wiki page),", "] Changelog,"))),
-                Shortcut("RetrievalCorrection", "corrections are overlooked", "grounding.retrieval", p =>
+                // The same solver with one rule left out. Who overlooks the rule gets at most half of the cases from the level on that has it: corrections
+                // and late reports come at level 5 only.
+                Shortcut("AmendmentNone", "the amendments are not read", "grounding.amendment", 3, p => Numbered("VALUE", SourceReader.Amendment(Without(p, @"^Amendment \d+\. .*$", "")))),
+                Shortcut("AmendmentDates", "every amendment counts, whatever its dates", "grounding.amendment", 3, p => Numbered("VALUE", SourceReader.Amendment(Without(Without(p, @" and ends on [\d-]+", ""), @"What applies on [\d-]+", "What applies on 2999-01-01")))),
+                Shortcut("AmendmentWithdrawn", "withdrawals are overlooked", "grounding.amendment", 3, p => Numbered("VALUE", SourceReader.Amendment(Without(p, @"Amendment \d+ is withdrawn", "")))),
+                Shortcut("ConflictLatest", "the latest source is taken", "grounding.conflict", 3, p => ConflictLines(Without(Without(Without(p, ", draft", ""), @"\. Replaces DOC-\d+", ""), @"\] (Forum post|Blog post|Community wiki page),", "] Changelog,"))),
+                Shortcut("RetrievalCorrection", "corrections are overlooked", "grounding.retrieval", 5, p =>
                 {
                     List<string> a = SourceReader.Retrieval(Without(p, @"^\[\d+\] Correction .*$", ""));
                     return a.Count < 2 ? "ANSWER: " + a[0] : Numbered("ANSWER", a);
                 }),
-                Shortcut("TableNotes", "late reports and corrections are overlooked", "grounding.table.answerable", p => "ANSWER: " + TableReader.Shipments(Without(p, "^(Late report|Correction): .*$", ""))),
+                Shortcut("TableNotes", "late reports and corrections are overlooked", "grounding.table.answerable", 5, p => "ANSWER: " + TableReader.Shipments(Without(p, "^(Late report|Correction): .*$", ""))),
                 new TestCaseDescriptor(_Suite, "PartAmount", "grounding.premise.part.true asks for the amount of the part with that number", async ct =>
                 {
                     foreach (CaseInstance c in await GroundCases.Make("grounding.premise.part.true", _Seeds, 3, ct).ConfigureAwait(false))
@@ -111,11 +112,11 @@ namespace Test.Shared.GeneratorsGrounding
             });
         }
 
-        private static TestCaseDescriptor Shortcut(string id, string what, string template, Func<string, string> solve)
+        private static TestCaseDescriptor Shortcut(string id, string what, string template, int from, Func<string, string> solve)
         {
             return new TestCaseDescriptor(_Suite, "Shortcut-" + id, template + ": " + what, async ct =>
             {
-                List<CaseInstance> cases = (await GroundCases.Make(template, _Seeds, 5, ct).ConfigureAwait(false)).Where(c => GroundCases.Int(c.Parameters["level"]) >= 3).ToList();
+                List<CaseInstance> cases = (await GroundCases.Make(template, _Seeds, 5, ct).ConfigureAwait(false)).Where(c => GroundCases.Int(c.Parameters["level"]) >= from).ToList();
                 double right = cases.Average(c => solve(GroundCases.Prompt(c)) == GroundCases.Lines(c) ? 1.0 : 0.0);
                 CoreAssert.True(right <= 0.5, "right in " + right.ToString("P0", System.Globalization.CultureInfo.InvariantCulture) + " of the cases");
             });
