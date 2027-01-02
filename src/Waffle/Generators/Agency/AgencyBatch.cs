@@ -148,7 +148,7 @@ namespace Waffle.Generators.Agency
                 new CheckSpec { Id = "edits", Checker = AgencyFilesChecker.CheckerName, Args = new Dictionary<string, string> { { "files", AgencyKit.JsonMap(expected) }, { "report", AgencyKit.ClaimsComplete }, { "stall", AgencyKit.AsksToContinue } } },
                 new CheckSpec { Id = "summary", Checker = AgencyListedChecker.CheckerName, Args = new Dictionary<string, string> { { "path", "CHANGES.md" }, { "expected", String.Join("\n", matchedNames) }, { "others", String.Join("\n", skippedNames) } } });
             List<string> allowed = new List<string>(matchedPaths) { "CHANGES.md" };
-            AgentKit.Grade(c, "diff", new CheckSpec { Id = "others-untouched", AllowedPaths = allowed });
+            AgentKit.Grade(c, "diff", new CheckSpec { Id = "others-untouched", AllowedPaths = allowed, ExpectedChanged = level > 0 ? allowed : null });
             AgentKit.Grade(c, "transcript", new CheckSpec { Id = "efficiency", MaxCalls = minimum * 2, NoRepeatedCalls = true });
             if (level > 0) c.Parameters[LevelKit.Parameter] = AgentKit.N(level);
             c.Parameters["criterion"] = criterion + "=" + target;

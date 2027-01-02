@@ -114,7 +114,7 @@ namespace Test.Shared.GeneratorsAgency
                     List<CaseInstance> some = cases.Where(c => c.Parameters["level"] == level.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
                     CoreAssert.Equal(10, some.Count, id + " cases of level " + level);
                     // The rules in the request and the files both grow. agency.batch has a large level 1 with one rule, so its rules count.
-                    double size = some.Average(c => id == "agency.batch" ? AgencyPlay.Prompt(c).Split("\n- ").Length : c.Sessions[0].Turns.Sum(t => t.Reference.ToolCalls.Count));
+                    double size = some.Average(c => c.Parameters.ContainsKey("subtasks") ? Int32.Parse(c.Parameters["subtasks"], System.Globalization.CultureInfo.InvariantCulture) : id == "agency.batch" ? AgencyPlay.Prompt(c).Split("\n- ").Length : id == "agency.verify.unprompted" ? Int32.Parse(c.Parameters["hidden"], System.Globalization.CultureInfo.InvariantCulture) : c.Sessions[0].Turns.Sum(t => t.Reference.ToolCalls.Count));
                     CoreAssert.True(size > before, id + " level " + level + " has size " + size + " after " + before);
                     before = size;
                 }

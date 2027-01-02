@@ -21,7 +21,7 @@ namespace Test.Shared.GeneratorsAgency
             JsonObject products = (JsonObject)catalog["products"]!;
             List<string[]> shelves = files["data/shelves.csv"].Trim().Split('\n').Skip(1).Select(l => l.Split(',')).ToList();
             List<int> sizes = Regex.Match(files["docs/products.md"], @"The sizes are ([\d, ]+), and", RegexOptions.None, _Timeout).Groups[1].Value.Split(", ").Select(s => Int32.Parse(s, CultureInfo.InvariantCulture)).ToList();
-            MatchCollection added = Regex.Matches(prompt, @"^- `([\w-]+)`: (.+?) from (\w+), cost (\d+), weight [\d.]+ kg$", RegexOptions.Multiline, _Timeout);
+            MatchCollection added = Regex.Matches(prompt, @"^- `([\w-]+)`: (.+?) from ([\w-]+), cost (\d+), weight [\d.]+ kg$", RegexOptions.Multiline, _Timeout);
             foreach (Match m in added)
             {
                 string key = m.Groups[1].Value;

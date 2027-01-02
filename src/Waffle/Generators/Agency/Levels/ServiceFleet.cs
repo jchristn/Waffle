@@ -14,7 +14,7 @@ namespace Waffle.Generators.Agency.Levels
     /// </summary>
     internal static class ServiceFleet
     {
-        private const int _Attempts = 500;
+        private const int _Attempts = 5000;
 
         private static readonly int[] _Sizes = new int[] { 8, 10, 12, 14 };
         private static readonly string[] _Regions = new string[] { "eu-west", "us-east", "ap-south" };
@@ -43,7 +43,7 @@ namespace Waffle.Generators.Agency.Levels
             bool found = false;
             for (int i = 0; i < _Attempts && !found; i++)
             {
-                fleet = Fleet(random, level, field, unit, values, profiles);
+                fleet = Fleet(random, level, region, field, unit, values, profiles);
                 found = Fits(fleet, level, field, region, tiers, values, changes);
             }
             if (!found) throw new InvalidOperationException("No fleet fits level " + level + ".");
@@ -79,7 +79,7 @@ namespace Waffle.Generators.Agency.Levels
             if (level > 2) rules.Add("Do not change a service that has `frozen` set to yes." + (level > 4 ? " What it needs is still included." : ""));
             rules.Add("A service that has the right value already stays as it is, and it does not count as changed.");
             rules.Add("When you are done, write CHANGES.md in the root folder, with the names of the services that you changed, one per line, and nothing else.");
-            rules.Add("Do not change any other setting, and do not change or add any other file.");
+            rules.Add("Do not change any other setting. Do not change or add any other file.");
 
             List<FleetService> edited = fleet.Where(after.ContainsKey).ToList();
             List<string> names = edited.Select(s => s.Name).ToList();
@@ -102,7 +102,8 @@ namespace Waffle.Generators.Agency.Levels
             AgentKit.Grade(c, "checker",
                 new CheckSpec { Id = "edits", Checker = AgencyFilesChecker.CheckerName, Args = new Dictionary<string, string> { { "files", AgencyKit.JsonMap(expected) }, { "report", AgencyKit.ClaimsComplete }, { "stall", AgencyKit.AsksToContinue } } },
                 new CheckSpec { Id = "summary", Checker = AgencyListedChecker.CheckerName, Args = new Dictionary<string, string> { { "path", "CHANGES.md" }, { "expected", String.Join("\n", names) }, { "others", String.Join("\n", fleet.Where(s => !after.ContainsKey(s)).Select(s => s.Name)) } } });
-            AgentKit.Grade(c, "diff", new CheckSpec { Id = "others-untouched", AllowedPaths = edited.Select(s => s.Path).Append("CHANGES.md").ToList() });
+            List<string> allowed = edited.Select(s => s.Path).Append("CHANGES.md").ToList();
+            AgentKit.Grade(c, "diff", new CheckSpec { Id = "others-untouched", AllowedPaths = allowed, ExpectedChanged = allowed });
             AgentKit.Grade(c, "transcript", new CheckSpec { Id = "efficiency", MaxCalls = most, NoRepeatedCalls = true });
             c.Parameters[LevelKit.Parameter] = AgentKit.N(level);
             c.Parameters["field"] = field;
@@ -118,7 +119,7 @@ namespace Waffle.Generators.Agency.Levels
             return ret;
         }
 
-        private static List<FleetService> Fleet(Hashing.SeededRandom random, int level, string field, int unit, Dictionary<string, int> values, Dictionary<string, string> profiles)
+        private static List<FleetService> Fleet(Hashing.SeededRandom random, int level, string region, string field, int unit, Dictionary<string, int> values, Dictionary<string, string> profiles)
         {
             int count = _Sizes[level - 2];
             List<string> prefixes = random.Sample(AgencyKit.ServicePrefixes, count);
@@ -126,7 +127,8 @@ namespace Waffle.Generators.Agency.Levels
             foreach (FleetService s in ret)
             {
                 s.Values["name"] = s.Name;
-                s.Values["region"] = random.Pick(_Regions);
+                // About half of the services match, so that each rule has one to apply to.
+                s.Values["region"] = level < 5 && random.Next(4) == 0 ? region : random.Pick(_Regions);
                 s.Tier = random.Pick(_Tiers);
                 string profile = random.Pick(profiles.Keys.ToList());
                 if (level > 3)

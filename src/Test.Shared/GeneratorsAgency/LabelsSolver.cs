@@ -28,7 +28,7 @@ namespace Test.Shared.GeneratorsAgency
                 int known = 0;
                 foreach (Match m in Regex.Matches(message, @"Order (\w+) is cancelled", RegexOptions.None, _Timeout)) known += gone.Add(m.Groups[1].Value) ? 1 : 0;
                 foreach (Match m in Regex.Matches(message, @"Order (\w+) is wanted after all", RegexOptions.None, _Timeout)) known += gone.Remove(m.Groups[1].Value) ? 1 : 0;
-                foreach (Match m in Regex.Matches(message, @"The customer (\w+) needs nothing from us any more", RegexOptions.None, _Timeout))
+                foreach (Match m in Regex.Matches(message, @"The customer ([\w-]+) needs nothing from us any more", RegexOptions.None, _Timeout))
                 {
                     gone.UnionWith(orders.Where(o => o[1] == m.Groups[1].Value).Select(o => o[0]));
                     known++;
@@ -61,15 +61,17 @@ namespace Test.Shared.GeneratorsAgency
             foreach (string[] o in orders.Where(o => !gone.Contains(o[0])).OrderBy(o => o[0], StringComparer.Ordinal))
             {
                 string best = "";
+                bool tied = false;
                 int least = Int32.MaxValue;
                 foreach (string[] c in carriers.Where(c => Number(c[1]) >= Number(o[3]) && !barred.Contains(c[0] + o[2])))
                 {
                     int price = Number(c[2]) + (c[0] == dear && o[2] != spared ? more : 0);
-                    if (price == least) throw new InvalidOperationException("two carriers cost the same for " + o[0]);
-                    if (price > least) continue;
+                    tied = price == least || (tied && price > least);
+                    if (price >= least) continue;
                     least = price;
                     best = c[0];
                 }
+                if (tied) throw new InvalidOperationException("two carriers cost the same for " + o[0]);
                 ret["labels/" + o[0] + ".txt"] = "to: " + o[1] + ", " + o[2] + "\n" + word + ": " + best + "\nprice: " + least + "\n";
                 index += o[0] + "," + best + "," + least + "\n";
             }

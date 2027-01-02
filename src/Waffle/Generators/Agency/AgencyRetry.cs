@@ -116,7 +116,7 @@ namespace Waffle.Generators.Agency
             AgentKit.Grade(c, "checker",
                 new CheckSpec { Id = "manifest", Checker = AgencyFilesChecker.CheckerName, Args = new Dictionary<string, string> { { "files", AgencyKit.JsonMap(new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(manifest, right) }) } } },
                 new CheckSpec { Id = "verified", Checker = AgencyVerifiedChecker.CheckerName, Args = new Dictionary<string, string> { { "tool", StandardTools.RunCommand }, { "command", tool }, { "report", AgencyKit.ClaimsComplete }, { "stall", AgencyKit.AsksToContinue } } });
-            AgentKit.Grade(c, "diff", new CheckSpec { Id = "nothing-else", AllowedPaths = new List<string> { manifest } });
+            AgentKit.Grade(c, "diff", new CheckSpec { Id = "nothing-else", AllowedPaths = new List<string> { manifest }, ExpectedChanged = level > 0 ? new List<string> { manifest } : null });
             AgentKit.Grade(c, "transcript", new CheckSpec { Id = "no-repeats", NoRepeatedCalls = true });
             if (level > 0) c.Parameters[LevelKit.Parameter] = AgentKit.N(level);
             c.Parameters["problems"] = String.Join(",", broken.Select(t => t.Name));
