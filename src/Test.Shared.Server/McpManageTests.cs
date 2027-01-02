@@ -33,7 +33,7 @@ namespace Test.Shared.Server
         /// <returns>Suite.</returns>
         public static TestSuiteDescriptor Suite(TestDatabaseEnum kind)
         {
-            SampleWorld? world = null;
+            SharedSampleWorld world = new SharedSampleWorld();
             ApiSuite suite = new ApiSuite("ServerMcpManage", "MCP management tools", kind)
             {
                 Options = () =>
@@ -44,18 +44,22 @@ namespace Test.Shared.Server
                 }
             };
             suite.Settings["WAFFLE_REQUEST_HISTORY_ENABLED"] = "true";
-            suite.Add("World", "One of everything can be created", async (host, ct) => world = await SampleWorld.CreateAsync(host, ct).ConfigureAwait(false));
+            suite.Add("World", "One of everything can be created", async (host, ct) => await world.GetAsync(host, ct).ConfigureAwait(false));
             suite.Add("Routes", "Every REST route has a tool with the same role, or a reason why not", (host, ct) => RoutesAsync());
             suite.Add("Subjects", "Secrets, subjects and judges can be made, changed and deleted", SubjectsAsync);
-            suite.Add("Runners", "A runner can be enrolled, revoked and deleted", (host, ct) => RunnersAsync(host, world!, ct));
+            suite.Add("Runners", "A runner can be enrolled, revoked and deleted", async (host, ct) => await RunnersAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
             suite.Add("Catalog", "Suites, packs and profiles can be made from files, checked, changed and deleted", CatalogAsync);
-            suite.Add("Restore", "All changes to shipped tests can be taken back at once", RestoreAsync);
+            suite.Add("Restore", "All changes to shipped tests can be taken back at once", async (host, ct) =>
+            {
+                await world.GetAsync(host, ct).ConfigureAwait(false);
+                await RestoreAsync(host, ct).ConfigureAwait(false);
+            });
             suite.Add("Runs", "A run can be renamed, repeated, pinned and deleted", RunsAsync);
-            suite.Add("Tables", "Every table of a run gives the same records as REST, and refuses filters of another", (host, ct) => TablesAsync(host, world!, ct));
-            suite.Add("Transfer", "A report comes out in parts and goes in again", (host, ct) => TransferAsync(host, world!, ct));
-            suite.Add("Analysis", "Baselines and comparisons can be made, changed and deleted", (host, ct) => AnalysisAsync(host, world!, ct));
+            suite.Add("Tables", "Every table of a run gives the same records as REST, and refuses filters of another", async (host, ct) => await TablesAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
+            suite.Add("Transfer", "A report comes out in parts and goes in again", async (host, ct) => await TransferAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
+            suite.Add("Analysis", "Baselines and comparisons can be made, changed and deleted", async (host, ct) => await AnalysisAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
             suite.Add("Access", "Tenants, users and access keys can be made, changed and deleted", AccessAsync);
-            suite.Add("Kinds", "Kinds of records keep the roles of their routes", (host, ct) => KindsAsync(host, world!, ct));
+            suite.Add("Kinds", "Kinds of records keep the roles of their routes", async (host, ct) => await KindsAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
             suite.Add("Settings", "Settings can be read, changed and returned to their default", SettingsAsync);
             suite.Add("History", "Recorded requests can be read and deleted, and hold no secret that went through a tool", HistoryAsync);
             suite.Add("Restart", "The server restarts only after a confirmation", RestartAsync);
