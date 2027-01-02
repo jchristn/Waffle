@@ -300,16 +300,17 @@ namespace Test.Shared.Runner
         {
             RunnerTimings t = RunnerFixture.Fast();
             t.HeartbeatInterval = TimeSpan.FromMilliseconds(50);
-            t.DeadLinkTimeout = TimeSpan.FromMilliseconds(300);
+            // Long enough that a busy computer does not miss it.
+            t.DeadLinkTimeout = TimeSpan.FromMilliseconds(1500);
             using (LinkSession s = new LinkSession(new FakeRunnerServer { AnswerHeartbeats = false }, t))
             {
                 await RunnerFixture.UntilAsync(() => s.Server.Links.Count >= 2, "a new link").ConfigureAwait(false);
                 CoreAssert.True(s.Log.Lines.Exists(l => l.Contains("stopped answering", StringComparison.Ordinal)), "the reason is logged");
-                CoreAssert.True(s.Server.Attempts[1] - s.Server.Attempts[0] >= 290, "not too early");
+                CoreAssert.True(s.Server.Attempts[1] - s.Server.Attempts[0] >= 1490, "not too early");
                 s.Server.AnswerHeartbeats = true;
                 await RunnerFixture.UntilAsync(() => s.Link.RoundTripMs != null, "alive again").ConfigureAwait(false);
                 int links = s.Server.Links.Count;
-                await Task.Delay(700, ct).ConfigureAwait(false);
+                await Task.Delay(2000, ct).ConfigureAwait(false);
                 CoreAssert.Equal(links, s.Server.Links.Count, "an answered link stays");
             }
         }

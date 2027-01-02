@@ -19,7 +19,7 @@ describe('the layout of a form', () => {
 
 describe('an address in a private network', () => {
   it('is found', () => {
-    for (const host of ['10.1.2.3', '172.16.0.9', '172.31.255.1', '192.168.86.31']) expect(privateHost(`http://${host}:11434/v1`)).toBe(host);
+    for (const host of ['10.1.2.3', '172.16.0.9', '172.31.255.1', '192.168.1.20']) expect(privateHost(`http://${host}:11434/v1`)).toBe(host);
   });
   it('is no other address', () => {
     for (const x of [null, undefined, '', 'nonsense', 'http://127.0.0.1:1', 'http://172.32.0.1', 'http://8.8.8.8', 'http://10.example.com', 'http://host.docker.internal:11434']) expect(privateHost(x)).toBeNull();
