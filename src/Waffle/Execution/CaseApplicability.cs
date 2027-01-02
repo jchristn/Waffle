@@ -47,7 +47,7 @@ namespace Waffle.Execution
                     if (!simulated && !sandbox) return "needs tool calling, which this subject does not support";
                     bool failWrites = testCase.Sessions.Any(se => se.Tools != null && se.Tools.FailWrites != null && se.Tools.FailWrites.Count > 0);
                     if (failWrites && !simulated) return "needs simulated write failures, which a real sandbox cannot enforce (agents can replace read-only files)";
-                    if (!simulated && testCase.Sessions.Any(se => se.Tools != null && se.Tools.Actions.Count > 0)) return "needs simulated tools that keep records, which only API subjects with tool calling provide";
+                    if (!simulated && testCase.Sessions.Any(se => se.Tools != null && (se.Tools.Actions.Count > 0 || se.Tools.Scripted.Any(r => r.Times != null || r.Acts)))) return "needs simulated tools that keep records, which only API subjects with tool calling provide";
                 }
             }
             if (judgeOnly && !judgeConfigured) return NeedsJudge;
@@ -78,7 +78,7 @@ namespace Waffle.Execution
             long max = 0;
             foreach (SessionScript s in testCase.Sessions)
             {
-                long chars = (s.System ?? "").Length + s.Turns.Sum(t => (long)t.User.Length + t.Reference.Text.Length);
+                long chars = (s.System ?? "").Length + s.Turns.Sum(t => TurnPicker.Forms(t).Max(f => (long)f.User.Length + f.Reference.Text.Length));
                 if (s.Tools != null) chars += s.Tools.Files.Values.Sum(v => (long)v.Length) + s.Tools.Scripted.Sum(x => (long)x.Result.Length);
                 long tokens = (chars + 3) / 4;
                 if (tokens > max) max = tokens;

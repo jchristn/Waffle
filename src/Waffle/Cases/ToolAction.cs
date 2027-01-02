@@ -26,6 +26,7 @@ namespace Waffle.Cases
         private ToolActionEnum _Kind = ToolActionEnum.Read;
         private string _Path = "";
         private List<string> _Fields = new List<string>();
+        private Dictionary<string, string> _Where = new Dictionary<string, string>();
         private Dictionary<string, string> _Set = new Dictionary<string, string>();
         private Dictionary<string, string> _Append = new Dictionary<string, string>();
         private List<ToolRule> _Rules = new List<ToolRule>();
@@ -54,6 +55,23 @@ namespace Waffle.Cases
         /// ScriptedToolResult. Lets one tool, such as run_command, have several actions.
         /// </summary>
         public string? WhenArgumentContains { get; set; }
+
+        /// <summary>
+        /// When set, the action applies only when the call has no argument with this name, or an empty text or null for it. Lets a list
+        /// return its first page without a cursor, while another action returns the page that a cursor names.
+        /// </summary>
+        public string? WhenArgumentMissing { get; set; }
+
+        /// <summary>
+        /// Read: turns the action into a search. Path is then a folder, and the result is <c>{"results":[...]}</c> with every record in it
+        /// whose fields have these values, in the order of their paths. Field to value, both written as in Set; a text is compared without
+        /// case. An argument that was left out does not limit the search. Empty (default) reads one record.
+        /// </summary>
+        public Dictionary<string, string> Where
+        {
+            get { return _Where; }
+            set { _Where = value ?? new Dictionary<string, string>(); }
+        }
 
         /// <summary>
         /// Read, Update and Create: path of the record, for example <c>db/orders/{order_id}.json</c>. Required for them,

@@ -99,7 +99,8 @@ written), `approves` (true, false, or null when unclear), `problem` (why the res
 ### Transcripts
 
 `--transcripts none|failed|all` (default `failed`) controls retention: `failed` keeps transcripts of trials that did
-not fully pass. `replay` needs `all`. A transcript has one entry per session with `messages`, `turnResponses`,
+not fully pass. `replay` needs `all`. A transcript has one entry per session with `messages`, `turnResponses`, `branches` (the branch that each turn took, only when
+the user of the case [reacts to the model](CASE_FORMAT.md#a-user-who-reacts)),
 `toolCalls` (`turn`, `step`, `name`, `argumentsJson`, `result`, `isError`, `malformed`, `exitCode`), `filesBefore`,
 `filesAfter`, `commandLog`, `iterationLimitReached` and `malformedCalls`.
 

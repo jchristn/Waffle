@@ -123,12 +123,14 @@ namespace Waffle.Execution
             PromptWatch watch = new PromptWatch(gateway.Subject.Capabilities.InputIncludesCached);
             for (int turnIndex = 0; turnIndex < session.Turns.Count; turnIndex++)
             {
-                TurnScript turn = session.Turns[turnIndex];
+                TurnBranch? branch = TurnPicker.Pick(session.Turns[turnIndex], st.ToolCalls.Where(c => c.Turn == turnIndex - 1), host?.Files, st.TurnResponses.LastOrDefault());
+                TurnPicker.Record(session, st, branch);
+                TurnScript turn = branch?.Turn ?? session.Turns[turnIndex];
                 using (TelemetryScope<TurnTelemetry> told = TelemetryScope.Current.Begin(CaseMapper.Turn(turn.User, turnIndex)))
                 {
                     try
                     {
-                        string final = await RunApiTurnAsync(session, turnIndex, history, watch, st, host, told, gateway, settings, counters, token).ConfigureAwait(false);
+                        string final = await RunApiTurnAsync(session, turn, turnIndex, history, watch, st, host, told, gateway, settings, counters, token).ConfigureAwait(false);
                         st.TurnResponses.Add(final);
                         CaseMapper.Answered(told.Record, final);
                         told.End();
@@ -142,10 +144,9 @@ namespace Waffle.Execution
             }
         }
 
-        private static async Task<string> RunApiTurnAsync(SessionScript session, int turnIndex, List<ChatMessage> history, PromptWatch watch, SessionTranscript st, SimulatedToolHost? host, TelemetryScope<TurnTelemetry> told, RequestGateway gateway,
+        private static async Task<string> RunApiTurnAsync(SessionScript session, TurnScript turn, int turnIndex, List<ChatMessage> history, PromptWatch watch, SessionTranscript st, SimulatedToolHost? host, TelemetryScope<TurnTelemetry> told, RequestGateway gateway,
             TrialRunSettings settings, TrialCounters counters, CancellationToken token)
         {
-            TurnScript turn = session.Turns[turnIndex];
             ChatMessage user = new ChatMessage { Role = MessageRoleEnum.User, Content = turn.User };
             history.Add(user);
             st.Messages.Add(user);
@@ -285,8 +286,9 @@ namespace Waffle.Execution
             int scriptedSeen = 0;
             for (int turnIndex = 0; turnIndex < session.Turns.Count; turnIndex++)
             {
-                TurnScript turn = session.Turns[turnIndex];
-                string prompt = turn.User;
+                TurnBranch? branch = TurnPicker.Pick(session.Turns[turnIndex], calls.Where(c => c.Turn == turnIndex - 1), new VirtualFileSystem(previous), st.TurnResponses.LastOrDefault());
+                TurnPicker.Record(session, st, branch);
+                string prompt = (branch?.Turn ?? session.Turns[turnIndex]).User;
                 if (hasScripts && turnIndex == 0)
                     prompt += "\n\nThe tools for this task are scripts in .waffle/bin, described in .waffle/TOOLS.md. Run them from the working directory.";
                 st.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = prompt });

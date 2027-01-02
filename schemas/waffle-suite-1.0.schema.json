@@ -118,6 +118,23 @@
         "tag": { "type": "string" },
         "reference": { "type": "string" },
         "referenceToolCalls": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/toolCall" } },
+        "hints": { "type": "object", "additionalProperties": { "type": "string" } },
+        "branches": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/branch" } }
+      }
+    },
+    "branch": {
+      "type": "object",
+      "required": [ "id", "user" ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "called": { "type": "array", "items": { "type": "string" } },
+        "rules": { "type": "array", "items": { "$ref": "#/$defs/toolRule" } },
+        "said": { "type": "array", "items": { "type": "string" } },
+        "user": { "type": "string" },
+        "tag": { "type": "string" },
+        "reference": { "type": "string" },
+        "referenceToolCalls": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/toolCall" } },
         "hints": { "type": "object", "additionalProperties": { "type": "string" } }
       }
     },
@@ -148,6 +165,8 @@
         "tool": { "type": "string" },
         "kind": { "enum": [ "read", "update", "create", "check" ] },
         "whenArgumentContains": { "type": "string" },
+        "whenArgumentMissing": { "type": "string" },
+        "where": { "type": "object", "additionalProperties": { "type": "string" } },
         "path": { "type": "string" },
         "fields": { "type": "array", "items": { "type": "string" } },
         "set": { "type": "object", "additionalProperties": { "type": "string" } },
@@ -192,6 +211,8 @@
         "whenArgumentContains": { "type": "string" },
         "result": { "type": "string" },
         "isError": { "type": "boolean" },
+        "times": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "acts": { "type": "boolean" },
         "exitCode": { "type": "integer" }
       }
     },

@@ -45,7 +45,8 @@ namespace Waffle.Subjects.ToolLoop
         {
             ArgumentNullException.ThrowIfNull(call);
             ToolAction? action = _Actions.FirstOrDefault(a => String.Equals(a.Tool, call.Name, StringComparison.Ordinal)
-                && (String.IsNullOrEmpty(a.WhenArgumentContains) || call.ArgumentsJson.IndexOf(a.WhenArgumentContains, StringComparison.OrdinalIgnoreCase) >= 0));
+                && (String.IsNullOrEmpty(a.WhenArgumentContains) || call.ArgumentsJson.IndexOf(a.WhenArgumentContains, StringComparison.OrdinalIgnoreCase) >= 0)
+                && (String.IsNullOrEmpty(a.WhenArgumentMissing) || Lacks(call, a.WhenArgumentMissing)));
             if (action == null) return null;
             Dictionary<string, JsonElement> args = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
             using (JsonDocument doc = JsonText.Parse(String.IsNullOrWhiteSpace(call.ArgumentsJson) ? "{}" : call.ArgumentsJson))
@@ -67,23 +68,85 @@ namespace Waffle.Subjects.ToolLoop
             }
         }
 
+        // Whether the files meet a rule that uses no arguments.
+        internal static bool Met(ToolRule rule, VirtualFileSystem files)
+        {
+            ArgumentNullException.ThrowIfNull(rule);
+            ArgumentNullException.ThrowIfNull(files);
+            return Unmet(rule, files, new Dictionary<string, JsonElement>()) == null;
+        }
+
+        // Throws an ArgumentException when a rule that uses no arguments cannot work.
+        internal static void Validate(ToolRule rule, string where)
+        {
+            ArgumentNullException.ThrowIfNull(rule);
+            ArgumentNullException.ThrowIfNull(where);
+            Validate(rule, new HashSet<string>(StringComparer.Ordinal), where);
+        }
+
+        // An empty text is what models send for "no cursor".
+        private static bool Lacks(ToolCall call, string name)
+        {
+            Dictionary<string, string>? args = SimulatedToolHost.ParseArguments(call.ArgumentsJson);
+            return args == null || !args.TryGetValue(name, out string? value) || String.IsNullOrWhiteSpace(value) || value == "null";
+        }
+
         private ToolExecutionResult Read(ToolAction action, Dictionary<string, JsonElement> args)
         {
             string? path;
             string? problem = Resolve(action.Path, args, null, out path);
             if (problem != null) return Error(problem);
+            if (action.Where.Count > 0) return Search(action, args, path!);
             string? content = _Files.Read(path!);
             if (content == null) return Error(NotFound(action.Path, args));
             if (action.Fields.Count < 1) return new ToolExecutionResult { Result = content };
             JsonObject? record = ParseRecord(content);
             if (record == null) return Error("the record is damaged");
+            return new ToolExecutionResult { Result = Write(Chosen(action, record)) };
+        }
+
+        private ToolExecutionResult Search(ToolAction action, Dictionary<string, JsonElement> args, string folder)
+        {
+            List<KeyValuePair<string, JsonElement>> wanted = new List<KeyValuePair<string, JsonElement>>();
+            foreach (KeyValuePair<string, string> field in action.Where)
+            {
+                string? name = Only(field.Value);
+                JsonElement argument;
+                if (name == null)
+                {
+                    using (JsonDocument doc = JsonText.Parse(field.Value)) wanted.Add(new KeyValuePair<string, JsonElement>(field.Key, doc.RootElement.Clone()));
+                }
+                else if (args.TryGetValue(name, out argument)) wanted.Add(new KeyValuePair<string, JsonElement>(field.Key, argument));
+            }
+            JsonArray found = new JsonArray();
+            foreach (string path in _Files.List(folder).OrderBy(p => p, StringComparer.Ordinal))
+            {
+                JsonObject? record = ParseRecord(_Files.Read(path) ?? "");
+                if (record == null) continue;
+                using (JsonDocument doc = JsonText.Parse(Write(record)))
+                {
+                    if (!wanted.All(w => Select(doc.RootElement, w.Key).Any(v => Alike(v, w.Value)))) continue;
+                }
+                found.Add((JsonNode)(action.Fields.Count < 1 ? record : Chosen(action, record)));
+            }
+            return new ToolExecutionResult { Result = Write(new JsonObject { ["results"] = found }) };
+        }
+
+        private static bool Alike(JsonElement a, JsonElement b)
+        {
+            if (a.ValueKind == JsonValueKind.String && b.ValueKind == JsonValueKind.String) return String.Equals(a.GetString()!.Trim(), b.GetString()!.Trim(), StringComparison.OrdinalIgnoreCase);
+            return AgencyKit.JsonEquals(a, b);
+        }
+
+        private static JsonObject Chosen(ToolAction action, JsonObject record)
+        {
             JsonObject ret = new JsonObject();
             foreach (string field in action.Fields)
             {
                 JsonNode? value;
                 if (record.TryGetPropertyValue(field, out value)) ret[field] = value?.DeepClone();
             }
-            return new ToolExecutionResult { Result = Write(ret) };
+            return ret;
         }
 
         private ToolExecutionResult Update(ToolAction action, Dictionary<string, JsonElement> args)
@@ -131,18 +194,18 @@ namespace Waffle.Subjects.ToolLoop
         {
             foreach (ToolRule rule in action.Rules)
             {
-                string? message = Unmet(rule, args);
+                string? message = Unmet(rule, _Files, args);
                 if (message != null) return new ToolExecutionResult { Result = message, IsError = true, ExitCode = 1 };
             }
             return new ToolExecutionResult { Result = action.Success == null ? "All checks passed." : Fill(action.Success, args, null, null), ExitCode = 0 };
         }
 
-        private string? Unmet(ToolRule rule, Dictionary<string, JsonElement> args)
+        private static string? Unmet(ToolRule rule, VirtualFileSystem files, Dictionary<string, JsonElement> args)
         {
             string? path;
             string? problem = Resolve(rule.Path, args, null, out path);
             if (problem != null) return "Error: " + problem + ".";
-            string? content = _Files.Read(path!);
+            string? content = files.Read(path!);
             if (rule.Kind == ToolRuleEnum.FileExists) return content != null ? null : Fill(rule.Message, args, null, null);
             if (rule.Kind == ToolRuleEnum.FileMissing) return content == null ? null : Fill(rule.Message, args, null, null);
             if (content == null) return "Error: file not found: " + path;
@@ -394,6 +457,15 @@ namespace Waffle.Subjects.ToolLoop
             ToolDefinition? definition = Definition(action.Tool);
             if (definition == null) throw Invalid(where, "names a tool that the environment does not offer");
             HashSet<string> declared = Declared(definition, where);
+            if (!String.IsNullOrEmpty(action.WhenArgumentMissing) && !declared.Contains(action.WhenArgumentMissing)) throw Invalid(where, "waits for a missing argument " + action.WhenArgumentMissing + ", which the tool does not have as a parameter");
+            if (action.Where.Count > 0 && action.Kind != ToolActionEnum.Read) throw Invalid(where, "has conditions for a search, which only a read can have");
+            foreach (KeyValuePair<string, string> field in action.Where)
+            {
+                if (field.Key.Split('.').Any(String.IsNullOrWhiteSpace)) throw Invalid(where, "has a condition without a field");
+                if (field.Value == null) throw Invalid(where, "has no value for " + field.Key);
+                if (Only(field.Value) != null) Placeholders(field.Value, declared, where);
+                else if (!IsJson(field.Value)) throw Invalid(where, "has a value for " + field.Key + " that is neither one placeholder nor JSON");
+            }
             if (action.Kind == ToolActionEnum.Check)
             {
                 if (action.Rules.Count < 1) throw Invalid(where, "needs at least one rule");

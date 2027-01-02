@@ -10,6 +10,8 @@ namespace Waffle.Server.Core.Authoring
         private string _Tool = "";
         private string _Kind = "read";
         private string? _WhenArgumentContains = null;
+        private string? _WhenArgumentMissing = null;
+        private Dictionary<string, string>? _Where = null;
         private string? _Path = null;
         private List<string>? _Fields = null;
         private Dictionary<string, string>? _Set = null;
@@ -43,6 +45,25 @@ namespace Waffle.Server.Core.Authoring
         {
             get { return _WhenArgumentContains; }
             set { _WhenArgumentContains = TestLimits.Value(value); }
+        }
+
+        /// <summary>
+        /// Use it only when the call lacks the argument with this name, or has an empty text for it. At most 256 characters.
+        /// </summary>
+        public string? WhenArgumentMissing
+        {
+            get { return _WhenArgumentMissing; }
+            set { _WhenArgumentMissing = TestLimits.Name(value); }
+        }
+
+        /// <summary>
+        /// <c>read</c>: search the folder in <c>path</c> for records whose fields have these values, written as in <c>set</c>. Null reads one
+        /// record. At most 1,000 entries.
+        /// </summary>
+        public Dictionary<string, string>? Where
+        {
+            get { return _Where; }
+            set { _Where = TestLimits.Map(value); }
         }
 
         /// <summary>

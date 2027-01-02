@@ -1,15 +1,17 @@
 namespace Waffle.Cases
 {
+    using System;
     using System.Collections.Generic;
 
     /// <summary>
-    /// One user turn in a session, with the reference response.
+    /// One user turn in a session, with the reference response. With Branches, what the user says depends on what the model did before.
     /// </summary>
     public class TurnScript
     {
         private string _User = "";
         private ReferenceResponse _Reference = new ReferenceResponse();
         private Dictionary<string, string> _Hints = new Dictionary<string, string>();
+        private List<TurnBranch>? _Branches = null;
 
         /// <summary>
         /// User message text. Never null.
@@ -41,6 +43,18 @@ namespace Waffle.Cases
         {
             get { return _Hints; }
             set { _Hints = value ?? new Dictionary<string, string>(); }
+        }
+
+        /// <summary>
+        /// Other forms of this turn, tested in order when the model has answered the turn before. The first one that fits takes the place
+        /// of this turn. When none fits, the turn itself is used. The number of turns is therefore always the same, and a check may name a
+        /// turn. Null (default) for a fixed turn. The first turn of a session cannot have any. See <see cref="TurnBranch"/>.
+        /// </summary>
+        /// <exception cref="ArgumentException">There are more than <see cref="TurnBranch.MaxBranches"/>, or one is null.</exception>
+        public List<TurnBranch>? Branches
+        {
+            get { return _Branches; }
+            set { _Branches = Guard.Items(value, TurnBranch.MaxBranches); }
         }
     }
 }

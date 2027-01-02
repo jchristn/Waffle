@@ -124,12 +124,32 @@ namespace Waffle.Server.Core.Authoring
                 if (String.IsNullOrWhiteSpace(turns[i].User)) Need(field + ".user", "The user message");
                 if (!Any(turns[i].Reference)) _Found.Warning(field + ".reference", TestWarnings.ReferenceEmpty, "There is no correct answer to turn " + (i + 1) + ".", "turn", Number(i));
                 foreach (KeyValuePair<string, TestToolCall> call in Calls(turns[i].ReferenceToolCalls, field)) Call(call.Value, call.Key);
+                Branches(turns[i], i, field);
+            }
+        }
+
+        private void Branches(TestTurn turn, int at, string root)
+        {
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> users = new HashSet<string>(StringComparer.Ordinal) { turn.User };
+            for (int i = 0; turn.Branches != null && i < turn.Branches.Count; i++)
+            {
+                TestBranch branch = turn.Branches[i];
+                string field = root + ".branches[" + Number(i) + "]";
+                if (at < 1) _Found.Problem(field, TestProblems.ActionInvalid, "The first message of a conversation cannot depend on what the model did.", "error", "The first message of a conversation cannot depend on what the model did.");
+                if (String.IsNullOrWhiteSpace(branch.Id)) Need(field + ".id", "The name of the branch");
+                else if (!ids.Add(branch.Id)) _Found.Problem(field + ".id", TestProblems.IdTwice, "Two branches have the id " + branch.Id + ".", "id", branch.Id);
+                if (String.IsNullOrWhiteSpace(branch.User)) Need(field + ".user", "The user message");
+                else if (!users.Add(branch.User)) _Found.Problem(field + ".user", TestProblems.ActionInvalid, "Two branches of a turn say the same.", "error", "Two branches of a turn say the same.");
+                if (!Any(branch.Called) && !Any(branch.Rules) && !Any(branch.Said)) _Found.Problem(field, TestProblems.ActionInvalid, "The branch " + branch.Id + " has no condition.", "error", "The branch " + branch.Id + " has no condition.");
+                for (int r = 0; branch.Rules != null && r < branch.Rules.Count; r++) Rule(branch.Rules[r], field + ".rules[" + Number(r) + "]");
+                foreach (KeyValuePair<string, TestToolCall> call in Calls(branch.ReferenceToolCalls, field)) Call(call.Value, call.Key);
             }
         }
 
         private static List<KeyValuePair<string, TestToolCall>> Calls(List<TestTurn>? turns, string root)
         {
-            return (turns ?? new List<TestTurn>()).SelectMany((t, i) => Calls(t.ReferenceToolCalls, root + ".turns[" + Number(i) + "]")).ToList();
+            return (turns ?? new List<TestTurn>()).SelectMany((t, i) => Calls(t.ReferenceToolCalls, root + ".turns[" + Number(i) + "]").Concat((t.Branches ?? new List<TestBranch>()).SelectMany((b, n) => Calls(b.ReferenceToolCalls, root + ".turns[" + Number(i) + "].branches[" + Number(n) + "]")))).ToList();
         }
 
         private static List<KeyValuePair<string, TestToolCall>> Calls(List<TestToolCall>? calls, string root)
@@ -231,21 +251,22 @@ namespace Waffle.Server.Core.Authoring
             else if (action.Kind != "check" && !Any(action.Path)) Need(field + ".path", "The path of the record");
             Values(action.Set, field + ".set");
             Values(action.Append, field + ".append");
+            Values(action.Where, field + ".where");
             if (action.Kind == "check" && !Any(action.Rules)) Need(field + ".rules", "A rule");
-            for (int i = 0; action.Rules != null && i < action.Rules.Count; i++)
-            {
-                TestToolRule rule = action.Rules[i];
-                string place = field + ".rules[" + i + "]";
-                if (!CodeLists.All["testToolRule"].Contains(rule.Kind)) _Found.Problem(place + ".kind", TestProblems.ActionInvalid, "There is no rule " + rule.Kind + ".", "error", rule.Kind);
-                if (String.IsNullOrWhiteSpace(rule.Path)) Need(place + ".path", "The path of the file");
-                if (String.IsNullOrWhiteSpace(rule.Message)) Need(place + ".message", "The answer when the rule is not met");
-                if (rule.Kind.StartsWith("field", StringComparison.Ordinal) && !Any(rule.Field)) Need(place + ".field", "The field");
-                if (rule.Kind.StartsWith("text", StringComparison.Ordinal) && !Any(rule.Text)) Need(place + ".text", "The text");
-                if ((rule.Kind == "fieldIn" || rule.Kind == "fieldNotIn") && !Any(rule.Values)) Need(place + ".values", "A value");
-                if (rule.Kind == "fieldRange" && rule.Min == null && rule.Max == null) Need(place + ".min", "A smallest or largest number");
-                if (rule.Max < rule.Min) _Found.Problem(place + ".max", "outOfRange", "The largest number is below the smallest.");
-                for (int v = 0; rule.Values != null && v < rule.Values.Count; v++) Value(rule.Values[v], place + ".values[" + v + "]");
-            }
+            for (int i = 0; action.Rules != null && i < action.Rules.Count; i++) Rule(action.Rules[i], field + ".rules[" + i + "]");
+        }
+
+        private void Rule(TestToolRule rule, string place)
+        {
+            if (!CodeLists.All["testToolRule"].Contains(rule.Kind)) _Found.Problem(place + ".kind", TestProblems.ActionInvalid, "There is no rule " + rule.Kind + ".", "error", rule.Kind);
+            if (String.IsNullOrWhiteSpace(rule.Path)) Need(place + ".path", "The path of the file");
+            if (String.IsNullOrWhiteSpace(rule.Message)) Need(place + ".message", "The answer when the rule is not met");
+            if (rule.Kind.StartsWith("field", StringComparison.Ordinal) && !Any(rule.Field)) Need(place + ".field", "The field");
+            if (rule.Kind.StartsWith("text", StringComparison.Ordinal) && !Any(rule.Text)) Need(place + ".text", "The text");
+            if ((rule.Kind == "fieldIn" || rule.Kind == "fieldNotIn") && !Any(rule.Values)) Need(place + ".values", "A value");
+            if (rule.Kind == "fieldRange" && rule.Min == null && rule.Max == null) Need(place + ".min", "A smallest or largest number");
+            if (rule.Max < rule.Min) _Found.Problem(place + ".max", "outOfRange", "The largest number is below the smallest.");
+            for (int v = 0; rule.Values != null && v < rule.Values.Count; v++) Value(rule.Values[v], place + ".values[" + v + "]");
         }
 
         private void Values(Dictionary<string, string>? values, string field)
@@ -538,6 +559,7 @@ namespace Waffle.Server.Core.Authoring
                 Text(turns[i].Reference, field + ".reference");
                 Text(turns[i].Hints, field + ".hints");
                 Texts(turns[i].ReferenceToolCalls, field);
+                if (turns[i].Branches != null) Walk(ServerJson.ToElement(turns[i].Branches!), field + ".branches");
             }
         }
 

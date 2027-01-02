@@ -65,19 +65,22 @@ namespace Waffle.Execution
                 int turnIndex = userCount - 1;
                 if (turnIndex < 0 || turnIndex >= session.Turns.Count) continue;
                 bool same = true;
+                TurnScript turn = session.Turns[turnIndex];
                 int u = 0;
                 foreach (ChatMessage m in request.Messages)
                 {
                     if (m.Role != MessageRoleEnum.User) continue;
-                    if (u >= session.Turns.Count || !String.Equals(m.Content, session.Turns[u].User, StringComparison.Ordinal))
+                    TurnScript? form = u >= session.Turns.Count ? null : TurnPicker.Forms(session.Turns[u]).FirstOrDefault(t => String.Equals(m.Content, t.User, StringComparison.Ordinal));
+                    if (form == null)
                     {
                         same = false;
                         break;
                     }
+                    turn = form;
                     u++;
                 }
                 if (!same) continue;
-                return new ReferenceLookup { Case = kvp.Key, SessionIndex = kvp.Value, TurnIndex = turnIndex, Step = step, Turn = session.Turns[turnIndex] };
+                return new ReferenceLookup { Case = kvp.Key, SessionIndex = kvp.Value, TurnIndex = turnIndex, Step = step, Turn = turn };
             }
             return null;
         }
