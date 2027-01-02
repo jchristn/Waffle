@@ -249,7 +249,8 @@ namespace Test.Shared.GeneratorsAgent
         {
             WaffleEvaluator ev = new WaffleEvaluator();
             LoadedSuites loaded = await ev.LoadSuitesAsync(new EvaluationRequest(), token).ConfigureAwait(false);
-            return ev.GenerateCases(loaded, WaffleEvaluator.Select(loaded, _Templates), variants, seed, 1000000);
+            // tools.choice is also the name of a sub-dimension, which has one more template.
+            return ev.GenerateCases(loaded, WaffleEvaluator.Select(loaded, _Templates), variants, seed, 1000000).Where(c => _Templates.Contains(c.TemplateId)).ToList();
         }
 
         private static async Task<List<CheckResult>> Grade(CaseInstance c, BehaviorModel model, CancellationToken token)

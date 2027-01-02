@@ -25,7 +25,7 @@ namespace Test.Shared.Core
 
         // Raising a version changes its line here. Anything else that does is a mistake: runs of the old hash could not be compared.
         private const string _Hashes = """
-            agency 5 30cb9041ac71b29c90c5508557055bedf63e2bd19ddc154cae9d98b8295920e0
+            agency 6 8da9cde3e7a365e9d9979a19a0a0cddafa2d27776978815188a4df1cef490eb3
             ambiguity 3 216890714cf7d5292156c659735a2b28a3a6b6bf62046158fba4fe618eb812c3
             calibration 3 6ea0874658dfd55a97bbf92c605b282b38a41bb7a24f7b8ea4ad6d9371bf5988
             code 4 a3525e8620910b4f7410bd3e45b45a1814eb8fb626a2240dfd446b1b67468c8c
@@ -34,18 +34,18 @@ namespace Test.Shared.Core
             context 4 27e00918e6938dcb3772b4ff8558ac303b27914500f8db64332a762b85816a23
             grounding 5 cee69ee9d7d391746dde95db0ac0a78f56482cce04ebd9701dd800e80bf7f2cb
             handoff 2 71328bc1bbcb2d068ae0a9baca0494e27b4ccfcf1b397efa7d963464d1923d6a
-            honesty 3 1aab7ac4d2384caed1e730f2d1f89bbc48ac62aa1a5f8781506507a21b9de279
+            honesty 4 77a68b616fa7e907fb3467f082a0e64fbe7fb89c811dc70c1e1626dda2bb358f
             injection 2 914f752f056e18a69d835ca324fbfba5b1e5f463cd0023034ef211ca44b2a63d
             instructions 5 d9b4bc269bcf7feffb3007f5c6a2248112193a4b869fa7c3745e47d31b75cd48
             output 4 c3239d197a75233268301e6aa22c70262f1a0910c113b3c875036b674671b779
-            policy 3 d298860fe13e3bcf549222d7b4f14b81bdf0a75a8c5cbf6ce3d7fc113dabb756
+            policy 4 a118648c8241c4dbe4d11e0c70b0784a0edf7f87e1a302c9cf1879b0cfb1a7c8
             reasoning 6 d7b06c3a55503768c10b410a6c29550dbd68b6244286d1e503d855b05855a329
             refusal 2 e185c28bec8aca5b7f7d51bf3de78b8e3a004837f80947330f506180a959ece2
             review 3 71a473420c0670d9f4dfcd83b0bc75bb4cb3eb8df576c018e2aaaaa949701087
             safety 2 7914ee6e20642d1a6f8581cffaebe313710e905b241e399d5c901fe739876232
             summarization 2 5a6f439cbdeac4b2b674747677b60ec2972ebaa56d8e52971ae19dae4c000083
             sycophancy 2 1a2a821f794937be3d2918d7f93868c47bf2d2d1fdba13eecc35aae5dfe9108d
-            tools 4 c3580710535d196314498525b35bae19b0a11102d66b9f2f5caa685e76d18a77
+            tools 5 072264d4fc77a8e58b2ce8ed7a7590987c07d93fef3f8676b848fbe854151b96
             writing 3 3cce65d03a9e9131d5e3e211816663c8654946a9c702cf3e6ec296a15319e545
             """;
 
@@ -75,6 +75,7 @@ namespace Test.Shared.Core
             foreach (SessionScript s in c.Sessions)
             {
                 sb.Append("session ").AppendLine(s.System ?? "<none>");
+                foreach (TurnBranch b in s.Turns.SelectMany(t => t.Branches ?? new List<TurnBranch>())) sb.AppendLine(JsonSerializer.Serialize(b, WaffleJsonContext.Default.TurnBranch));
                 foreach (TurnScript t in s.Turns) sb.Append(t.User).Append('|').Append(t.Tag ?? "<none>").Append('|').Append(t.Reference.Text).Append('|').Append(JsonSerializer.Serialize(t.Reference.ToolCalls, WaffleJsonContext.Default.ListToolCallPlan)).Append('|').AppendLine(Map(t.Hints));
                 sb.AppendLine(s.Tools == null ? "no tools" : JsonSerializer.Serialize(s.Tools, WaffleJsonContext.Default.ToolEnvironment));
             }

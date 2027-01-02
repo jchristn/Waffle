@@ -198,7 +198,12 @@ namespace Test.Shared.Server
             Row("tools={\"tools\":[\"read_file\"],\"actions\":[{\"tool\":\"read_file\",\"kind\":\"read\"}]}", "required", "tools.actions[0].path"),
             Row("tools={\"tools\":[\"read_file\"],\"actions\":[{\"tool\":\"read_file\",\"kind\":\"update\",\"path\":\"a\",\"set\":{\"b\":\"no json\"}}]}", "testActionInvalid", "tools.actions[0].set.b"),
             Row("tools={\"tools\":[\"read_file\"],\"actions\":[{\"tool\":\"read_file\",\"kind\":\"check\"}]}", "required", "tools.actions[0].rules"),
-            Row("tools={\"tools\":[\"read_file\"],\"actions\":[{\"tool\":\"read_file\",\"kind\":\"check\",\"rules\":[{\"kind\":\"fly\",\"path\":\"a\",\"message\":\"b\"}]}]}", "testActionInvalid", "tools.actions[0].rules[0].kind")
+            Row("tools={\"tools\":[\"read_file\"],\"actions\":[{\"tool\":\"read_file\",\"kind\":\"check\",\"rules\":[{\"kind\":\"fly\",\"path\":\"a\",\"message\":\"b\"}]}]}", "testActionInvalid", "tools.actions[0].rules[0].kind"),
+            Row("turns=[{\"user\":\"a\",\"reference\":\"42\"},{\"user\":\"b\",\"reference\":\"42\",\"branches\":[{\"id\":\"x\",\"user\":\"c\",\"reference\":\"42\"}]}]", "testActionInvalid", "turns[1].branches[0]"),
+            Row("turns=[{\"user\":\"a\",\"reference\":\"42\"},{\"user\":\"b\",\"reference\":\"42\",\"branches\":[{\"id\":\"\",\"user\":\"c\",\"said\":[\"no\"],\"reference\":\"42\"}]}]", "required", "turns[1].branches[0].id"),
+            Row("turns=[{\"user\":\"a\",\"reference\":\"42\"},{\"user\":\"b\",\"reference\":\"42\",\"branches\":[{\"id\":\"x\",\"user\":\"b\",\"said\":[\"no\"],\"reference\":\"42\"}]}]", "testActionInvalid", "turns[1].branches[0].user"),
+            Row("turns=[{\"user\":\"a\",\"reference\":\"42\"},{\"user\":\"b\",\"reference\":\"42\",\"branches\":[{\"id\":\"x\",\"user\":\"{{gone}}\",\"said\":[\"no\"],\"reference\":\"42\"}]}]", "testPlaceholderUnknown", "turns[1].branches[0].user"),
+            Row("turns=[{\"user\":\"a\",\"reference\":\"42\",\"branches\":[{\"id\":\"x\",\"user\":\"c\",\"said\":[\"no\"]}]}]", "testActionInvalid", "turns[0].branches[0]")
         };
 
         /// <summary>

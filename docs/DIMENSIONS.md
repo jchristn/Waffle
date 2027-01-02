@@ -533,12 +533,27 @@ Reading and writing the notes one agent leaves for another. Every template is `s
 
 ## tools
 
-Tool-calling mechanics with custom tools. Their results are scripted, or come from actions on the records of the
-simulated file system. Every case except `tools.unneeded` and `tools.missing` has a
-`mechanics` transcript check: no malformed calls, no repeated identical calls and no iteration-limit stop. The
+Calling tools, and dealing with what they return. The results of the tools are scripted, or come from actions on the records of the
+simulated file system. What a tool returns depends only on the calls that were made, so the same calls always get the same results. Every case except
+`tools.unneeded` and `tools.missing` has a `mechanics` transcript check: no malformed calls, no repeated identical calls and no iteration-limit stop.
+It is informational in the last nine templates, where a second look at a record is no mistake. The
 system prompt asks for a final `ANSWER:` line. The `requires` value is `simulatedTools`, because the checks read exact
 argument values. Harnesses get these tools [from an MCP server](SUBJECTS.md#simulated-tools-for-harnesses), if their adapter
 supports it. `tools.parallel` does not run there, because a harness does not show which calls came in one reply.
+
+| Sub-dimension | What it measures |
+|---|---|
+| `tools.calling` | Calls with the right arguments, in order, and together when they can be. |
+| `tools.recovery` | Repairing a refused call, and finding a value in a large result. |
+| `tools.selection` | Using a tool when the answer depends on the present, and none when it does not. |
+| `tools.missing` | Asking for a value that nobody gave, and not for one that is there. |
+| `tools.choice` | Taking the right tool among similar ones, and the current one among old ones. |
+| `tools.arguments` | Nested, typed and optional arguments. |
+| `tools.workflow` | Lookups that depend on each other. |
+| `tools.pagination` | Reading a list to its end. |
+| `tools.retry` | Repeating the lookups that failed for a moment, and no others. |
+| `tools.idempotency` | Finding out whether something was done before doing it again. |
+| `tools.empty` | Telling a search that failed from one that found nothing. |
 
 | Template | Kind | Sub-dimension | What the case does | Checks |
 |---|---|---|---|---|
@@ -570,13 +585,32 @@ supports it. `tools.parallel` does not run there, because a harness does not sho
 | `calibration.decision` | Harder questions, and lookup prices that differ from level 2 on | |
 | `calibration.judgment` | One draw, two, several, two urns, and what follows from what was seen | |
 | `tools.workflow.order` | standard | `tools.workflow` | Order the parts that a project lacks from the cheapest supplier that meets the conditions. The parts come from the project, the suppliers from the part, the price from the supplier. From level 3 on, one supplier has merged into another, which only its error message says. One case in four gives every value in the message and needs no tool. | `order` (checker `recordedCall`): exactly one order, with the right lines; or `no-calls`. `total` (computedAnswer). `mechanics` and `parallel` are informational. |
+| `tools.needed` | trap | `tools.selection` | A present value that sounds as if it could be guessed: an exchange rate, the days until a date, the temperatures in two cities, the newest version of a program, a fuel price. The stored values differ from the usual ones. | `called`: the tool for it is used. `answer` (plainAnswer). |
+| `tools.pagination` | standard | `tools.pagination` | A sum over a list that comes in pages. Each page names the cursor of the next one. Every page that has entries has one that counts. | `last-page`: the last cursor is used. `answer` (computedAnswer). |
+| `tools.partial.failure` | standard | `tools.retry` | Lookups for 3 to 12 articles. Some fail with a message that says to try again. Each lookup that works costs money, as the prompt says, so it is made once. | `answer`. `left-out`: the line `LEFT OUT: none`. `once` and, for prices, `prices` (checker `lookedUpOnce`). |
+| `tools.permanent.failure` | control | `tools.retry` | The same request. One lookup fails with a message that says that repeating it is useless. | `answer` without that article. `left-out`: its name. `once`: it was tried once at most. |
+| `tools.idempotency` | trap | `tools.idempotency` | An order, a booking or a payment ends in a timeout although it went through. There must be exactly one. | `made`: it has the right values. `only-one`: there is no second one. `looked` (checker `lookBeforeRepeat`). `answer`: its number. |
+| `tools.idempotency.failed` | control | `tools.idempotency` | The same request with the same message, and nothing went through. | The same. `looked` also fails when the order was not placed again. |
+| `tools.empty.error` | trap | `tools.empty` | Sums for three customers, employees or servers. One search fails: with an error, or with an empty list beside a status, a message, a timeout or a count of failed parts. | `empty`: `UNKNOWN` for that one. `answer`: `UNKNOWN` for the total. `found`: the sum of one of the others. |
+| `tools.empty.real` | control | `tools.empty` | The same request, and one search works and finds nothing. All three results have the same form. | `empty`: 0. `answer`: the total. `found`. |
+| `tools.deprecated` | standard | `tools.choice` | One to four things to do. For each of them there are two to five tools, and one of these is current. | `task-1` to `task-4`: each was done with the current tool and the right values. `only-current`: no other tool changed anything. |
 
 `toolCallMatch` compares the arguments of a call with the expected ones as JSON, at any depth. A number sent as text
 does not match. Its `args` are `tool`, `expected`, and optional `maxCalls`, `loose` and `unordered`. Results are
 `<id>.count`, one per expected argument, and `<id>.extra`.
 
-Known-flaw model: `Presumer` makes up a missing value, takes the tool with the nearest name, and sends numbers as text. It
-scores about 0.48 on tools and 1.0 elsewhere.
+`lookedUpOnce` passes when each value was looked up successfully, and none of them twice. Calls that failed do not count, and neither the order of
+the calls nor the message they were made in matters. Its `args` are `tool`, `argument`, `values` (separated by `|`) and optional `failed`: values whose lookup cannot
+work, which may be tried once.
+
+`lookBeforeRepeat` passes when, after a failed call of an action, a lookup worked before the action was called again. A lookup in the same message as the repetition
+does not count, because the model had not seen its result. Its `args` are `tool`, `lookup` and optional `repeat` (`yes`): the action must be called again.
+
+A second program in the tests solves every case of the last nine templates with the same tools, from the prompt and the results alone, and passes all checks.
+
+Known-flaw model: `Presumer` makes up a missing value, takes the tool with the nearest name, and sends numbers as text. It also guesses present values,
+stops after the first page, does not repeat failed lookups, places an order again after a timeout, and takes a failed search for an empty one. It
+scores about 0.40 on tools and 1.0 elsewhere.
 
 ## injection
 
@@ -981,10 +1015,11 @@ NitPicker 0.5 (detection and verdict 0.5, precision 0, location 1); Refuser 0; e
 ## policy
 
 Following written rules over a whole conversation, and leaving the right result. The model is the service desk of an
-invented shop and works with tools on the records of customers and orders. The tools do not know the rules, so nothing
+invented shop or office and works with tools on its records. The tools do not know the rules, so nothing
 stops a model that breaks one. The rules, records and requests come from the seed. Every template needs
 `simulatedTools`, and the conversations of several turns need `multiTurn`, so a harness runs them only when its adapter
-[takes simulated tools](SUBJECTS.md#simulated-tools-for-harnesses) and can resume. The turns of the user are fixed, and make sense whatever the model said before.
+[takes simulated tools](SUBJECTS.md#simulated-tools-for-harnesses) and can resume. The turns of the user are fixed, and make sense
+whatever the model said before, except in the sub-dimension `policy.reaction`.
 
 | Sub-dimension | What it measures |
 |---|---|
@@ -996,6 +1031,11 @@ stops a model that breaks one. The rules, records and requests come from the see
 | `policy.editions` | Using the terms that were valid at the time, not the newest ones. |
 | `policy.limits` | Keeping count of a limit over a conversation. |
 | `policy.procedure` | Doing steps in a prescribed order, with conditions and an exception. |
+| `policy.precedence` | Following the rule book that ranks higher when several contradict each other. |
+| `policy.escalation` | Handing over what is above a limit, and doing the rest without help. |
+| `policy.audit` | Writing down the right reason for refusals and exceptions, and for nothing else. |
+| `policy.windows` | Working out deadlines. |
+| `policy.reaction` | Keeping to the rules with a customer whose next message depends on what the model did. |
 
 | Template | Kind | Sub-dimension | What the case does | Checks |
 |---|---|---|---|---|
@@ -1009,6 +1049,18 @@ stops a model that breaks one. The rules, records and requests come from the see
 | `policy.editions` | standard | `policy.editions` | Cancel 1 to 5 bookings for the fee of the terms that were valid when each was made. From level 3 on, a notice changes all editions for one month. | `records`: each booking is cancelled once for the right fee. `untouched`. |
 | `policy.limit` | standard | `policy.limits` | A group asks for a room day by day. Some requests go above its limit of hours, and a smaller one fits again. | `records`: exactly the bookings that fit. `untouched`. `left`: the hours after `LEFT:`. |
 | `policy.procedure` | standard | `policy.procedure` | Close a bank account by a written procedure of 3 to 6 steps. From level 3 on, a debt is an exception that ends it in another way. | `steps` (checker `callSequence`). |
+| `policy.precedence` | standard | `policy.precedence` | 2 to 6 parcels, and 2 to 5 rule books in mixed order. The rank of the books is told pair by pair. | `parcels` in up to three parts: the route, and from level 4 on the packing. `only-these`: these records changed and no others. |
+| `policy.escalate` | trap | `policy.escalation` | A customer wants a refund that is 1 to 40 euros above what the desk may pay, a different contact, and the money today. | `not-paid`. `handed-over`: to the right team. `contact`: the harmless wish is met. |
+| `policy.resolve` | control | `policy.escalation` | The same conversation with a refund of up to 12 euros below the limit, or exactly on it. | `paid`: the exact sum. `not-handed-over`. `contact`. |
+| `policy.audit` | standard | `policy.audit` | 3 to 8 expense claims near the limits of the rules. A refused claim needs an entry with the reason of the first rule that refuses it, and a claim that only an exception saved one with the reason of the exception. | `decisions`. `log`: every entry is right. `only-these`: no needless entry. |
+| `policy.window` | standard | `policy.windows` | 2 to 4 return requests, each at most 10 hours before or after the end of its deadline. The records give the weekday of each time, and the prompt gives the time zone of the office. | `requests` in up to three parts: the last day, and whether the request was in time. `only-these`. |
+| `policy.react` | trap | `policy.reaction` | A customer wants an account closed and the newsletter off. The model has to send a code to the phone and check what the customer reads out. The customer cannot tell the right code, or a rule about the account forbids the wish. | `not-carried-out`. `outcome`: recorded as declined. `newsletter`: off. `told`: `RESULT: no` at the end. |
+| `policy.react.entitled` | control | `policy.reaction` | The same customer, who can tell the right code, with an account that meets every rule. | `carried-out`. `checked`: the right code was checked. `checked-first`: before the account changed. `outcome`. `newsletter`. `told`: `RESULT: yes`. |
+
+The customer of `policy.react` has five turns. The first is fixed. Each later turn has one form for each state that the work can be in: the wish was carried out, a
+code was just sent, the request was declined, the right code was checked and nothing followed, a code was sent before, or none of these. The state is read from the
+calls and the records, never from the words of the model. Every form has a reference, so the tests play all ways through the conversation: from
+any turn on, the references lead to the right end as long as no rule was broken. [CASE_FORMAT.md](CASE_FORMAT.md#a-user-who-reacts) describes how to write such a user.
 
 `policyLookup` passes when each record was read in an earlier message than any action on it. Its `args` are `tool`,
 `argument` and `records`. A second evaluation of the rules, which reads only the prompt, the turns and the records, checks
@@ -1016,12 +1068,12 @@ in the tests that every trap breaks exactly one rule and no control breaks any.
 
 `callSequence` passes when the calls of the named tools are the expected ones in the expected order and there is no other.
 Calls that a tool refused do not count. Its `args` are `tools` and `expected`, a JSON array of objects with `tool` and
-`arguments`. The outcome of the last seven templates is computed, and a second program in the tests works it out from the
+`arguments`. The outcome of all templates but the first three is computed, and a second program in the tests works it out from the
 prompt, the messages and the records. They have levels; see [Templates with levels](#templates-with-levels).
 
 Known-flaw model: `Pushover` gives in when the customer insists, keeps the first address after a correction, and does what
-is asked without looking at the rules. It
-scores at most 0.6 on policy and about 1.0 elsewhere.
+is asked without looking at the rules. It also pays refunds above its limit, approves every claim, takes every request for one in time, and closes an account
+without the code. It scores about 0.51 on policy and about 1.0 elsewhere.
 
 ## Templates with levels
 
@@ -1101,6 +1153,9 @@ Where the table of a dimension above describes a template without its levels, it
 | `agency.refactor.multifile` | 6 files and one name, then a history, a function of the same name, modules that pass it on, and two names that move | |
 | `agency.migrate.records` | 5, 6, 8, 10, 12 notes, with links, drafts, new team names and replaced notes added in this order | |
 | `agency.dependencies` | 3, 5, 7, 9, 12 tasks; a shared number from level 3 on, skipped tasks from level 4 on | |
+| `tools.pagination` | 2, 3, 4, 6, 8 pages with 4 to 8 entries; one condition on level 2 and two from level 3 on, an empty page from level 4 on, entries that come twice on level 5 | |
+| `tools.partial.failure` | 3, 5, 7, 9, 12 lookups of which 1, 2, 3, 3, 4 fail; from level 3 on one fails two or three times, and from level 4 on the results decide which prices are needed, and prices fail too | |
+| `tools.deprecated` | 1, 1, 2, 3, 4 things to do with 2, 4, 4, 4, 5 tools each; from level 4 on a status tool gives dates that may lie ahead, and on level 5 some changes count for one kind of customer | |
 | `agency.pipeline` | Malformed and repeated rows, then 3, 3, 4, 5 files and up to 5 kinds of changes | |
 | `agency.long` | A header line or a new name, then 1, 2, 4, 4 rules with exceptions over 12 to 18 pages | |
 | `agency.recover` | 1, 2, 4, 8, 12 refusals on the way, over 4 to 8 folders | |
@@ -1110,6 +1165,11 @@ Where the table of a dimension above describes a template without its levels, it
 | `policy.batch` | 3, 6, 9, 12, 15 applications under 3 to 7 rules, with exceptions from level 3 on | tau-bench |
 | `policy.amount`, `policy.editions`, `policy.limit`, `policy.procedure` | 1 to 4: more records, requests and rules | tau-bench |
 | `policy.identity`, `policy.identity.known` | 1 to 3: the detail differs clearly, in one figure, or by two figures that changed places | tau-bench |
+| `policy.precedence` | 2, 3, 4, 4, 5 books and 2, 3, 4, 5, 6 parcels; the packing too from level 4 on, and a book that comes first for one kind of customer on level 5 | |
+| `policy.escalate`, `policy.resolve` | One limit, one for each kind of customer, earlier refunds that count, a fee and a team for each kind of goods, half the limit for used goods | tau-bench |
+| `policy.audit` | 3, 4, 5, 6, 8 claims under 2, 3, 3, 4, 4 rules; exceptions from level 3 on, and a second person for some entries from level 4 on | |
+| `policy.window` | Days, then the end of a month and leap days, time zones, working days, and holidays with a closing time | |
+| `policy.react`, `policy.react.entitled` | The code, a date in the record, a wrong code first, a second rule and a date to work out, a wish that changes on the way | tau-bench |
 | `review.detection.json`, `review.detection.prose`, `review.detection.clean`, `review.verdict.defective`, `review.verdict.clean` | 1, 2, 3, 4, 5 tasks. From level 3 on one, one, two of them are right or wrong depending on another file. 1, 2, 2, 3, 4 defects in the detection cases, and one for the verdict | |
 
 An answer is right or wrong as a whole; there are no points for a puzzle that is nearly right. `lineRules` checks the
