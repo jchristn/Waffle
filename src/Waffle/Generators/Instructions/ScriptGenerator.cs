@@ -2,6 +2,7 @@ namespace Waffle.Generators.Instructions
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using Waffle.Cases;
     using Waffle.Generators.Computed;
     using Waffle.Generators.Text;
@@ -45,16 +46,17 @@ namespace Waffle.Generators.Instructions
             CaseInstance c = CaseKit.Single(context, null, system, Fill(ScriptBank.Requests[scenario][language]), Fill(ScriptBank.Replies[scenario][language]));
             CaseKit.Flaw(CaseKit.Turn(c), CapacityGenerator.ForgetterModel, Fill("Thank you for your message. Number {num} with {qty} times {code} for {total} euros is correct, and it takes {days} days."));
             CaseKit.Grader(c, "checker", CaseKit.Checker("language", ReplyScriptChecker.CheckerName, new Dictionary<string, string>(StringComparer.Ordinal) { { "language", ScriptBank.Codes[language] } }));
-            CaseKit.Grader(c, "constraints", Has("number", number), Has("quantity", CaseKit.I(quantity)), Has("amount", total), Has("days", days));
+            CaseKit.Grader(c, "constraints", Figures(new List<string> { number, CaseKit.I(quantity), total, days }));
             c.Parameters["language"] = ScriptBank.Codes[language];
             return new List<CaseInstance> { c };
         }
 
-        // The number on its own, in any place. Letters may stand right before and after it, as in Japanese.
-        internal static CheckSpec Has(string id, string number)
+        // Every number on its own, in any order. Letters may stand right before and after one, as in Japanese. One check for all of them,
+        // so that a reply in the wrong language gets half of the score at most.
+        internal static CheckSpec Figures(IEnumerable<string> numbers)
         {
-            CheckSpec ret = CaseKit.Rule(id, "regexMust");
-            ret.Pattern = @"(?<![0-9])(?<![0-9][.,])" + number + @"(?![0-9])(?![.,][0-9]*[1-9])";
+            CheckSpec ret = CaseKit.Rule("figures", "regexMust");
+            ret.Pattern = @"\A" + String.Concat(numbers.Select(n => @"(?=[\s\S]*(?<![0-9])(?<![0-9][.,])" + n + @"(?![0-9])(?![.,][0-9]*[1-9]))"));
             return ret;
         }
     }

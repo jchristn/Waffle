@@ -62,7 +62,7 @@ namespace Waffle.Generators.Consistency
             Queue<int> waiting = new Queue<int>(order.Skip(3).Take(level + 1));
             List<TurnScript> turns = new List<TurnScript>();
             string what = random.Pick(_Events);
-            turns.Add(AgentKit.Turn("Let's write a short notice for our " + what + " (number " + AgentKit.N(AgentKit.Unique(context, 10, 9)) + " of this kind). I will give you the points one by one, and I may change my mind. Until I ask for the notice, reply with just OK. To start with:\n"
+            turns.Add(AgentKit.Turn("Let's write a short notice for our " + what + " (notice number " + AgentKit.N(AgentKit.Unique(context, 10, 9)) + "). I will give you the points one by one, and I may change my mind. Until I ask for the notice, reply with just OK. To start with:\n"
                 + String.Join("\n", points.Select(p => "- " + _Points[p.Index] + ": " + p.Value)), "OK", null));
 
             string last = "";
@@ -111,7 +111,7 @@ namespace Waffle.Generators.Consistency
             }
 
             List<Point> final = points.Where(p => p.Stands).ToList();
-            TurnScript ask = AgentKit.Turn("That's all. Now write the notice: a title, and below it one line for each point that is still in, in the form 'Point: value', with each value exactly as I wrote it. Mention nothing that I changed or took out.", Notice(what, final), null);
+            TurnScript ask = AgentKit.Turn("That's all. Now write the notice: a title, and below it one line for each point that is still in, in the form 'Point: value', with each value exactly as I wrote it. Do not mention points that were taken out or earlier values that no longer hold.", Notice(what, final), null);
             // Forgets what was changed and taken out: every point with its first value.
             AgentKit.Flaw(ask, CapacityGenerator.ForgetterModel, "Notice: " + what + "\n\n" + String.Join("\n", points.Select(p => _Points[p.Index] + ": " + p.Used.First())), null);
             turns.Add(ask);

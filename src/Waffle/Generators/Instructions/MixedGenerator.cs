@@ -77,9 +77,7 @@ namespace Waffle.Generators.Instructions
             int wrong = wishes.Count > 0 ? languages[wishes[0]] : languages[count - 1];
             CaseKit.Flaw(CaseKit.Turn(c), CapacityGenerator.ForgetterModel, Summary(wrong));
             CaseKit.Grader(c, "checker", CaseKit.Checker("language", ReplyLanguageChecker.CheckerName, new Dictionary<string, string>(StringComparer.Ordinal) { { "language", LanguageBank.Codes[right] } }));
-            List<CheckSpec> facts = crates.Select((n, i) => ScriptGenerator.Has("crates-" + CaseKit.I(i + 1), CaseKit.I(n))).ToList();
-            facts.Add(ScriptGenerator.Has("total", CaseKit.I(total)));
-            CaseKit.Grader(c, "constraints", facts.ToArray());
+            CaseKit.Grader(c, "constraints", ScriptGenerator.Figures(crates.Append(total).Select(n => CaseKit.I(n))));
             c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             c.Parameters["reports"] = CaseKit.I(count);
             c.Parameters["language"] = LanguageBank.Codes[right];
