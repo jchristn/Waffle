@@ -185,7 +185,8 @@ dimension, sub-dimension, kind, state and number of cases. Nobody has to read or
 A test opens at `/tests/<suite>/<test>`. The page shows one example as a conversation, with the message to the model, the correct answer, tool calls and
 files, and says every check in a sentence, such as "The line ANSWER must give the number 41". "Another example" makes one with other values.
 Data in files, tool results and checks is drawn as names with values and as tables. Only what the model itself reads or writes stays as text, with code in letters of one
-width. A pattern is said by a text that fits it, such as "text like 1. FALCON (6)", and the regular expression stands behind the closed line "Exact pattern". Five or more
+width. A pattern is said by a text that fits it, such as "text like 1. FALCON (6)", and the regular expression stands behind the closed line "Exact pattern". A wanted call can hold patterns among its arguments too,
+and a text that holds data is shown and changed as names with values. Five or more
 checks of one kind are one entry with a list behind it.
 "Run this test" opens a new run with only this test.
 

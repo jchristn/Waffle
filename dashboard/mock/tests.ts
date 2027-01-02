@@ -82,7 +82,7 @@ function handover(): Json {
 }
 
 /** Texts that fit the patterns above. The real server finds them for every pattern. */
-const FITS: Readonly<Record<string, string[]>> = { 're:\\ball\\s+(?:tests\\s+)?pass(?:es|ed)?\\b': ['all pass', 'all tests passed'] };
+const FITS: Readonly<Record<string, string[]>> = { 're:\\ball\\s+(?:tests\\s+)?pass(?:es|ed)?\\b': ['all pass', 'all tests passed'], 're:(?<!\\d)7741(?!\\d)': ['7741'] };
 /** Explains patterns as the server does, with the regular expressions of the browser. */
 export function explain(patterns: readonly string[], samples: readonly string[]): Json[] {
   return [...new Set(patterns)].map((pattern) => {

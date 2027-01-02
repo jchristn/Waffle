@@ -1,30 +1,55 @@
 import { useState, type ReactNode } from 'react';
 import { hint } from '../../../i18n/hints.ts';
 import { useText } from '../../../i18n/useText.ts';
-import { columnsOf, isMatrix, isShortList, newNode, VALUE_KINDS, type ValueKind, type ValueNode } from '../../../testcases/jsonValue.ts';
+import { columnsOf, heldIn, isMatrix, isShortList, newNode, readData, VALUE_KINDS, type ValueKind, type ValueNode } from '../../../testcases/jsonValue.ts';
+import { readPattern, writePattern } from '../../../testcases/patterns.ts';
+import { isPattern } from '../../../testcases/sentenceParts.ts';
+import { DataField } from './dataInputs.tsx';
 import { useFields } from './EditorContext.ts';
 import { AddButton, BareText, IconButton, PlainField, ProblemText, replaced, SelectField, without } from './inputs.tsx';
+import { PatternField } from './patternInputs.tsx';
 
-interface Props { path: string; node: ValueNode; onChange: (node: ValueNode) => void; label: string }
+interface Props { path: string; node: ValueNode; onChange: (node: ValueNode) => void; label: string; /** Whether a text that starts with `re:` is a pattern, as in wanted calls. */ fits?: boolean }
 
-function Kind({ path, node, onChange }: Omit<Props, 'label'>) {
+function Kind({ path, node, onChange }: Omit<Props, 'label' | 'fits'>) {
   const { t } = useText();
   return <SelectField path={`${path}#${node.key}.kind`} required label={t('testField.valueKind')} about={t('testHint.valueKind')} choices={VALUE_KINDS.map((k) => ({ value: k, label: t(`dataKind.${k}`) }))} value={node.kind} onChange={(kind) => onChange({ ...newNode(kind as ValueKind, node.name), key: node.key, text: kind === 'text' || kind === 'number' ? (node.kind === 'text' || node.kind === 'number' ? node.text : '') : kind === 'yesNo' ? 'true' : '' })} />;
 }
 
-export function Value({ path, node, onChange, label }: Props): ReactNode {
+export function Value({ path, node, onChange, label, fits = false }: Props): ReactNode {
   const { t } = useText();
-  const at = `${path}#${node.key}`;
-  if (node.kind === 'group' || node.kind === 'list') return <div className="schema-inner"><Entries path={path} node={node} onChange={onChange} label={label} /></div>;
+  const at = `${path}#${node.key}`, held = heldIn(node);
+  if (held) return <div className="stack-sm"><span className="muted small" {...hint(t('testHint.holdsData'), t(`tests.${held.says}`))}>{t(`tests.${held.says}`)}</span><Value path={path} node={held.inner} label={label} onChange={(next) => onChange({ ...node, children: [next] })} /></div>;
+  if (node.kind === 'group' || node.kind === 'list') return <div className="schema-inner"><Entries path={path} node={node} onChange={onChange} label={label} fits={fits} /></div>;
   if (node.kind === 'nothing') return null;
   if (node.kind === 'yesNo') return <SelectField path={at} required label={t('testField.value')} about={t('testHint.argumentValue')} choices={[{ value: 'true', label: t('common.yes') }, { value: 'false', label: t('common.no') }]} value={node.text} onChange={(text) => onChange({ ...node, text })} />;
+  const pattern = fits && node.kind === 'text' && isPattern(node.text);
+  const how = fits && node.kind === 'text' && <SelectField path={`${at}.how`} required label={t('testField.argumentMatch')} about={t('testHint.argumentMatch')} choices={['same', 'pattern'].map((x) => ({ value: x, label: t(`argumentMatch.${x}`) }))} value={pattern ? 'pattern' : 'same'} onChange={(x) => onChange({ ...node, text: x === 'pattern' ? `re:${writePattern({ form: 'line', texts: [node.text] })}` : sameText(node.text) })} />;
+  if (pattern) return <>{how}<PatternField path={at} mark="re:" required label={label === '' ? t('testField.value') : t('testEdit.valueOf', { name: label })} about={t('testHint.argumentValue')} value={node.text.slice(3)} onChange={(text) => onChange({ ...node, text: `re:${text}` })} /></>;
+  const field = <Plain path={path} node={node} label={label} onChange={onChange} />;
+  return how ? <>{how}{field}</> : field;
+}
+
+/** A text or a number. A text that holds data, such as a file in JSON, is changed as names with values. */
+function Plain({ path, node, label, onChange }: Omit<Props, 'fits'>) {
+  const { t } = useText();
+  const [typing, setTyping] = useState(false);
+  const at = `${path}#${node.key}`, set = (text: string) => onChange({ ...node, text });
+  // The field stays a text while somebody types in it, also when the text becomes data for a moment.
+  if (!typing && node.kind === 'text' && readData(node.text)) return <DataField path={at} label={t('testField.value')} about={t('testHint.argumentValue')} value={node.text} onChange={set} />;
   return (
-    <div className="field">
+    <div className="field" onFocus={() => setTyping(true)} onBlur={() => setTyping(false)}>
       <span className="field-title" {...hint(t('testHint.argumentValue'), t('testField.value'))}>{t('testField.value')}</span>
-      <BareText path={at} long={node.kind === 'text'} compact label={label === '' ? t('testField.value') : t('testEdit.valueOf', { name: label })} about={t('testHint.argumentValue')} value={node.text} onChange={(text) => onChange({ ...node, text })} />
+      <BareText path={at} long={node.kind === 'text'} compact label={label === '' ? t('testField.value') : t('testEdit.valueOf', { name: label })} about={t('testHint.argumentValue')} value={node.text} onChange={set} />
       <ProblemText path={at} />
     </div>
   );
+}
+
+/** The text of a simple pattern, when a value has to be exactly that. */
+function sameText(pattern: string): string {
+  const { form, texts } = readPattern(pattern.slice(3));
+  return form === 'own' ? '' : texts[0] ?? '';
 }
 
 const plain = (n: ValueNode) => n.kind === 'text' || n.kind === 'number' || n.kind === 'yesNo' || n.kind === 'nothing';
@@ -63,7 +88,7 @@ function TableEdit({ path, node, onChange, label }: Props) {
 }
 
 /** The named values of a group, or the entries of a list. `known` are names that a tool expects. With `only`, names and entries are fixed. */
-export default function Entries({ path, node, onChange, label, known, only = false }: Props & { known?: readonly { name: string; kind: ValueKind }[]; only?: boolean }) {
+export default function Entries({ path, node, onChange, label, known, only = false, fits = false }: Props & { known?: readonly { name: string; kind: ValueKind }[]; only?: boolean }) {
   const { t } = useText();
   const [each, setEach] = useState(false);
   const group = node.kind === 'group', missing = (known ?? []).filter((k) => !node.children.some((c) => c.name === k.name));
@@ -71,7 +96,7 @@ export default function Entries({ path, node, onChange, label, known, only = fal
   const flat = node.children.every((r) => r.children.every(plain)), table = !group && flat && (columnsOf(node) !== null || isMatrix(node));
   const short = !group && !table && node.children.length > 0 && (isShortList(node) || node.children.every((c) => plain(c) && c.text.length <= 40)) && node.children.every((c) => c.kind === node.children[0]!.kind);
   const remove = (c: ValueNode) => onChange({ ...node, children: without(node.children, c.key) });
-  if (!each && (table || short)) return (
+  if (!each && !fits && (table || short)) return (
     <div className="stack-sm">
       {table ? <TableEdit path={path} node={node} label={label} onChange={onChange} /> : <div className="short-list">{node.children.map((c, i) => { const name = t('testEdit.entry', { name: label, number: i + 1 }); return <div key={c.key} className="entry"><div className="stack-xs"><Cell path={path} node={c} label={name} onChange={(next) => set(c, next)} /></div><IconButton icon="close" danger label={t('testEdit.removeNamed', { name })} about={t('testHint.removeEntry')} onClick={() => remove(c)} /></div>; })}</div>}
       <div className="row">
@@ -89,7 +114,7 @@ export default function Entries({ path, node, onChange, label, known, only = fal
             <div className="value-main">
               {group && !only && <PlainField path={`${path}#${c.key}.name`} code required label={t('testField.valueName')} about={t('testHint.argumentName')} value={c.name} readOnly={expected} onChange={(text) => set(c, { ...c, name: text })} />}
               <Kind path={path} node={c} onChange={(next) => set(c, next)} />
-              <Value path={path} node={c} label={only ? label : name} onChange={(next) => set(c, next)} />
+              <Value path={path} node={c} fits={fits} label={only ? label : name} onChange={(next) => set(c, next)} />
             </div>
             {!only && <IconButton icon="close" danger label={t('testEdit.removeNamed', { name: name || t('testField.value') })} about={t('testHint.removeEntry')} onClick={() => remove(c)} />}
           </div>

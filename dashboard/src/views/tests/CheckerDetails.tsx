@@ -30,8 +30,15 @@ function DataTable({ node, name }: { node: ValueNode; name: string }) {
   return <div className="stack-xs"><span className="muted small" {...hint(t('testHint.dataTable'), name)}>{name}</span><Table head={columns} rows={rows.map((r) => r.children)} label={name} /></div>;
 }
 
-function CallList({ node }: { node: ValueNode }) {
-  return <ol className="call-list">{node.children.map((c) => <li key={c.key}><ToolCall name={find(c, 'tool')?.text ?? ''} node={find(c, 'arguments') ?? null} /></li>)}</ol>;
+/** What the arguments of a wanted call must be. A text may be a pattern, which is shown by what fits it. */
+function Wanted({ node }: { node: ValueNode }) {
+  const { t } = useText();
+  return <dl className="value-group">{node.children.map((c) => <div key={c.key}><dt {...hint(t('testHint.valueName'), c.name)}>{c.name}</dt><dd {...hint(t('testHint.value'), c.name)}>{c.kind === 'text' && isPattern(c.text) ? <KeywordChips text={c.text} /> : <ReadableValue node={c} />}</dd></div>)}</dl>;
+}
+
+/** Calls of tools. With `fits`, a text among the arguments can be a pattern. */
+function CallList({ node, fits = false }: { node: ValueNode; fits?: boolean }) {
+  return <ol className="call-list">{node.children.map((c) => { const args = find(c, 'arguments') ?? null; return <li key={c.key}><ToolCall name={find(c, 'tool')?.text ?? ''} node={args}>{fits && args && args.children.length > 0 ? <Wanted node={args} /> : undefined}</ToolCall></li>; })}</ol>;
 }
 
 /** What a function gets and what it must give, one card for each try. */
@@ -71,7 +78,7 @@ function Drawn({ arg, text, read }: { arg: CheckerArg; text: string; read: ReadA
     case 'calls': { const node = readData(text); return node ? <CallList node={node} /> : <DataText text={text} />; }
     case 'functionTests': { const node = readData(text); return node ? <FunctionTests node={node} name={read('function')} /> : <DataText text={text} />; }
     case 'testSets': { const node = readData(text); return node ? <div className="stack">{node.children.map((c) => <FunctionTests key={c.key} node={c} name={c.name} />)}</div> : <DataText text={text} />; }
-    case 'ways': { const node = readData(text); return node ? <div className="stack-sm">{node.children.map((w, i) => <div key={w.key} className="stack-xs">{node.children.length > 1 && <span className="muted small" {...hint(t('testHint.way'), t('testEdit.wayNumber', { number: i + 1 }))}>{t('testEdit.wayNumber', { number: i + 1 })}</span>}<CallList node={w} /></div>)}</div> : <DataText text={text} />; }
+    case 'ways': { const node = readData(text); return node ? <div className="stack-sm">{node.children.map((w, i) => <div key={w.key} className="stack-xs">{node.children.length > 1 && <span className="muted small" {...hint(t('testHint.way'), t('testEdit.wayNumber', { number: i + 1 }))}>{t('testEdit.wayNumber', { number: i + 1 })}</span>}<CallList node={w} fits /></div>)}</div> : <DataText text={text} />; }
     case 'codes': { const node = readData(text); return node ? <Some list={node.children} first={3}>{(shown) => <ol className="value-list">{shown.map((c) => <li key={c.key}><ModelText text={c.text} code /></li>)}</ol>}</Some> : <DataText text={text} />; }
     case 'rowSets': { const node = readData(text); return node ? <ol className="value-list">{node.children.map((c) => <li key={c.key}>{c.children.length === 0 ? <span className="muted">{t('tests.noRows')}</span> : <ReadableValue node={c} />}</li>)}</ol> : <DataText text={text} />; }
     case 'matrix': { const node = readData(text); return node && node.children.length === 0 ? <span className="muted">{t('tests.noRows')}</span> : <DataText text={text} />; }

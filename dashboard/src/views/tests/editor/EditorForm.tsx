@@ -116,7 +116,7 @@ export default function EditorForm({ title, lead, crumbs, first, stored, begun =
   }, [request, blocked, check]);
 
   const patterns = useMemo(() => patternsOf(draft.graders, talksOf(draft).flatMap((s) => s.tools?.custom.map((c) => c.schema) ?? []), talksOf(draft).flatMap((s) => s.turns.flatMap((x) => x.branches ?? []))), [draft]);
-  const book = useExplained(patterns, answer?.value.examples[example.at]?.patterns ?? NONE);
+  const { book, waiting } = useExplained(patterns, answer?.value.examples[example.at]?.patterns ?? NONE);
   const fromServer = useMemo<Shown[]>(() => {
     if (answer?.of !== text) return [];
     const read = (warning: boolean) => (p: TestCheckResponse['problems'][number]): Shown => ({ path: placeOf(draft, p.field), key: p.code, text: withoutPatterns(problemText(p), patterns, book), warning });
@@ -180,7 +180,7 @@ export default function EditorForm({ title, lead, crumbs, first, stored, begun =
         </Notice>
       )}
       <div className="editor-split">
-        <form className="editor-form stack" noValidate onSubmit={(e) => { e.preventDefault(); void save(null); }}>
+        <form className="editor-form stack" aria-busy={waiting} noValidate onSubmit={(e) => { e.preventDefault(); void save(null); }}>
           <nav className="editor-parts" aria-label={t('testEdit.parts')}>
             {sections.map((s, i) => <a key={s} href={`#part-${s}`} {...hint(t(`testSectionHelp.${s}`), t(`testSection.${s}`))} onClick={(e) => { e.preventDefault(); const part = document.getElementById(`part-${s}`); part?.scrollIntoView({ block: 'start' }); part?.focus({ preventScroll: true }); }}><span aria-hidden="true">{i + 1}</span>{t(`testSection.${s}`)}{counts.get(s)! > 0 && <span className="part-count" {...hint(t('testHint.partCount'), String(counts.get(s)))}><span aria-hidden="true">{counts.get(s)}</span><span className="sr-only">{t('testEdit.toCorrect', { count: counts.get(s)! })}</span></span>}</a>)}
             <a className="only-stacked" href="#part-preview" {...hint(t('testHint.previewLink'), t('testEdit.preview'))} onClick={(e) => { e.preventDefault(); const part = document.getElementById('part-preview'); part?.scrollIntoView({ block: 'start' }); part?.focus({ preventScroll: true }); }}>{t('testEdit.preview')}</a>
