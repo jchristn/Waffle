@@ -13,7 +13,7 @@ namespace Waffle.Subjects.Api
         public const string OpenAi = "openai";
 
         /// <summary>
-        /// Ollama, through its OpenAI-compatible interface.
+        /// Ollama, through its OpenAI-compatible interface or its own, as the path of the endpoint says.
         /// </summary>
         public const string Ollama = "ollama";
 

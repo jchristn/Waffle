@@ -1272,7 +1272,7 @@ Body (JSON):
 | `description` | string | Description. At most 1024 characters. |
 | `access` | `SubjectAccess` | How it is reached. Default `api`. |
 | `provider` | string | `openai`, `ollama`, `anthropic` or `gemini`. Default `openai`. At most 32 characters. |
-| `endpoint` | string | Base URL, http or https. Link-local and metadata addresses are refused. At most 2048 characters. |
+| `endpoint` | string | Base URL, http or https. With `ollama`, any path other than `/v1` means that Ollama's own API is below it. Link-local and metadata addresses are refused. At most 2048 characters. |
 | `model` | string | Model name. Required for `api` access. At most 256 characters. |
 | `auth` | string | `default`, `bearer`, `header`, `query` or `none`. At most 16 characters. |
 | `authHeader` | string | Header name when `auth` is `header`. At most 128 characters. |
@@ -1334,7 +1334,7 @@ Body (JSON):
 | Name | Type | Description |
 |---|---|---|
 | `provider` | string | `openai`, `ollama`, `anthropic` or `gemini`. Default `openai`. At most 32 characters. |
-| `endpoint` | string | Base URL, http or https. Required. Link-local and metadata addresses are refused. At most 2048 characters. |
+| `endpoint` | string | Base URL, http or https. Required. With `ollama`, any path other than `/v1` means that Ollama's own API is below it. Link-local and metadata addresses are refused. At most 2048 characters. |
 | `auth` | string | `default`, `bearer`, `header`, `query` or `none`. At most 16 characters. |
 | `authHeader` | string | Header name when `auth` is `header`. At most 128 characters. |
 | `secretId` | string | Stored secret of the same tenant that holds the key. At most 64 characters. |
@@ -1414,7 +1414,7 @@ Body (JSON):
 | `description` | string | Description. At most 1024 characters. |
 | `access` | `SubjectAccess` | How it is reached. Default `api`. |
 | `provider` | string | `openai`, `ollama`, `anthropic` or `gemini`. Default `openai`. At most 32 characters. |
-| `endpoint` | string | Base URL, http or https. Link-local and metadata addresses are refused. At most 2048 characters. |
+| `endpoint` | string | Base URL, http or https. With `ollama`, any path other than `/v1` means that Ollama's own API is below it. Link-local and metadata addresses are refused. At most 2048 characters. |
 | `model` | string | Model name. Required for `api` access. At most 256 characters. |
 | `auth` | string | `default`, `bearer`, `header`, `query` or `none`. At most 16 characters. |
 | `authHeader` | string | Header name when `auth` is `header`. At most 128 characters. |

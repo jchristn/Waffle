@@ -57,7 +57,7 @@ namespace Waffle.Subjects.Api
         /// <param name="stream">Whether to ask for a streamed response.</param>
         /// <returns>JSON body.</returns>
         /// <exception cref="ArgumentNullException">Request is null.</exception>
-        public string BuildBody(SubjectRequest request, bool stream)
+        public virtual string BuildBody(SubjectRequest request, bool stream)
         {
             ValidateRequest(request);
             JsonObject body = new JsonObject();
@@ -158,13 +158,29 @@ namespace Waffle.Subjects.Api
             return body.ToJsonString();
         }
 
+        /// <summary>
+        /// The call that sends a body to the model.
+        /// </summary>
+        private protected virtual ApiCall ChatCall(string body)
+        {
+            return new ApiCall { Url = BaseUrl + "/chat/completions", Body = body };
+        }
+
+        /// <summary>
+        /// An assembler for one streamed response.
+        /// </summary>
+        private protected virtual IStreamAssembler Assembler()
+        {
+            return new OpenAiStreamAssembler();
+        }
+
         /// <inheritdoc />
         public override async Task<SubjectResponse> SendAsync(SubjectRequest request, CancellationToken token)
         {
             ValidateRequest(request);
             try
             {
-                using (ApiExchange exchange = await ModelCallAsync(request, stream => new ApiCall { Url = BaseUrl + "/chat/completions", Body = BuildBody(request, stream) }, () => new OpenAiStreamAssembler(), token).ConfigureAwait(false))
+                using (ApiExchange exchange = await ModelCallAsync(request, stream => ChatCall(BuildBody(request, stream)), Assembler, token).ConfigureAwait(false))
                 {
                     return Read(exchange, Parse);
                 }
@@ -192,7 +208,8 @@ namespace Waffle.Subjects.Api
         }
 
         /// <summary>
-        /// Ask the server for the model's context window. Tries the Ollama /api/show endpoint on the endpoint's host.
+        /// Ask the server for the model's context window. Tries the Ollama /api/show endpoint on the endpoint's host, or below its path
+        /// when the subject uses Ollama's own API.
         /// </summary>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Context window in tokens, or null when it cannot be found.</returns>
@@ -200,22 +217,14 @@ namespace Waffle.Subjects.Api
         {
             try
             {
-                Uri baseUri = new Uri(BaseUrl);
-                string showUrl = baseUri.GetLeftPart(UriPartial.Authority) + "/api/show";
                 JsonObject req = new JsonObject();
                 req["model"] = Options.Model;
                 using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
-                using (StringContent content = new StringContent(req.ToJsonString(), new UTF8Encoding(false), "application/json"))
                 {
                     timeout.CancelAfter(TimeSpan.FromSeconds(10));
-                    string text;
-                    using (HttpResponseMessage resp = await Http.PostAsync(showUrl, content, timeout.Token).ConfigureAwait(false))
+                    using (JsonDocument? doc = await ShowAsync(req.ToJsonString(), timeout.Token).ConfigureAwait(false))
                     {
-                        if (!resp.IsSuccessStatusCode) return null;
-                        text = await resp.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
-                    }
-                    using (JsonDocument doc = JsonText.Parse(text))
-                    {
+                        if (doc == null) return null;
                         JsonElement info = ApiJson.Get(doc.RootElement, "model_info");
                         if (info.ValueKind == JsonValueKind.Object)
                         {
@@ -251,6 +260,17 @@ namespace Waffle.Subjects.Api
         }
 
         /// <summary>
+        /// Ask Ollama to describe the model, for DetectContextWindowAsync. Null when it refuses.
+        /// </summary>
+        private protected virtual async Task<JsonDocument?> ShowAsync(string body, CancellationToken token)
+        {
+            // No key is sent, as in 0.1.0.
+            using (StringContent content = new StringContent(body, new UTF8Encoding(false), "application/json"))
+            using (HttpResponseMessage resp = await Http.PostAsync(new Uri(BaseUrl).GetLeftPart(UriPartial.Authority) + "/api/show", content, token).ConfigureAwait(false))
+                return resp.IsSuccessStatusCode ? JsonText.Parse(await resp.Content.ReadAsStringAsync(token).ConfigureAwait(false)) : null;
+        }
+
+        /// <summary>
         /// Ask the server for every context size it reports for the model: the model list, then the routes of Ollama,
         /// llama.cpp, LM Studio and text-generation-inference on the endpoint's host. Unlike DetectContextWindowAsync it
         /// tells the limit in effect from the most the model supports. No tokens are used.
@@ -271,10 +291,21 @@ namespace Waffle.Subjects.Api
 
         private Task<ContextWindowReport> WindowAsync(bool load, CancellationToken token)
         {
-            return new ContextWindowDiscovery(new Uri(BaseUrl), Options.Model, (url, body, t) => body == null ? GetJsonAsync(url.AbsoluteUri, null, t) : PostJsonAsync(url.AbsoluteUri, body, null, t)).RunAsync(load, token);
+            return Discovery((url, body, t) => body == null ? GetJsonAsync(url.AbsoluteUri, null, t) : PostJsonAsync(url.AbsoluteUri, body, null, t)).RunAsync(load, token);
         }
 
-        private SubjectResponse Parse(JsonElement root)
+        /// <summary>
+        /// The search for the context window, at the addresses that this API has.
+        /// </summary>
+        private protected virtual ContextWindowDiscovery Discovery(Func<Uri, string?, CancellationToken, Task<JsonDocument>> fetch)
+        {
+            return new ContextWindowDiscovery(new Uri(BaseUrl), Options.Model, fetch);
+        }
+
+        /// <summary>
+        /// Read a complete response.
+        /// </summary>
+        private protected virtual SubjectResponse Parse(JsonElement root)
         {
             SubjectResponse ret = new SubjectResponse();
             ret.ServedModel = ApiJson.GetString(root, "model");
@@ -297,6 +328,16 @@ namespace Waffle.Subjects.Api
             ret.Content = ApiJson.GetString(message, "content") ?? "";
             string? reasoning = OpenAiReasoning.Field(message);
             ret.Reasoning = reasoning == null ? null : ApiJson.GetString(message, reasoning);
+            ReadCalls(message, ret);
+            if (ret.ToolCalls.Count > 0) ret.ProviderContent = OpenAiReasoning.Keep(message);
+            return ret;
+        }
+
+        /// <summary>
+        /// Read the tool calls of a message. Arguments may be text or an object, and a call without an id gets one.
+        /// </summary>
+        private protected static void ReadCalls(JsonElement message, SubjectResponse ret)
+        {
             JsonElement calls = ApiJson.Get(message, "tool_calls");
             if (calls.ValueKind == JsonValueKind.Array)
             {
@@ -317,8 +358,6 @@ namespace Waffle.Subjects.Api
                     i++;
                 }
             }
-            if (ret.ToolCalls.Count > 0) ret.ProviderContent = OpenAiReasoning.Keep(message);
-            return ret;
         }
     }
 }

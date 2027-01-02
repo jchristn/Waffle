@@ -208,9 +208,17 @@ namespace Waffle.Subjects.Api
         }
 
         /// <summary>
-        /// Ask the server which models it serves: GET {endpoint}/models. OpenAI-compatible servers (including Ollama,
-        /// vLLM and LM Studio) and Anthropic list ids under data[].id; Gemini lists models[].name. Listing models is free
-        /// on every provider.
+        /// Address of the list of models.
+        /// </summary>
+        private protected virtual string ModelsUrl
+        {
+            get { return BaseUrl + "/models"; }
+        }
+
+        /// <summary>
+        /// Ask the server which models it serves: GET {endpoint}/models, or {endpoint}/tags with Ollama's own API. OpenAI-compatible
+        /// servers (including Ollama, vLLM and LM Studio) and Anthropic list ids under data[].id; Gemini and Ollama's own API list
+        /// models[].name. Listing models is free on every provider.
         /// </summary>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Model ids, sorted.</returns>
@@ -218,7 +226,7 @@ namespace Waffle.Subjects.Api
         public virtual async Task<List<string>> ListModelsAsync(CancellationToken token)
         {
             List<string> ids = new List<string>();
-            using (JsonDocument doc = await GetJsonAsync(BaseUrl + "/models", ProviderHeaders, token).ConfigureAwait(false))
+            using (JsonDocument doc = await GetJsonAsync(ModelsUrl, ProviderHeaders, token).ConfigureAwait(false))
             {
                 JsonElement data = ApiJson.Get(doc.RootElement, "data");
                 if (data.ValueKind == JsonValueKind.Array)
@@ -397,7 +405,9 @@ namespace Waffle.Subjects.Api
                 exchange.HttpVersion = resp.Version.ToString();
                 KeepHeaders(resp, exchange);
                 string? mediaType = resp.Content.Headers.ContentType?.MediaType;
-                bool streamed = call.Assembler != null && resp.IsSuccessStatusCode && !String.Equals(mediaType, "application/json", StringComparison.OrdinalIgnoreCase);
+                bool json = String.Equals(mediaType, "application/json", StringComparison.OrdinalIgnoreCase);
+                // A proxy can call lines of JSON application/json, so with those only the content shows whether the response is streamed.
+                bool streamed = call.Assembler != null && resp.IsSuccessStatusCode && (!json || call.Lines);
                 // The silence limits describe streams only.
                 if (!streamed) silence.CancelAfter(Timeout.InfiniteTimeSpan);
                 MeasuredStream body = new MeasuredStream(await resp.Content.ReadAsStreamAsync(token).ConfigureAwait(false));
@@ -406,7 +416,7 @@ namespace Waffle.Subjects.Api
                     if (streamed)
                     {
                         exchange.Streamed = true;
-                        return await ReadStreamAsync(call, body, exchange, clock, start, silence, token).ConfigureAwait(false);
+                        return await ReadStreamAsync(call, body, json, exchange, clock, start, silence, token).ConfigureAwait(false);
                     }
                     string text = await ReadTextAsync(body, resp.Content.Headers.ContentType?.CharSet, token).ConfigureAwait(false);
                     if (call.Capture) exchange.ResponseBody = Scrub(text);
@@ -421,11 +431,12 @@ namespace Waffle.Subjects.Api
             }
         }
 
-        private async Task<JsonDocument> ReadStreamAsync(ApiCall call, MeasuredStream body, SubjectExchange exchange, StreamClock clock, long start, CancellationTokenSource silence, CancellationToken token)
+        private async Task<JsonDocument> ReadStreamAsync(ApiCall call, MeasuredStream body, bool json, SubjectExchange exchange, StreamClock clock, long start, CancellationTokenSource silence, CancellationToken token)
         {
             IStreamAssembler assembler = call.Assembler!();
-            SseReader reader = new SseReader(body);
+            IStreamReader reader = call.Lines ? new JsonLineReader(body) : new SseReader(body);
             bool done = false;
+            int count = 0;
             while (!done)
             {
                 string? data = await reader.ReadAsync(token).ConfigureAwait(false);
@@ -437,18 +448,54 @@ namespace Waffle.Subjects.Api
                     break;
                 }
                 if (String.IsNullOrWhiteSpace(data)) continue;
-                using (JsonDocument doc = ParseObject(data, exchange.StatusCode ?? 200))
+                using (JsonDocument? doc = call.Lines ? await ParseLineAsync(reader, data, count == 0, exchange.StatusCode ?? 200, token).ConfigureAwait(false) : ParseObject(data, exchange.StatusCode ?? 200))
                 {
+                    // The stream broke off within a line.
+                    if (doc == null) break;
+                    count++;
                     ThrowStreamError(doc.RootElement);
                     clock.Add(at, assembler.Accept(doc.RootElement), data.Length);
                 }
+                // Lines have no mark for the end besides the one in the last document.
+                if (call.Lines && assembler.Complete) done = true;
                 if (clock.Any) silence.CancelAfter(call.IdleTimeoutSeconds != null ? TimeSpan.FromSeconds(call.IdleTimeoutSeconds.Value) : Timeout.InfiniteTimeSpan);
+            }
+            if (json && count < 2)
+            {
+                exchange.Streamed = false;
+                clock.Clear();
             }
             string text = assembler.Build().ToJsonString();
             if (call.Capture) exchange.ResponseBody = Scrub(text);
             if (!done && !assembler.Complete)
                 throw new SubjectException(Info.Provider + " ended the stream before the response was complete.", exchange.StatusCode, true) { Failure = SubjectFailureEnum.StreamIncomplete };
             return ParseObject(text, exchange.StatusCode ?? 200);
+        }
+
+        // A line that is not JSON is the start of a document over several lines, the piece that arrived before a stream broke off, or wrong.
+        // Returns null for the second.
+        private async Task<JsonDocument?> ParseLineAsync(IStreamReader reader, string line, bool first, int code, CancellationToken token)
+        {
+            try
+            {
+                return ParseObject(line, code);
+            }
+            catch (SubjectException ex) when (ex.InnerException is JsonException)
+            {
+                StringBuilder all = new StringBuilder(line);
+                bool more = false;
+                string? next;
+                while ((next = await reader.ReadAsync(token).ConfigureAwait(false)) != null)
+                {
+                    more = true;
+                    if (!first) break;
+                    if (all.Length + next.Length > _MaxResponseBytes)
+                        throw new SubjectException(Info.Provider + " returned more than " + _MaxResponseBytes / 1048576 + " MB.", null, false) { Failure = SubjectFailureEnum.MalformedResponse };
+                    all.Append('\n').Append(next);
+                }
+                if (!more && line.TrimStart().StartsWith('{')) return null;
+                return ParseObject(all.ToString(), code);
+            }
         }
 
         private void ThrowStreamError(JsonElement data)

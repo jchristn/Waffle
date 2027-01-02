@@ -6496,7 +6496,7 @@
      "name": "endpoint",
      "type": "string",
      "nullable": true,
-     "text": "Base URL, http or https. Link-local and metadata addresses are refused. At most 2048 characters."
+     "text": "Base URL, http or https. With `ollama`, any path other than `/v1` means that Ollama's own API is below it. Link-local and metadata addresses are refused. At most 2048 characters."
     },
     {
      "name": "model",
@@ -6609,7 +6609,7 @@
      "name": "endpoint",
      "type": "string",
      "nullable": true,
-     "text": "Base URL, http or https. Required. Link-local and metadata addresses are refused. At most 2048 characters."
+     "text": "Base URL, http or https. Required. With `ollama`, any path other than `/v1` means that Ollama's own API is below it. Link-local and metadata addresses are refused. At most 2048 characters."
     },
     {
      "name": "auth",

@@ -11,10 +11,12 @@ namespace Waffle.Subjects.Api
     using System.Threading.Tasks;
     using Waffle.Exceptions;
     using Waffle.Performance;
+    using Waffle.Subjects.Api.Streaming;
 
     /// <summary>
-    /// Subject served by Ollama, reached through its OpenAI-compatible interface. It needs no key. An endpoint without a path,
-    /// such as http://localhost:11434, gets /v1.
+    /// Subject served by Ollama. It needs no key. The path of the endpoint decides which of Ollama's two APIs is used. Without a path, as in
+    /// http://localhost:11434, it is the OpenAI-compatible one under /v1, and also when the path ends in /v1. Every other path, such as that of a
+    /// gateway, has Ollama's own API below it: {endpoint}/api/chat, /api/tags, /api/show and /api/ps. A path that ends in /api is used as it is.
     /// Thread safe.
     /// </summary>
     public class OllamaSubject : OpenAiCompatibleSubject, IModelDescriber
@@ -49,6 +51,11 @@ namespace Waffle.Subjects.Api
         public static Uri DefaultEndpoint { get; } = new Uri("http://127.0.0.1:11434/v1");
 
         /// <summary>
+        /// Whether the subject uses Ollama's own API rather than the OpenAI-compatible one. The endpoint in Info then ends in /api.
+        /// </summary>
+        public bool UsesNativeApi { get; }
+
+        /// <summary>
         /// Instantiate the subject.
         /// </summary>
         /// <param name="options">Options. Not null.</param>
@@ -57,6 +64,66 @@ namespace Waffle.Subjects.Api
         public OllamaSubject(ApiSubjectOptions options)
             : base(options, ApiProviderNames.Ollama, DefaultEndpoint, WithPath)
         {
+            UsesNativeApi = !EndsIn(new Uri(BaseUrl), "v1");
+        }
+
+        /// <summary>
+        /// Build the JSON request body for a request, in the format of the API in use.
+        /// </summary>
+        /// <param name="request">Request. Not null.</param>
+        /// <param name="stream">Whether to ask for a streamed response.</param>
+        /// <returns>JSON body.</returns>
+        /// <exception cref="ArgumentNullException">Request is null.</exception>
+        public override string BuildBody(SubjectRequest request, bool stream)
+        {
+            ValidateRequest(request);
+            return UsesNativeApi ? OllamaChat.Build(request, Options.Model, Options.EnableTools, stream) : base.BuildBody(request, stream);
+        }
+
+        private protected override string ModelsUrl
+        {
+            get { return UsesNativeApi ? BaseUrl + "/tags" : base.ModelsUrl; }
+        }
+
+        private protected override ApiCall ChatCall(string body)
+        {
+            return UsesNativeApi ? new ApiCall { Url = BaseUrl + "/chat", Body = body, Lines = true } : base.ChatCall(body);
+        }
+
+        private protected override IStreamAssembler Assembler()
+        {
+            return UsesNativeApi ? new OllamaStreamAssembler() : base.Assembler();
+        }
+
+        private protected override async Task<JsonDocument?> ShowAsync(string body, CancellationToken token)
+        {
+            return UsesNativeApi ? await PostJsonAsync(BaseUrl + "/show", body, null, token).ConfigureAwait(false) : await base.ShowAsync(body, token).ConfigureAwait(false);
+        }
+
+        private protected override ContextWindowDiscovery Discovery(Func<Uri, string?, CancellationToken, Task<JsonDocument>> fetch)
+        {
+            return UsesNativeApi ? ContextWindowDiscovery.ForOllama(new Uri(BaseUrl.Substring(0, BaseUrl.Length - 4)), Options.Model, fetch) : base.Discovery(fetch);
+        }
+
+        private protected override SubjectResponse Parse(JsonElement root)
+        {
+            if (!UsesNativeApi) return base.Parse(root);
+            JsonElement message = ApiJson.Get(root, "message");
+            if (message.ValueKind != JsonValueKind.Object)
+            {
+                string? error = ApiJson.GetString(root, "error");
+                throw new SubjectException(Info.Provider + (error == null ? " response has no message." : " answered with an error: " + ProcessRunner.Excerpt(Scrub(error), 300)), null, false);
+            }
+            SubjectResponse ret = new SubjectResponse();
+            ret.ServedModel = ApiJson.GetString(root, "model");
+            ret.Usage = OllamaChat.Usage(root);
+            ret.Content = ApiJson.GetString(message, "content") ?? "";
+            string? thinking = ApiJson.GetString(message, "thinking");
+            ret.Reasoning = String.IsNullOrEmpty(thinking) ? null : thinking;
+            ReadCalls(message, ret);
+            ret.FinishReason = OllamaChat.FinishReason(ApiJson.GetString(root, "done_reason"), ret.ToolCalls.Count > 0);
+            if (ret.ToolCalls.Count > 0) ret.ProviderContent = OllamaChat.Keep(ret.Reasoning);
+            return ret;
         }
 
         /// <inheritdoc />
@@ -67,7 +134,7 @@ namespace Waffle.Subjects.Api
             JsonObject show = new JsonObject();
             show["model"] = Options.Model;
             List<ContextWindowFinding> context = new List<ContextWindowFinding>();
-            await LookAsync("/api/show", show.ToJsonString(), root =>
+            await LookAsync("/show", show.ToJsonString(), root =>
             {
                 JsonElement details = ApiJson.Get(root, "details");
                 ret.Quantization = ApiJson.GetString(details, "quantization_level");
@@ -78,7 +145,15 @@ namespace Waffle.Subjects.Api
                 // The most the model supports is not what it was given, so only a setting counts here.
                 context.AddRange(ContextWindowParser.OllamaShow(root).Where(f => f.Kind == ContextWindowKindEnum.Setting));
             }, token).ConfigureAwait(false);
-            await LookAsync("/api/ps", null, root => context.InsertRange(0, ContextWindowParser.OllamaLoaded(root, Options.Model)), token).ConfigureAwait(false);
+            await LookAsync("/ps", null, root => context.InsertRange(0, ContextWindowParser.OllamaLoaded(root, Options.Model)), token).ConfigureAwait(false);
+            // A gateway may pass only the chat and the list of models, which has the same details.
+            if (UsesNativeApi && ret.Quantization == null && ret.ParameterSize == null)
+                await LookAsync("/tags", null, root =>
+                {
+                    JsonElement details = ApiJson.Get(ContextWindowParser.OllamaModel(root, Options.Model), "details");
+                    ret.Quantization = ApiJson.GetString(details, "quantization_level");
+                    ret.ParameterSize = ApiJson.GetString(details, "parameter_size");
+                }, token).ConfigureAwait(false);
             ret.ContextTokens = context.FirstOrDefault()?.Tokens;
             return ret.Quantization == null && ret.ParameterSize == null && ret.ContextTokens == null && ret.WeightsDigest == null ? null : ret;
         }
@@ -107,7 +182,7 @@ namespace Waffle.Subjects.Api
                 timeout.CancelAfter(_DescribeTimeout);
                 try
                 {
-                    string url = new Uri(BaseUrl).GetLeftPart(UriPartial.Authority) + path;
+                    string url = (UsesNativeApi ? BaseUrl : new Uri(BaseUrl).GetLeftPart(UriPartial.Authority) + "/api") + path;
                     using (JsonDocument doc = body == null ? await GetJsonAsync(url, null, timeout.Token).ConfigureAwait(false) : await PostJsonAsync(url, body, null, timeout.Token).ConfigureAwait(false)) read(doc.RootElement);
                 }
                 catch (Exception ex) when (ex is SubjectException || ex is HttpRequestException || ex is JsonException || ex is InvalidOperationException)
@@ -123,8 +198,15 @@ namespace Waffle.Subjects.Api
 
         private static Uri WithPath(Uri endpoint)
         {
-            if (endpoint.AbsolutePath.Trim('/').Length > 0) return endpoint;
-            return new UriBuilder(endpoint) { Path = DefaultEndpoint.AbsolutePath }.Uri;
+            if (endpoint.AbsolutePath.Trim('/').Length < 1) return new UriBuilder(endpoint) { Path = DefaultEndpoint.AbsolutePath }.Uri;
+            if (EndsIn(endpoint, "v1") || EndsIn(endpoint, "api")) return endpoint;
+            return new UriBuilder(endpoint) { Path = endpoint.AbsolutePath.TrimEnd('/') + "/api" }.Uri;
+        }
+
+        private static bool EndsIn(Uri endpoint, string segment)
+        {
+            string path = endpoint.AbsolutePath.TrimEnd('/');
+            return String.Equals(path.Substring(path.LastIndexOf('/') + 1), segment, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

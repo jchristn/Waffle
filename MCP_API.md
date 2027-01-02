@@ -3445,7 +3445,7 @@ Role: `tenantAdministrator`. Changes records.
 | `description` | string | no | At most 1024 characters | What it is for. |
 | `access` | string | no | One of `api`, `harness`, `command` | How it is reached: api for a model endpoint, harness for an agent program, command for a program that reads a prompt. Default: api. |
 | `provider` | string | no | One of `openai`, `ollama`, `anthropic`, `gemini` | API style of the endpoint. Needed for api. |
-| `endpoint` | string | no | At most 2048 characters | Address of the endpoint, such as http://192.0.2.10:11434. Default: the public one of the provider. |
+| `endpoint` | string | no | At most 2048 characters | Address of the endpoint, such as http://192.0.2.10:11434. With ollama, a path other than /v1 is that of Ollama's own API, as behind a gateway. Default: the public one of the provider. |
 | `model` | string | no | At most 256 characters | Model name as the endpoint knows it. waffle_list_models lists them. |
 | `auth` | string | no | One of `default`, `bearer`, `header`, `query`, `none` | How the key is sent. default is the way of the provider. |
 | `authHeader` | string | no | At most 128 characters | Name of the header that holds the key, with auth header. |
@@ -3506,7 +3506,7 @@ Role: `tenantAdministrator`. Stops, replaces or deletes something. Changes recor
 | `description` | string | no | At most 1024 characters | What it is for. |
 | `access` | string | no | One of `api`, `harness`, `command` | How it is reached: api for a model endpoint, harness for an agent program, command for a program that reads a prompt. |
 | `provider` | string | no | One of `openai`, `ollama`, `anthropic`, `gemini` | API style of the endpoint. Needed for api. |
-| `endpoint` | string | no | At most 2048 characters | Address of the endpoint, such as http://192.0.2.10:11434. Default: the public one of the provider. |
+| `endpoint` | string | no | At most 2048 characters | Address of the endpoint, such as http://192.0.2.10:11434. With ollama, a path other than /v1 is that of Ollama's own API, as behind a gateway. Default: the public one of the provider. |
 | `model` | string | no | At most 256 characters | Model name as the endpoint knows it. waffle_list_models lists them. |
 | `auth` | string | no | One of `default`, `bearer`, `header`, `query`, `none` | How the key is sent. default is the way of the provider. |
 | `authHeader` | string | no | At most 128 characters | Name of the header that holds the key, with auth header. |
@@ -3559,7 +3559,7 @@ Role: `tenantAdministrator`. Sends requests to a model. Changes nothing.
 |---|---|---|---|---|
 | `subjectId` | string | no | At most 64 characters | Stored subject whose endpoint to ask. Goes with search alone. |
 | `provider` | string | no | One of `openai`, `ollama`, `anthropic`, `gemini` | API style of the endpoint. |
-| `endpoint` | string | no | At most 2048 characters | Address of the endpoint. |
+| `endpoint` | string | no | At most 2048 characters | Address of the endpoint. With ollama, a path other than /v1 is that of Ollama's own API, as behind a gateway. |
 | `auth` | string | no | One of `default`, `bearer`, `header`, `query`, `none` | How the key is sent. default is the way of the provider. |
 | `authHeader` | string | no | At most 128 characters | Name of the header that holds the key, with auth header. |
 | `secretId` | string | no | At most 64 characters | Stored secret with the key. |

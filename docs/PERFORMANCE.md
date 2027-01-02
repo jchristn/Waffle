@@ -123,7 +123,7 @@ For Ollama and OpenAI-compatible endpoints Waffle reads the size from the places
 | Server | Source |
 |---|---|
 | vLLM and gateways | `max_model_len`, `context_window`, `context_length` in the model list |
-| Ollama | `/api/ps` for the loaded size, `num_ctx` and the model's maximum in `/api/show` |
+| Ollama | `/api/ps` for the loaded size, `num_ctx` and the model's maximum in `/api/show`. Behind the path of a gateway only these two are asked, below that path |
 | llama.cpp | `/props`, the size of one slot |
 | LM Studio | `/api/v0/models/{model}`, loaded and maximum length |
 | text-generation-inference | `/info` |

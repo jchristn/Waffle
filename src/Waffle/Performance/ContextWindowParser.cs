@@ -3,6 +3,7 @@ namespace Waffle.Performance
     using System;
     using System.Collections.Generic;
     using System.Globalization;
+    using System.Linq;
     using System.Text.Json;
     using Waffle.Subjects.Api;
 
@@ -121,13 +122,25 @@ namespace Waffle.Performance
             List<ContextWindowFinding> ret = new List<ContextWindowFinding>();
             JsonElement models = ApiJson.Get(root, "models");
             if (models.ValueKind != JsonValueKind.Array) return ret;
-            string wanted = Tagged(model);
             foreach (JsonElement m in models.EnumerateArray())
-            {
-                string? name = ApiJson.GetString(m, "name") ?? ApiJson.GetString(m, "model");
-                if (name != null && String.Equals(Tagged(name), wanted, StringComparison.OrdinalIgnoreCase)) Add(ret, m, "context_length", "/api/ps context_length", ContextWindowKindEnum.Served);
-            }
+                if (Is(m, model)) Add(ret, m, "context_length", "/api/ps context_length", ContextWindowKindEnum.Served);
             return ret;
+        }
+
+        /// <summary>
+        /// The entry of a model in a list of Ollama (GET /api/tags), or an undefined element.
+        /// </summary>
+        internal static JsonElement OllamaModel(JsonElement root, string model)
+        {
+            ArgumentNullException.ThrowIfNull(model);
+            JsonElement models = ApiJson.Get(root, "models");
+            return models.ValueKind == JsonValueKind.Array ? models.EnumerateArray().FirstOrDefault(m => Is(m, model)) : default(JsonElement);
+        }
+
+        private static bool Is(JsonElement entry, string model)
+        {
+            string? name = ApiJson.GetString(entry, "name") ?? ApiJson.GetString(entry, "model");
+            return name != null && String.Equals(Tagged(name), Tagged(model), StringComparison.OrdinalIgnoreCase);
         }
 
         private static string Tagged(string model)

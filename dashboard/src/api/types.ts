@@ -2019,7 +2019,7 @@ export interface SubjectRequest {
   access?: SubjectAccess | null;
   /** `openai`, `ollama`, `anthropic` or `gemini`. Default `openai`. At most 32 characters. */
   provider?: string | null;
-  /** Base URL, http or https. Link-local and metadata addresses are refused. At most 2048 characters. */
+  /** Base URL, http or https. With `ollama`, any path other than `/v1` means that Ollama's own API is below it. Link-local and metadata addresses are refused. At most 2048 characters. */
   endpoint?: string | null;
   /** Model name. Required for `api` access. At most 256 characters. */
   model?: string | null;
@@ -2059,7 +2059,7 @@ export interface SubjectRequest {
 export interface SubjectModelsRequest {
   /** `openai`, `ollama`, `anthropic` or `gemini`. Default `openai`. At most 32 characters. */
   provider?: string | null;
-  /** Base URL, http or https. Required. Link-local and metadata addresses are refused. At most 2048 characters. */
+  /** Base URL, http or https. Required. With `ollama`, any path other than `/v1` means that Ollama's own API is below it. Link-local and metadata addresses are refused. At most 2048 characters. */
   endpoint?: string | null;
   /** `default`, `bearer`, `header`, `query` or `none`. At most 16 characters. */
   auth?: string | null;

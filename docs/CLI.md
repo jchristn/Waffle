@@ -130,7 +130,7 @@ These options are shared by `run`, `check` and `profile save`.
 | `--model <name>` | required | Model name sent to the provider or harness. With `--access command` it is only a name for the reports, and defaults to the file name of the command. A harness needs it although it has a default of its own, because that can change and the report must name the model. |
 | `--access api\|harness\|command` | `api` | How the model is reached. |
 | `--provider openai\|ollama\|anthropic\|gemini` | `openai` | API style. `ollama` needs no key, and its default endpoint is `http://127.0.0.1:11434/v1`. |
-| `--endpoint <url>` | provider default | Base URL. Loopback defaults use `127.0.0.1`. |
+| `--endpoint <url>` | provider default | Base URL. Loopback defaults use `127.0.0.1`. With `ollama`, a path other than `/v1` means Ollama's own API below it, see [SUBJECTS.md](SUBJECTS.md#the-two-apis-of-ollama). |
 | `--api-key-env <NAME>` | `WAFFLE_API_KEY` when set | Read the key from environment variable NAME (preferred). |
 | `--api-key <value>` | none | Literal key. Accepted with a warning about shell history. Cannot be combined with `--api-key-env`. |
 | `--auth default\|bearer\|header\|query\|none` | provider default | How the key is sent: bearer for `openai` and `ollama`, `x-api-key` for `anthropic`, the Gemini key header for `gemini`. |

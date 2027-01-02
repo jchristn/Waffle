@@ -26,7 +26,7 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Str("--model", "<name>", "Model name sent to the provider or harness.", "required"),
                 OptionDefinition.Str("--access", "<kind>", "How the model is reached.", "api", new List<string> { "api", "harness", "command" }),
                 OptionDefinition.Str("--provider", "<name>", "API wire format.", "openai", ApiProviderNames.All.ToList()),
-                OptionDefinition.Str("--endpoint", "<url>", "Base URL. Loopback defaults use 127.0.0.1.", "provider default"),
+                OptionDefinition.Str("--endpoint", "<url>", "Base URL. Loopback defaults use 127.0.0.1. With ollama, a path other than /v1 means Ollama's own API below it.", "provider default"),
                 OptionDefinition.Str("--api-key-env", "<NAME>", "Read the API key from environment variable NAME (preferred)."),
                 new OptionDefinition { Name = "--api-key", Kind = OptionKindEnum.String, ValueName = "<value>", Help = "Literal API key. Accepted with a warning about shell history.", Secret = true },
                 OptionDefinition.Str("--auth", "<mode>", "How the key is sent.", "provider default", new List<string> { "default", "bearer", "header", "query", "none" }),

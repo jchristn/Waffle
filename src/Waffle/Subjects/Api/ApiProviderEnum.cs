@@ -21,7 +21,7 @@ namespace Waffle.Subjects.Api
         Gemini,
 
         /// <summary>
-        /// Ollama, through its OpenAI-compatible interface.
+        /// Ollama, through its OpenAI-compatible interface or its own, as the path of the endpoint says.
         /// </summary>
         Ollama
     }

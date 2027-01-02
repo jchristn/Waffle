@@ -371,6 +371,11 @@ wrong fields, the user and the address, but no values that were sent.
 | Sign-ins | `security.loginMaxFailures` for one account and `security.loginMaxPerMinute` for one address. |
 
 The server's own executor sends requests to model endpoints. It does not start agent programs, commands or task packs.
+
+The address of an endpoint ends before the path of the chat, for example in `/v1`. With the provider `ollama`, an address without a path or with
+one that ends in `/v1` is that of the OpenAI-compatible API. Any other path, such as `http://gateway:8900/v1.0/api/some-name/`, has Ollama's own API
+below it, which is what many gateways pass. This holds for lists of models, the connection test, runs on the server and on a runner, and
+judges. [SUBJECTS.md](SUBJECTS.md#the-two-apis-of-ollama) has the details.
 For those, connect a [runner](RUNNER.md).
 
 It also [measures performance](PERFORMANCE.md#on-a-server-or-a-runner), after the cases or as the only step of a run. The
