@@ -2112,6 +2112,7 @@ One user message of a test, with the correct answer to it.
 |---|---|---|---|
 | `user` | string | no | User message. At most 1,000,000 characters. |
 | `tag` | string | yes | Label of the turn, recorded with its cases. At most 256 characters. |
+| `given` | string | yes | Fixed reply of the assistant: the model is not asked in this turn and finds the text in the conversation as its own reply. Null asks the model. Not in the last turn, and not beside `reference`. At most 1,000,000 characters. |
 | `reference` | string | yes | Correct answer to this turn. At most 1,000,000 characters. |
 | `hints` | map of string | yes | Notes for the test models of Waffle. No model sees them. At most 1,000 entries. |
 | `referenceToolCalls` | `TestToolCall[]` | yes | Tool calls that a correct run makes in this turn before its answer. At most 1,000 entries. |
@@ -3007,7 +3008,8 @@ One turn of a generated case.
 |---|---|---|---|
 | `user` | string | no | User message. |
 | `tag` | string | yes | Label of the turn. |
-| `reference` | string | no | Correct answer. |
+| `given` | string | yes | Fixed reply of the assistant, which the model finds in the conversation as its own. Null when the model is asked. |
+| `reference` | string | no | Correct answer. Empty in a turn with a fixed reply. |
 | `referenceToolCalls` | `TestToolCall[]` | no | Tool calls a correct run makes before its answer. |
 
 ### GraderInfo

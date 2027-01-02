@@ -116,6 +116,7 @@
       "properties": {
         "user": { "type": "string" },
         "tag": { "type": "string" },
+        "given": { "type": "string", "minLength": 1 },
         "reference": { "type": "string" },
         "referenceToolCalls": { "type": "array", "maxItems": 10000, "items": { "$ref": "#/$defs/toolCall" } },
         "hints": { "type": "object", "additionalProperties": { "type": "string" } }

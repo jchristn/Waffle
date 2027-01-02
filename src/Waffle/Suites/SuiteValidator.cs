@@ -236,7 +236,13 @@ namespace Waffle.Suites
                 if (turn.Reference != null) texts.Add(turn.Reference);
                 if (turn.Hints != null) texts.AddRange(turn.Hints.Values);
                 if (turn.ReferenceToolCalls != null) texts.AddRange(turn.ReferenceToolCalls.Select(c => c.ArgumentsJson ?? ""));
+                if (turn.Given == null) continue;
+                texts.Add(turn.Given);
+                if (String.IsNullOrWhiteSpace(turn.Given)) errors.Add(tw + ": given is empty. Leave it out to ask the model.");
+                if (turn.Reference != null || turn.ReferenceToolCalls != null) errors.Add(tw + ": a turn with a given reply has no reference, because the model is not asked.");
             }
+            if (new List<TemplateTurn>?[] { t.Turns }.Concat((t.Sessions ?? new List<TemplateSession>()).Select(x => (List<TemplateTurn>?)x.Turns)).Any(x => x != null && x.Count > 0 && x[^1].Given != null))
+                errors.Add(tw + ": the last turn has a given reply, so there is nothing to ask the model.");
             if (t.Hints != null) texts.AddRange(t.Hints.Values);
             if (t.ReferenceToolCalls != null) texts.AddRange(t.ReferenceToolCalls.Select(c => c.ArgumentsJson ?? ""));
             if (t.Graders != null)

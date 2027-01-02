@@ -124,6 +124,11 @@ namespace Waffle.Execution
             for (int turnIndex = 0; turnIndex < session.Turns.Count; turnIndex++)
             {
                 TurnScript turn = session.Turns[turnIndex];
+                if (turn.Given != null)
+                {
+                    AddGiven(turn, turnIndex, history, st);
+                    continue;
+                }
                 using (TelemetryScope<TurnTelemetry> told = TelemetryScope.Current.Begin(CaseMapper.Turn(turn.User, turnIndex)))
                 {
                     try
@@ -139,6 +144,23 @@ namespace Waffle.Execution
                         throw;
                     }
                 }
+            }
+        }
+
+        // A turn whose reply is fixed: the subject finds it in the conversation like a reply of its own.
+        private static void AddGiven(TurnScript turn, int turnIndex, List<ChatMessage> history, SessionTranscript st)
+        {
+            string given = turn.Given ?? "";
+            foreach (ChatMessage m in new ChatMessage[] { new ChatMessage { Role = MessageRoleEnum.User, Content = turn.User }, new ChatMessage { Role = MessageRoleEnum.Assistant, Content = given } })
+            {
+                history.Add(m);
+                st.Messages.Add(m);
+            }
+            st.TurnResponses.Add(given);
+            using (TelemetryScope<TurnTelemetry> told = TelemetryScope.Current.Begin(CaseMapper.Turn(turn.User, turnIndex)))
+            {
+                CaseMapper.Answered(told.Record, given);
+                told.End();
             }
         }
 
@@ -238,6 +260,7 @@ namespace Waffle.Execution
 
         private static async Task RunHarnessSessionAsync(SessionScript session, SessionTranscript st, IEpisodeSubject subject, RequestGateway gateway, TrialRunSettings settings, TrialCounters counters, CancellationToken token)
         {
+            if (session.Turns.Any(t => t.Given != null)) throw new SubjectException("The conversation has a reply that the model did not write, and a harness keeps its own conversation.", null, false);
             ToolEnvironment env = session.Tools ?? new ToolEnvironment();
             Sandbox? sandbox = null;
             try

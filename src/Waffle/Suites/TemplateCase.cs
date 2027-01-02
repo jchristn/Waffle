@@ -275,7 +275,7 @@ namespace Waffle.Suites
 
         private static List<TemplateTurn> TurnsOf(SessionScript session)
         {
-            return session.Turns.Select(t => new TemplateTurn { User = t.User, Tag = t.Tag, Reference = t.Reference.Text, ReferenceToolCalls = CallsOf(t.Reference), Hints = Copy(t.Hints) }).ToList();
+            return session.Turns.Select(t => new TemplateTurn { User = t.User, Tag = t.Tag, Given = t.Given, Reference = t.Given == null ? t.Reference.Text : null, ReferenceToolCalls = CallsOf(t.Reference), Hints = Copy(t.Hints) }).ToList();
         }
 
         private static List<ToolCallPlan>? CallsOf(ReferenceResponse reference)

@@ -116,7 +116,8 @@ namespace Waffle.Generators
 
         private static TurnScript Turn(TemplateTurn given, Dictionary<string, string>? values)
         {
-            TurnScript ret = new TurnScript { User = Text(given.User ?? "", values), Tag = given.Tag, Reference = Reference(given.Reference, given.ReferenceToolCalls, values) };
+            TurnScript ret = new TurnScript { User = Text(given.User ?? "", values), Tag = given.Tag, Reference = Reference(given.Given ?? given.Reference, given.ReferenceToolCalls, values) };
+            if (given.Given != null) ret.Given = Text(given.Given, values);
             if (given.Hints != null)
                 foreach (KeyValuePair<string, string> h in given.Hints) ret.Hints[h.Key] = Text(h.Value, values);
             return ret;

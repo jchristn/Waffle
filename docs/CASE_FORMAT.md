@@ -295,12 +295,18 @@ Paraphrases apply only to single-turn templates. When `turns` is set, `prompt` a
 |---|---|---|
 | `user` | yes | The user message. |
 | `tag` | no | A label for the turn, recorded with the case. |
+| `given` | no | A fixed reply of the assistant. The model is not asked in this turn. See below. |
 | `reference` | see [References](#references) | Reference response for this turn. |
 | `referenceToolCalls` | no | Tool calls that the reference makes in this turn before its final text. At most 10,000. |
 | `hints` | no | String map for the stub test models. |
 
 The conversation carries over from turn to turn: the subject sees its own earlier replies. Checks select a turn with
 `turn` (zero-based). A check without `turn` reads the last turn.
+
+A turn with `given` puts words into the mouth of the model: the user message and the fixed text go into the conversation, and the next turn
+finds them there as if the model had answered so. Use it to test what a model does with an earlier answer that is wrong. Every API provider takes such a
+conversation as ordinary messages (`assistant`, or `model` for Gemini) without the reasoning or signature that it would add to a reply of its own. A
+harness keeps its own conversation, and a command reads one message, so the case is not applicable there. The last turn cannot have `given`, and a turn with it has no reference.
 
 ### Sessions
 

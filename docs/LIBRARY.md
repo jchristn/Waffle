@@ -622,7 +622,8 @@ namespace Example
 ```
 
 `Capabilities` decides which cases can run: set `MultiTurn`, `SimulatedTools` (the subject handles tool definitions
-and returns tool calls), `SandboxTools` and `TokenUsage` truthfully. Without token usage, Waffle estimates tokens at
+and returns tool calls), `SandboxTools` and `TokenUsage` truthfully. Set `GivenReplies` to false when
+the subject keeps its own conversation instead of reading the messages of each request: some cases hold a reply that the model did not write. Without token usage, Waffle estimates tokens at
 four characters per token. When the reported input leaves out cached tokens, set `InputIncludesCached` to false; when the
 output leaves out reasoning, set `OutputIncludesReasoning` to false. Performance results then add them. Set `SamplingSeed` to
 false when the seed of a request does not reach the model: a run that sets one then warns that answers can differ between

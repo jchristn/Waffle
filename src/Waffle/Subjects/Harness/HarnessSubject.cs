@@ -108,6 +108,7 @@ namespace Waffle.Subjects.Harness
                 AttemptTimeout = true,
                 SamplingSeed = false,
                 MultiTurn = adapter.SupportsResume,
+                GivenReplies = false,
                 SimulatedTools = false,
                 SandboxTools = true,
                 TokenUsage = adapter.ReportsUsage

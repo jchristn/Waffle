@@ -2,6 +2,7 @@ namespace Waffle.Suites
 {
     using System;
     using System.Collections.Generic;
+    using System.Text.Json.Serialization;
     using Waffle.Cases;
 
     /// <summary>
@@ -30,6 +31,13 @@ namespace Waffle.Suites
         /// Optional turn tag.
         /// </summary>
         public string? Tag { get; set; }
+
+        /// <summary>
+        /// Reply of the assistant that is fixed, with placeholders: the subject is not asked in this turn, and the text stands in the
+        /// conversation as its own reply. Null (default) asks the subject. Not in the last turn, and not beside a reference.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Given { get; set; } = null;
 
         /// <summary>
         /// Reference response text, with placeholders.

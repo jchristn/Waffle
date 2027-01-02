@@ -26,7 +26,7 @@ namespace Waffle.Server.Core.Runs
             Info = new SubjectInfo { Access = harness ? AccessKindEnum.Harness : AccessKindEnum.Command, Model = subject.Model ?? "", Harness = subject.Harness, Command = subject.Command, Tools = harness ? "sandbox" : "off" };
             // A runner may know a harness that this server does not. Most of them can continue a conversation.
             bool multi = harness && (HarnessAdapterRegistry.Find(subject.Harness ?? "")?.SupportsResume ?? true);
-            Capabilities = new SubjectCapabilities { MultiTurn = multi, SimulatedTools = false, SandboxTools = harness, SamplingSeed = false, AttemptTimeout = true };
+            Capabilities = new SubjectCapabilities { MultiTurn = multi, GivenReplies = false, SimulatedTools = false, SandboxTools = harness, SamplingSeed = false, AttemptTimeout = true };
         }
 
         public Task<SubjectResponse> SendAsync(Waffle.Subjects.SubjectRequest request, CancellationToken token)

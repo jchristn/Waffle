@@ -304,6 +304,7 @@ with the reason. It never counts as a failure, and it is listed in the report an
 |---|---|---|---|---|
 | Single turn | Yes | Yes | Yes | Yes |
 | Multi turn | Yes | Yes | When the adapter supports resume | No |
+| Conversations with a given reply | Yes | Yes | No | No |
 | Simulated tools (in memory) | Yes | No | No | No |
 | Real tools in a sandbox | No | No | Yes | No |
 | Token usage | Yes | Yes | When the adapter reports it | No (estimated) |
@@ -316,6 +317,7 @@ The reasons a case is not applicable, in the order they are checked:
 | Reason in the report | Cause |
 |---|---|
 | `needs multi-turn conversations, which this subject does not support` | A multi-turn case on a command subject or a harness without resume. |
+| `needs a conversation with a reply that the model did not write, which a subject that keeps its own conversation cannot take` | A case with a [given reply](CASE_FORMAT.md#turns) on a harness or command subject. |
 | `needs tools, and the tool mode is off` | A tool case with `--tools off`. |
 | `needs simulated tools with exact tool calls, which only API subjects with tool calling provide` | A case that requires `simulatedTools` on a harness or command subject. |
 | `needs tool calling, which this subject does not support` | A tool case on a command subject. |

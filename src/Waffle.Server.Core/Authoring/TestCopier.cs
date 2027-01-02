@@ -47,7 +47,7 @@ namespace Waffle.Server.Core.Authoring
             {
                 JsonArray turns = new JsonArray();
                 foreach (TurnScript turn in session.Turns)
-                    turns.Add(new JsonObject { ["user"] = turn.User, ["tag"] = turn.Tag, ["reference"] = turn.Reference.Text, ["calls"] = JsonSerializer.SerializeToNode(turn.Reference.ToolCalls, WaffleJsonContext.Default.ListToolCallPlan) });
+                    turns.Add(new JsonObject { ["user"] = turn.User, ["tag"] = turn.Tag, ["given"] = turn.Given, ["reference"] = turn.Reference.Text, ["calls"] = JsonSerializer.SerializeToNode(turn.Reference.ToolCalls, WaffleJsonContext.Default.ListToolCallPlan) });
                 sessions.Add(new JsonObject { ["system"] = String.IsNullOrEmpty(session.System) ? null : session.System, ["turns"] = turns, ["tools"] = session.Tools == null ? null : JsonSerializer.SerializeToNode(session.Tools) });
             }
             return new JsonObject { ["sessions"] = sessions, ["graders"] = JsonSerializer.SerializeToNode(c.Graders, WaffleJsonContext.Default.ListGraderSpec) }.ToJsonString();
@@ -202,7 +202,7 @@ namespace Waffle.Server.Core.Authoring
 
         private static List<TestTurn> Turns(SessionScript session)
         {
-            return session.Turns.Select(t => new TestTurn { User = t.User, Tag = t.Tag, Reference = t.Reference.Text, ReferenceToolCalls = t.Reference.ToolCalls.Count < 1 ? null : TestText.Calls(t.Reference.ToolCalls) }).ToList();
+            return session.Turns.Select(t => new TestTurn { User = t.User, Tag = t.Tag, Given = t.Given, Reference = t.Given == null ? t.Reference.Text : null, ReferenceToolCalls = t.Reference.ToolCalls.Count < 1 ? null : TestText.Calls(t.Reference.ToolCalls) }).ToList();
         }
 
         // Without the lists that are empty.
