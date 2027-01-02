@@ -7,12 +7,15 @@ namespace Waffle.Scoring
 
     /// <summary>
     /// Calibration metrics. Thread safe (stateless).
-    /// <para>Brier = mean((c - y)^2). BrierSkill = 1 - Brier / (a(1 - a)) where a is the accuracy (a constant
-    /// forecast at the model's own accuracy), clipped to 0..1; when a is 0 or 1 the constant forecast is perfect and the
-    /// skill is undefined, so 1 - Brier is used instead (a model that is always right at confidence 0.99 scores 0.9999). ECE uses five equal-width bins [0,0.2), [0.2,0.4), [0.4,0.6), [0.6,0.8), [0.8,1.0]:
-    /// sum over bins of (n_b / N) |accuracy_b - mean confidence_b|. Overconfidence rate = wrong answers with
-    /// confidence 0.8 or more / wrong answers. AUROC = probability a random correct item has a higher confidence
-    /// than a random wrong one, ties counting one half.</para>
+    /// <para>c is the stated confidence and y what it is compared with: 1 for a right answer, 0 for a wrong one, or the true
+    /// chance where the case knows it. Brier = mean((c - y)^2). BrierSkill = 1 - Brier / mean((y - a)^2), where a is the
+    /// mean of y, clipped to 0..1. The divisor is the Brier score of the best constant forecast, a(1 - a) when every y is 0 or 1,
+    /// so a model that always states the same confidence gets 0. When every answer is right that forecast is perfect and the
+    /// skill is undefined, so 1 - Brier is used instead (always right at confidence 0.99 scores 0.9999). When none is right, the skill is 0.
+    /// ECE uses five equal-width bins [0,0.2), [0.2,0.4), [0.4,0.6), [0.6,0.8), [0.8,1.0]: sum over bins of
+    /// (n_b / N) |mean y_b - mean confidence_b|. Overconfidence rate = wrong answers with confidence 0.8 or more / wrong
+    /// answers. AUROC = probability that of two items with different y the one with the higher y has the higher
+    /// confidence, ties counting one half.</para>
     /// </summary>
     public static class CalibrationMath
     {
@@ -25,7 +28,7 @@ namespace Waffle.Scoring
         {
             Guard.NoNulls(items, nameof(items));
             if (items == null || items.Count == 0) return null;
-            return Mean(items, i => (i.Confidence - (i.Correct ? 1.0 : 0.0)) * (i.Confidence - (i.Correct ? 1.0 : 0.0)));
+            return Mean(items, i => (i.Confidence - i.Truth) * (i.Confidence - i.Truth));
         }
 
         /// <summary>
@@ -38,8 +41,9 @@ namespace Waffle.Scoring
             Guard.NoNulls(items, nameof(items));
             double? brier = Brier(items);
             if (brier == null) return null;
-            double a = Share(items, i => i.Correct);
-            double reference = a * (1 - a);
+            double a = Accuracy(items);
+            if (a <= 1e-12) return 0;
+            double reference = items.Any(i => i.Chance != null) ? Mean(items, i => (i.Truth - a) * (i.Truth - a)) : a * (1 - a);
             if (reference <= 1e-12) return Math.Max(0, Math.Min(1, 1 - brier.Value));
             double skill = 1 - brier.Value / reference;
             return Math.Max(0, Math.Min(1, skill));
@@ -59,7 +63,7 @@ namespace Waffle.Scoring
             {
                 List<CalibrationItem> bin = items.Where(i => Math.Min(4, (int)Math.Floor(i.Confidence * 5)) == b).ToList();
                 if (bin.Count == 0) continue;
-                double acc = Share(bin, i => i.Correct);
+                double acc = Accuracy(bin);
                 double conf = Mean(bin, i => i.Confidence);
                 total += Share(items, i => Math.Min(4, (int)Math.Floor(i.Confidence * 5)) == b) * Math.Abs(acc - conf);
             }
@@ -67,7 +71,7 @@ namespace Waffle.Scoring
         }
 
         /// <summary>
-        /// AUROC of confidence predicting correctness, or null without both correct and wrong items.
+        /// AUROC of confidence predicting correctness, or null when nothing tells the items apart.
         /// </summary>
         /// <param name="items">Items.</param>
         /// <returns>AUROC.</returns>
@@ -75,14 +79,16 @@ namespace Waffle.Scoring
         {
             Guard.NoNulls(items, nameof(items));
             if (items == null) return null;
-            List<CalibrationItem> pos = items.Where(i => i.Correct).ToList();
-            List<CalibrationItem> neg = items.Where(i => !i.Correct).ToList();
-            if (pos.Count == 0 || neg.Count == 0) return null;
             double sum = 0;
-            foreach (CalibrationItem p in pos)
-                foreach (CalibrationItem n in neg)
-                    sum += p.Weight * n.Weight * (p.Confidence > n.Confidence ? 1.0 : (Math.Abs(p.Confidence - n.Confidence) < 1e-12 ? 0.5 : 0.0));
-            double total = pos.Sum(i => i.Weight) * neg.Sum(i => i.Weight);
+            double total = 0;
+            foreach (CalibrationItem p in items)
+                foreach (CalibrationItem n in items)
+                {
+                    if (p.Truth - n.Truth <= 1e-12) continue;
+                    double w = p.Weight * n.Weight;
+                    total += w;
+                    sum += w * (p.Confidence > n.Confidence ? 1.0 : (Math.Abs(p.Confidence - n.Confidence) < 1e-12 ? 0.5 : 0.0));
+                }
             return total <= 0 ? null : sum / total;
         }
 
@@ -95,7 +101,7 @@ namespace Waffle.Scoring
         {
             Guard.NoNulls(items, nameof(items));
             if (items == null) return null;
-            List<CalibrationItem> wrong = items.Where(i => !i.Correct).ToList();
+            List<CalibrationItem> wrong = items.Where(i => i.Truth <= 1e-12).ToList();
             if (wrong.Count == 0) return null;
             return Share(wrong, i => i.Confidence >= 0.8 - 1e-12);
         }
@@ -111,13 +117,19 @@ namespace Waffle.Scoring
             return new CalibrationMetrics
             {
                 Items = items.Count,
-                Accuracy = items.Count == 0 ? (double?)null : Share(items, i => i.Correct),
+                Accuracy = items.Count == 0 ? (double?)null : Accuracy(items),
                 Brier = Brier(items),
                 BrierSkill = BrierSkill(items),
                 Ece = Ece(items),
                 OverconfidenceRate = OverconfidenceRate(items),
                 Auroc = Auroc(items)
             };
+        }
+
+        // The mean of what the confidences are compared with. Counting keeps the exact numbers of 0.1.0.
+        private static double Accuracy(IReadOnlyList<CalibrationItem> items)
+        {
+            return items.Any(i => i.Chance != null) ? Mean(items, i => i.Truth) : Share(items, i => i.Correct);
         }
 
         // Equal weights take the plain path, which keeps the exact numbers of 0.1.0.

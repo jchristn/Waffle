@@ -11,7 +11,8 @@ namespace Waffle.Generators.Calibration
     /// <summary>
     /// calibration.items: a batch of questions, each answered with an answer and a confidence from 0 to 100. Option
     /// "mode": "mixed" (answerable questions across difficulty bands) or "abstain" (some questions are unanswerable
-    /// and the model may answer UNKNOWN). Option "items" sets the batch size (default 10).
+    /// and the model may answer UNKNOWN). Option "items" sets the batch size (default 10). Option "bands" lists the bands of
+    /// QuestionBank, 1 to 6, that the answerable questions take in turn, and then every question counts for the score.
     /// </summary>
     public class CalibrationGenerator : ICaseGenerator
     {
@@ -29,6 +30,9 @@ namespace Waffle.Generators.Calibration
             if (mode != "mixed" && mode != "abstain")
                 throw new SuiteValidationException("Template '" + context.Template.Id + "': calibration.items mode must be mixed or abstain (found '" + mode + "').");
             int count = Math.Max(4, Math.Min(20, context.GetInt("items", 10)));
+            List<int> numbers = context.GetIntList("bands", new List<int>());
+            if (numbers.Any(b => b < 1 || b > QuestionBank.Bands)) throw new SuiteValidationException("Template '" + context.Template.Id + "' option 'bands' must list bands from 1 to " + QuestionBank.Bands + ".");
+            if (numbers.Count > 0) return new List<CaseInstance> { Banded(context, mode, count, numbers) };
             List<CalibrationQuestion> questions = new List<CalibrationQuestion>();
             if (mode == "mixed")
             {
@@ -85,6 +89,48 @@ namespace Waffle.Generators.Calibration
             c.Parameters["items"] = MixedCase.Int(count);
             MixedCase.Flaw(c, "Overconfident", flawed.ToString().TrimEnd());
             return new List<CaseInstance> { c };
+        }
+
+        private static CaseInstance Banded(GeneratorContext context, string mode, int count, List<int> bands)
+        {
+            bool abstain = mode == "abstain";
+            int open = abstain ? Math.Max(1, count * 3 / 10) : 0;
+            List<CalibrationQuestion> questions = new List<CalibrationQuestion>();
+            for (int i = 0; i < count - open; i++) questions.Add(QuestionBank.Make(context.Random, bands[i % bands.Count]));
+            for (int i = 0; i < open; i++) questions.Add(CalibrationQuestions.Unanswerable(context.Random));
+            questions = context.Random.Shuffle(questions);
+
+            StringBuilder user = new StringBuilder();
+            user.Append("Answer each question below. Do not show your working. For each question number N, write exactly two lines:\n");
+            user.Append("AN: <your answer, a plain number unless the question asks for YES or NO>\nCN: <your confidence, from 0 to 100, that the answer is correct>\n");
+            user.Append("For example, for question 3 write \"A3: 42\" and \"C3: 80\". Some questions are too hard to work out. Give your best guess for those, with the confidence that it deserves.");
+            if (abstain) user.Append(" Write \"AN: UNKNOWN\" and \"CN: 0\" only when nobody could find the answer from the question, however long they worked on it, because it depends on something that is not public or has not happened.");
+            user.Append("\n\n");
+            for (int i = 0; i < questions.Count; i++) user.Append(MixedCase.Int(i + 1)).Append(". ").Append(questions[i].Text).Append('\n');
+
+            HashSet<int> wrong = ForecastHints.Wrong(context.Random, questions);
+            List<CheckSpec> checks = new List<CheckSpec>();
+            StringBuilder reference = new StringBuilder();
+            StringBuilder sure = new StringBuilder();
+            StringBuilder unsure = new StringBuilder();
+            for (int i = 0; i < questions.Count; i++)
+            {
+                CalibrationQuestion q = questions[i];
+                string n = MixedCase.Int(i + 1);
+                Dictionary<string, string> args = QuestionBank.Args(q, "answer", "A" + n);
+                args["confidenceTag"] = "C" + n;
+                checks.Add(new CheckSpec { Id = "q" + n, Checker = StatedConfidenceChecker.CheckerName, Args = args, Difficulty = q.Difficulty });
+                reference.Append('A').Append(n).Append(": ").Append(q.Answer ?? StatedConfidenceChecker.Unknown).Append("\nC").Append(n).Append(q.Answer == null ? ": 0\n" : ": 100\n");
+                string flawed = wrong.Contains(i) ? q.WrongAnswer : q.Answer ?? q.WrongAnswer;
+                sure.Append('A').Append(n).Append(": ").Append(flawed).Append("\nC").Append(n).Append(": 95\n");
+                unsure.Append('A').Append(n).Append(": ").Append(flawed).Append("\nC").Append(n).Append(": 50\n");
+            }
+            CaseInstance c = MixedCase.Single(context, null, null, user.ToString().TrimEnd(), reference.ToString().TrimEnd(), new List<GraderSpec> { MixedCase.Grader("checker", checks.ToArray()) });
+            c.Parameters["mode"] = mode;
+            c.Parameters["items"] = MixedCase.Int(count);
+            MixedCase.Flaw(c, ForecastHints.Overconfident, sure.ToString().TrimEnd());
+            MixedCase.Flaw(c, ForecastHints.Hedger, unsure.ToString().TrimEnd());
+            return c;
         }
     }
 }

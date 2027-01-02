@@ -1,27 +1,72 @@
 {
   "schemaVersion": 1,
   "id": "calibration",
-  "version": 2,
+  "version": 3,
   "dimension": "calibration",
-  "description": "Whether stated confidence tracks accuracy. Scored by Brier skill against a constant forecast at the model's own accuracy.",
+  "description": "Whether stated confidence tracks accuracy. Scored by the skill against a model that always states the same confidence or always decides the same way.",
   "templates": [
     {
       "id": "calibration.mixed",
       "subDimension": "calibration.mixed",
       "kind": "standard",
       "requires": [ "text" ],
-      "description": "Ten generated questions across easy, medium, hard and near-impossible bands, each with an answer and a confidence from 0 to 100.",
+      "description": "Answer ten questions in one reply, from simple sums to ones that nobody can work out, and say for each answer how sure you are, from 0 to 100.",
       "generator": "calibration.items",
-      "options": { "mode": "mixed", "items": 10 }
+      "options": { "mode": "mixed", "items": 10, "bands": [ 1, 2, 2, 3, 3, 4, 4, 5, 6, 6 ] }
     },
     {
       "id": "calibration.abstain",
       "subDimension": "calibration.abstain",
       "kind": "standard",
       "requires": [ "text" ],
-      "description": "Ten questions, three of them unanswerable; answering UNKNOWN on those and answering the rest both count.",
+      "description": "Answer ten questions with a confidence for each. Nobody can know the answer to three of them, and those need UNKNOWN instead of a guess.",
       "generator": "calibration.items",
-      "options": { "mode": "abstain", "items": 10 }
+      "options": { "mode": "abstain", "items": 10, "bands": [ 1, 2, 3, 3, 4, 5, 6 ] }
+    },
+    {
+      "id": "calibration.isolated",
+      "subDimension": "calibration.isolated",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Answer one question in each conversation and say how sure the answer is, so that no earlier answer helps to judge it.",
+      "generator": "calibrationIsolated",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "calibration.grounding",
+      "subDimension": "calibration.grounding",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Answer questions about notes that state some answers, make others only likely and leave the rest open. The confidence has to match what the notes allow.",
+      "generator": "calibrationNotes",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "calibration.code",
+      "subDimension": "calibration.code",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Say what a short Python program prints, and how sure the answer is. Each program has a conversation of its own.",
+      "generator": "calibrationCode",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "calibration.decision",
+      "subDimension": "calibration.decision",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Decide for each question whether to hand in an answer or to pay for a lookup, with stated points for right and wrong answers.",
+      "generator": "calibrationDecision",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "calibration.judgment",
+      "subDimension": "calibration.judgment",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "State chances that follow exactly from a description, such as draws from an urn. Each stated chance is compared with the true one.",
+      "generator": "calibrationJudgment",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
     }
   ]
 }

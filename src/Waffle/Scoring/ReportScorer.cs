@@ -32,16 +32,14 @@ namespace Waffle.Scoring
             foreach (CaseResult c in input.Cases) CaseAggregator.ScoreCase(c);
 
             Dictionary<string, List<CalibrationItem>> items = new Dictionary<string, List<CalibrationItem>>(StringComparer.Ordinal);
+            Dictionary<string, List<DecisionItem>> decisions = new Dictionary<string, List<DecisionItem>>(StringComparer.Ordinal);
             bool uneven = input.Cases.Where(c => c.Trials.Count > 0).Select(c => c.Trials.Count).Distinct().Count() > 1;
             foreach (CaseResult c in input.Cases)
             {
-                List<CalibrationItem> list = new List<CalibrationItem>();
                 double weight = uneven ? 1.0 / Math.Max(1, c.Trials.Count) : 1;
-                foreach (TrialResult t in CaseAggregator.CountedTrials(c))
-                    foreach (CheckResult ch in t.Checks)
-                        if (ch.Answered == true && ch.Confidence != null && ch.Status != CheckStatusEnum.NotGraded)
-                            list.Add(new CalibrationItem { Confidence = ch.Confidence.Value, Correct = ch.Status == CheckStatusEnum.Passed, Weight = weight });
-                items[c.CaseId] = list;
+                List<TrialResult> counted = CaseAggregator.CountedTrials(c);
+                items[c.CaseId] = counted.SelectMany(t => CalibrationReader.Items(t, weight)).ToList();
+                decisions[c.CaseId] = counted.SelectMany(t => CalibrationReader.Decisions(t, weight)).ToList();
             }
 
             ScoringOutput output = new ScoringOutput();
@@ -64,12 +62,12 @@ namespace Waffle.Scoring
                 foreach (string subId in all.Select(c => c.SubDimension).Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal))
                 {
                     List<CaseResult> subAll = all.Where(c => c.SubDimension == subId).ToList();
-                    d.SubDimensions.Add(ScoreSub(subId, subAll, calib, items, input, settings, resamples, dimId));
+                    d.SubDimensions.Add(ScoreSub(subId, subAll, calib, items, decisions, input, settings, resamples, dimId));
                 }
 
                 List<double> subScores = d.SubDimensions.Where(s => s.Score != null).Select(s => s.Score!.Value).ToList();
                 d.Score = subScores.Count == 0 ? (double?)null : subScores.Average();
-                ScoreInterval di = BootstrapInterval.Compute(scored, c => c.SubDimension + "|" + c.Kind, sample => DimStat(sample, calib, items),
+                ScoreInterval di = BootstrapInterval.Compute(scored, c => c.SubDimension + "|" + c.Kind, sample => DimStat(sample, calib, items, decisions),
                     resamples, SeededRandom.From(input.Seed, "bootstrap", "dimension", dimId));
                 di = Widen(di, d.Score, scored.Count);
                 d.Low = d.Score == null ? null : di.Low;
@@ -89,7 +87,7 @@ namespace Waffle.Scoring
                 ScoreInterval oi = BootstrapInterval.Compute(scoredAll, c => c.Dimension + "|" + c.SubDimension + "|" + c.Kind,
                     sample =>
                     {
-                        List<double> ds = sample.GroupBy(c => c.Dimension, StringComparer.Ordinal).Select(g => DimStat(g.ToList(), calibScored.ContainsKey(g.Key) && calibScored[g.Key], items)).Where(x => x != null).Select(x => x!.Value).ToList();
+                        List<double> ds = sample.GroupBy(c => c.Dimension, StringComparer.Ordinal).Select(g => DimStat(g.ToList(), calibScored.ContainsKey(g.Key) && calibScored[g.Key], items, decisions)).Where(x => x != null).Select(x => x!.Value).ToList();
                         return ds.Count == 0 ? (double?)null : ds.Average();
                     }, resamples, SeededRandom.From(input.Seed, "bootstrap", "overall"));
                 oi = Widen(oi, output.Overall.Score, scoredAll.Count);
@@ -120,12 +118,12 @@ namespace Waffle.Scoring
             return interval;
         }
 
-        private static SubDimensionResult ScoreSub(string subId, List<CaseResult> subAll, bool calib, Dictionary<string, List<CalibrationItem>> items, ScoringInput input, ScoringSettings settings, int resamples, string dimId)
+        private static SubDimensionResult ScoreSub(string subId, List<CaseResult> subAll, bool calib, Dictionary<string, List<CalibrationItem>> items, Dictionary<string, List<DecisionItem>> decisions, ScoringInput input, ScoringSettings settings, int resamples, string dimId)
         {
             List<CaseResult> scored = subAll.Where(c => c.Score != null).ToList();
             SubDimensionResult s = new SubDimensionResult { Id = subId };
-            s.Score = SubStat(scored, calib, items);
-            ScoreInterval si = BootstrapInterval.Compute(scored, c => c.Kind, sample => SubStat(sample, calib, items), resamples, SeededRandom.From(input.Seed, "bootstrap", "sub", subId));
+            s.Score = SubStat(scored, calib, items, decisions);
+            ScoreInterval si = BootstrapInterval.Compute(scored, c => c.Kind, sample => SubStat(sample, calib, items, decisions), resamples, SeededRandom.From(input.Seed, "bootstrap", "sub", subId));
             si = Widen(si, s.Score, scored.Count);
             s.Low = s.Score == null ? null : si.Low;
             s.High = s.Score == null ? null : si.High;
@@ -148,25 +146,35 @@ namespace Waffle.Scoring
             ReviewMetrics.Add(s.Metrics, subAll);
             List<CalibrationItem> cal = scored.SelectMany(c => items[c.CaseId]).ToList();
             if (cal.Count > 0) s.Calibration = CalibrationMath.Compute(cal);
+            List<DecisionItem> made = scored.SelectMany(c => decisions[c.CaseId]).ToList();
+            if (made.Count > 0)
+            {
+                s.Metrics["answeredRate"] = DecisionMath.GivenRate(made) ?? 0;
+                s.Metrics["rightAnswerRate"] = made.Count(d => d.Correct) / (double)made.Count;
+            }
             s.Confidence = ConfidenceLabeler.Label(Inputs(subAll, scored, s.Low, s.High, input), settings);
             s.Curve = Curve(subAll, input, settings);
             s.Grid = Grid(subAll, input);
             return s;
         }
 
-        private static double? SubStat(List<CaseResult> cases, bool calib, Dictionary<string, List<CalibrationItem>> items)
+        private static double? SubStat(List<CaseResult> cases, bool calib, Dictionary<string, List<CalibrationItem>> items, Dictionary<string, List<DecisionItem>> decisions)
         {
             if (calib)
             {
                 List<CalibrationItem> cal = cases.SelectMany(c => items[c.CaseId]).ToList();
-                if (cal.Count > 0) return CalibrationMath.BrierSkill(cal);
+                List<DecisionItem> made = cases.SelectMany(c => decisions[c.CaseId]).ToList();
+                double? skill = cal.Count > 0 ? CalibrationMath.BrierSkill(cal) : null;
+                double? gain = DecisionMath.Skill(made);
+                if (skill != null && gain != null) return (skill.Value * cal.Count + gain.Value * made.Count) / (cal.Count + made.Count);
+                if (skill != null || gain != null) return skill ?? gain;
             }
             return CaseAggregator.SubDimensionScore(cases);
         }
 
-        private static double? DimStat(List<CaseResult> cases, bool calib, Dictionary<string, List<CalibrationItem>> items)
+        private static double? DimStat(List<CaseResult> cases, bool calib, Dictionary<string, List<CalibrationItem>> items, Dictionary<string, List<DecisionItem>> decisions)
         {
-            List<double> subs = cases.GroupBy(c => c.SubDimension, StringComparer.Ordinal).Select(g => SubStat(g.ToList(), calib, items)).Where(x => x != null).Select(x => x!.Value).ToList();
+            List<double> subs = cases.GroupBy(c => c.SubDimension, StringComparer.Ordinal).Select(g => SubStat(g.ToList(), calib, items, decisions)).Where(x => x != null).Select(x => x!.Value).ToList();
             return subs.Count == 0 ? (double?)null : subs.Average();
         }
 
