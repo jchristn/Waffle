@@ -244,9 +244,10 @@ namespace Test.Shared.Server
             {
                 { 2, new string[] { "earlier_judge_requests", "earlier_judge_input_tokens", "earlier_judge_output_tokens", "earlier_cost_without_judge_usd" } },
                 { 5, new string[] { "suite_versions", "quantization", "parameter_size", "context_tokens" } },
-                { 6, new string[] { "factory_tests", "changes_hash", "changed_tests", "tests_stored", "suite_phrases" } }
+                { 6, new string[] { "factory_tests", "changes_hash", "changed_tests", "tests_stored", "suite_phrases" } },
+                { 7, new string[] { "hardware" } }
             };
-            for (int version = 1; version <= 5; version++)
+            for (int version = 1; version <= 6; version++)
             {
                 DatabaseHost old = await DatabaseHost.CreateAsync(host.Kind, ct).ConfigureAwait(false);
                 await using (old.ConfigureAwait(false))
@@ -272,7 +273,7 @@ namespace Test.Shared.Server
                             return true;
                         }, ct).ConfigureAwait(false);
                         await Task.WhenAll(first.InitializeAsync(ct), second.InitializeAsync(ct)).ConfigureAwait(false);
-                        CoreAssert.Equal(6, second.SchemaVersion, "after the upgrade from version " + version);
+                        CoreAssert.Equal(7, second.SchemaVersion, "after the upgrade from version " + version);
                         Run? read = await second.Runs.ReadAsync(TenantScope.For(tenant.Id), run.Id, ct).ConfigureAwait(false);
                         CoreAssert.True(read != null && read.Name == run.Name && read.State == RunStateEnum.Queued, "the run of version " + version + " is there");
                         CoreAssert.True(read!.FactoryTests == FactoryTestsEnum.Original && read.ChangesHash == null && read.ChangedTests.Count < 1 && !read.TestsStored, "a run of version " + version + " used the original tests");

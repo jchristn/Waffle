@@ -120,6 +120,8 @@ namespace Test.Shared.Server
             CoreAssert.Equal("DGX", (await host.Admin.SendAsync("PATCH", "/api/v1/runs/" + run.Id, new { name = "other" }, ct).ConfigureAwait(false)).Expect(200).As<Run>().Hardware, "left out, it stays");
             CoreAssert.Equal<string?>(null, (await host.Admin.SendAsync("PATCH", "/api/v1/runs/" + run.Id, new { hardware = "" }, ct).ConfigureAwait(false)).Expect(200).As<Run>().Hardware, "empty removes it");
             (await host.Admin.SendAsync("PATCH", "/api/v1/runs/" + run.Id, new { hardware = new string('x', 129) }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "hardware");
+            // The next test listens to the states of runs.
+            await SampleWorld.WaitRunsAsync(host.Admin, ct).ConfigureAwait(false);
             foreach (string[] known in new string[][] { new string[] { "ollama", "https://ollama.com/v1", "Ollama Cloud" }, new string[] { "openai", "https://api.openai.com/v1", "OpenAI" }, new string[] { "openai", "https://notollama.com/v1", "" } })
                 CoreAssert.Equal(known[2], Waffle.Server.Core.Endpoints.EndpointHardware.Of("api", known[0], new Uri(known[1]).Host) ?? "", known[1]);
             CoreAssert.Equal("Anthropic", Waffle.Server.Core.Endpoints.EndpointHardware.Of("api", "anthropic", null), "the public endpoint of a provider");
