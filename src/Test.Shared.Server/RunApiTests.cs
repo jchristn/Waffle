@@ -194,9 +194,11 @@ namespace Test.Shared.Server
             string profile = await SampleWorld.IdAsync(host.Admin, "profiles", new { name = "seeded", document = new { schemaVersion = "1.0", name = "seeded", selection = new string[] { "ambiguity" }, defaults = new { seed = 4711 } } }, ct).ConfigureAwait(false);
             string plain = await SampleWorld.IdAsync(host.Admin, "profiles", new { name = "no seed", document = new { schemaVersion = "1.0", name = "plain", selection = new string[] { "ambiguity" } } }, ct).ConfigureAwait(false);
 
-            Run first = await SeededAsync(host, executor, new { name = "profile 1", subjectId = subject, profileId = profile }, 4711, "4711", ct).ConfigureAwait(false);
-            Run second = await SeededAsync(host, executor, new { name = "profile 2", subjectId = subject, profileId = profile }, 4711, "4711", ct).ConfigureAwait(false);
+            // Both runs wait, because a finished run has the cases of its report and no longer the planned ones.
+            Run first = await SeededAsync(host, executor, new { name = "wait profile 1", subjectId = subject, profileId = profile }, 4711, "4711", ct).ConfigureAwait(false);
+            Run second = await SeededAsync(host, executor, new { name = "wait profile 2", subjectId = subject, profileId = profile }, 4711, "4711", ct).ConfigureAwait(false);
             CoreAssert.Equal(await CasesAsync(host, first, ct).ConfigureAwait(false), await CasesAsync(host, second, ct).ConfigureAwait(false), "two runs of one profile have the same cases");
+            foreach (Run waiting in new Run[] { first, second }) (await host.Admin.PostAsync("/api/v1/runs/" + waiting.Id + "/cancel", null, ct).ConfigureAwait(false)).Expect(202);
             await SeededAsync(host, executor, new { name = "request", subjectId = subject, profileId = profile, settings = new { seed = 0 } }, 0, "0", ct).ConfigureAwait(false);
             await SeededAsync(host, executor, new { name = "ranking", subjectId = subject, selection = new string[] { "ranking" } }, DimensionCatalog.RankingSeed, null, ct).ConfigureAwait(false);
 

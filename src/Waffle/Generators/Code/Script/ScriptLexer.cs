@@ -12,6 +12,9 @@ namespace Waffle.Generators.Code.Script
     {
         internal const int MaxLength = 20000;
 
+        // The limit of Python. Without one, the stack of the machine would decide which programs run.
+        internal const int MaxBrackets = 200;
+
         private static readonly string[] _Signs = new string[]
         {
             "**=", "//=", ">>=", "<<=", "**", "//", "==", "!=", "<=", ">=", "+=", "-=", "*=", "%=", "/=", "&=", "|=", "^=", "->", "<<", ">>", ":=",
@@ -70,7 +73,7 @@ namespace Waffle.Generators.Code.Script
                 else
                 {
                     string sign = _Signs.FirstOrDefault(x => String.CompareOrdinal(s, i, x, 0, x.Length) == 0) ?? throw new ScriptException("line " + line + ": unexpected character " + c);
-                    if (sign == "(" || sign == "[" || sign == "{") brackets++;
+                    if ((sign == "(" || sign == "[" || sign == "{") && ++brackets > MaxBrackets) throw new ScriptException("line " + line + ": more than " + MaxBrackets + " brackets inside each other");
                     if (sign == ")" || sign == "]" || sign == "}") brackets = Math.Max(0, brackets - 1);
                     ret.Add(new ScriptToken(ScriptTokenEnum.Sign, sign, line));
                     i += sign.Length;

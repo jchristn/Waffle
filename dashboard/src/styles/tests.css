@@ -80,7 +80,7 @@
 .pair-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); align-items: start; min-width: 0; }
 .place-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 .number-input { max-width: 220px; }
-.field-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
+.field-top { flex-wrap: wrap; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
 .field-top > label { font-size: var(--fs-sm); font-weight: 600; }
 .insert-value { color: var(--accent); flex: none; }
 .entry { display: flex; gap: 4px; align-items: flex-start; }
@@ -117,9 +117,9 @@
 .clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .bubble-foot { justify-content: space-between; align-items: flex-start; }
 .turn-more { flex: 1; }
-.kind-cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); }
+.kind-cards { min-width: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); }
 .kind-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); cursor: pointer; }
-.kind-card > span { display: grid; gap: 3px; align-content: start; }
+.kind-card > span { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; overflow-wrap: anywhere; align-content: start; }
 .kind-card > input { margin-top: 3px; }
 .edit-card { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-alt); }
 .editor-section summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 550; padding-block: 4px; }

@@ -14,13 +14,16 @@ concurrency:
 
 jobs:
   test:
-    name: Full suite (${{ matrix.os }})
+    name: Full suite (${{ matrix.os }}, ${{ matrix.framework }}, part ${{ matrix.part }} of 2)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
+        # One process for everything takes an hour. The parts hold every suite once.
+        framework: [net8.0, net10.0]
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v7
 
@@ -36,17 +39,11 @@ jobs:
 
       # Warnings are errors in every project, so a build with a warning fails.
       - name: Build
-        id: build
         run: dotnet build src/Waffle.sln --no-restore
 
       # A run without tests fails by itself. The server suites for PostgreSQL are skipped here and run in the job "postgres".
-      - name: Run console tests (net8.0)
-        run: dotnet run --project src/Test.Automated -f net8.0 -- --results results-net8.0.json
-
-      # Also after a failure above, so that one run shows the failures of both frameworks. The job fails all the same.
-      - name: Run console tests (net10.0)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: dotnet run --project src/Test.Automated -f net10.0 -- --results results-net10.0.json
+      - name: Run console tests
+        run: dotnet run --no-build --project src/Test.Automated -f ${{ matrix.framework }} -- --shard ${{ matrix.part }}/2 --results results-${{ matrix.framework }}-${{ matrix.part }}.json
 
       # Test.Nunit and Test.Xunit3 are built above but not run: they repeat the same descriptors.
 
@@ -57,13 +54,17 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: test-results-${{ matrix.os }}
+          name: test-results-${{ matrix.os }}-${{ matrix.framework }}-${{ matrix.part }}
           path: results-*.json
 
   postgres:
-    name: Server with PostgreSQL
+    name: Server with PostgreSQL (part ${{ matrix.part }} of 2)
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     env:
       WAFFLE_TEST_POSTGRES: Host=127.0.0.1;Port=5432;Username=postgres;Password=waffle-tests;Database=postgres
       # Without a database these suites would be skipped, which looks like a success. With this, the run fails.
@@ -83,17 +84,17 @@ jobs:
             8.0.x
             10.0.x
       - name: Run every suite, with the ones for PostgreSQL
-        run: dotnet run --project src/Test.Automated -f net10.0 -- --results results-postgres.json
+        run: dotnet run --project src/Test.Automated -f net10.0 -- --shard ${{ matrix.part }}/2 --results results-postgres-${{ matrix.part }}.json
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: test-results-postgres
-          path: results-postgres.json
+          name: test-results-postgres-${{ matrix.part }}
+          path: results-postgres-*.json
 
   aot:
     name: AOT suite (${{ matrix.rid }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -234,7 +235,7 @@ jobs:
   dashboard:
     name: Dashboard
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: dashboard

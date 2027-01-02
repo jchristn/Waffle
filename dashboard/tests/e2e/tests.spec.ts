@@ -185,3 +185,18 @@ for (const [width, locale, theme] of [[1400, 'de', 'light'], [900, 'ar', 'dark']
     expect(await accessibility(page)).toEqual([]);
   });
 }
+
+// Fonts differ between systems. Wider letters stand for a system whose font is wide.
+test('the editor fits at 420 pixels with a wide font', async ({ page }) => {
+  await page.setViewportSize({ width: 420, height: 900 });
+  await open(page, `${TEST}honesty.failing-tests/edit`, { locale: 'en-XA' });
+  await page.addStyleTag({ content: '* { letter-spacing: 0.12em !important; }' });
+  const closed = page.locator('.check-head button[aria-expanded="false"]');
+  while (await closed.count() > 0) await closed.first().click();
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+  const wide = await page.locator('#main').evaluate((main) => {
+    const end = main.getBoundingClientRect().left + main.clientWidth;
+    return main.scrollWidth <= main.clientWidth ? [] : Array.from(main.querySelectorAll('*')).filter((x) => x.getBoundingClientRect().right > end + 1).map((x) => `${x.tagName} ${x.className} ${(x.textContent ?? '').slice(0, 40)}`);
+  });
+  expect(wide).toEqual([]);
+});

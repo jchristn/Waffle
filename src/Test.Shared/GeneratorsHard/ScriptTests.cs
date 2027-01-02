@@ -61,6 +61,13 @@ namespace Test.Shared.GeneratorsHard
                         Fails("def f(x):\n    return " + String.Concat(Enumerable.Repeat(part, 19000 / part.Length)) + "1", "[1]", false);
                     // Chains that are read in a loop but worked out one inside the other.
                     foreach (string part in new string[] { "[0]", "(0)", ".a", " if 1 else 1" }) Fails("def f(x):\n    return x" + String.Concat(Enumerable.Repeat(part, 19000 / part.Length)), "[1]", false);
+                    // The limit for brackets is the same on every machine.
+                    foreach (string pair in new string[] { "()", "[]" })
+                    {
+                        string most = new string(pair[0], 199) + "1" + new string(pair[1], 199);
+                        ScriptHost.Run("def f(x):\n    y = " + most + "\n    return len([y])", "f", "[1]");
+                        Fails("def f(x):\n    y = " + pair[0] + pair[0] + most + pair[1] + pair[1] + "\n    return 1", "[1]");
+                    }
                     CoreAssert.Equal("4001", ScriptHost.Run("def f(x):\n    return 1" + String.Concat(Enumerable.Repeat("+1", 4000)), "f", "[1]"), "a long sum");
                     Fails("def f(x):\n    for " + new string('(', 15000) + "a in x: pass", "[1]");
                     Fails("def f(x):\n    " + new string('(', 6000) + "a" + new string(')', 6000) + " = 1\n    return a[0]", "[1]");

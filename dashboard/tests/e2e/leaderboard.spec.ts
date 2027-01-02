@@ -119,7 +119,8 @@ test('shows the tests to review, and the cases of a template', async ({ page }) 
   const table = page.locator('section.table-card', { has: page.getByRole('heading', { name: 'All tests' }) });
   await page.locator('label.filter', { hasText: 'Flags' }).locator('select').selectOption('review');
   await expect(page).toHaveURL(/flag=review/);
-  for (const row of await table.locator('tbody tr').all()) await expect(row).toContainText('To review');
+  await expect(table.locator('tbody tr').filter({ hasNotText: 'To review' })).toHaveCount(0);
+  await expect(table.locator('tbody tr').first()).toContainText('To review');
   await page.locator('label.filter', { hasText: 'Flags' }).locator('select').selectOption('');
   await table.locator('tbody a').first().click();
   await expect(page).toHaveURL(/template=/);

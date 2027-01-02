@@ -318,7 +318,7 @@ namespace Test.Shared.Server
             found = await CheckAsync(host, new { task = answered, packId = pack.Id }, ct).ConfigureAwait(false);
             CoreAssert.True(!found.Valid && found.Problems.Single().Code == PackProblemCodes.FileMissing, "the file is not there");
             JsonObject commands = Definition();
-            commands["grader"] = new JsonObject { ["type"] = "command", ["commands"] = new JsonArray(new JsonObject { ["executable"] = "touch", ["arguments"] = new JsonArray(mark, "&&", "ls") }, new JsonObject { ["executable"] = "touch " + mark }) };
+            commands["grader"] = new JsonObject { ["type"] = "command", ["commands"] = new JsonArray(new JsonObject { ["executable"] = "touch", ["arguments"] = new JsonArray(mark, "&&", "ls") }, new JsonObject { ["executable"] = "touch " + Path.GetFileName(mark) }) };
             found = await CheckAsync(host, new { task = commands, packId = pack.Id, taskId = "one", reply = "Hello" }, ct).ConfigureAwait(false);
             CoreAssert.True(found.Valid && found.Reply == null, "commands are not compared: " + ServerJson.Serialize(found));
             CoreAssert.True(found.Warnings.Any(w => w.Code == PackWarnings.ShellText && w.Field == "task.grader.commands[0].arguments[1]") && found.Warnings.Any(w => w.Code == PackWarnings.ProgramSpace), "warnings");
