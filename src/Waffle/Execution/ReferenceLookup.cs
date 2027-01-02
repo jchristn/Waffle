@@ -50,7 +50,7 @@ namespace Waffle.Execution
         }
 
         /// <summary>
-        /// The turn script.
+        /// The turn script: the branch whose words the user said, when the turn has branches.
         /// </summary>
         public TurnScript Turn
         {

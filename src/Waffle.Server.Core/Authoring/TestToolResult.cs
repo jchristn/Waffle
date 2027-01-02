@@ -1,5 +1,8 @@
 namespace Waffle.Server.Core.Authoring
 {
+    using Waffle.Cases;
+    using Waffle.Server.Core.Errors;
+
     /// <summary>
     /// A prepared result of a tool. Several results of a tool are returned in order, and the last one repeats.
     /// </summary>
@@ -8,6 +11,7 @@ namespace Waffle.Server.Core.Authoring
         private string _Tool = "";
         private string? _WhenArgumentContains = null;
         private string _Result = "";
+        private int? _Times = null;
 
         /// <summary>
         /// Tool. At most 256 characters.
@@ -45,5 +49,21 @@ namespace Waffle.Server.Core.Authoring
         /// Exit code. Any value is valid.
         /// </summary>
         public int? ExitCode { get; set; }
+
+        /// <summary>
+        /// How many calls get this result, 1 to 1,000. Null for one, or for every further call when it is the last. After the last result
+        /// with a limit the tool works as without prepared results.
+        /// </summary>
+        /// <exception cref="Waffle.Server.Core.Errors.FieldException">Out of range.</exception>
+        public int? Times
+        {
+            get { return _Times; }
+            set { _Times = value == null || value >= 1 && value <= ScriptedToolResult.MaxTimes ? value : throw new FieldException("times", "outOfRange", "A result is given 1 to " + ScriptedToolResult.MaxTimes + " times."); }
+        }
+
+        /// <summary>
+        /// Whether the call also does its work, although the model gets this result. For a timeout after the work was done.
+        /// </summary>
+        public bool Acts { get; set; } = false;
     }
 }

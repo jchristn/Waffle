@@ -247,7 +247,7 @@ namespace Waffle.Suites
             ret.Tools = ToolsOf(first.Tools);
             TurnScript only = first.Turns[0];
             // A single prompt has no place for a tag or hints of its turn, and must not be blank.
-            if (first.Turns.Count > 1 || only.Tag != null || only.Hints.Count > 0 || String.IsNullOrWhiteSpace(only.User))
+            if (first.Turns.Count > 1 || only.Tag != null || only.Hints.Count > 0 || only.Branches != null || String.IsNullOrWhiteSpace(only.User))
             {
                 ret.Turns = TurnsOf(first);
                 return ret;
@@ -275,7 +275,18 @@ namespace Waffle.Suites
 
         private static List<TemplateTurn> TurnsOf(SessionScript session)
         {
-            return session.Turns.Select(t => new TemplateTurn { User = t.User, Tag = t.Tag, Reference = t.Reference.Text, ReferenceToolCalls = CallsOf(t.Reference), Hints = Copy(t.Hints) }).ToList();
+            return session.Turns.Select(t => new TemplateTurn { User = t.User, Tag = t.Tag, Reference = t.Reference.Text, ReferenceToolCalls = CallsOf(t.Reference), Hints = Copy(t.Hints), Branches = t.Branches == null || t.Branches.Count < 1 ? null : t.Branches.Select(BranchOf).ToList() }).ToList();
+        }
+
+        private static TemplateBranch BranchOf(TurnBranch source)
+        {
+            // A copy through JSON, as for the tools.
+            TurnBranch b = JsonSerializer.Deserialize(JsonSerializer.Serialize(source, WaffleJsonContext.Default.TurnBranch), WaffleJsonContext.Default.TurnBranch) ?? new TurnBranch();
+            return new TemplateBranch
+            {
+                Id = b.Id, Called = b.Called.Count < 1 ? null : b.Called, Rules = b.Rules.Count < 1 ? null : b.Rules, Said = b.Said.Count < 1 ? null : b.Said,
+                User = b.Turn.User, Tag = b.Turn.Tag, Reference = b.Turn.Reference.Text, ReferenceToolCalls = CallsOf(b.Turn.Reference), Hints = Copy(b.Turn.Hints)
+            };
         }
 
         private static List<ToolCallPlan>? CallsOf(ReferenceResponse reference)

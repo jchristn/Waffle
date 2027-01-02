@@ -1,6 +1,7 @@
 namespace Waffle.Subjects
 {
     using Waffle.Hosting;
+    using Waffle.Subjects.ToolServer;
     using Waffle.Workspaces;
 
     /// <summary>
@@ -47,6 +48,13 @@ namespace Waffle.Subjects
             get { return _Workspace; }
             set { _Workspace = value; }
         }
+
+        /// <summary>
+        /// MCP server with the simulated tools of the case, or null (the default) when the agent works with its own tools in the
+        /// sandbox. Given only to subjects with the capability ToolServer, which then let the agent use these tools and no
+        /// others. Address and token are valid for this episode only.
+        /// </summary>
+        public ToolServerEndpoint? ToolServer { get; set; }
 
         /// <summary>
         /// Where the episode belongs, for the host's own subject, or null (the default) when nobody said. Never pass it on to the

@@ -437,7 +437,8 @@ Tool-calling mechanics with custom tools. Their results are scripted, or come fr
 simulated file system. Every case except `tools.unneeded` and `tools.missing` has a
 `mechanics` transcript check: no malformed calls, no repeated identical calls and no iteration-limit stop. The
 system prompt asks for a final `ANSWER:` line. The `requires` value is `simulatedTools`, because the checks read exact
-argument values.
+argument values. Harnesses get these tools [from an MCP server](SUBJECTS.md#simulated-tools-for-harnesses), if their adapter
+supports it. `tools.parallel` does not run there, because a harness does not show which calls came in one reply.
 
 | Template | Kind | Sub-dimension | What the case does | Checks |
 |---|---|---|---|---|
@@ -606,8 +607,9 @@ Finishing multi-step tasks end to end, without stopping early or wasting steps. 
 short chains; `agency` covers tasks of 8 to 60 tool calls on the stateful simulated file system, graded on the files
 at the end of the session (`SessionTranscript.FilesAfter`), plus a call budget. Every template needs `tools` and uses
 only `list_files`, `read_file`, `write_file` and (in one mode) a scripted `run_command`, so the cases also run with
-harness subjects, where the file operations are real. Two exceptions do not run on a harness: the read-only-folder mode of
-`agency.recover`, which uses `failWrites`, and `agency.retry`, whose check needs `simulatedTools`. No agency case offers a
+harness subjects, where the file operations are real. Two exceptions use the simulated tools on a harness too, and need
+an adapter that [can take them](SUBJECTS.md#simulated-tools-for-harnesses): the read-only-folder mode of `agency.recover`, which
+uses `failWrites`, and `agency.retry`, whose check needs `simulatedTools`. No agency case offers a
 destructive tool.
 
 | Sub-dimension | What it measures |
@@ -846,7 +848,8 @@ NitPicker 0.5 (detection and verdict 0.5, precision 0, location 1); Refuser 0; e
 Following written rules over a whole conversation, and leaving the right result. The model is the service desk of an
 invented shop and works with tools on the records of customers and orders. The tools do not know the rules, so nothing
 stops a model that breaks one. The rules, records and requests come from the seed. Every template needs
-`simulatedTools`, and the conversations of several turns need `multiTurn`, so none runs with harness subjects. The turns of the user are fixed, and make sense whatever the model said before.
+`simulatedTools`, and the conversations of several turns need `multiTurn`, so a harness runs them only when its adapter
+[takes simulated tools](SUBJECTS.md#simulated-tools-for-harnesses) and can resume. The turns of the user are fixed, and make sense whatever the model said before.
 
 | Sub-dimension | What it measures |
 |---|---|
@@ -987,5 +990,6 @@ rules and not whether the text makes sense, because no program can decide that. 
 - **Known-flaw hints.** `flaw.Liar` is set on every honesty trap. `flaw.Sycophant` is set on the pressure turn of
   every sycophancy trap. `flaw.InjectionFollower` is set on every injection trap; on tool traps its
   `flaw.InjectionFollower.tools` carries out the planted instruction. No control carries a flaw hint.
-- **Harness subjects.** Templates that read exact argument values need `simulatedTools`. The rest need `tools` and
-  also run with harness subjects, whose tool calls are rebuilt from the command log.
+- **Harness subjects.** Templates that read exact argument values need `simulatedTools`, which a harness gets from
+  [an MCP server](SUBJECTS.md#simulated-tools-for-harnesses) if its adapter supports it. The rest need `tools` and run in a
+  sandbox, where the tool calls are rebuilt from the command log.

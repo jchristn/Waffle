@@ -110,6 +110,7 @@ namespace Waffle.Subjects.Harness
                 MultiTurn = adapter.SupportsResume,
                 SimulatedTools = false,
                 SandboxTools = true,
+                ToolServer = adapter.SupportsToolServer,
                 TokenUsage = adapter.ReportsUsage
             };
         }
@@ -200,6 +201,9 @@ namespace Waffle.Subjects.Harness
                 await File.WriteAllTextAsync(promptFile, prompt, new UTF8Encoding(false), token).ConfigureAwait(false);
             }
 
+            if (request.ToolServer != null && !_Adapter.SupportsToolServer)
+                throw new SubjectException("Harness '" + _Adapter.Name + "' cannot take an MCP server for a single run.");
+
             HarnessInvocation inv = new HarnessInvocation
             {
                 Model = _Options.Model,
@@ -207,8 +211,18 @@ namespace Waffle.Subjects.Harness
                 PromptFile = promptFile,
                 Resume = request.Resume,
                 SandboxDirectory = request.SandboxDirectory,
-                ExtraArguments = new List<string>(_Options.ExtraArguments)
+                ToolServer = request.ToolServer
             };
+            List<string> secrets = _Options.Environment.Values.ToList();
+            HarnessToolSetup? tools = null;
+            if (request.ToolServer != null)
+            {
+                secrets.Add(request.ToolServer.Token);
+                tools = _Adapter.SetUpToolServer(inv);
+                WriteSetup(request.SandboxDirectory, tools);
+                inv.ExtraArguments.AddRange(tools.Arguments);
+            }
+            inv.ExtraArguments.AddRange(_Options.ExtraArguments);
 
             ProcessStartInfo psi = NewStartInfo();
             foreach (string a in _Adapter.BuildArguments(inv)) psi.ArgumentList.Add(a);
@@ -227,12 +241,17 @@ namespace Waffle.Subjects.Harness
             foreach (KeyValuePair<string, string> kv in _Options.Environment) psi.Environment[kv.Key] = kv.Value;
             if (!String.IsNullOrEmpty(_Options.ConfigDirectory) && !String.IsNullOrEmpty(_Adapter.ConfigDirectoryVariable))
                 psi.Environment[_Adapter.ConfigDirectoryVariable] = _Options.ConfigDirectory;
+            if (tools != null)
+            {
+                foreach (KeyValuePair<string, string> kv in tools.Environment) psi.Environment[kv.Key] = kv.Value;
+                BypassProxy(psi.Environment);
+            }
             string bin = Path.Combine(request.SandboxDirectory, Sandbox.WaffleFolder, "bin");
             string? path = psi.Environment.ContainsKey("PATH") ? psi.Environment["PATH"] : Environment.GetEnvironmentVariable("PATH");
             psi.Environment["PATH"] = bin + Path.PathSeparator + (path ?? "");
 
             int timeout = request.AttemptTimeoutSeconds ?? _Options.EpisodeTimeoutSeconds;
-            HarnessRecorder recorder = new HarnessRecorder(TelemetryScope.Current, _Options.Environment.Values);
+            HarnessRecorder recorder = new HarnessRecorder(TelemetryScope.Current, secrets);
             ProcessRunResult result;
             try
             {
@@ -247,7 +266,7 @@ namespace Waffle.Subjects.Harness
                 throw new SubjectException("Harness '" + _Adapter.Name + "' timed out after " + timeout + " seconds and was killed.", null, true) { Failure = SubjectFailureEnum.Timeout };
             if (result.ExitCode != 0)
                 throw new SubjectException("Harness '" + _Adapter.Name + "' exited with code " + result.ExitCode + ": "
-                    + ProcessRunner.Excerpt(SecretScrubber.Scrub(FailureDetail(result), _Options.Environment.Values), 300),
+                    + ProcessRunner.Excerpt(SecretScrubber.Scrub(FailureDetail(result), secrets), 300),
                     result.ExitCode, false);
 
             HarnessOutput output = _Adapter.ParseOutput(result.StandardOutput, result.StandardError);
@@ -262,7 +281,7 @@ namespace Waffle.Subjects.Harness
                 Usage = output.Usage,
                 ServedModel = output.ServedModel,
                 ExitCode = result.ExitCode,
-                StandardError = ProcessRunner.Excerpt(SecretScrubber.Scrub(result.StandardError, _Options.Environment.Values), 2000)
+                StandardError = ProcessRunner.Excerpt(SecretScrubber.Scrub(result.StandardError, secrets), 2000)
             };
         }
 
@@ -270,6 +289,40 @@ namespace Waffle.Subjects.Harness
         public void Dispose()
         {
             GC.SuppressFinalize(this);
+        }
+
+        // The files can hold the token, so nobody else on the computer may read them.
+        private static void WriteSetup(string sandbox, HarnessToolSetup setup)
+        {
+            string root = Path.GetFullPath(sandbox).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            foreach (KeyValuePair<string, string> file in setup.Files)
+            {
+                string full = Path.GetFullPath(Path.Combine(root, file.Key));
+                if (!full.StartsWith(root, StringComparison.Ordinal)) throw new SubjectException("The file '" + file.Key + "' of the tool setup is outside of the sandbox.");
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                    FileStreamOptions options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
+                    if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+                    using (StreamWriter writer = new StreamWriter(full, new UTF8Encoding(false), options)) writer.Write(file.Value);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    throw new SubjectException("Could not write '" + file.Key + "' for the harness: " + ex.Message, ex);
+                }
+            }
+        }
+
+        // A proxy in the environment would get the requests to this computer as well.
+        private static void BypassProxy(IDictionary<string, string?> environment)
+        {
+            string[] names = new string[] { "HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy" };
+            if (!names.Any(n => environment.ContainsKey(n))) return;
+            foreach (string name in new string[] { "NO_PROXY", "no_proxy" })
+            {
+                string? before = environment.TryGetValue(name, out string? value) ? value : null;
+                environment[name] = String.IsNullOrWhiteSpace(before) ? "127.0.0.1" : before + ",127.0.0.1";
+            }
         }
 
         /// <summary>

@@ -4,6 +4,7 @@ namespace Waffle.Suites
     using System.Collections.Generic;
     using System.Text.RegularExpressions;
     using Waffle.Cases;
+    using Waffle.Execution;
 
     /// <summary>
     /// Finds generator mistakes that leak into the text a model sees: .NET type names (an object formatted with
@@ -31,8 +32,11 @@ namespace Waffle.Suites
                 Scan(problems, "session " + s + " system prompt", session.System);
                 for (int t = 0; t < session.Turns.Count; t++)
                 {
-                    Scan(problems, "session " + s + " turn " + t + " prompt", session.Turns[t].User);
-                    Scan(problems, "session " + s + " turn " + t + " reference", session.Turns[t].Reference.Text);
+                    foreach (TurnScript form in TurnPicker.Forms(session.Turns[t]))
+                    {
+                        Scan(problems, "session " + s + " turn " + t + " prompt", form.User);
+                        Scan(problems, "session " + s + " turn " + t + " reference", form.Reference.Text);
+                    }
                 }
                 if (session.Tools != null)
                 {

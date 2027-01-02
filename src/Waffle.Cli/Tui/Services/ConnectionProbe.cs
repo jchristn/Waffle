@@ -87,6 +87,7 @@ namespace Waffle.Cli.Tui.Services
 
         private static async Task<string> ProbeToolsAsync(ISubject subject, SubjectSpec spec, CancellationToken token)
         {
+            if (subject.Capabilities.ToolServer) return "sandbox tools, and simulated tools through MCP";
             if (subject.Capabilities.SandboxTools) return "sandbox tools (the harness brings its own)";
             if (!subject.Capabilities.SimulatedTools) return "none for this access kind";
             if (!spec.EnableTools) return "not offered (tools off)";

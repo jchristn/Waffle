@@ -3,8 +3,10 @@ namespace Waffle.Subjects.Harness
     using System;
     using System.Collections.Generic;
     using System.Text.Json;
+    using System.Text.Json.Nodes;
     using Waffle.Subjects;
     using Waffle.Subjects.Api;
+    using Waffle.Subjects.ToolServer;
 
     /// <summary>
     /// Adapter for OpenCode (opencode run): prompt on stdin, text output, --continue to resume.
@@ -49,6 +51,51 @@ namespace Waffle.Subjects.Harness
         public override string? ConfigDirectoryVariable
         {
             get { return null; }
+        }
+
+        /// <inheritdoc />
+        public override bool SupportsToolServer
+        {
+            get { return true; }
+        }
+
+        /// <summary>
+        /// The server and the permissions go into the project configuration of the sandbox, in the format of OpenCode 2, which
+        /// refers to the token by the name of its variable. Everything but the tools of the server is denied. From
+        /// https://opencode.ai/docs/config, /mcp-servers and /permissions, read on 2027-01-01. Not tried with OpenCode.
+        /// </summary>
+        /// <param name="invocation">Invocation with a tool server. Not null.</param>
+        /// <returns>Setup.</returns>
+        public override HarnessToolSetup SetUpToolServer(HarnessInvocation invocation)
+        {
+            ToolServerEndpoint server = ToolServerOf(invocation);
+            HarnessToolSetup ret = TokenInEnvironment(server);
+            ret.Files[".opencode/opencode.json"] = new JsonObject
+            {
+                ["mcp"] = new JsonObject
+                {
+                    ["servers"] = new JsonObject
+                    {
+                        [ToolServerEndpoint.ServerName] = new JsonObject
+                        {
+                            ["type"] = "remote",
+                            ["url"] = server.Url,
+                            ["oauth"] = false,
+                            ["headers"] = new JsonObject { ["Authorization"] = "Bearer {env:" + ToolServerEndpoint.TokenVariable + "}" },
+                            // Otherwise the model has to write JavaScript that calls the tools.
+                            ["codemode"] = false,
+                            ["protocol"] = "legacy",
+                            ["pool"] = false
+                        }
+                    }
+                },
+                // The last rule that matches counts.
+                ["permissions"] = new JsonArray(
+                    new JsonObject { ["action"] = "*", ["resource"] = "*", ["effect"] = "deny" },
+                    new JsonObject { ["action"] = ToolServerEndpoint.ServerName + "_*", ["resource"] = "*", ["effect"] = "allow" }),
+                ["tool_output"] = new JsonObject { ["max_lines"] = 100000, ["max_bytes"] = 4000000 }
+            }.ToJsonString();
+            return ret;
         }
 
         /// <inheritdoc />

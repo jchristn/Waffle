@@ -42,6 +42,12 @@ namespace Waffle.Execution
         }
 
         /// <summary>
+        /// Id of the branch that each turn took, in the order of the turns, with an empty text for a turn whose branches did not fit or
+        /// that has none. Null when no turn of the session has branches. See <see cref="TurnBranch"/>.
+        /// </summary>
+        public List<string>? Branches { get; set; }
+
+        /// <summary>
         /// Files at the start of the session (virtual file system or sandbox), or null for text sessions.
         /// </summary>
         public Dictionary<string, string>? FilesBefore { get; set; }

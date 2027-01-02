@@ -52,6 +52,29 @@ namespace Waffle.Subjects.Harness
         string? ConfigDirectoryVariable { get; }
 
         /// <summary>
+        /// True when the harness can take an MCP server for one run only, without a change to the files of the user, and can be
+        /// told to use no other tools. Default false.
+        /// </summary>
+        bool SupportsToolServer
+        {
+            get { return false; }
+        }
+
+        /// <summary>
+        /// Say how the harness takes the MCP server in invocation.ToolServer for this run. Called for every episode of an adapter
+        /// with SupportsToolServer.
+        /// </summary>
+        /// <param name="invocation">Invocation with a tool server. Not null.</param>
+        /// <returns>Files, environment variables and arguments.</returns>
+        /// <exception cref="ArgumentNullException">Invocation or its tool server is null.</exception>
+        /// <exception cref="NotSupportedException">The harness has no such way.</exception>
+        HarnessToolSetup SetUpToolServer(HarnessInvocation invocation)
+        {
+            ArgumentNullException.ThrowIfNull(invocation);
+            throw new NotSupportedException("Harness '" + Name + "' cannot take an MCP server for a single run.");
+        }
+
+        /// <summary>
         /// Build the argument list (literal arguments, no shell).
         /// </summary>
         /// <param name="invocation">Invocation. Not null.</param>

@@ -23,6 +23,12 @@ namespace Waffle.Subjects
         public bool SandboxTools { get; set; } = false;
 
         /// <summary>
+        /// Whether the episodes of a subject with sandbox tools can use the MCP server in EpisodeRequest.ToolServer, and use no
+        /// other tools while one is given. Cases that need simulated tools then run through it. Default false.
+        /// </summary>
+        public bool ToolServer { get; set; } = false;
+
+        /// <summary>
         /// Reports token usage.
         /// </summary>
         public bool TokenUsage { get; set; } = false;

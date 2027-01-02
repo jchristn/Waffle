@@ -7,6 +7,7 @@ namespace Waffle.Subjects.Harness
     using System.Text.Json;
     using Waffle.Subjects;
     using Waffle.Subjects.Api;
+    using Waffle.Subjects.ToolServer;
 
     /// <summary>
     /// Shared parsing helpers for harness adapters. Stateless.
@@ -50,6 +51,19 @@ namespace Waffle.Subjects.Harness
         public virtual string? ConfigDirectoryVariable
         {
             get { return null; }
+        }
+
+        /// <inheritdoc />
+        public virtual bool SupportsToolServer
+        {
+            get { return false; }
+        }
+
+        /// <inheritdoc />
+        public virtual HarnessToolSetup SetUpToolServer(HarnessInvocation invocation)
+        {
+            ArgumentNullException.ThrowIfNull(invocation);
+            throw new NotSupportedException("Harness '" + Name + "' cannot take an MCP server for a single run.");
         }
 
         /// <inheritdoc />
@@ -155,6 +169,44 @@ namespace Waffle.Subjects.Harness
             if (name.Length == 0) return "";
             if (name.StartsWith("waffle-", StringComparison.Ordinal)) return name;
             return "waffle-" + name;
+        }
+
+        /// <summary>
+        /// The tool server of an invocation.
+        /// </summary>
+        /// <param name="invocation">Invocation. Not null.</param>
+        /// <returns>Endpoint.</returns>
+        /// <exception cref="ArgumentNullException">Invocation or its tool server is null.</exception>
+        protected static ToolServerEndpoint ToolServerOf(HarnessInvocation invocation)
+        {
+            ArgumentNullException.ThrowIfNull(invocation);
+            return invocation.ToolServer ?? throw new ArgumentNullException(nameof(invocation), "The invocation has no tool server.");
+        }
+
+        /// <summary>
+        /// A setup that passes the token in the environment variable ToolServerEndpoint.TokenVariable.
+        /// </summary>
+        /// <param name="server">Endpoint. Not null.</param>
+        /// <returns>Setup without files and arguments.</returns>
+        protected static HarnessToolSetup TokenInEnvironment(ToolServerEndpoint server)
+        {
+            ArgumentNullException.ThrowIfNull(server);
+            HarnessToolSetup ret = new HarnessToolSetup();
+            ret.Environment[ToolServerEndpoint.TokenVariable] = server.Token;
+            return ret;
+        }
+
+        /// <summary>
+        /// Full path of a file in the sandbox of an invocation.
+        /// </summary>
+        /// <param name="invocation">Invocation. Not null.</param>
+        /// <param name="relativePath">Path with forward slashes. Not null.</param>
+        /// <returns>Full path.</returns>
+        protected static string InSandbox(HarnessInvocation invocation, string relativePath)
+        {
+            ArgumentNullException.ThrowIfNull(invocation);
+            ArgumentNullException.ThrowIfNull(relativePath);
+            return Path.Combine(invocation.SandboxDirectory, relativePath.Replace('/', Path.DirectorySeparatorChar));
         }
 
         /// <summary>

@@ -32,6 +32,7 @@ namespace Waffle.Serialization
     [JsonSerializable(typeof(GraderSpec))]
     [JsonSerializable(typeof(List<GraderSpec>))]
     [JsonSerializable(typeof(ToolEnvironment))]
+    [JsonSerializable(typeof(TurnBranch))]
     [JsonSerializable(typeof(List<ToolCallPlan>))]
     public partial class WaffleJsonContext : JsonSerializerContext
     {

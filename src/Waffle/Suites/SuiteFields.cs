@@ -33,6 +33,7 @@ namespace Waffle.Suites
             [typeof(ToolAction)] = new string[] { "tool" },
             [typeof(ToolRule)] = new string[] { "kind", "path", "message" },
             [typeof(TemplateTurn)] = new string[] { "user" },
+            [typeof(TemplateBranch)] = new string[] { "id", "user" },
             [typeof(ToolCallPlan)] = new string[] { "name" },
             [typeof(ToolDefinition)] = new string[] { "name" },
             [typeof(ScriptedToolResult)] = new string[] { "tool", "result" },

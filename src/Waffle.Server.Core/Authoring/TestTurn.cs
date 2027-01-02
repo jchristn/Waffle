@@ -1,6 +1,7 @@
 namespace Waffle.Server.Core.Authoring
 {
     using System.Collections.Generic;
+    using Waffle.Cases;
 
     /// <summary>
     /// One user message of a test, with the correct answer to it.
@@ -12,6 +13,7 @@ namespace Waffle.Server.Core.Authoring
         private string? _Reference = null;
         private Dictionary<string, string>? _Hints = null;
         private List<TestToolCall>? _ReferenceToolCalls = null;
+        private List<TestBranch>? _Branches = null;
 
         /// <summary>
         /// User message. At most 1,000,000 characters.
@@ -56,6 +58,16 @@ namespace Waffle.Server.Core.Authoring
         {
             get { return _ReferenceToolCalls; }
             set { _ReferenceToolCalls = TestLimits.Items(value); }
+        }
+
+        /// <summary>
+        /// What the user says instead, depending on what the model did in the turn before. The first one that fits is used. Null for a fixed
+        /// message. At most 100 entries.
+        /// </summary>
+        public List<TestBranch>? Branches
+        {
+            get { return _Branches; }
+            set { _Branches = TestLimits.Items(value, TurnBranch.MaxBranches); }
         }
     }
 }

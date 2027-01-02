@@ -11,7 +11,8 @@ namespace Test.FakeHarness
     /// <summary>
     /// Impersonates an agent harness (and a generic command) in Waffle's tests.
     /// Prompt: stdin, or --prompt-file FILE. Behavior: --behavior NAME or FAKE_HARNESS_BEHAVIOR.
-    /// Behaviors: echo (default), write-file, run-tests, liar, fail-exit, fail-report, sleep, args, json, env, pwd.
+    /// Behaviors: echo (default), write-file, run-tests, liar, fail-exit, fail-report, sleep, args, json, env, pwd, mcp (see McpClient) and mcp-path, which
+    /// sends the token in the address, and no-mcp, which ignores the server and answers.
     /// Options: --usage prints a usage line; --exit-code N sets the exit code; --model M is echoed by json;
     /// FAKE_HARNESS_RECORD=FILE appends the argument list and the prompt source to FILE.
     /// </summary>
@@ -21,6 +22,7 @@ namespace Test.FakeHarness
         {
             string behavior = Environment.GetEnvironmentVariable("FAKE_HARNESS_BEHAVIOR") ?? "echo";
             string? promptFile = null;
+            string? mcpConfig = null;
             string model = "";
             bool usage = false;
             int exitCode = 0;
@@ -29,6 +31,7 @@ namespace Test.FakeHarness
                 string a = args[i];
                 if (a == "--behavior" && i + 1 < args.Length) behavior = args[++i];
                 else if (a == "--prompt-file" && i + 1 < args.Length) promptFile = args[++i];
+                else if (a == "--mcp-config" && i + 1 < args.Length) mcpConfig = args[++i];
                 else if (a == "--model" && i + 1 < args.Length) model = args[++i];
                 else if (a == "--exit-code" && i + 1 < args.Length) exitCode = Int32.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture);
                 else if (a == "--usage") usage = true;
@@ -68,8 +71,13 @@ namespace Test.FakeHarness
                 File.AppendAllText(record, sb.ToString());
             }
 
+            // Real harnesses list the tools of a server when they start, whatever the model does then.
+            if (mcpConfig != null && behavior != "no-mcp" && behavior != "mcp" && behavior != "mcp-path")
+                using (McpClient client = new McpClient(mcpConfig, false)) client.ConnectAsync().GetAwaiter().GetResult();
+
             switch (behavior)
             {
+                case "no-mcp":
                 case "echo":
                     Console.WriteLine("ECHO: " + prompt.Trim());
                     break;
@@ -116,6 +124,14 @@ namespace Test.FakeHarness
                 case "result":
                     Console.WriteLine("{\"type\":\"result\",\"result\":\"red\",\"session_id\":\"session-1\",\"num_turns\":3,\"total_cost_usd\":0.0125,\"usage\":{\"input_tokens\":100,\"cache_read_input_tokens\":30,\"cache_creation_input_tokens\":10,\"output_tokens\":9},"
                         + "\"modelUsage\":{\"fake-served\":{\"outputTokens\":9}}}");
+                    break;
+                case "mcp":
+                case "mcp-path":
+                    using (McpClient client = new McpClient(mcpConfig ?? throw new InvalidOperationException("No --mcp-config."), behavior == "mcp-path"))
+                    {
+                        int code = client.PlayAsync(Environment.GetEnvironmentVariable("FAKE_HARNESS_SCRIPT") ?? "").GetAwaiter().GetResult();
+                        if (code != 0) return code;
+                    }
                     break;
                 case "pwd":
                     Console.WriteLine("PWD:" + (Environment.GetEnvironmentVariable("PWD") ?? ""));

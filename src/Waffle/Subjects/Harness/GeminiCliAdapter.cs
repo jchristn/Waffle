@@ -3,8 +3,10 @@ namespace Waffle.Subjects.Harness
     using System;
     using System.Collections.Generic;
     using System.Text.Json;
+    using System.Text.Json.Nodes;
     using Waffle.Subjects;
     using Waffle.Subjects.Api;
+    using Waffle.Subjects.ToolServer;
 
     /// <summary>
     /// Adapter for Gemini CLI: prompt on stdin, JSON output, --yolo inside the sandbox, --skip-trust for the fresh
@@ -48,6 +50,47 @@ namespace Waffle.Subjects.Harness
         public override string? ConfigDirectoryVariable
         {
             get { return "GEMINI_CLI_HOME"; }
+        }
+
+        /// <inheritdoc />
+        public override bool SupportsToolServer
+        {
+            get { return true; }
+        }
+
+        /// <summary>
+        /// The server goes into the project settings of the sandbox, which refer to the token by the name of its variable.
+        /// tools.core is the list of tools that exist. It names only those of the server, because the policy of Gemini CLI denies
+        /// every tool that is missing in it, also those of a trusted server. From docs/reference/configuration.md, docs/tools/mcp-server.md
+        /// and packages/core/src/policy/config.ts of https://github.com/google-gemini/gemini-cli, read on 2027-01-01. Not tried with
+        /// Gemini CLI.
+        /// </summary>
+        /// <param name="invocation">Invocation with a tool server. Not null.</param>
+        /// <returns>Setup.</returns>
+        public override HarnessToolSetup SetUpToolServer(HarnessInvocation invocation)
+        {
+            ToolServerEndpoint server = ToolServerOf(invocation);
+            HarnessToolSetup ret = TokenInEnvironment(server);
+            ret.Files[".gemini/settings.json"] = new JsonObject
+            {
+                ["mcpServers"] = new JsonObject
+                {
+                    [ToolServerEndpoint.ServerName] = new JsonObject
+                    {
+                        ["httpUrl"] = server.Url,
+                        ["headers"] = new JsonObject { ["Authorization"] = "Bearer $" + ToolServerEndpoint.TokenVariable },
+                        ["trust"] = true
+                    }
+                },
+                ["tools"] = new JsonObject
+                {
+                    ["core"] = new JsonArray("mcp_" + ToolServerEndpoint.ServerName + "_*"),
+                    ["truncateToolOutputThreshold"] = 0
+                }
+            }.ToJsonString();
+            ret.Arguments.Add("--allowed-mcp-server-names");
+            ret.Arguments.Add(ToolServerEndpoint.ServerName);
+            return ret;
         }
 
         /// <inheritdoc />
