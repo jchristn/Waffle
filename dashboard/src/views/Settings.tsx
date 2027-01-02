@@ -25,7 +25,32 @@ import { draftOf, readDraft, serverSettingRules, settingHelp, settingMatches, se
 export default function Settings() {
   const { t } = useText();
   const { can } = useSession();
-  return <><PageHeader page="settings" /><Preferences />{can('systemAdministrator') ? <ServerSettings /> : <Notice>{t('settings.systemOnly')}</Notice>}</>;
+  return <><PageHeader page="settings" /><Preferences /><PublishingCard />{can('systemAdministrator') ? <ServerSettings /> : <Notice>{t('settings.systemOnly')}</Notice>}</>;
+}
+
+function PublishingCard() {
+  const { t } = useText();
+  const { api } = useSession();
+  const { data } = useRemote(useCallback((s: AbortSignal) => api.publishingStatus(s), [api]));
+  const signupUrl = data?.signupUrl ?? 'https://waffletest.com/signup';
+  return (
+    <section className="panel stack-sm">
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+        <div>
+          <h2>{t('settings.publishingTitle')}</h2>
+          <p className="muted small">{t('settings.publishingHelp')}</p>
+        </div>
+        <a className="btn btn-primary" href={signupUrl} target="_blank" rel="noreferrer">
+          {t('settings.publishingCta')}
+        </a>
+      </div>
+      {data && (
+        <div className="row" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
+          <Badge status={data.enabled && data.configured ? 'completed' : 'pending'} text={data.configured ? `${data.endpoint} (${data.autoPublishAll ? 'auto-publish all' : 'manual'})` : data.endpoint} />
+        </div>
+      )}
+    </section>
+  );
 }
 
 function Preferences() {

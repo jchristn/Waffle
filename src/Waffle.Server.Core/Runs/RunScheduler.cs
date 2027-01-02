@@ -123,6 +123,11 @@ namespace Waffle.Server.Core.Runs
         }
 
         /// <summary>
+        /// Optional callback invoked after a run finishes and persists in Completed state.
+        /// </summary>
+        public Action<Run>? OnRunCompleted { get; set; } = null;
+
+        /// <summary>
         /// Look for waiting runs now.
         /// </summary>
         public void Wake()
@@ -570,6 +575,11 @@ namespace Waffle.Server.Core.Runs
             await MoveAsync(run.Id, RunStates.Active, state).ConfigureAwait(false);
             // The results are stored, so what the runner sent for them is not needed any more.
             if (RunStates.Ended.Contains(state)) await _Leases.SettleAsync(stored, state).ConfigureAwait(false);
+            if (state == RunStateEnum.Completed)
+            {
+                stored.State = RunStateEnum.Completed;
+                OnRunCompleted?.Invoke(stored);
+            }
         }
     }
 }

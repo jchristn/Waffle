@@ -51,6 +51,8 @@ namespace Waffle.Server.Routes
             });
             map.Bind("POST /api/v1/runs/{id}/pin", c => runs.PinAsync(c.Caller, c.Id, true, c.Token));
             map.Bind("DELETE /api/v1/runs/{id}/pin", c => runs.PinAsync(c.Caller, c.Id, false, c.Token));
+            map.Bind("GET /api/v1/publishing/status", c => Task.FromResult(services.Publishing.Status(c.Caller)));
+            map.Bind("POST /api/v1/runs/{id}/publish", c => services.Publishing.PublishRunAsync(c.Caller, c.Id, c.Read<PublishRunToSaaSRequest>(), c.Token));
 
             map.BindList<RunnerFilter, Runner>("/api/v1/runners", (c, f) => services.Runners.ListAsync(c.Caller, f, c.Token));
             map.Bind("GET /api/v1/runners/{id}", c => services.Runners.ReadAsync(c.Caller, c.Id, c.Token));

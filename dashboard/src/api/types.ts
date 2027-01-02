@@ -4686,3 +4686,53 @@ export interface ErrorResponse {
   /** Trace id. */
   traceId: string | null;
 }
+
+/** Current waffletest.com publishing configuration status. */
+export interface PublishingStatusResponse {
+  /** Whether publishing is enabled in server settings. */
+  enabled: boolean;
+  /** Whether a bearer API key is configured. */
+  configured: boolean;
+  /** Whether completed runs are published automatically. */
+  autoPublishAll: boolean;
+  /** Target WaffleSaaS base URL. */
+  endpoint: string;
+  /** Sign-up URL for creating a waffletest.com account and API key. */
+  signupUrl: string;
+  /** Default visibility for published runs. */
+  visibility: string;
+}
+
+/** Optional overrides when publishing a run to waffletest.com. */
+export interface PublishRunToSaaSRequest {
+  /** Optional target WaffleSaaS base URL override. */
+  endpoint?: string | null;
+  /** Optional visibility override (`Public` or `Unlisted`). */
+  visibility?: string | null;
+  /** Optional submitter label override. */
+  label?: string | null;
+  /** Optional notes attached to the published run. */
+  notes?: string | null;
+  /** Optional GPU model override. */
+  gpuModel?: string | null;
+  /** Optional GPU VRAM in GB override. */
+  gpuVramGb?: number | null;
+  /** Optional hosting type override (`Local`, `Cloud`, or `SelfHosted`). */
+  hostingType?: string | null;
+}
+
+/** Result of publishing a local Waffle run to waffletest.com. */
+export interface PublishRunToSaaSResponse {
+  /** Local Waffle run identifier. */
+  runId: string;
+  /** Whether the publish request succeeded. */
+  published: boolean;
+  /** Target WaffleSaaS endpoint URL. */
+  endpoint: string;
+  /** Remote published run identifier returned by waffletest.com. */
+  remoteRunId: string | null;
+  /** Public URL for the published run on waffletest.com. */
+  publicUrl: string | null;
+  /** Error message when `published` is false. */
+  error: string | null;
+}

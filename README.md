@@ -4,6 +4,10 @@
 
 <h1 align="center">Waffle</h1>
 
+<p align="center">
+  <a href="https://waffletest.com"><strong>waffletest.com</strong></a> &middot; Public Leaderboard, Hosted Results &amp; SDKs
+</p>
+
 Waffle evaluates how language models and agents behave, and gives each behavior a score.
 
 General benchmarks rank models on knowledge and puzzles. Waffle measures what breaks agent pipelines and automated

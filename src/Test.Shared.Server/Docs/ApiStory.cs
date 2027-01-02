@@ -312,6 +312,8 @@ namespace Test.Shared.Server.Docs
             yield return Step(f, "Change the name and labels of a run", "PATCH", "/api/v1/runs/{{runId}}").Send("{ \"labels\": { \"made-by\": \"postman\", \"purpose\": \"example\" } }").Say("The labels replace all labels of the run.");
             yield return Step(f, "Pin a run", "POST", "/api/v1/runs/{{runId}}/pin").Say("A pinned run cannot be deleted.");
             yield return Step(f, "Unpin a run", "DELETE", "/api/v1/runs/{{runId}}/pin");
+            yield return Step(f, "Check waffletest.com publishing status", "GET", "/api/v1/publishing/status").Say("Returns whether publishing to waffletest.com is configured and its sign-up link.");
+            yield return Step(f, "Publish a run to waffletest.com", "POST", "/api/v1/runs/{{runId}}/publish").Send("{ \"visibility\": \"Public\" }").Say("Publishes a completed run without raw transcripts when publishing.apiKey is configured.");
 
             f = "Runs/Control";
             yield return Step(f, "Start a slow run", "POST", "/api/v1/runs").Expect(201, 409).Send("{ \"subjectId\": \"{{subjectId}}\", \"name\": \"Slow run\", \"selection\": [\"{{selection}}\"], \"settings\": { \"seed\": 1234, \"trials\": 1, \"variants\": 2, \"concurrency\": 1, \"pauseBetweenTrialsMs\": 1000, \"limits\": { \"maxTokens\": {{maxTokens}} } }, \"idempotencyKey\": \"{{idempotencyKey}}\" }").Save("controlRunId", "id")

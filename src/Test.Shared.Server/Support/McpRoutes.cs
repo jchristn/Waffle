@@ -135,6 +135,8 @@ namespace Test.Shared.Server.Support
             { "POST /api/v1/runs/{id}/replay", "waffle_replay_run" },
             { "POST /api/v1/runs/{id}/pin", "waffle_pin_run" },
             { "DELETE /api/v1/runs/{id}/pin", "waffle_pin_run" },
+            { "GET /api/v1/publishing/status", "- Dashboard and CLI publishing status for waffletest.com." },
+            { "POST /api/v1/runs/{id}/publish", "- Dashboard and CLI publishing action for waffletest.com." },
             { "GET /api/v1/runs/{id}/report", "waffle_get_run_report" },
             { "GET /api/v1/runs/{id}/settings", "waffle_enumerate_run_records settings" },
             { "GET /api/v1/runs/{id}/phases", "waffle_enumerate_run_records phases" },

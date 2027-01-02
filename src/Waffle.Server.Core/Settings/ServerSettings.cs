@@ -14,6 +14,7 @@ namespace Waffle.Server.Core.Settings
         private RequestHistorySettings _RequestHistory = new RequestHistorySettings();
         private LoggingSettings _Logging = new LoggingSettings();
         private MetricsSettings _Metrics = new MetricsSettings();
+        private PublishingSettings _Publishing = new PublishingSettings();
 
         /// <summary>
         /// HTTP listener.
@@ -94,6 +95,15 @@ namespace Waffle.Server.Core.Settings
         {
             get { return _Metrics; }
             set { _Metrics = Require.NotNull(value); }
+        }
+
+        /// <summary>
+        /// Publishing benchmark results to waffletest.com.
+        /// </summary>
+        public PublishingSettings Publishing
+        {
+            get { return _Publishing; }
+            set { _Publishing = Require.NotNull(value); }
         }
     }
 }

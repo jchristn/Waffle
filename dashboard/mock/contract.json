@@ -13786,6 +13786,135 @@
      "text": "Text in the path. At most 512 characters."
     }
    ]
+  },
+  "PublishingStatusResponse": {
+   "about": "Current waffletest.com publishing configuration status.",
+   "fields": [
+    {
+     "name": "enabled",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether publishing is enabled in server settings."
+    },
+    {
+     "name": "configured",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether a bearer API key is configured."
+    },
+    {
+     "name": "autoPublishAll",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether completed runs are published automatically."
+    },
+    {
+     "name": "endpoint",
+     "type": "string",
+     "nullable": false,
+     "text": "Target WaffleSaaS base URL."
+    },
+    {
+     "name": "signupUrl",
+     "type": "string",
+     "nullable": false,
+     "text": "Sign-up URL for creating a waffletest.com account and API key."
+    },
+    {
+     "name": "visibility",
+     "type": "string",
+     "nullable": false,
+     "text": "Default visibility for published runs."
+    }
+   ]
+  },
+  "PublishRunToSaaSRequest": {
+   "about": "Optional overrides when publishing a run to waffletest.com.",
+   "fields": [
+    {
+     "name": "endpoint",
+     "type": "string",
+     "nullable": true,
+     "text": "Optional target WaffleSaaS base URL override."
+    },
+    {
+     "name": "visibility",
+     "type": "string",
+     "nullable": true,
+     "text": "Optional visibility override (`Public` or `Unlisted`)."
+    },
+    {
+     "name": "label",
+     "type": "string",
+     "nullable": true,
+     "text": "Optional submitter label override."
+    },
+    {
+     "name": "notes",
+     "type": "string",
+     "nullable": true,
+     "text": "Optional notes attached to the published run."
+    },
+    {
+     "name": "gpuModel",
+     "type": "string",
+     "nullable": true,
+     "text": "Optional GPU model override."
+    },
+    {
+     "name": "gpuVramGb",
+     "type": "number",
+     "nullable": true,
+     "text": "Optional GPU VRAM in GB override."
+    },
+    {
+     "name": "hostingType",
+     "type": "string",
+     "nullable": true,
+     "text": "Optional hosting type override (`Local`, `Cloud`, or `SelfHosted`)."
+    }
+   ]
+  },
+  "PublishRunToSaaSResponse": {
+   "about": "Result of publishing a local Waffle run to waffletest.com.",
+   "fields": [
+    {
+     "name": "runId",
+     "type": "string",
+     "nullable": false,
+     "text": "Local Waffle run identifier."
+    },
+    {
+     "name": "published",
+     "type": "boolean",
+     "nullable": false,
+     "text": "Whether the publish request succeeded."
+    },
+    {
+     "name": "endpoint",
+     "type": "string",
+     "nullable": false,
+     "text": "Target WaffleSaaS endpoint URL."
+    },
+    {
+     "name": "remoteRunId",
+     "type": "string",
+     "nullable": true,
+     "text": "Remote published run identifier returned by waffletest.com."
+    },
+    {
+     "name": "publicUrl",
+     "type": "string",
+     "nullable": true,
+     "text": "Public URL for the published run on waffletest.com."
+    },
+    {
+     "name": "error",
+     "type": "string",
+     "nullable": true,
+     "text": "Error message when `published` is false."
+    }
+   ]
   }
  },
  "lists": {
@@ -15920,6 +16049,29 @@
    "response": "Run",
    "errors": [
     "notFound"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/publishing/status",
+   "role": "viewer",
+   "request": null,
+   "query": null,
+   "status": 200,
+   "response": "PublishingStatusResponse",
+   "errors": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/runs/{id}/publish",
+   "role": "tenantAdministrator",
+   "request": "PublishRunToSaaSRequest",
+   "query": null,
+   "status": 200,
+   "response": "PublishRunToSaaSResponse",
+   "errors": [
+    "notFound",
+    "validationFailed"
    ]
   },
   {

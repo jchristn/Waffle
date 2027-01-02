@@ -146,6 +146,9 @@ namespace Waffle.Server
         /// <summary>Runs.</summary>
         public RunService Runs { get; }
 
+        /// <summary>Publishing runs to waffletest.com.</summary>
+        public PublishService Publishing { get; }
+
         /// <summary>Counts runs, runners and storage for the metrics.</summary>
         public LoadSampler Load { get; }
 
@@ -205,6 +208,8 @@ namespace Waffle.Server
             Scheduler = new RunScheduler(Database, Content, Reports, Catalog, Router, RunnerHub.Leases, current.Runs, Events, Metrics, Logging);
             Results = new ResultService(Database, Reports, Audit, Scheduler);
             Runs = new RunService(Database, Subjects, Catalog, Profiles, Reports, Router, Scheduler, RunnerHub, current, Audit, Events);
+            Publishing = new PublishService(Database, Reports, Settings, Logging);
+            Scheduler.OnRunCompleted = completedRun => { _ = Task.Run(() => Publishing.TryAutoPublishAsync(completedRun)); };
             RunnerHub.Changed = Scheduler.Wake;
             Load = new LoadSampler(Database, current.Metrics, Metrics, Logging, _Delays);
             _Limiters = executors.OfType<ServerRunExecutor>().Select(e => e.Limiter).ToList();

@@ -509,4 +509,18 @@ It also writes the English texts of the dashboard, which then need a [translatio
 | `metrics.otlpLogs` | Send logs to OTLP | `true` | `true`, `false` | after a restart | Whether log lines go to the OTLP endpoint. |
 | `metrics.sampleSeconds` | Time between counts | `15` | 1 to 3,600 seconds | at once | Time between two counts of runs, jobs, runners and storage for the metrics. |
 
+### Settings of `publishing`
+
+| Setting | Name | Default | Limits | Applies | Meaning |
+|---|---|---|---|---|---|
+| `publishing.enabled` | Enable waffletest.com publishing | `false` | `true`, `false` | at once | Whether publishing results to waffletest.com is turned on. |
+| `publishing.endpoint` | Publishing endpoint | `https://waffletest.com` | text | at once | Base URL of waffletest.com or another WaffleSaaS instance. |
+| `publishing.apiKey` | Publishing API key | empty | text | at once | Bearer API key created in your waffletest.com account. Secret: the API never returns it. |
+| `publishing.autoPublishAll` | Publish every completed run | `false` | `true`, `false` | at once | When enabled, every completed run is published to waffletest.com automatically. |
+| `publishing.visibility` | Published run visibility | `Public` | `Public`, `Unlisted` | at once | Whether published runs appear on the public leaderboard or as unlisted links. |
+| `publishing.label` | Published run label | empty | text | at once | Optional label attached to runs published from this server. |
+| `publishing.gpuModel` | Hardware GPU model | empty | text | at once | Optional GPU model name recorded on published runs, such as `NVIDIA RTX 4090`. |
+| `publishing.gpuVramGb` | Hardware GPU VRAM | `0` | 0 to 65,536 | at once | Optional GPU memory in gigabytes (0 omits VRAM). |
+| `publishing.hostingType` | Hardware hosting type | `Unknown` | `Unknown`, `Local`, `Cloud`, `SelfHosted` | at once | Whether models run locally, in a cloud API, or self-hosted. |
+
 <!-- settings:end -->

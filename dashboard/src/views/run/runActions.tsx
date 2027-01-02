@@ -82,6 +82,11 @@ export function useRunActions(reload: () => void, onDeleted: () => void = reload
       { label: t('run.action.baseline'), hint: t('runActionHelp.baseline'), icon: 'flag', reason: scoreProblem(run) ?? undefined, onSelect: () => setDialog({ kind: 'baseline', run }) },
       { label: t('run.action.compare'), hint: t('runActionHelp.compare'), icon: 'compare', reason: scoreProblem(run) ?? undefined, onSelect: () => void navigate(`/compare?new=1&candidateRunId=${run.id}`) },
       { label: t('run.action.export'), hint: t('runActionHelp.export'), icon: 'download', disabled: !finished, reason: finished ? exportProblem([run]) ?? undefined : undefined, onSelect: () => exportRuns([run]) },
+      { label: t('run.action.publish'), hint: t('runActionHelp.publish'), icon: 'upload', disabled: !finished, onSelect: () => void attempt(async () => {
+        const res = await api.publishRun(run.id, {});
+        if (res.published) notify('success', t('run.published', { url: res.publicUrl ?? res.endpoint }));
+        else notify('error', res.error ?? 'Publish failed.');
+      }, () => undefined) },
       { label: t('common.delete'), hint: t('runActionHelp.delete'), icon: 'close', danger: true, reason: keptReason(run) ?? undefined, onSelect: () => void (async () => {
         if (await confirm({ title: t('resource.deleteTitle', { name: run.name }), message: t('run.deleteBody'), action: t('common.delete'), danger: true })) {
           try { await api.remove('runs', run.id); onDeleted(); } catch (e) { notify('error', deleteProblem(e)); }

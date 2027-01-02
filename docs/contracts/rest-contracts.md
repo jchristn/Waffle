@@ -326,6 +326,8 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | POST | `/api/v1/runs/{id}/replay` | tenantAdministrator | `RunReplayRequest` | 201 `Run` | `notFound`, `invalidState`, `noExecutor` | Create a run that repeats judging over stored transcripts. |
 | POST | `/api/v1/runs/{id}/pin` | tenantAdministrator |  | 200 `Run` | `notFound` | Keep the content of a run past retention. |
 | DELETE | `/api/v1/runs/{id}/pin` | tenantAdministrator |  | 200 `Run` | `notFound` | Let retention delete the content of a run again. |
+| GET | `/api/v1/publishing/status` | viewer |  | 200 `PublishingStatusResponse` |  | Whether publishing to waffletest.com is configured, plus its sign-up link. |
+| POST | `/api/v1/runs/{id}/publish` | tenantAdministrator | `PublishRunToSaaSRequest` | 200 `PublishRunToSaaSResponse` | `notFound`, `validationFailed` | Publish a completed run (without raw transcripts) to waffletest.com. |
 
 ### Results
 
@@ -3988,3 +3990,43 @@ Range and filter of a request history summary.
 | `statusCode` | integer | yes | Only this status. |
 | `userId` | string | yes | Only this user. At most 512 characters. |
 | `search` | string | yes | Text in the path. At most 512 characters. |
+
+### PublishingStatusResponse
+
+Current waffletest.com publishing configuration status.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `enabled` | boolean | no | Whether publishing is enabled in server settings. |
+| `configured` | boolean | no | Whether a bearer API key is configured. |
+| `autoPublishAll` | boolean | no | Whether completed runs are published automatically. |
+| `endpoint` | string | no | Target WaffleSaaS base URL. |
+| `signupUrl` | string | no | Sign-up URL for creating a waffletest.com account and API key. |
+| `visibility` | string | no | Default visibility for published runs. |
+
+### PublishRunToSaaSRequest
+
+Optional overrides when publishing a run to waffletest.com.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `endpoint` | string | yes | Optional target WaffleSaaS base URL override. |
+| `visibility` | string | yes | Optional visibility override (`Public` or `Unlisted`). |
+| `label` | string | yes | Optional submitter label override. |
+| `notes` | string | yes | Optional notes attached to the published run. |
+| `gpuModel` | string | yes | Optional GPU model override. |
+| `gpuVramGb` | number | yes | Optional GPU VRAM in GB override. |
+| `hostingType` | string | yes | Optional hosting type override (`Local`, `Cloud`, or `SelfHosted`). |
+
+### PublishRunToSaaSResponse
+
+Result of publishing a local Waffle run to waffletest.com.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `runId` | string | no | Local Waffle run identifier. |
+| `published` | boolean | no | Whether the publish request succeeded. |
+| `endpoint` | string | no | Target WaffleSaaS endpoint URL. |
+| `remoteRunId` | string | yes | Remote published run identifier returned by waffletest.com. |
+| `publicUrl` | string | yes | Public URL for the published run on waffletest.com. |
+| `error` | string | yes | Error message when `published` is false. |

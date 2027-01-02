@@ -234,6 +234,31 @@ namespace Waffle.Cli.Commands
 
                     if (token.IsCancellationRequested) return ExitCodes.Canceled;
                     if (!written) return ExitCodes.Failure;
+                    if (a.GetFlag("--publish"))
+                    {
+                        string pubEndpoint = (a.GetString("--publish-endpoint") ?? "https://waffletest.com").Trim().TrimEnd('/');
+                        string? pubKey = a.GetString("--publish-api-key") ?? env.GetEnvironmentVariable("WAFFLETEST_API_KEY");
+                        if (String.IsNullOrWhiteSpace(pubKey))
+                        {
+                            await env.Stderr.WriteLineAsync(style.Red("Error: ") + "--publish requires --publish-api-key or WAFFLETEST_API_KEY.").ConfigureAwait(false);
+                            return ExitCodes.Failure;
+                        }
+
+                        string strippedJson = JsonReportWriter.Serialize(report);
+                        int pubExit = await PublishCommand.PublishJsonAsync(
+                            env,
+                            strippedJson,
+                            pubEndpoint,
+                            pubKey.Trim(),
+                            "Public",
+                            a.GetString("--label"),
+                            null,
+                            a.GetString("--gpu"),
+                            a.GetDouble("--vram-gb"),
+                            a.GetString("--hosting-type"),
+                            token).ConfigureAwait(false);
+                        if (pubExit != ExitCodes.Success) return pubExit;
+                    }
                     if (!report.Complete) return ExitCodes.Incomplete;
                     List<string> missed = CheckFailUnder(report, failUnder);
                     foreach (string m in missed) await env.Stderr.WriteLineAsync(style.Red("Below threshold: ") + m).ConfigureAwait(false);

@@ -12,7 +12,18 @@ export interface SettingText { text: string; translated: boolean }
 /** What is in the controls of a setting. The unit is empty for a value that has none. */
 export type SettingDraft = Quantity;
 
-const NAMES: Readonly<Record<string, string>> = { sqlite: 'SQLite', postgresql: 'PostgreSQL', grpc: 'gRPC', http: 'HTTP' };
+const NAMES: Readonly<Record<string, string>> = {
+  sqlite: 'SQLite',
+  postgresql: 'PostgreSQL',
+  grpc: 'gRPC',
+  http: 'HTTP',
+  Public: 'Public leaderboard',
+  Unlisted: 'Unlisted link',
+  Unknown: 'Auto-detect',
+  Local: 'Local machine',
+  Cloud: 'Cloud API',
+  SelfHosted: 'Self-hosted',
+};
 
 /** The translation, but only of the very words that the server sent. A server of another version may mean something else. */
 function translate(key: string, sent: string): SettingText {

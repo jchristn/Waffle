@@ -130,7 +130,13 @@ namespace Waffle.Cli.Arguments
                 OptionDefinition.Flag("--yes", "Skip the confirmation of a harness, and of a command that works on task packs (required when not interactive)."),
                 OptionDefinition.Flag("--quiet", "No progress or summary on stderr."),
                 OptionDefinition.Flag("--no-color", "No ANSI colors."),
-                OptionDefinition.Str("--log-file", "<file>", "Debug log through SyslogLogging (secrets redacted).")
+                OptionDefinition.Str("--log-file", "<file>", "Debug log through SyslogLogging (secrets redacted)."),
+                OptionDefinition.Flag("--publish", "Publish the finished report to waffletest.com using --publish-api-key or WAFFLETEST_API_KEY."),
+                OptionDefinition.Str("--publish-endpoint", "<url>", "Target WaffleTest SaaS base URL when --publish is set.", "https://waffletest.com"),
+                new OptionDefinition { Name = "--publish-api-key", Kind = OptionKindEnum.String, ValueName = "<key>", Help = "Bearer API key for --publish (or set WAFFLETEST_API_KEY).", Secret = true },
+                OptionDefinition.Str("--gpu", "<model>", "GPU model metadata attached when --publish is set."),
+                OptionDefinition.Num("--vram-gb", OptionKindEnum.Double, "<gb>", "GPU VRAM in GB attached when --publish is set.", 0, 65536),
+                OptionDefinition.Str("--hosting-type", "<kind>", "Hosting type attached when --publish is set.", "Unknown", new List<string> { "Unknown", "Local", "Cloud", "SelfHosted" })
             });
             list.AddRange(Judge());
             list.Add(OptionDefinition.Num("--judge-price-input", OptionKindEnum.Decimal, "<usd per MTok>", "Input price of the judge, for its part of the cost and of --max-cost-usd.", 0, null, "none"));

@@ -137,6 +137,8 @@ export class WaffleApi {
   cloneRun(key: string, body: T.RunCloneRequest): Promise<T.Run> { return this.http.post(`${V1}/runs/${id(key)}/clone`, body); }
   replayRun(key: string, body: T.RunReplayRequest): Promise<T.Run> { return this.http.post(`${V1}/runs/${id(key)}/replay`, body); }
   pinRun(key: string, pinned: boolean): Promise<T.Run> { return this.http.json(pinned ? 'POST' : 'DELETE', `${V1}/runs/${id(key)}/pin`); }
+  publishingStatus(signal?: AbortSignal): Promise<T.PublishingStatusResponse> { return this.http.get(`${V1}/publishing/status`, undefined, signal); }
+  publishRun(key: string, body: T.PublishRunToSaaSRequest = {}): Promise<T.PublishRunToSaaSResponse> { return this.http.post(`${V1}/runs/${id(key)}/publish`, body); }
   runList<K extends keyof RunLists>(key: string, kind: K, query?: Query, signal?: AbortSignal): Promise<T.Page<RunLists[K]>> { return this.http.get(`${V1}/runs/${id(key)}/${kind}`, query, signal); }
   runReport(key: string, signal?: AbortSignal): Promise<Record<string, unknown>> { return this.http.get(`${V1}/runs/${id(key)}/report`, undefined, signal); }
   runPerformance(key: string, signal?: AbortSignal): Promise<T.RunPerformance> { return this.http.get(`${V1}/runs/${id(key)}/performance/overview`, undefined, signal); }

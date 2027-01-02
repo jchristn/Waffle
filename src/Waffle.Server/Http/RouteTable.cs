@@ -584,6 +584,14 @@ namespace Waffle.Server.Http
             {
                 ResponseType = typeof(Run)
             },
+            new ApiRoute("Runs", "GET", "/api/v1/publishing/status", RoleEnum.Viewer, 200, "Whether publishing to waffletest.com is configured, plus its sign-up link.", new List<string> {  })
+            {
+                ResponseType = typeof(PublishingStatusResponse)
+            },
+            new ApiRoute("Runs", "POST", "/api/v1/runs/{id}/publish", RoleEnum.TenantAdministrator, 200, "Publish a completed run (without raw transcripts) to waffletest.com.", new List<string> { "notFound", "validationFailed" })
+            {
+                BodyType = typeof(PublishRunToSaaSRequest), ResponseType = typeof(PublishRunToSaaSResponse)
+            },
             new ApiRoute("Results", "GET", "/api/v1/runs/{id}/report", RoleEnum.Viewer, 200, "The Waffle report. Callers who may not read content get it without transcripts and evidence.", new List<string> { "notFound", "contentExpired" })
             {
                 ResponseMediaType = "application/json"
