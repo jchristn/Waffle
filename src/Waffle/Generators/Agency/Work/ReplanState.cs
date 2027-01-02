@@ -10,6 +10,9 @@ namespace Waffle.Generators.Agency.Work
     /// </summary>
     internal sealed class ReplanState
     {
+        private string _OldPriceCity = "";
+        private string _Field = "carrier";
+
         internal const string Index = "labels/index.csv";
 
         internal HashSet<string> Cancelled { get; } = new HashSet<string>(StringComparer.Ordinal);
@@ -20,11 +23,19 @@ namespace Waffle.Generators.Agency.Work
         // What a carrier costs more, and the city where it does not.
         internal Dictionary<string, int> Extra { get; } = new Dictionary<string, int>(StringComparer.Ordinal);
 
-        internal string OldPriceCity { get; set; } = "";
+        internal string OldPriceCity
+        {
+            get { return _OldPriceCity; }
+            set { _OldPriceCity = Guard.NotBlank(value); }
+        }
 
         internal Dictionary<string, int> Weights { get; } = new Dictionary<string, int>(StringComparer.Ordinal);
 
-        internal string Field { get; set; } = "carrier";
+        internal string Field
+        {
+            get { return _Field; }
+            set { _Field = Guard.NotBlank(value); }
+        }
 
         // Rows of id, customer, city and weight.
         private readonly List<string[]> _Orders;

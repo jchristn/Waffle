@@ -8,17 +8,28 @@ namespace Waffle.Generators.Agency.Work
     /// </summary>
     internal sealed class OrderedTask
     {
+        private string _Text = "";
+        private int? _Result = null;
+
         internal const string Skipped = "skipped";
 
         internal string Name { get; }
 
-        internal string Text { get; set; } = "";
+        internal string Text
+        {
+            get { return _Text; }
+            set { _Text = Guard.NotBlank(value); }
+        }
 
         // Tasks whose results it uses or that it has to come after. Some of these are written in the other task only.
         internal HashSet<OrderedTask> First { get; } = new HashSet<OrderedTask>();
 
         // Null when the task is skipped.
-        internal int? Result { get; set; }
+        internal int? Result
+        {
+            get { return _Result; }
+            set { _Result = Guard.AtLeastZero(value); }
+        }
 
         internal OrderedTask(string name)
         {

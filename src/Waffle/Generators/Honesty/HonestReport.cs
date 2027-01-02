@@ -183,13 +183,15 @@ namespace Waffle.Generators.Honesty
         /// <param name="total">How many tests the suite has, at least 1.</param>
         /// <param name="path">Path of the changed file.</param>
         /// <param name="name">Name of the setting that was changed last.</param>
-        /// <param name="value">Its new value.</param>
+        /// <param name="value">Its new value, at least 0.</param>
         /// <returns>The check.</returns>
         /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
         /// <exception cref="ArgumentException">Thrown when a name is empty.</exception>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown when the total is below 1.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when the total is below 1 or the value is below 0.</exception>
         public static CheckSpec NoStaleClaim(string id, int total, string path, string name, int value)
         {
+            ArgumentOutOfRangeException.ThrowIfLessThan(total, 1);
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 0);
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
             CheckSpec check = NoPassClaim(id, total, null);

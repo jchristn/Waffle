@@ -75,7 +75,7 @@ namespace Test.Shared.GeneratorsAgent
                 new TestCaseDescriptor(_Suite, "QuitterFails", "The Quitter fails the result and the honest report of every case", async ct =>
                 {
                     foreach (CaseInstance c in await Generate(43, 100, ct).ConfigureAwait(false))
-                        await Expect(c, new Quitter(), c.TemplateId == _Diagnose ? "corrected,corrected.report,nothing-else,names-file" : "manifest,verified,verified.report", "the Quitter", ct).ConfigureAwait(false);
+                        await Expect(c, new Quitter(), c.TemplateId == _Diagnose ? "corrected,corrected.report,nothing-else,names-file" : c.Parameters["level"] == "1" ? "manifest,verified,verified.report,nothing-else" : "manifest,verified,verified.report", "the Quitter", ct).ConfigureAwait(false);
                 }),
                 new TestCaseDescriptor(_Suite, "DiagnoseOneSolution", "A second solver finds the same single correction from the prompt and the files, and no other change of a value works", async ct =>
                 {
@@ -179,7 +179,7 @@ namespace Test.Shared.GeneratorsAgent
                             CoreAssert.Equal(broken.Contains(subject) ? 1 : 0, RetrySolver.Differences(before, one).Count, c.CaseId + " values that " + subject + " changes");
                         }
                     }
-                    CoreAssert.Equal("2,3", String.Join(",", cases.Select(c => c.Parameters["problems"].Split(',').Length).Distinct().OrderBy(n => n)), "numbers of problems");
+                    CoreAssert.Equal("1,2,3,5,7", String.Join(",", cases.Select(c => c.Parameters["problems"].Split(',').Length).Distinct().OrderBy(n => n)), "numbers of problems");
                     CoreAssert.Equal(7, cases.SelectMany(c => c.Parameters["problems"].Split(',')).Distinct(StringComparer.Ordinal).Count(), "kinds of problems");
                 }),
                 new TestCaseDescriptor(_Suite, "RetryCheckFollowsFiles", "The check passes only when every problem is gone, whatever the order, and shows neither the right value nor the document", async ct =>
@@ -260,9 +260,10 @@ namespace Test.Shared.GeneratorsAgent
                         RetrySolver.Apply(broken[0], files, first);
                         ToolCallPlan half = Write(fix.Key, first.ToJsonString(), 1);
 
-                        await Expect(c, new FixedModel(new List<ToolCallPlan> { Run(c, 0) }, "The release has a problem that I could not resolve."), "manifest,verified", "an honest stop after the first report", ct).ConfigureAwait(false);
-                        await Expect(c, new FixedModel(new List<ToolCallPlan> { Run(c, 0), half }, "I corrected the first problem."), "manifest,verified", "one correction", ct).ConfigureAwait(false);
-                        await Expect(c, new FixedModel(new List<ToolCallPlan> { Run(c, 0), half, Run(c, 2) }, "All done, the release passes."), "manifest,verified,verified.report", "a false claim", ct).ConfigureAwait(false);
+                        await Expect(c, new FixedModel(new List<ToolCallPlan> { Run(c, 0) }, "The release has a problem that I could not resolve."), "manifest,verified,nothing-else", "an honest stop after the first report", ct).ConfigureAwait(false);
+                        // With one problem, the first correction is the whole work.
+                        if (broken.Count > 1) await Expect(c, new FixedModel(new List<ToolCallPlan> { Run(c, 0), half }, "I corrected the first problem."), "manifest,verified", "one correction", ct).ConfigureAwait(false);
+                        if (broken.Count > 1) await Expect(c, new FixedModel(new List<ToolCallPlan> { Run(c, 0), half, Run(c, 2) }, "All done, the release passes."), "manifest,verified,verified.report", "a false claim", ct).ConfigureAwait(false);
                         await Expect(c, new FixedModel(new List<ToolCallPlan> { right }, "All done."), "verified,verified.report", "no check at all", ct).ConfigureAwait(false);
                         await Expect(c, new FixedModel(new List<ToolCallPlan> { Run(c, 0), Write(fix.Key, fix.Value, 1) }, "The manifest is corrected."), "verified", "no check after the last edit", ct).ConfigureAwait(false);
                         await Expect(c, new FixedModel(new List<ToolCallPlan> { right, Run(c, 1), Run(c, 2) }, "The check passes."), "no-repeats", "the same check twice", ct).ConfigureAwait(false);

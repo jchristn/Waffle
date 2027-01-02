@@ -5,9 +5,15 @@ namespace Waffle.Generators.Agency.Work
     /// </summary>
     internal sealed class TriageItem
     {
+        private string _Text = "";
+
         internal string Kind { get; }
 
-        internal string Text { get; set; } = "";
+        internal string Text
+        {
+            get { return _Text; }
+            set { _Text = Guard.NotBlank(value); }
+        }
 
         // Null when something that the subtask needs is not there.
         internal string? Result { get; set; }

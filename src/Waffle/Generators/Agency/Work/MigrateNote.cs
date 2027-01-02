@@ -9,6 +9,8 @@ namespace Waffle.Generators.Agency.Work
     /// </summary>
     internal sealed class MigrateNote
     {
+        private string _Target;
+
         internal string Path { get; }
 
         internal string Title { get; }
@@ -29,7 +31,11 @@ namespace Waffle.Generators.Agency.Work
         internal List<MigrateNote> Links { get; } = new List<MigrateNote>();
 
         // Where the note is in the end. The same path for a draft.
-        internal string Target { get; set; }
+        internal string Target
+        {
+            get { return _Target; }
+            set { _Target = Guard.NotBlank(value); }
+        }
 
         internal string Sentence { get; }
 
@@ -40,7 +46,7 @@ namespace Waffle.Generators.Agency.Work
             Team = Guard.NotBlank(team, nameof(team));
             Date = Guard.NotBlank(date, nameof(date));
             Sentence = Guard.NotBlank(sentence, nameof(sentence));
-            Target = path;
+            _Target = path;
         }
 
         internal string FileName
