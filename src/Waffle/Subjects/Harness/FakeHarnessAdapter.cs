@@ -4,7 +4,9 @@ namespace Waffle.Subjects.Harness
     using System.Collections.Generic;
     using System.Linq;
     using System.Text.Json;
+    using System.Text.Json.Nodes;
     using Waffle.Subjects;
+    using Waffle.Subjects.ToolServer;
 
     /// <summary>
     /// Adapter for Test.FakeHarness, the console app that impersonates a harness in tests. Needs an explicit
@@ -70,6 +72,27 @@ namespace Waffle.Subjects.Harness
         public override string? ConfigDirectoryVariable
         {
             get { return "FAKE_HARNESS_CONFIG_DIR"; }
+        }
+
+        /// <inheritdoc />
+        public override bool SupportsToolServer
+        {
+            get { return true; }
+        }
+
+        /// <summary>
+        /// The server goes into a file for --mcp-config, as with Claude Code.
+        /// </summary>
+        /// <param name="invocation">Invocation with a tool server. Not null.</param>
+        /// <returns>Setup.</returns>
+        public override HarnessToolSetup SetUpToolServer(HarnessInvocation invocation)
+        {
+            ToolServerEndpoint server = ToolServerOf(invocation);
+            HarnessToolSetup ret = TokenInEnvironment(server);
+            string file = ".waffle/mcp.json";
+            ret.Files[file] = new JsonObject { ["url"] = server.Url, ["urlWithToken"] = server.UrlWithToken }.ToJsonString();
+            ret.Arguments.AddRange(new string[] { "--mcp-config", InSandbox(invocation, file) });
+            return ret;
         }
 
         /// <inheritdoc />

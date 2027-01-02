@@ -21,7 +21,8 @@ namespace Waffle.Cases
         Tools,
 
         /// <summary>
-        /// Simulated in-memory tools only (API subjects with tool calling), because the checks need the exact tool calls.
+        /// Simulated in-memory tools only, because the checks need the exact tool calls: API subjects with tool calling, and harnesses
+        /// that take the tools from an MCP server.
         /// </summary>
         SimulatedTools,
 

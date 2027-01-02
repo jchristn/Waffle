@@ -5,6 +5,7 @@ namespace Waffle.Subjects.Harness
     using System.Text.Json;
     using Waffle.Subjects;
     using Waffle.Subjects.Api;
+    using Waffle.Subjects.ToolServer;
 
     /// <summary>
     /// Adapter for Codex (codex exec): prompt on stdin through -, JSONL events, workspace-write sandbox with no approvals, exec resume --last to resume.
@@ -50,6 +51,48 @@ namespace Waffle.Subjects.Harness
         }
 
         /// <inheritdoc />
+        public override bool SupportsToolServer
+        {
+            get { return true; }
+        }
+
+        /// <summary>
+        /// The server and the switches are overrides of the configuration with -c, and the token stays in its variable. Codex has
+        /// no switch for all of its tools: the shell, web search, apps, images and agents are turned off, and the sandbox is
+        /// read-only for what remains (apply_patch and the plan). Servers in the user's own config.toml stay on. From
+        /// https://learn.chatgpt.com/docs/extend/mcp and /docs/config-file/config-reference, read on 2027-01-01. Not tried with Codex.
+        /// </summary>
+        /// <param name="invocation">Invocation with a tool server. Not null.</param>
+        /// <returns>Setup.</returns>
+        public override HarnessToolSetup SetUpToolServer(HarnessInvocation invocation)
+        {
+            ToolServerEndpoint server = ToolServerOf(invocation);
+            HarnessToolSetup ret = TokenInEnvironment(server);
+            string prefix = "mcp_servers." + ToolServerEndpoint.ServerName + ".";
+            string[] overrides = new string[]
+            {
+                prefix + "url=\"" + server.Url + "\"",
+                prefix + "bearer_token_env_var=\"" + ToolServerEndpoint.TokenVariable + "\"",
+                // Codex then fails instead of going on without the tools.
+                prefix + "required=true",
+                prefix + "default_tools_approval_mode=\"approve\"",
+                prefix + "tool_input_schema_max_bytes=100000",
+                "tool_output_token_limit=100000",
+                "features.shell_tool=false",
+                "features.view_image=false",
+                "features.multi_agent=false",
+                "features.apps=false",
+                "web_search=\"disabled\""
+            };
+            foreach (string item in overrides)
+            {
+                ret.Arguments.Add("-c");
+                ret.Arguments.Add(item);
+            }
+            return ret;
+        }
+
+        /// <inheritdoc />
         public override List<string> BuildArguments(HarnessInvocation invocation)
         {
             ArgumentNullException.ThrowIfNull(invocation);
@@ -63,7 +106,7 @@ namespace Waffle.Subjects.Harness
             args.Add("--json");
             args.Add("--skip-git-repo-check");
             args.Add("-c");
-            args.Add("sandbox_mode=\"workspace-write\"");
+            args.Add(invocation.ToolServer == null ? "sandbox_mode=\"workspace-write\"" : "sandbox_mode=\"read-only\"");
             if (!String.IsNullOrEmpty(invocation.Model))
             {
                 args.Add("--model");

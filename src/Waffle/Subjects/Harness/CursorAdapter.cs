@@ -9,6 +9,8 @@ namespace Waffle.Subjects.Harness
     /// <summary>
     /// Adapter for Cursor Agent (cursor-agent -p): prompt on stdin, JSON output, --force inside the sandbox.
     /// Not yet checked: cursor-agent was not installed when the other adapters were checked (2026-12-13).
+    /// It takes no tool server: on 2027-01-01 the documentation at https://cursor.com/docs/cli describes another program (grok), and of
+    /// cursor-agent only the worker command, so there is no documented way to give it an MCP server and take its own tools away for a run.
     /// </summary>
     public class CursorAdapter : HarnessAdapterBase
     {

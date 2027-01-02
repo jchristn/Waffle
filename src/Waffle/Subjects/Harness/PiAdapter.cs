@@ -4,8 +4,10 @@ namespace Waffle.Subjects.Harness
     using System.Collections.Generic;
     using System.Text;
     using System.Text.Json;
+    using System.Text.Json.Nodes;
     using Waffle.Subjects;
     using Waffle.Subjects.Api;
+    using Waffle.Subjects.ToolServer;
 
     /// <summary>
     /// Adapter for Pi coding agent (pi -p --mode json): prompt on stdin, JSONL events with usage and the served model,
@@ -48,6 +50,41 @@ namespace Waffle.Subjects.Harness
         public override string? ConfigDirectoryVariable
         {
             get { return "PI_CODING_AGENT_DIR"; }
+        }
+
+        /// <inheritdoc />
+        public override bool SupportsToolServer
+        {
+            get { return true; }
+        }
+
+        /// <summary>
+        /// The server goes into .pi/mcp.json of the sandbox, which refers to the token by the name of its variable. --approve trusts
+        /// the sandbox for this run only, and --tools leaves only the tools of the server. Pi cuts the middle out of results above
+        /// 20 KB. From packages/coding-agent/docs/mcp.md and cli.md of https://github.com/earendil-works/pi, read on 2027-01-01. Not
+        /// tried with Pi.
+        /// </summary>
+        /// <param name="invocation">Invocation with a tool server. Not null.</param>
+        /// <returns>Setup.</returns>
+        public override HarnessToolSetup SetUpToolServer(HarnessInvocation invocation)
+        {
+            ToolServerEndpoint server = ToolServerOf(invocation);
+            HarnessToolSetup ret = TokenInEnvironment(server);
+            ret.Files[".pi/mcp.json"] = new JsonObject
+            {
+                ["mcpServers"] = new JsonObject
+                {
+                    [ToolServerEndpoint.ServerName] = new JsonObject
+                    {
+                        ["url"] = server.Url,
+                        ["headers"] = new JsonObject { ["Authorization"] = "Bearer ${" + ToolServerEndpoint.TokenVariable + "}" },
+                        // Otherwise the model has to write JavaScript that calls the tools.
+                        ["exposure"] = "direct"
+                    }
+                }
+            }.ToJsonString();
+            ret.Arguments.AddRange(new string[] { "--approve", "--tools", "mcp__" + ToolServerEndpoint.ServerName + "__*" });
+            return ret;
         }
 
         /// <inheritdoc />

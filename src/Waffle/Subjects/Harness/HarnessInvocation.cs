@@ -1,6 +1,7 @@
 namespace Waffle.Subjects.Harness
 {
     using System.Collections.Generic;
+    using Waffle.Subjects.ToolServer;
 
     /// <summary>
     /// What an adapter needs to build a harness command line for one episode.
@@ -43,6 +44,11 @@ namespace Waffle.Subjects.Harness
             get { return _SandboxDirectory; }
             set { _SandboxDirectory = value ?? ""; }
         }
+
+        /// <summary>
+        /// MCP server with the tools of the case, or null (the default) when the harness works with its own tools.
+        /// </summary>
+        public ToolServerEndpoint? ToolServer { get; set; } = null;
 
         /// <summary>
         /// Extra literal arguments from the options, appended last.

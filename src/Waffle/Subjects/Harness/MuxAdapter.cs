@@ -3,8 +3,10 @@ namespace Waffle.Subjects.Harness
     using System;
     using System.Collections.Generic;
     using System.Text.Json;
+    using System.Text.Json.Nodes;
     using Waffle.Subjects;
     using Waffle.Subjects.Api;
+    using Waffle.Subjects.ToolServer;
 
     /// <summary>
     /// Adapter for Mux (mux --print): prompt on stdin, JSON output with usage, --yolo auto-approves tool calls inside
@@ -49,6 +51,39 @@ namespace Waffle.Subjects.Harness
         public override string? ConfigDirectoryVariable
         {
             get { return "MUX_CONFIG_DIR"; }
+        }
+
+        /// <inheritdoc />
+        public override bool SupportsToolServer
+        {
+            get { return true; }
+        }
+
+        /// <summary>
+        /// The server goes into a file for --mcp-config. Mux sends no headers to MCP servers, so the address in this file holds the
+        /// token. --strict-mcp-config leaves out the user's own servers, and --allow-tools leaves only the tools of the server. From
+        /// README.md, docs/USAGE.md and docs/CONFIG.md of https://github.com/jchristn/mux, read on 2027-01-01. Not tried with Mux.
+        /// </summary>
+        /// <param name="invocation">Invocation with a tool server. Not null.</param>
+        /// <returns>Setup.</returns>
+        public override HarnessToolSetup SetUpToolServer(HarnessInvocation invocation)
+        {
+            ToolServerEndpoint server = ToolServerOf(invocation);
+            HarnessToolSetup ret = new HarnessToolSetup();
+            string file = ".waffle/mcp.json";
+            Uri address = new Uri(server.UrlWithToken);
+            ret.Files[file] = new JsonObject
+            {
+                ["servers"] = new JsonArray(new JsonObject
+                {
+                    ["name"] = ToolServerEndpoint.ServerName,
+                    ["transport"] = "http",
+                    ["url"] = address.GetLeftPart(UriPartial.Authority),
+                    ["mcpPath"] = address.AbsolutePath
+                })
+            }.ToJsonString();
+            ret.Arguments.AddRange(new string[] { "--mcp-config", InSandbox(invocation, file), "--strict-mcp-config", "--allow-tools", ToolServerEndpoint.ServerName + ".*" });
+            return ret;
         }
 
         /// <inheritdoc />

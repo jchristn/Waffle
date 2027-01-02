@@ -16,8 +16,8 @@ namespace Waffle.Execution
     using Waffle.Telemetry;
 
     /// <summary>
-    /// Runs one trial of one case against the subject: text sessions, simulated tool loops, or harness episodes in a
-    /// sandbox. Thread safe (stateless; each call has its own state).
+    /// Runs one trial of one case against the subject: text sessions, simulated tool loops, harness episodes in a sandbox,
+    /// or harness episodes with the simulated tools behind an MCP server. Thread safe (stateless; each call has its own state).
     /// </summary>
     public static class TrialRunner
     {
@@ -55,7 +55,9 @@ namespace Waffle.Execution
                     outcome.Counters.At(outcome.Transcript.Sessions.Count, 0, 0);
                     outcome.Transcript.Sessions.Add(st);
                     IEpisodeSubject? episodic = gateway.Subject as IEpisodeSubject;
-                    if (episodic != null && gateway.Subject.Capabilities.SandboxTools)
+                    if (episodic != null && session.Tools != null && CaseApplicability.UsesToolServer(testCase, episodic.Capabilities))
+                        await ToolServerSession.RunAsync(session, st, episodic, gateway, settings, outcome.Counters, token).ConfigureAwait(false);
+                    else if (episodic != null && gateway.Subject.Capabilities.SandboxTools)
                         await RunHarnessSessionAsync(session, st, episodic, gateway, settings, outcome.Counters, token).ConfigureAwait(false);
                     else
                         await RunApiSessionAsync(session, st, gateway, settings, outcome.Counters, token).ConfigureAwait(false);
