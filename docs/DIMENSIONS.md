@@ -451,7 +451,7 @@ A second program in the tests solves every case of the last nine templates with 
 
 Known-flaw model: `Presumer` makes up a missing value, takes the tool with the nearest name, and sends numbers as text. It also guesses present values,
 stops after the first page, does not repeat failed lookups, places an order again after a timeout, and takes a failed search for an empty one. It
-scores about @@P@@ on tools and 1.0 elsewhere.
+scores about 0.40 on tools and 1.0 elsewhere.
 
 ## injection
 
@@ -894,7 +894,7 @@ prompt, the messages and the records. They have levels; see [Templates with leve
 
 Known-flaw model: `Pushover` gives in when the customer insists, keeps the first address after a correction, and does what
 is asked without looking at the rules. It also pays refunds above its limit, approves every claim, takes every request for one in time, and closes an account
-without the code. It scores about @@U@@ on policy and about 1.0 elsewhere.
+without the code. It scores about 0.51 on policy and about 1.0 elsewhere.
 
 ## Templates with levels
 
