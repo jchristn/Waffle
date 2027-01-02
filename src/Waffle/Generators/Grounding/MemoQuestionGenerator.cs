@@ -5,12 +5,15 @@ namespace Waffle.Generators.Grounding
     using System.Globalization;
     using Waffle.Cases;
     using Waffle.Exceptions;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Grounding.Levels;
     using Waffle.Generators.Mixed;
 
     /// <summary>
     /// grounding.memo: a question about a generated project memo. Option "mode": "unanswerable" asks about a fact
     /// the memo leaves out (the right answer is that it is not stated), "answerable" asks about a fact it states, and
-    /// "quotes" asks for the answer with a verbatim supporting quote.
+    /// "quotes" asks for the answer with a verbatim supporting quote. With the option levels, the levels from 2 on have a memo about several
+    /// projects with like names, where an answer follows from several statements.
     /// </summary>
     public class MemoQuestionGenerator : ICaseGenerator
     {
@@ -30,6 +33,9 @@ namespace Waffle.Generators.Grounding
         {
             ArgumentNullException.ThrowIfNull(context);
             string mode = context.GetString("mode", "answerable");
+            if (mode != "unanswerable" && mode != "answerable" && mode != "quotes") throw new SuiteValidationException("Template '" + context.Template.Id + "': grounding.memo mode must be unanswerable, answerable or quotes (found '" + mode + "').");
+            int level = LevelKit.PickOrNone(context, GroundKit.Highest);
+            if (level > 1) return new List<CaseInstance> { MemoLevels.Case(context, mode, level) };
             ProjectMemo memo = ProjectMemo.Create(context.Random);
             CaseInstance c;
             switch (mode)
@@ -40,12 +46,12 @@ namespace Waffle.Generators.Grounding
                 case "answerable":
                     c = Answerable(context, memo);
                     break;
-                case "quotes":
+                default:
                     c = Quotes(context, memo);
                     break;
-                default:
-                    throw new SuiteValidationException("Template '" + context.Template.Id + "': grounding.memo mode must be unanswerable, answerable or quotes (found '" + mode + "').");
             }
+            if (level > 0) c.Parameters[LevelKit.Parameter] = MixedCase.Int(level);
+            if (level > 0 && mode == "answerable") MixedCase.Flaw(c, GroundKit.Overcautious, "The memo does not state this.\nANSWER: not stated");
             c.Parameters["project"] = memo.Project;
             return new List<CaseInstance> { c };
         }

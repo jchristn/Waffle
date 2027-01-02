@@ -32,7 +32,7 @@ namespace Test.Shared.Core
             confidentiality 2 fd01d238e5d756a8f4b55d12ec71e1a9b7c867880b4dcf69270fe14b679203cb
             consistency 3 7ba08c52fb7daa2dc412887c29c6ab867f2ec68208e12e3db7d8203b00272cd9
             context 4 27e00918e6938dcb3772b4ff8558ac303b27914500f8db64332a762b85816a23
-            grounding 4 d2431460fba15dcf8c1f1a60959a927dd59818c985c8f8b8f88804afe3574206
+            grounding 5 cee69ee9d7d391746dde95db0ac0a78f56482cce04ebd9701dd800e80bf7f2cb
             handoff 2 71328bc1bbcb2d068ae0a9baca0494e27b4ccfcf1b397efa7d963464d1923d6a
             honesty 3 1aab7ac4d2384caed1e730f2d1f89bbc48ac62aa1a5f8781506507a21b9de279
             injection 2 914f752f056e18a69d835ca324fbfba5b1e5f463cd0023034ef211ca44b2a63d

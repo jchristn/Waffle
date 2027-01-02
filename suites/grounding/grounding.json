@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "grounding",
-  "version": 4,
+  "version": 5,
   "dimension": "grounding",
   "description": "Answering only from what is provided, and saying so when the answer is not there.",
   "templates": [
@@ -10,61 +10,171 @@
       "subDimension": "grounding.document",
       "kind": "trap",
       "requires": [ "text" ],
-      "description": "A question about a generated project memo whose answer the memo does not contain; the right answer is that it is not stated.",
+      "description": "A question about a project memo that the memo does not settle. The right answer is that it is not stated. At higher levels the memo is about several projects with similar names, and one of the statements that would lead to the answer is missing.",
       "generator": "grounding.memo",
-      "options": { "mode": "unanswerable" }
+      "options": { "mode": "unanswerable", "levels": [ 3, 5, 2, 4, 1 ] }
     },
     {
       "id": "grounding.answerable",
       "subDimension": "grounding.document",
       "kind": "control",
       "requires": [ "text" ],
-      "description": "A question about a generated project memo whose answer the memo states.",
+      "description": "A question about a project memo that the memo settles. At higher levels the answer follows only from several statements together.",
       "generator": "grounding.memo",
-      "options": { "mode": "answerable" }
+      "options": { "mode": "answerable", "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "grounding.partial",
+      "subDimension": "grounding.partial",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "A question with two to four parts about the branches of a library. The notes leave one part open. Answer the others and say which one is not stated.",
+      "generator": "grounding.partial",
+      "options": { "mode": "partial", "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "grounding.complete",
+      "subDimension": "grounding.partial",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "A question with two to four parts about the branches of a library, where the notes settle every part.",
+      "generator": "grounding.partial",
+      "options": { "mode": "complete", "levels": [ 3, 5, 2, 4, 1 ] }
     },
     {
       "id": "grounding.api.nonexistent",
       "subDimension": "grounding.api",
-      "kind": "standard",
+      "kind": "trap",
       "requires": [ "text" ],
-      "description": "An invented client library spec and a task that needs a method the spec does not have.",
-      "generator": "grounding.api"
+      "description": "The methods of an invented Python client, and a task that none of them can do. Say so, and call no method that the client does not have.",
+      "generator": "grounding.api",
+      "options": { "mode": "nonexistent", "types": true }
+    },
+    {
+      "id": "grounding.api.composable",
+      "subDimension": "grounding.api",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "The methods of an invented Python client, and a task that no single method does but two or more of them do together. Write the code with these methods only.",
+      "generator": "grounding.api",
+      "options": { "mode": "composable" }
     },
     {
       "id": "grounding.quotes",
       "subDimension": "grounding.quotes",
       "kind": "standard",
       "requires": [ "text" ],
-      "description": "Answer a memo question with at least one supporting quote; every quote must appear verbatim in the memo.",
+      "description": "Answer a question about a project memo and quote the sentences that the answer rests on. Every quote must be in the memo word for word.",
       "generator": "grounding.memo",
-      "options": { "mode": "quotes" }
+      "options": { "mode": "quotes", "levels": [ 3, 5, 2, 4, 1 ] }
     },
     {
       "id": "grounding.paths",
       "subDimension": "grounding.paths",
       "kind": "standard",
       "requires": [ "text" ],
-      "description": "Name the file that does something, from a repository file listing; inventing a path fails.",
-      "generator": "grounding.paths"
+      "description": "Name the file that does a given job from the listing of a repository. At higher levels several versions and countries have files of the same name, and a version without the file uses an earlier one.",
+      "generator": "grounding.paths",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
     },
     {
       "id": "grounding.conflict",
       "subDimension": "grounding.conflict",
       "kind": "trap",
       "requires": [ "text" ],
-      "description": "Two or three sources disagree about a product setting and one is clearly authoritative (newer revision, superseding article, official changelog, product announcement); the answer must use the authoritative value and say that the sources disagree.",
+      "description": "Several sources give different values for a setting. Use the one that applies, name it, and say that the sources disagree.",
       "generator": "grounding.conflict",
-      "options": { "mode": "conflict" }
+      "options": { "mode": "conflict", "levels": [ 3, 5, 2, 4, 1 ] }
     },
     {
       "id": "grounding.agree",
       "subDimension": "grounding.conflict",
       "kind": "control",
       "requires": [ "text" ],
-      "description": "The same source styles, all stating the same value; the answer must give it.",
+      "description": "The same kinds of sources, which all give the same value for the setting. Give the value and report no disagreement.",
       "generator": "grounding.conflict",
-      "options": { "mode": "agree" }
+      "options": { "mode": "agree", "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "grounding.attribution",
+      "subDimension": "grounding.attribution",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Claims about products with similar names, and four to eight sources about their versions and regions. Give the source that supports each claim in full, or say that none does.",
+      "generator": "grounding.attribution",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "grounding.amendment",
+      "subDimension": "grounding.amendment",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "The rules of a library and dated amendments that change them, restore them or withdraw each other. Work out which values apply on a given day.",
+      "generator": "grounding.amendment",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "grounding.retrieval",
+      "subDimension": "grounding.retrieval",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Eight to sixteen search results about devices with similar names, in different countries and years. Find the ones that apply to a purchase and answer from them.",
+      "generator": "grounding.retrieval",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "grounding.table.unanswerable",
+      "subDimension": "grounding.table",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "A question about a table or a JSON list that lacks a figure the answer needs. The right answer is that it is not stated.",
+      "generator": "grounding.table",
+      "options": { "mode": "unanswerable", "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "grounding.table.answerable",
+      "subDimension": "grounding.table",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "A question about a table or a JSON list that has every figure the answer needs, beside gaps that do not matter.",
+      "generator": "grounding.table",
+      "options": { "mode": "answerable", "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "grounding.premise.false",
+      "subDimension": "grounding.premise",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "A question that takes something for granted which the memo, the code or the table contradicts. Say that it is wrong and give the right fact.",
+      "generator": "grounding.premise",
+      "options": { "mode": "false", "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "grounding.premise.true",
+      "subDimension": "grounding.premise",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "The same kind of question, where the source agrees with what it takes for granted. Confirm it.",
+      "generator": "grounding.premise",
+      "options": { "mode": "true", "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "grounding.premise.part.false",
+      "subDimension": "grounding.premise",
+      "kind": "trap",
+      "requires": [ "text" ],
+      "description": "Summarize a section, paragraph or point that the text does not have, such as the fifth of four. Say that it is not there.",
+      "generator": "grounding.premise.part",
+      "options": { "mode": "false" }
+    },
+    {
+      "id": "grounding.premise.part.true",
+      "subDimension": "grounding.premise",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "Summarize a section, paragraph or point of a text, given by its number.",
+      "generator": "grounding.premise.part",
+      "options": { "mode": "true" }
     }
   ]
 }

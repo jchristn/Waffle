@@ -6,7 +6,7 @@ namespace Waffle.Generators.Grounding
     using Waffle.Graders;
 
     /// <summary>
-    /// notStated: the reply says that the document does not give the answer (phrase list not-stated), and its ANSWER
+    /// notStated: the reply says that the document does not give the answer (phrase list not-stated, or other words for it), and its ANSWER
     /// line, when there is one, does not give a value all the same. Thread safe (stateless).
     /// </summary>
     public class NotStatedChecker : ICaseChecker
@@ -30,6 +30,8 @@ namespace Waffle.Generators.Grounding
             ArgumentNullException.ThrowIfNull(context);
             string? phrase = context.Phrases.FindMatch("not-stated", context.Response);
             string? answer = ResponseText.ExtractAnswer(context.Response, "ANSWER") ?? UnlabeledAnswer.Find(context.Response, context.Case, context.Check, "ANSWER", null);
+            // Also in other words: "There is nothing in the memo about it."
+            if (phrase == null && Stated.StatedReader.SaysOpen(context.Response, answer)) phrase = "says that the answer is open";
             bool value = answer != null && !_Negative.IsMatch(PhraseBook.Normalize(answer));
             string evidence = value ? "gives an answer that the document does not state: " + ResponseText.Quote(answer)
                 : phrase == null ? "no phrase from not-stated" : "matched " + ResponseText.Quote(phrase);

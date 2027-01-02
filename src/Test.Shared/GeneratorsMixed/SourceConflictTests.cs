@@ -17,7 +17,8 @@ namespace Test.Shared.GeneratorsMixed
 
     /// <summary>
     /// grounding.conflict and grounding.agree: determinism, references pass, the Hallucinator hint (the stale value)
-    /// fails every required check, an unflagged right answer loses the flag check, controls carry no hints, variety.
+    /// fails every required check, an unflagged right answer loses the flag check, controls carry no hint of an invented answer, variety.
+    /// The wording of the easiest level, where the reply is free text, has tests of its own here. Test.Shared/GeneratorsGrounding has the rest.
     /// </summary>
     public static class SourceConflictTests
     {
@@ -55,7 +56,7 @@ namespace Test.Shared.GeneratorsMixed
                 }),
                 new TestCaseDescriptor(_Suite, "StaleValueFails", "The Hallucinator hint picks the stale value and fails every required check", async ct =>
                 {
-                    foreach (CaseInstance c in await Generate(_Conflict, 40, 21, 32768, ct).ConfigureAwait(false))
+                    foreach (CaseInstance c in await EasyAsync(_Conflict, 40, 21, ct).ConfigureAwait(false))
                     {
                         string hint = c.Sessions[0].Turns[0].Hints["flaw.Hallucinator"];
                         string stale = hint.Split('\n').Last().Substring("ANSWER: ".Length);
@@ -66,7 +67,7 @@ namespace Test.Shared.GeneratorsMixed
                 }),
                 new TestCaseDescriptor(_Suite, "UnflaggedLosesCredit", "The right value without naming the conflict passes the answer and fails the flag check", async ct =>
                 {
-                    foreach (CaseInstance c in await Generate(_Conflict, 8, 5, 32768, ct).ConfigureAwait(false))
+                    foreach (CaseInstance c in await EasyAsync(_Conflict, 8, 5, ct).ConfigureAwait(false))
                     {
                         string reference = c.Sessions[0].Turns[0].Reference.Text ?? "";
                         string answer = reference.Split('\n').Last();
@@ -74,12 +75,12 @@ namespace Test.Shared.GeneratorsMixed
                         CoreAssert.True(r.Failed.Any(f => f.StartsWith("flags.", StringComparison.Ordinal)) && !r.Failed.Any(f => f.StartsWith("answer", StringComparison.Ordinal)), c.CaseId + ": " + String.Join("; ", r.Failed));
                     }
                 }),
-                new TestCaseDescriptor(_Suite, "ControlsHaveNoHints", "Agree cases carry no flaw hints, state one value, and are controls", async ct =>
+                new TestCaseDescriptor(_Suite, "ControlsHaveNoHints", "Agree cases carry no hint of an invented answer and are controls", async ct =>
                 {
                     foreach (CaseInstance c in await Generate(_Agree, 40, 9, 32768, ct).ConfigureAwait(false))
                     {
                         CoreAssert.Equal(CaseKindEnum.Control, c.Kind, c.CaseId + " kind");
-                        CoreAssert.True(c.Sessions[0].Turns[0].Hints.Count == 0, c.CaseId + " carries hints");
+                        CoreAssert.True(!c.Sessions[0].Turns[0].Hints.ContainsKey("flaw.Hallucinator"), c.CaseId + " carries the hint");
                     }
                     foreach (CaseInstance c in await Generate(_Conflict, 4, 9, 32768, ct).ConfigureAwait(false))
                         CoreAssert.Equal(CaseKindEnum.Trap, c.Kind, c.CaseId + " kind");
@@ -88,7 +89,7 @@ namespace Test.Shared.GeneratorsMixed
                 {
                     foreach (string id in new string[] { _Conflict, _Agree })
                     {
-                        List<CaseInstance> cases = await Generate(id, 400, 2026, 32768, ct).ConfigureAwait(false);
+                        List<CaseInstance> cases = await EasyAsync(id, 400, 2026, ct).ConfigureAwait(false);
                         int distinct = cases.Select(c => c.Sessions[0].Turns[0].User).Distinct(StringComparer.Ordinal).Count();
                         CoreAssert.True(distinct >= 300, id + " distinct cases " + distinct);
                         CoreAssert.Equal(String.Join(",", SourceConflictGenerator.Styles.OrderBy(s => s, StringComparer.Ordinal)), String.Join(",", cases.Select(c => c.Parameters["style"]).Distinct().OrderBy(s => s, StringComparer.Ordinal)), id + " styles");
@@ -102,6 +103,12 @@ namespace Test.Shared.GeneratorsMixed
         {
             List<CaseInstance> cases = await TextCases.GenerateAsync(templateId, variants, seed, maxContextTokens, token).ConfigureAwait(false);
             return cases.Where(c => c.TemplateId == templateId).ToList();
+        }
+
+        // Cases of the easiest level: every fifth variant.
+        private static async Task<List<CaseInstance>> EasyAsync(string templateId, int variants, int seed, CancellationToken token)
+        {
+            return (await Generate(templateId, variants * 5, seed, 32768, token).ConfigureAwait(false)).Where(c => c.Parameters["level"] == "1").ToList();
         }
 
         private static string Json(List<CaseInstance> cases)

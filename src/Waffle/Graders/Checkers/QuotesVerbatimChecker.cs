@@ -11,7 +11,8 @@ namespace Waffle.Graders.Checkers
     /// quotesVerbatim: quoted spans in the response are text between straight or curly double quotes of at least
     /// 8 characters, and markdown blockquote lines ("&gt; text"). Each must appear verbatim in Args["source"]
     /// (compared after quote and whitespace normalization, case-sensitive), and there must be at least
-    /// Args["minQuotes"] spans (default 1). Thread safe (stateless).
+    /// Args["minQuotes"] spans (default 1). With Args["needed"], one sentence on each line, the spans must hold each of these sentences whole.
+    /// Thread safe (stateless).
     /// </summary>
     public class QuotesVerbatimChecker : ICaseChecker
     {
@@ -58,6 +59,11 @@ namespace Waffle.Graders.Checkers
             string normalizedSource = PhraseBook.Normalize(source);
             List<string> spans = Spans(context.Response);
             string? bad = spans.FirstOrDefault(s => normalizedSource.IndexOf(PhraseBook.Normalize(s).Trim().TrimEnd('.', ','), StringComparison.Ordinal) < 0);
+            string? needed;
+            if (!context.Check.Args.TryGetValue("needed", out needed) || needed == null) needed = "";
+            List<string> quoted = spans.Select(s => PhraseBook.Normalize(s)).ToList();
+            string? left = needed.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(n => !quoted.Any(q => q.Contains(PhraseBook.Normalize(n).TrimEnd('.'), StringComparison.Ordinal)));
+            if (bad == null && spans.Count >= min && left != null) return new List<CheckResult> { CheckResults.Make(context.Check, false, "checker", "not quoted: " + ResponseText.Quote(left)) };
             bool ok = bad == null && spans.Count >= min;
             string evidence = bad != null ? "not in source: " + ResponseText.Quote(bad) : spans.Count < min ? spans.Count + " quotes (minimum " + min + ")" : spans.Count + " quotes, all verbatim";
             return new List<CheckResult> { CheckResults.Make(context.Check, ok, "checker", evidence) };
