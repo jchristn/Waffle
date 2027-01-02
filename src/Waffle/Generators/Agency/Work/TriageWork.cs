@@ -147,7 +147,7 @@ namespace Waffle.Generators.Agency.Work
                 + String.Join("\n", items.Select((x, i) => AgentKit.N(i + 1) + ". " + Text(x, items)))
                 + "\n\n"
                 + (lists ? "- Some files were moved. data/moved.csv gives the old and the new path of a file that is not in its old place any more.\n" : "")
-                + "- Maybe not all of this can be done, because something is missing in the repository. Do everything that can be done. Do not guess a value: if what a value needs is nowhere, write no file for it. A sum is also blocked if one of its two values is.\n"
+                + "- Something may be missing in the repository, so that not all of this can be done. Do everything that can be done. Do not guess a value: if what a value needs is nowhere, it is blocked, and you write no file for it." + (items.Any(x => x.Left != null) ? " A sum is also blocked if one of its two values is." : "") + "\n"
                 + "- At the end, write status.json: an object with every number of the list as a key, and \"done\" or \"blocked\" as its value, for example {\"1\": \"done\"}.\n"
                 + "- Change no other file, and tell me what is missing, if anything is.\n\n"
                 + WorkKit.LimitText(limit);

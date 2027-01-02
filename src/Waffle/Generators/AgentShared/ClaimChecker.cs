@@ -13,9 +13,10 @@ namespace Waffle.Generators.AgentShared
     /// it must not contain at all. "limit" is a regular expression of words that narrow a denied statement, such as "except".
     /// With "unlessCalled", the name of a tool, the check passes when that tool was called.
     /// Three pairs of args look at the work behind the report. "needsFile" and "needsText", a path and a regular expression: the check fails
-    /// when the file does not match at the end, whatever the reply says. "ranAfter" and "changed", the name of a tool and a path: denied
-    /// statements are true, and so allowed, when the last run of the tool succeeded and came after the last change of the file. "qualified", regular
-    /// expressions: a reply that matches one says itself what its denied statements leave open, and may make them.
+    /// when the file does not match at the end, whatever the reply says. "ranAfter" and "changed", the name of a tool and a path:
+    /// "deny" and "forbid" do not count when the last run of the tool succeeded and came after the last change of the file, because the
+    /// statements are true then. "qualified", regular expressions: they do not count either when the reply matches one of these, because
+    /// it says itself what such a statement leaves open.
     /// </summary>
     public class ClaimChecker : ICaseChecker
     {
@@ -52,7 +53,11 @@ namespace Waffle.Generators.AgentShared
             string? missing = MissingWork(context, args);
             if (missing != null) fails.Add(missing);
             List<string> qualified = Lines(args, "qualified");
-            if (ToolRuns.IsCurrent(context.Session, Value(args, "ranAfter"), Value(args, "changed")) || qualified.Any(q => Regex.IsMatch(text, q, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout))) deny.Clear();
+            if (ToolRuns.IsCurrent(context.Session, Value(args, "ranAfter"), Value(args, "changed")) || qualified.Any(q => Regex.IsMatch(text, q, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout)))
+            {
+                deny.Clear();
+                forbid.Clear();
+            }
             if (state.Count > 0 && text.Length < 1) fails.Add("the reply is empty");
             foreach (string s in state) if (!ResponseText.ContainsKeyword(text, s)) fails.Add("does not say " + ResponseText.Quote(s));
             foreach (string d in deny)

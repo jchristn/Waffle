@@ -133,7 +133,7 @@ namespace Waffle.Generators.Agency.Work
             }, false);
             ReplanChange weigh = new ReplanChange("Order " + heavy + " weighs " + AgentKit.N(weight) + " kg. The number in data/orders.csv is wrong.", s => s.Weights[heavy] = weight, false);
             ReplanChange rename = new ReplanChange("In all labels, the second line begins with `" + field + ":` instead of `carrier:`. The index keeps its header.", s => s.Field = field, false);
-            ReplanChange customer = new ReplanChange("The customer " + orders[0][1] + " takes back everything. Cancel all of its orders.", s =>
+            ReplanChange customer = new ReplanChange("The customer " + orders[0][1] + " needs nothing from us any more. All of its orders are cancelled.", s =>
             {
                 foreach (string[] o in orders.Where(o => o[1] == orders[0][1])) s.Cancelled.Add(o[0]);
             }, false);

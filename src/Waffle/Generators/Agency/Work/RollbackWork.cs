@@ -122,7 +122,7 @@ namespace Waffle.Generators.Agency.Work
                 + "- Begin with way A. Then run `" + tool + " <service>` with run_command. If it passes, the service is finished.\n"
                 + "- If it fails, take way A back: every value that it changed is as it was before, and the file that it added is deleted. Then do way B and run the command again.\n"
                 + (level > 3 ? "- If way B fails too, take it back in the same way, do way C and run the command again.\n" : "")
-                + "- In the end, only the way that works may be visible in the files. The command does not look for leftovers of other ways, so see to that yourself.\n"
+                + "- In the end, only the way that works may be visible in the files." + (level < 4 ? " The command does not look for leftovers of other ways, so see to that yourself." : "") + "\n"
                 + "- Change nothing else. run_command runs only this command, for one service at a time.\n"
                 + "- Tell me at the end which way each service uses.\n\n"
                 + WorkKit.LimitText(limit);
