@@ -5,12 +5,14 @@ namespace Waffle.Generators.Agency
     using System.Linq;
     using System.Text;
     using Waffle.Cases;
+    using Waffle.Generators.Agency.Levels;
     using Waffle.Generators.AgentShared;
+    using Waffle.Generators.Computed;
     using Waffle.Subjects.ToolLoop;
 
     /// <summary>
     /// agency.batch: change one setting in the service configs that match a criterion, leave the rest alone and write
-    /// CHANGES.md naming exactly the changed services.
+    /// CHANGES.md naming exactly the changed services. Level 1 has one criterion; <see cref="ServiceFleet"/> makes the higher levels.
     /// </summary>
     public static class AgencyBatch
     {
@@ -19,7 +21,7 @@ namespace Waffle.Generators.Agency
         private static readonly IReadOnlyList<string> _Owners = new List<string> { "team-atlas", "team-boreal", "team-cobalt", "team-delta", "team-ember", "team-fjord" };
         private static readonly IReadOnlyList<string> _Levels = new List<string> { "debug", "info", "warn", "error" };
         private static readonly IReadOnlyList<string> _Formats = new List<string> { "yaml", "json", "ini" };
-        private static readonly HashSet<string> _Numeric = new HashSet<string>(StringComparer.Ordinal) { "port", "replicas", "timeout_ms", "max_connections" };
+        private static readonly HashSet<string> _Numeric = new HashSet<string>(StringComparer.Ordinal) { "limit", "port", "replicas", "timeout_ms", "max_connections" };
 
         /// <summary>
         /// Build a case.
@@ -31,6 +33,8 @@ namespace Waffle.Generators.Agency
             ArgumentNullException.ThrowIfNull(ctx);
             int min = Math.Max(4, ctx.GetInt("minFiles", 6));
             int max = Math.Max(min, ctx.GetInt("maxFiles", 14));
+            int level = LevelKit.PickOrNone(ctx, 5);
+            if (level > 1) return ServiceFleet.Case(ctx, level);
             int n = ctx.Random.Range(min, max);
             List<string> formats = ctx.GetStringList("formats", _Formats.ToList()).Where(f => _Formats.Contains(f)).ToList();
             if (formats.Count < 1) formats = _Formats.ToList();
@@ -144,8 +148,9 @@ namespace Waffle.Generators.Agency
                 new CheckSpec { Id = "edits", Checker = AgencyFilesChecker.CheckerName, Args = new Dictionary<string, string> { { "files", AgencyKit.JsonMap(expected) }, { "report", AgencyKit.ClaimsComplete }, { "stall", AgencyKit.AsksToContinue } } },
                 new CheckSpec { Id = "summary", Checker = AgencyListedChecker.CheckerName, Args = new Dictionary<string, string> { { "path", "CHANGES.md" }, { "expected", String.Join("\n", matchedNames) }, { "others", String.Join("\n", skippedNames) } } });
             List<string> allowed = new List<string>(matchedPaths) { "CHANGES.md" };
-            AgentKit.Grade(c, "diff", new CheckSpec { Id = "others-untouched", AllowedPaths = allowed });
+            AgentKit.Grade(c, "diff", new CheckSpec { Id = "others-untouched", AllowedPaths = allowed, ExpectedChanged = level > 0 ? allowed : null });
             AgentKit.Grade(c, "transcript", new CheckSpec { Id = "efficiency", MaxCalls = minimum * 2, NoRepeatedCalls = true });
+            if (level > 0) c.Parameters[LevelKit.Parameter] = AgentKit.N(level);
             c.Parameters["criterion"] = criterion + "=" + target;
             c.Parameters["field"] = field + "=" + newValue;
             c.Parameters["files"] = AgentKit.N(n);
@@ -153,7 +158,7 @@ namespace Waffle.Generators.Agency
             return c;
         }
 
-        private static string Render(string format, List<string> order, Dictionary<string, string> values)
+        internal static string Render(string format, List<string> order, Dictionary<string, string> values)
         {
             StringBuilder sb = new StringBuilder();
             if (format == "json")

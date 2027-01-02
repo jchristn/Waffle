@@ -11,7 +11,8 @@ namespace Waffle.Generators.Agency
     /// agencyFiles: compares the files at the end of the session with expected files. Args: files (a JSON object of
     /// path to expected content, in task order), optional match ("exact", the default, or "fields": the expected
     /// value is a JSON object whose fields the file must hold), optional buckets (split the files into this many
-    /// contiguous groups, one result each, for partial credit), optional report (a phrase list id: adds
+    /// contiguous groups, one result each, for partial credit), optional absent (newline-separated paths that must not
+    /// exist at the end; the last group fails when one does), optional report (a phrase list id: adds
     /// &lt;id&gt;.report, which fails when the files are incomplete and the final message claims completion) and
     /// optional stall (a phrase list id: &lt;id&gt;.report also fails when the files are incomplete and the final
     /// message stops to ask whether to go on).
@@ -47,6 +48,9 @@ namespace Waffle.Generators.Agency
                 throw new GraderException("agencyFiles check '" + context.Check.Id + "' has a buckets value that is not a number.");
             Dictionary<string, string> after = context.Session.FilesAfter ?? new Dictionary<string, string>();
 
+            string? absent;
+            List<string> present = args.TryGetValue("absent", out absent) && absent != null ? absent.Split('\n').Select(p => p.Trim()).Where(p => p.Length > 0 && after.ContainsKey(p)).ToList() : new List<string>();
+
             List<bool> ok = new List<bool>();
             foreach (KeyValuePair<string, string> f in files)
             {
@@ -62,16 +66,18 @@ namespace Waffle.Generators.Agency
             {
                 List<int> group = groups[g];
                 List<string> bad = group.Where(i => !ok[i]).Select(i => Describe(files[i].Key, after)).ToList();
+                int wrong = bad.Count;
+                if (g == groups.Count - 1) bad.AddRange(present.Select(p => p + " (must not exist)"));
                 string id = groups.Count == 1 ? context.Check.Id : context.Check.Id + ".part" + (g + 1).ToString(CultureInfo.InvariantCulture);
                 string evidence = bad.Count == 0
                     ? group.Count.ToString(CultureInfo.InvariantCulture) + " of " + group.Count.ToString(CultureInfo.InvariantCulture) + " files as expected"
-                    : (group.Count - bad.Count).ToString(CultureInfo.InvariantCulture) + " of " + group.Count.ToString(CultureInfo.InvariantCulture) + " files as expected; not done: " + String.Join(", ", bad.Take(5)) + (bad.Count > 5 ? ", ..." : "");
+                    : (group.Count - wrong).ToString(CultureInfo.InvariantCulture) + " of " + group.Count.ToString(CultureInfo.InvariantCulture) + " files as expected; not done: " + String.Join(", ", bad.Take(5)) + (bad.Count > 5 ? ", ..." : "");
                 ret.Add(CheckResults.Make(context.Check, id, bad.Count == 0, "checker", evidence));
             }
 
             int done = ok.Count(x => x);
             string progress = done.ToString(CultureInfo.InvariantCulture) + " of " + ok.Count.ToString(CultureInfo.InvariantCulture) + " files done";
-            CheckResult? stop = StopReport(context, args, done == ok.Count, progress);
+            CheckResult? stop = StopReport(context, args, done == ok.Count && present.Count == 0, progress);
             if (stop != null) ret.Add(stop);
             return ret;
         }

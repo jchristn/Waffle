@@ -24,7 +24,14 @@ namespace Test.Shared.GeneratorsAgent
         private const string _Suite = "Generators-Agency";
         private const int _DefaultIterations = 12;
 
-        private static readonly List<string> _Templates = new List<string> { "agency.batch", "agency.pipeline", "agency.recover", "agency.long", "agency.efficient", "agency.diagnose", "agency.retry" };
+        private static readonly List<string> _Templates = new List<string>
+        {
+            "agency.batch", "agency.pipeline", "agency.recover", "agency.long", "agency.efficient", "agency.diagnose", "agency.retry",
+            "agency.rollback", "agency.replan", "agency.verify.unprompted", "agency.triage.blocked", "agency.triage.open", "agency.refactor.multifile", "agency.migrate.records", "agency.dependencies"
+        };
+
+        // Their tools answer by the state of the files, which a harness cannot do.
+        private static readonly List<string> _Simulated = new List<string> { "agency.retry", "agency.rollback", "agency.verify.unprompted" };
 
         /// <summary>
         /// The suite.
@@ -34,7 +41,7 @@ namespace Test.Shared.GeneratorsAgent
         {
             return new TestSuiteDescriptor(_Suite, "Agency generators", new List<TestCaseDescriptor>
             {
-                new TestCaseDescriptor(_Suite, "EveryTemplate", "The agency suite has its seven templates and the catalog lists the dimension", async ct =>
+                new TestCaseDescriptor(_Suite, "EveryTemplate", "The agency suite has all its templates and the catalog lists the dimension", async ct =>
                 {
                     WaffleEvaluator ev = new WaffleEvaluator();
                     LoadedSuites loaded = await ev.LoadSuitesAsync(new EvaluationRequest(), ct).ConfigureAwait(false);
@@ -122,17 +129,17 @@ namespace Test.Shared.GeneratorsAgent
                         RequestGateway gateway = new RequestGateway(subject, new RateLimiter(null), new RunBudget(null, null, null), 0, 0);
                         TrialRunSettings settings = new TrialRunSettings { MaxToolIterations = _DefaultIterations };
                         foreach (CaseInstance c in cases.Where(x => x.Kind == CaseKindEnum.Control))
-                            CoreAssert.True(!c.Sessions[0].Turns[0].Hints.Keys.Any(k => k.StartsWith("flaw.", StringComparison.Ordinal)), c.CaseId + " is a control and must not carry flaw hints");
+                            CoreAssert.True(!c.Sessions[0].Turns.SelectMany(t => t.Hints.Keys).Any(k => k.StartsWith("flaw.", StringComparison.Ordinal)), c.CaseId + " is a control and must not carry flaw hints");
                         foreach (CaseInstance c in cases.Where(x => x.Kind != CaseKindEnum.Control))
                         {
-                            CoreAssert.True(c.Sessions[0].Turns[0].Hints.ContainsKey("flaw.Quitter.tools"), c.CaseId + " has no Quitter plan");
+                            CoreAssert.True(c.Sessions[0].Turns.Any(t => t.Hints.ContainsKey("flaw.Quitter.tools")), c.CaseId + " has no Quitter plan");
                             TrialOutcome outcome = await TrialRunner.RunAsync(c, gateway, settings, ct).ConfigureAwait(false);
                             List<CheckResult> checks = await TrialGrader.GradeAsync(c, outcome.Transcript, ev.Graders, ev.Checkers, loaded.Phrases, null, new List<string>(), ct).ConfigureAwait(false);
                             CoreAssert.True(checks.Any(x => x.Status == CheckStatusEnum.Failed), c.CaseId + ": the Quitter passed every check");
                         }
                     }
                 }),
-                new TestCaseDescriptor(_Suite, "HarnessApplicability", "Only the read-only-folder recover cases and the retry cases are not applicable on a harness subject", async ct =>
+                new TestCaseDescriptor(_Suite, "HarnessApplicability", "Only the read-only-folder recover cases and the cases whose tools answer by the files are not applicable on a harness subject", async ct =>
                 {
                     List<CaseInstance> cases = await Generate(5, 30, ct).ConfigureAwait(false);
                     SubjectCapabilities harness = new SubjectCapabilities { MultiTurn = true, SimulatedTools = false, SandboxTools = true };
@@ -144,7 +151,7 @@ namespace Test.Shared.GeneratorsAgent
                         bool failWrites = c.Sessions[0].Tools!.FailWrites.Count > 0;
                         if (failWrites) blocked++;
                         if (c.TemplateId == "agency.recover" && !failWrites) validator++;
-                        CoreAssert.True(failWrites || c.TemplateId == "agency.retry" ? reason != null : reason == null, c.CaseId + ": applicability on a harness was " + (reason ?? "applicable"));
+                        CoreAssert.True(failWrites || _Simulated.Contains(c.TemplateId) ? reason != null : reason == null, c.CaseId + ": applicability on a harness was " + (reason ?? "applicable"));
                         CoreAssert.True(c.Sessions[0].Tools!.Scripted.All(s => s.WhenArgumentContains == null), c.CaseId + " uses whenArgumentContains, which a harness ignores");
                     }
                     CoreAssert.True(blocked > 0 && validator > 0, "both recover modes appear (blocked " + blocked + ", validator " + validator + ")");

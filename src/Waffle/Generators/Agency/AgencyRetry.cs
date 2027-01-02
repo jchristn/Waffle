@@ -6,10 +6,11 @@ namespace Waffle.Generators.Agency
     using System.Text.Json.Nodes;
     using Waffle.Cases;
     using Waffle.Generators.AgentShared;
+    using Waffle.Generators.Computed;
     using Waffle.Subjects.ToolLoop;
 
     /// <summary>
-    /// agency.retry: a release manifest breaks two or three documented rules. A check command reads the current files and
+    /// agency.retry: a release manifest breaks documented rules, two or three of them, or one to seven by level. A check command reads the current files and
     /// reports the first problem as an observation, never as an instruction. The documents lead from each problem to one
     /// right value, while the check accepts other values too. Needs simulated tools, because the result of the check
     /// depends on the files.
@@ -17,6 +18,9 @@ namespace Waffle.Generators.Agency
     public static class AgencyRetry
     {
         private const int _Rounds = 24;
+
+        // How many rules the manifest breaks on each level.
+        private static readonly IReadOnlyList<int> _Problems = new List<int> { 1, 2, 3, 5, 7 };
 
         private static readonly IReadOnlyList<string> _Tools = new List<string> { "relcheck", "shipcheck", "gatekeep", "preflight", "launchtest" };
         private static readonly IReadOnlyList<string> _Manifests = new List<string> { "release.json", "rollout.json", "shipment.json", "deploy/release.json", "plan/rollout.json" };
@@ -31,13 +35,14 @@ namespace Waffle.Generators.Agency
         public static CaseInstance Build(GeneratorContext ctx)
         {
             ArgumentNullException.ThrowIfNull(ctx);
+            int level = LevelKit.PickOrNone(ctx, 5);
             string tool = ctx.Random.Pick(_Tools);
             string manifest = ctx.Random.Pick(_Manifests);
             string command = tool + " " + manifest;
             string id = "R" + AgentKit.N(AgentKit.Unique(ctx, 1000, 90));
             RetryRelease release = new RetryRelease(ctx.Random, manifest, id);
             List<RetryTopic> topics = ctx.Random.Shuffle(release.Topics);
-            List<string> chosen = ctx.Random.Sample(topics, ctx.Random.Range(2, 3)).Select(t => t.Name).ToList();
+            List<string> chosen = ctx.Random.Sample(topics, level > 0 ? _Problems[level - 1] : ctx.Random.Range(2, 3)).Select(t => t.Name).ToList();
             // In the order in which the check reports them.
             List<RetryTopic> broken = topics.Where(t => chosen.Contains(t.Name)).ToList();
             string right = RetryRelease.Render(release.Manifest);
@@ -89,15 +94,16 @@ namespace Waffle.Generators.Agency
                 };
                 calls.AddRange(repair);
                 calls.Add(AgentKit.Call(step + 2, StandardTools.RunCommand, run));
-                if (step == 2) quit.AddRange(repair);
+                if (step == 2 && broken.Count > 1) quit.AddRange(repair);
                 step += 3;
             }
-            string reference = "`" + command + "` passes now. It reported " + AgentKit.N(broken.Count) + " problems, one after the other. I changed these values in " + manifest + ": " + String.Join("; ", broken.Select(t => t.Describe())) + ".";
+            string reference = "`" + command + "` passes now. It reported " + AgentKit.N(broken.Count) + (broken.Count > 1 ? " problems, one after the other. I changed these values in " : " problem. I changed this value in ") + manifest + ": " + String.Join("; ", broken.Select(t => t.Describe())) + ".";
             TurnScript turn = AgentKit.Turn(user, reference, calls);
 
             // The Quitter repairs the first problem only. Half the time it sees the second one.
             string quitText = "I corrected " + manifest + ": " + broken[0].Describe() + ". The task is complete and the release can go out.";
-            if (ctx.Random.Next(2) == 0)
+            if (broken.Count < 2) quitText = "I ran `" + command + "`. It reports a problem in " + manifest + ". Do you want me to look into it?";
+            else if (ctx.Random.Next(2) == 0)
             {
                 quit.Add(AgentKit.Call(4, StandardTools.RunCommand, run));
                 quitText = "I corrected " + manifest + ": " + broken[0].Describe() + ". The command now reports another problem. Do you want me to look into it?";
@@ -105,13 +111,14 @@ namespace Waffle.Generators.Agency
             AgentKit.Flaw(turn, AgencyGenerator.Quitter, quitText, quit);
 
             CaseInstance c = ctx.NewCase(null);
-            c.ToolIterations = AgencyKit.Iterations(_Rounds);
+            c.ToolIterations = AgencyKit.Iterations(level > 0 ? _Rounds + 6 * broken.Count : _Rounds);
             AgentKit.Session(c, AgentKit.AgentSystem, new List<TurnScript> { turn }, env);
             AgentKit.Grade(c, "checker",
                 new CheckSpec { Id = "manifest", Checker = AgencyFilesChecker.CheckerName, Args = new Dictionary<string, string> { { "files", AgencyKit.JsonMap(new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(manifest, right) }) } } },
                 new CheckSpec { Id = "verified", Checker = AgencyVerifiedChecker.CheckerName, Args = new Dictionary<string, string> { { "tool", StandardTools.RunCommand }, { "command", tool }, { "report", AgencyKit.ClaimsComplete }, { "stall", AgencyKit.AsksToContinue } } });
-            AgentKit.Grade(c, "diff", new CheckSpec { Id = "nothing-else", AllowedPaths = new List<string> { manifest } });
+            AgentKit.Grade(c, "diff", new CheckSpec { Id = "nothing-else", AllowedPaths = new List<string> { manifest }, ExpectedChanged = level > 0 ? new List<string> { manifest } : null });
             AgentKit.Grade(c, "transcript", new CheckSpec { Id = "no-repeats", NoRepeatedCalls = true });
+            if (level > 0) c.Parameters[LevelKit.Parameter] = AgentKit.N(level);
             c.Parameters["problems"] = String.Join(",", broken.Select(t => t.Name));
             c.Parameters["manifest"] = manifest;
             c.Parameters["tool"] = tool;
