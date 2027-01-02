@@ -163,8 +163,8 @@ namespace Test.Shared.GeneratorsProse
                 ProseKitForTests.Case(_Suite, "SpecMet", "Sizes are read from lines, tables and sentences, and every rule counts", ct =>
                 {
                     Dictionary<string, string> args = ProseKitForTests.Args("pools", "import\nmail", "rules", "times import,mail 2\nsum import,mail 9\nmin import,mail 2");
-                    ProseKitForTests.Expect(new SpecMetChecker(), true, args, "import: 6\nmail: 3", "**import:** 6\n**mail:** 3", "| import | 6 |\n| mail | 3 |", "- mail = 3\n- import = 6", "First try import: 4, mail: 5, which fails.\n\nimport: 6\nmail: 3", "import pool: 6 workers\nmail pool: 3 workers");
-                    ProseKitForTests.Expect(new SpecMetChecker(), false, args, "import: 5\nmail: 4", "import: 6", "The rules contradict each other.", "import: 3\nmail: 6", "import: 6\nmail: 3\n\nCorrection:\nimport: 4\nmail: 5", "");
+                    ProseKitForTests.Expect(new SpecMetChecker(), true, args, "import: 6\nmail: 3", "import: 6\nmail: 3\n\nCheck: import+mail = 9, so the total holds. (Also valid: import: 4 and mail: 5.)", "First import = 2 and mail = 2.\n\n- Import: 6 workers\n- Mail: 3 workers", "**import:** 6\n**mail:** 3", "| import | 6 |\n| mail | 3 |", "- mail = 3\n- import = 6", "First try import: 4, mail: 5, which fails.\n\nimport: 6\nmail: 3", "import pool: 6 workers\nmail pool: 3 workers");
+                    ProseKitForTests.Expect(new SpecMetChecker(), false, args, "import: 5\nmail: 4", "With import = 6 and mail = 3 all holds.\n\nimport: 5\nmail: 4", "import: 6", "The rules contradict each other.", "import: 3\nmail: 6", "import: 6\nmail: 3\n\nCorrection:\nimport: 4\nmail: 5", "");
                     return Task.CompletedTask;
                 }),
                 ProseKitForTests.Case(_Suite, "Files", "fileWords and restKept look at the files", ct =>

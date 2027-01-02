@@ -37,16 +37,28 @@ namespace Waffle.Generators.Prose
             List<string> pools = ProseArgs.Lines(context, "pools");
             List<PoolRule> rules = ProseArgs.Lines(context, "rules").Select(PoolRule.Parse).ToList();
             string text = ClaimReader.Plain(context.Response);
-            Dictionary<string, int> sizes = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (string pool in pools)
-            {
-                Match last = Regex.Match(text, @"(?<![\p{L}\p{N}_-])" + Regex.Escape(pool) + @"(?:[ \t]+(?:pool|workers?))*[ \t""']*(?:[:=|]|->|\bhas\b|\bgets\b)[ \t""']*(\d{1,6})(?![\d.])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.RightToLeft, _Timeout);
-                if (!last.Success) return ProseArgs.Result(context, false, "no size for " + pool);
-                sizes[pool] = Int32.Parse(last.Groups[1].Value, CultureInfo.InvariantCulture);
-            }
+            // The lines that were asked for count, and not a sum or another choice that the working mentions.
+            Dictionary<string, int> sizes = Sizes(text, pools, true);
+            if (sizes.Count < pools.Count) sizes = Sizes(text, pools, false);
+            string? without = pools.FirstOrDefault(p => !sizes.ContainsKey(p));
+            if (without != null) return ProseArgs.Result(context, false, "no size for " + without);
             PoolRule? broken = rules.FirstOrDefault(r => !r.Holds(sizes));
             string given = String.Join(", ", sizes.Select(s => s.Key + " " + s.Value.ToString(CultureInfo.InvariantCulture)));
             return ProseArgs.Result(context, broken == null, broken == null ? "meets every rule: " + given : given + " breaks: " + broken.Sentence(pools.Count));
+        }
+
+        // The last size of each pool, on lines of its own or anywhere.
+        private static Dictionary<string, int> Sizes(string text, List<string> pools, bool lines)
+        {
+            Dictionary<string, int> ret = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (string pool in pools)
+            {
+                string size = Regex.Escape(pool) + @"(?:[ \t]+(?:pool|workers?))*[ \t""']*(?:[:=|]|->|\bhas\b|\bgets\b)[ \t""']*(\d{1,6})(?![\d.]*\d)";
+                Match last = Regex.Match(text, lines ? @"(?m)^[ \t]*(?:[-*+\u2022|][ \t]*|\d+[.)][ \t]+)?[""']?" + size + @"(?:[ \t]*workers?)?[ \t""'|.,;]*\r?$" : @"(?<![\p{L}\p{N}_-])" + size,
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.RightToLeft, _Timeout);
+                if (last.Success) ret[pool] = Int32.Parse(last.Groups[1].Value, CultureInfo.InvariantCulture);
+            }
+            return ret;
         }
     }
 }
