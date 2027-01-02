@@ -227,11 +227,13 @@ changing values, because a written case is always the same, and shows beside the
 | Part | Content |
 |---|---|
 | Basics | Suite, name, dimension and sub-dimension, kind, and what the test is about. A new suite can be made here. |
-| Conversation | The messages to the model, instructions before them, and other wordings. A case can have several conversations, and each starts without a memory of the others. |
+| Conversation | The messages to the model, instructions before them, and other wordings. A case can have several conversations, and each starts without a memory of the others. A message after the first can have reactions: other messages that the user says when a tool was called, when the reply says something, or when files meet rules. A message before the last can have a fixed reply, so that the model is not asked there. A later conversation can take over files from the one before. |
 | Changing values | Values that differ from case to case, as a list or a range of numbers. "Insert value" puts one into a text, where it looks like a label. |
-| Tools | Standard tools and tools of your own, the files the model sees, and what each tool answers. A tool can also read, create or change a record in the files, or check rules, and each of these is a form with fields and sentences. |
-| Correct answer | A reply that must pass every check, with its tool calls |
-| Scoring | The checks. "Add check" opens a catalog, sorted by what a check looks at and with a search. Each check has a form of its own, also those that come with Waffle in code. |
+| Tools | Standard tools and tools of your own, the files the model sees, and what each tool answers. A tool can also read, create or change a record in the files, or check rules, and each of these is a form with fields and sentences. A reading tool can search a folder, and an action can wait for a call that lacks a value. A prepared answer can hold for a number of calls, and the tool can do its work all the same. |
+| Correct answer | A reply that must pass every check, with its tool calls, and one for each reaction |
+| Scoring | The checks. "Add check" opens a catalog, sorted by what a check looks at and with a search. Each check has a form of its own, also those that come with Waffle in code. Settings with several parts, such as rules for numbers or the plan of a document, have a field for each part. |
+
+A setting that the editor does not know, for example from a newer server, stays with the check. It is listed under "Other stored settings" and can be removed there.
 
 Text to look for is chosen in words first: contains, starts with, has the word and so on. A regular expression is the last choice. Below the field you can try a text and
 see at once whether it fits.

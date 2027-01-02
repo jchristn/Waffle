@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHECKER_ARGS } from '../../mock/checkers.ts';
 import { WRITTEN } from '../../mock/tests.ts';
 import type { TestCheck, TestDefinition } from '../../src/api/types.ts';
+import { ENGLISH } from '../../src/i18n/resources.ts';
 import { actionSentences } from '../../src/testcases/actions.ts';
 import { branchSentences } from '../../src/testcases/branches.ts';
 import { compareCases } from '../../src/testcases/compare.ts';
@@ -10,6 +11,7 @@ import { newNode, readGrid, readValue, writeGrid, writeValue } from '../../src/t
 import { BLOCK_KINDS, blockKind, newBlock, readTask, writeTask } from '../../src/testcases/markdownBlocks.ts';
 import { placeOf, problemsOf, sectionOf } from '../../src/testcases/problems.ts';
 import { speak } from '../../src/testcases/speak.ts';
+import { PRESETS } from '../../src/views/NewRun.tsx';
 
 const written = (id: string): TestDefinition => JSON.parse(JSON.stringify(WRITTEN.find((x) => x.id === id))) as TestDefinition;
 const HANDOVER = written('handoff.paid-order'), PLANS = written('instructions.every-plan');
@@ -165,6 +167,10 @@ describe('problems of the new checkers', () => {
     expect(problems('sameAnswer', { kind: 'number', 'expected.0': '4' }, two)).toEqual(['args.expected validation.required']);
     expect(problems('sameAnswer', { kind: 'number', 'expected.0': '4', 'expected.1': '5' }, two)).toEqual([]);
   });
+});
+
+describe('presets of a run', () => {
+  it('have a name and an explanation', () => { for (const p of PRESETS) for (const key of [`preset.${p}`, `presetHelp.${p}`]) expect(key in ENGLISH, key).toBe(true); });
 });
 
 describe('tables and documents', () => {
