@@ -294,10 +294,14 @@ namespace Test.Shared.Server
             CoreAssert.True(postgres.Contains("      " + TestHost.RequirePostgresVariable + ": \"1\"\n", StringComparison.Ordinal) && postgres.Contains("      WAFFLE_TEST_POSTGRES: Host=", StringComparison.Ordinal), "the job must require PostgreSQL");
             foreach (string command in new string[]
             {
-                "dotnet build src/Waffle.sln", "--project src/Test.Automated -f net8.0", "--project src/Test.Automated -f net10.0", "dotnet publish src/Test.Aot", "scripts/test-consumer.sh", "scripts/test-packages.sh", "scripts/test-docker-scripts.sh",
+                "dotnet build src/Waffle.sln", "--project src/Test.Automated -f ${{ matrix.framework }} -- --shard ${{ matrix.part }}/2", "dotnet publish src/Test.Aot", "scripts/test-consumer.sh", "scripts/test-packages.sh", "scripts/test-docker-scripts.sh",
                 "scripts/validate-packs.sh --docker", "npm run check", "npm run contract:check", "npm run build", "npm run test:e2e", "scripts/test-postman.sh", "file: src/Waffle.Server/Dockerfile", "context: dashboard", "actionlint"
             }) CoreAssert.True(text.Contains(command, StringComparison.Ordinal), "CI does not run: " + command);
-            CoreAssert.True(text.Contains("      - name: Run console tests (net10.0)\n        if: ${{ !cancelled() && steps.build.outcome == 'success' }}\n", StringComparison.Ordinal) && text.Contains("        id: build\n", StringComparison.Ordinal), "net10.0 must run after a failure on net8.0");
+            // Every part of every framework, and a failed one does not stop the others.
+            string full = One(text, "^(  test:\\n(?:(?:    .*)?\\n)+)", "job test");
+            foreach (string job in new string[] { full, postgres }) CoreAssert.True(job.Contains("        part: [1, 2]\n", StringComparison.Ordinal) && job.Contains("      fail-fast: false\n", StringComparison.Ordinal) && job.Contains("--shard ${{ matrix.part }}/2 ", StringComparison.Ordinal), "both parts must run");
+            CoreAssert.True(full.Contains("        framework: [net8.0, net10.0]\n", StringComparison.Ordinal) && full.Contains("        os: [ubuntu-latest, windows-latest, macos-latest]\n", StringComparison.Ordinal), "every system and framework must run");
+            CoreAssert.True(postgres.Contains("--project src/Test.Automated -f net10.0 ", StringComparison.Ordinal), "the suites of the server need net10.0");
             CoreAssert.True(!text.Contains("continue-on-error", StringComparison.Ordinal), "a step may not hide its failure");
             string check = Read("dashboard/package.json");
             foreach (string part in new string[] { "npm run typecheck", "npm run lint", "npm run i18n:check", "npm test" }) CoreAssert.True(One(check, "\"check\": \"(.+)\"", "check").Contains(part, StringComparison.Ordinal), "npm run check lacks " + part);
