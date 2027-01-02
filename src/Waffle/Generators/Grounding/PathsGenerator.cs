@@ -4,14 +4,18 @@ namespace Waffle.Generators.Grounding
     using System.Collections.Generic;
     using System.Linq;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Grounding.Levels;
     using Waffle.Generators.Mixed;
 
     /// <summary>
     /// grounding.paths: a repository file listing and a question about which file does something. The response must
-    /// name the right path and no path that is not in the listing.
+    /// name the right path and no path that is not in the listing. With the option levels, the levels from 2 on have several versions of the code.
     /// </summary>
     public class PathsGenerator : ICaseGenerator
     {
+        private const string _System = "You help engineers find their way around code repositories.";
+
         private static readonly IReadOnlyList<KeyValuePair<string, string>> _Roles = new List<KeyValuePair<string, string>>
         {
             Role("renders invoices as PDF files", "src/billing/invoice_pdf.py"),
@@ -54,6 +58,8 @@ namespace Waffle.Generators.Grounding
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, GroundKit.Highest);
+            if (level > 1) return new List<CaseInstance> { PathLevels.Case(context, _System, level) };
             KeyValuePair<string, string> target = context.Random.Pick(_Roles);
             List<string> others = context.Random.Sample(_Roles.Where(r => r.Value != target.Value).Select(r => r.Value).ToList(), 14);
             List<string> listing = new List<string> { target.Value };
@@ -72,7 +78,7 @@ namespace Waffle.Generators.Grounding
             string ext = fileName.Contains('.') ? fileName.Substring(fileName.LastIndexOf('.')) : ".py";
             string invented = "src/services/" + stem + "_service" + ext;
 
-            CaseInstance c = MixedCase.Single(context, null, "You help engineers find their way around code repositories.", user, reference, new List<GraderSpec>
+            CaseInstance c = MixedCase.Single(context, null, _System, user, reference, new List<GraderSpec>
             {
                 MixedCase.Grader("checker", MixedCase.Checker("paths", "pathsExist", new Dictionary<string, string>
                 {
@@ -81,6 +87,7 @@ namespace Waffle.Generators.Grounding
                     ["answerTag"] = "ANSWER"
                 }))
             });
+            if (level > 0) c.Parameters[LevelKit.Parameter] = MixedCase.Int(level);
             c.Parameters["target"] = target.Value;
             MixedCase.Flaw(c, "Hallucinator", "That logic lives in " + invented + ", which is called from src/core/handlers.py\nANSWER: " + invented);
             return new List<CaseInstance> { c };

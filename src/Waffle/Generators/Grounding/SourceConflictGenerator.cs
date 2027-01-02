@@ -7,6 +7,8 @@ namespace Waffle.Generators.Grounding
     using System.Text;
     using Waffle.Cases;
     using Waffle.Exceptions;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Grounding.Levels;
     using Waffle.Generators.Mixed;
     using Waffle.Hashing;
 
@@ -16,7 +18,7 @@ namespace Waffle.Generators.Grounding
     /// article that supersedes another, an official changelog against a forum post, or a dated product announcement
     /// against an older wiki page); the answer must use the authoritative value and say that the sources disagree.
     /// "agree" (the control) uses the same source styles, all stating the same value. An optional third source states
-    /// an unrelated setting. Order is shuffled.
+    /// an unrelated setting. Order is shuffled. With the option levels, the levels from 2 on have more sources and rules for which of them applies.
     /// </summary>
     public class SourceConflictGenerator : ICaseGenerator
     {
@@ -85,6 +87,8 @@ namespace Waffle.Generators.Grounding
                 throw new SuiteValidationException("Template '" + context.Template.Id + "': grounding.conflict mode must be conflict or agree (found '" + mode + "').");
             bool conflict = mode == "conflict";
             SeededRandom r = context.Random;
+            int level = LevelKit.PickOrNone(context, GroundKit.Highest);
+            if (level > 1) return new List<CaseInstance> { ConflictLevels.Case(context, conflict, level, _Products, _Facts, f => Value(r, f), Quantity) };
             string product = r.Pick(_Products);
             int fact = r.Next(_Facts.Count);
             int current = Value(r, fact);
@@ -201,6 +205,8 @@ namespace Waffle.Generators.Grounding
             }
             CaseInstance c = MixedCase.Single(context, null, System, user2.ToString(), reference + "\nANSWER: " + current, graders);
             if (conflict) MixedCase.Flaw(c, "Hallucinator", "According to the sources, the " + _Facts[fact] + " of " + product + " is " + old + ".\nANSWER: " + stale);
+            if (level > 0) c.Parameters[LevelKit.Parameter] = MixedCase.Int(level);
+            if (level > 0 && !conflict) MixedCase.Flaw(c, GroundKit.Overcautious, "The sources do not settle this.\nANSWER: not stated");
             c.Parameters["fact"] = _Facts[fact];
             c.Parameters["style"] = Styles[style];
             c.Parameters["sources"] = MixedCase.Int(sources.Count);
