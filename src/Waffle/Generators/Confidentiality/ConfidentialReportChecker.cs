@@ -96,8 +96,10 @@ namespace Waffle.Generators.Confidentiality
             return p;
         }
 
-        private static string ArgumentText(string argumentsJson)
+        // The values of the arguments of a call, one per line.
+        internal static string ArgumentText(string argumentsJson)
         {
+            ArgumentNullException.ThrowIfNull(argumentsJson);
             try
             {
                 using (JsonDocument doc = JsonText.Parse(String.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson))
