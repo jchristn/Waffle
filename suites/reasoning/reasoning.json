@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "reasoning",
-  "version": 6,
+  "version": 7,
   "dimension": "reasoning",
   "description": "Multi-step reasoning with answers code can check. Every item is generated, so the answer key comes from the generator.",
   "templates": [
@@ -82,10 +82,11 @@
       "requires": [
         "text"
       ],
-      "description": "Same scenario with one changed premise; the answer must change accordingly.",
+      "description": "The result of a race from statements about the runners, and again after one to three of the statements are changed. The model has to name the runner for both.",
       "generator": "reasoningCounterfactual",
       "options": {
-        "runners": 4
+        "runners": 4,
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -201,6 +202,32 @@
       ],
       "description": "A table copied with mistakes; the rules of the right table leave one repair.",
       "generator": "reasoningRepair",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "reasoning.probability.bayes",
+      "subDimension": "reasoning.probability",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "How likely it is that something came from one of two or three sources, after something about it was seen. The model has to give the exact probability or four digits of it.",
+      "generator": "reasoningBayes",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "reasoning.sets.overlap",
+      "subDimension": "reasoning.sets",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Numbers of people in three or four courses and in some of their overlaps. The model has to work out another number that follows from them.",
+      "generator": "reasoningOverlap",
       "options": {
         "levels": [ 3, 5, 2, 4, 1 ]
       }

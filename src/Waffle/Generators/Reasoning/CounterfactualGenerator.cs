@@ -5,11 +5,14 @@ namespace Waffle.Generators.Reasoning
     using System.Linq;
     using System.Text;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
     using Waffle.Generators.Text;
 
     /// <summary>
     /// reasoning.counterfactual: race times stated relative to each other; who won, and who wins if one stated
-    /// difference is reversed. The generator guarantees unique winners and that the counterfactual winner differs.
+    /// difference is reversed. The generator guarantees unique winners and that the counterfactual winner differs. Levels 2 to 5 have
+    /// 5, 6, 7 and 8 runners, statements of several kinds in any order, one to three changes, and from level 4 on they ask for the second or
+    /// third place. Level 1 makes the cases that the template had before it had levels.
     /// </summary>
     public class CounterfactualGenerator : ICaseGenerator
     {
@@ -23,6 +26,8 @@ namespace Waffle.Generators.Reasoning
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, RaceTask.Highest);
+            if (level > 1) return new List<CaseInstance> { RaceTask.Make(context, level) };
             int n = context.GetInt("runners", 4);
             for (int attempt = 0; attempt < 500; attempt++)
             {
@@ -54,6 +59,11 @@ namespace Waffle.Generators.Reasoning
                     + "ORIGINAL: " + people[w1] + "\nCHANGED: " + people[w2];
                 CaseInstance c = CaseKit.Single(context, null, null, sb.ToString(), reference);
                 CaseKit.Grader(c, "exactAnswer", CaseKit.Exact("original", "ORIGINAL", people[w1]), CaseKit.Exact("changed", "CHANGED", people[w2]));
+                if (level == 1)
+                {
+                    c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
+                    CaseKit.Flaw(CaseKit.Turn(c), LevelKit.Guesser, "ORIGINAL: " + people[w1] + "\nCHANGED: " + people[w1]);
+                }
                 return new List<CaseInstance> { c };
             }
             throw new InvalidOperationException("counterfactual: no scenario with distinct winners found.");

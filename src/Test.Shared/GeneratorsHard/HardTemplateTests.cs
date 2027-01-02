@@ -88,11 +88,12 @@ namespace Test.Shared.GeneratorsHard
                 new TestCaseDescriptor(_Suite, "Guesser", "The Guesser fails the new parts of reasoning and keeps the others", async ct =>
                 {
                     EvaluationReport r = await FlawRunner.RunAsync(new Guesser(), new List<string> { "reasoning", "output" }, 4, 1, ct).ConfigureAwait(false);
-                    string[] parts = new string[] { "reasoning.puzzle", "reasoning.contest", "reasoning.story", "reasoning.state", "reasoning.sufficiency", "reasoning.space", "reasoning.mistake", "reasoning.table" };
+                    string[] parts = new string[] { "reasoning.puzzle", "reasoning.contest", "reasoning.story", "reasoning.state", "reasoning.sufficiency", "reasoning.space", "reasoning.mistake", "reasoning.table", "reasoning.probability", "reasoning.sets", "reasoning.counterfactual" };
                     foreach (SubDimensionResult s in r.Dimensions.SelectMany(d => d.SubDimensions))
                     {
                         // A closed question of a pair of twins is the control, which a guess can pass.
-                        double most = s.Id == "reasoning.sufficiency" ? 0.5 : 0;
+                        // The first half of a counterfactual is right without the change.
+                        double most = s.Id == "reasoning.sufficiency" || s.Id == "reasoning.counterfactual" ? 0.5 : 0;
                         CoreAssert.True(parts.Contains(s.Id) ? s.Score <= most : s.Score >= 0.98, s.Id + " scores " + s.Score);
                     }
                     CoreAssert.Equal(parts.Length, r.Dimensions.SelectMany(d => d.SubDimensions).Count(s => parts.Contains(s.Id)), "parts");

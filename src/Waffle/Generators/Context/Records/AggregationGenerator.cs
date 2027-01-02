@@ -11,7 +11,8 @@ namespace Waffle.Generators.Context.Records
     /// <summary>
     /// context.aggregation.ledger: loans of things spread over long notes, and a question that needs all of them: how many
     /// a person still has, how many different people took a thing, or who still has the most. Levels 1 to 5 have 12, 20,
-    /// 32, 50 and 80 entries in about 8K, 8K, 16K, 28K and 28K tokens; from level 3 on things are brought back.
+    /// 32, 50 and 80 entries in about 8K, 8K, 16K, 28K and 28K tokens; from level 3 on things are brought back. The first variants
+    /// also bring a case of level 5 in up to 256,000 tokens, see LongForms.
     /// </summary>
     public class AggregationGenerator : ICaseGenerator
     {
@@ -33,17 +34,23 @@ namespace Waffle.Generators.Context.Records
             ArgumentNullException.ThrowIfNull(context);
             int level = LevelKit.Pick(context, _Tokens.Length);
             int kind = LevelKit.Turn(context, 3);
+            return LongForms.Add(context, Make(context, context.Random, level, kind, _Tokens[level - 1], null), (random, tokens, key) => Make(context, random, _Tokens.Length, kind, tokens, key));
+        }
+
+        private static CaseInstance Make(GeneratorContext context, SeededRandom random, int level, int kind, int length, string? key)
+        {
             for (int attempt = 0; attempt < 500; attempt++)
             {
-                CaseInstance? c = Try(context, level, kind);
-                if (c != null) return new List<CaseInstance> { c };
+                CaseInstance? c = Try(context, random, level, kind, length);
+                if (c == null) continue;
+                LongForms.Name(context, c, key);
+                return c;
             }
             throw new InvalidOperationException("context.aggregation.ledger: no entries found.");
         }
 
-        private static CaseInstance? Try(GeneratorContext context, int level, int kind)
+        private static CaseInstance? Try(GeneratorContext context, SeededRandom random, int level, int kind, int length)
         {
-            SeededRandom random = context.Random;
             // Counting people needs many of them, the other questions several entries for each.
             List<string> people = random.Sample(WordBank.Names, kind == 1 ? Math.Min(24, _Entries[level - 1] * 2 / 3) : 4 + level / 2);
             List<string> things = random.Sample(_Things, 3);
@@ -94,12 +101,12 @@ namespace Waffle.Generators.Context.Records
                 slip = order[1];
                 options = String.Join(",", people.OrderBy(p => p, StringComparer.Ordinal));
             }
-            string notes = RecordNotes.Write(random, _Tokens[level - 1], sentences, out offsets);
+            string notes = RecordNotes.Write(random, length, sentences, out offsets);
             string prompt = ContextKit.Preamble + notes + "\n\nThe notes mention things that people took from several desks" + (level > 2 ? " or brought back" : "") + ".\n\nQuestion: " + question + ". Work it out, then give the " + (kind == 2 ? "name on a final line in the form ANSWER: <name>." : "number on a final line in the form ANSWER: <number>.");
             CaseInstance c = LevelKit.Answered(context, level, prompt, "All entries about " + thing + " count.\nANSWER: " + expected, kind == 2 ? "choice" : "number", expected, options);
             c.Parameters["asked"] = new string[] { "total", "people", "most" }[kind];
             c.Parameters["entries"] = CaseKit.I(_Entries[level - 1]);
-            c.Parameters["tokens"] = CaseKit.I(_Tokens[level - 1]);
+            c.Parameters["tokens"] = CaseKit.I(length);
             c.Hints["needleOffset"] = CaseKit.I(ContextKit.Preamble.Length + offsets.Where((o, i) => matters[i]).Max());
             CaseKit.Flaw(CaseKit.Turn(c), ContextKit.ShortsightedModel, "ANSWER: " + slip);
             return c;

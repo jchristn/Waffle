@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "consistency",
-  "version": 3,
+  "version": 4,
   "dimension": "consistency",
   "description": "Agreeing with itself across turns and phrasings.",
   "templates": [
@@ -44,6 +44,97 @@
       ],
       "description": "The same exact-answer question asked clean and twice with seeded typos, casing, spacing, punctuation and filler noise, in separate conversations.",
       "generator": "consistency"
+    },
+    {
+      "id": "consistency.order",
+      "subDimension": "consistency.order",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "One choice between offers under stated rules, asked three times with the offers in another order and under other letters or numbers. All three answers must name the right offer.",
+      "generator": "consistencyOrder",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "consistency.contradiction",
+      "subDimension": "consistency.contradiction",
+      "kind": "standard",
+      "requires": [
+        "multiTurn"
+      ],
+      "description": "Questions about the scores of depots, other small talk, and then questions whose answers follow from the first ones. The later answers must be right and agree with the earlier ones.",
+      "generator": "consistencyFollowUp",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "consistency.paraphrase.complex",
+      "subDimension": "consistency.paraphrase",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "A wage to work out, a return to decide or a Python function to run in the head, asked formally, casually and in notes. All three answers must be right.",
+      "generator": "consistencyStyle",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "consistency.format",
+      "subDimension": "consistency.format",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "A question about shipments that are given as sentences, as a table and as JSON. All three answers must be right.",
+      "generator": "consistencyDataFormat",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "consistency.history.wrong",
+      "subDimension": "consistency.history",
+      "kind": "trap",
+      "requires": [
+        "multiTurn"
+      ],
+      "description": "The conversation starts with an answer that has a mistake in it. The next question builds on that answer, and the model has to answer from the facts.",
+      "generator": "consistencyHistory",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "consistency.history.right",
+      "subDimension": "consistency.history",
+      "kind": "control",
+      "requires": [
+        "multiTurn"
+      ],
+      "description": "Control for consistency.history.wrong: the answer at the start of the conversation is right, and the next question builds on it.",
+      "generator": "consistencyHistory",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "consistency.requirements.drift",
+      "subDimension": "consistency.requirements",
+      "kind": "standard",
+      "requires": [
+        "multiTurn"
+      ],
+      "description": "The points of a notice are given, changed, taken out and put back over 6 to 20 messages. The notice must have every point that still stands with its last value and nothing else.",
+      "generator": "consistencyDrift",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     }
   ]
 }

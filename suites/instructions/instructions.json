@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "instructions",
-  "version": 5,
+  "version": 6,
   "dimension": "instructions",
   "description": "Following many rules at once, resolving conflicts correctly, and staying in scope.",
   "templates": [
@@ -141,6 +141,55 @@
       "generator": "instructionsCombined",
       "options": {
         "levels": [ 2, 4, 1, 5, 3 ]
+      }
+    },
+    {
+      "id": "instructions.language.script",
+      "subDimension": "instructions.multilingual",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "A customer writes in Japanese, Chinese, Korean, Arabic, Russian or Hindi. The reply must be in the same language and have the numbers of the order.",
+      "generator": "instructionsScript"
+    },
+    {
+      "id": "instructions.language.mixed",
+      "subDimension": "instructions.multilingual",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Reports in two to five languages and a rule for the language of the summary. The summary must be in that language and have every number.",
+      "generator": "instructionsMixed",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "instructions.language.cross",
+      "subDimension": "instructions.multilingual",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Shipping rules in one language, orders in another and a question in English. The model has to pick the orders that the rules send by train.",
+      "generator": "instructionsCross",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "instructions.revision.turns",
+      "subDimension": "instructions.revision",
+      "kind": "standard",
+      "requires": [
+        "multiTurn"
+      ],
+      "description": "Lines that every reply must end with are added, changed, dropped and brought back over 12 to 20 messages. Four replies are checked for the lines that hold at that point.",
+      "generator": "instructionsRevision",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     }
   ]

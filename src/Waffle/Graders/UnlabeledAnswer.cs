@@ -17,7 +17,7 @@ namespace Waffle.Graders
         private static readonly TimeSpan _Timeout = TimeSpan.FromSeconds(2);
         private static readonly string[] _FormDimensions = new string[] { "output", "instructions" };
         private static readonly string[] _LineGraders = new string[] { "exactAnswer", "numeric", "consistency", "calibration" };
-        private static readonly string[] _LineCheckers = new string[] { "plainAnswer", "computedAnswer", "complexityClass", "noStall", "notStated", "scriptInput", "pathsExist" };
+        private static readonly string[] _LineCheckers = new string[] { "plainAnswer", "computedAnswer", "sameAnswer", "followsAnswer", "complexityClass", "noStall", "notStated", "scriptInput", "pathsExist" };
         private static readonly Regex _TextCommand = new Regex(@"\\(?:text|textbf|textit|textrm|texttt|mathrm|mathbf|mathit|mathsf|mathtt|operatorname|mbox)\s*\{(?<v>[^{}]*)\}", RegexOptions.CultureInvariant, _Timeout);
         // Closing marks of mathematics and Markdown, and the period of the sentence.
         private static readonly Regex _Closing = new Regex(@"\G(?:\s|\$|\\\]|\\\)|\\end\s*\{\w+\*?\}|[*_`.])*\z", RegexOptions.CultureInvariant, _Timeout);
