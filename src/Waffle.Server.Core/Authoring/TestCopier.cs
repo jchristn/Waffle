@@ -47,7 +47,7 @@ namespace Waffle.Server.Core.Authoring
             {
                 JsonArray turns = new JsonArray();
                 foreach (TurnScript turn in session.Turns)
-                    turns.Add(new JsonObject { ["user"] = turn.User, ["tag"] = turn.Tag, ["reference"] = turn.Reference.Text, ["calls"] = JsonSerializer.SerializeToNode(turn.Reference.ToolCalls, WaffleJsonContext.Default.ListToolCallPlan) });
+                    turns.Add(new JsonObject { ["user"] = turn.User, ["tag"] = turn.Tag, ["reference"] = turn.Reference.Text, ["calls"] = JsonSerializer.SerializeToNode(turn.Reference.ToolCalls, WaffleJsonContext.Default.ListToolCallPlan), ["branches"] = TestText.Branches(turn) == null ? null : JsonSerializer.SerializeToNode(TestText.Branches(turn)) });
                 sessions.Add(new JsonObject { ["system"] = String.IsNullOrEmpty(session.System) ? null : session.System, ["turns"] = turns, ["tools"] = session.Tools == null ? null : JsonSerializer.SerializeToNode(session.Tools) });
             }
             return new JsonObject { ["sessions"] = sessions, ["graders"] = JsonSerializer.SerializeToNode(c.Graders, WaffleJsonContext.Default.ListGraderSpec) }.ToJsonString();
@@ -189,7 +189,7 @@ namespace Waffle.Server.Core.Authoring
             }
             ret.System = session.System;
             ret.Tools = Tools(session.Tools);
-            if (session.Turns.Count > 1 || session.Turns[0].Tag != null)
+            if (session.Turns.Count > 1 || session.Turns[0].Tag != null || session.Turns[0].Branches != null)
             {
                 ret.Turns = Turns(session);
                 return ret;
@@ -202,7 +202,7 @@ namespace Waffle.Server.Core.Authoring
 
         private static List<TestTurn> Turns(SessionScript session)
         {
-            return session.Turns.Select(t => new TestTurn { User = t.User, Tag = t.Tag, Reference = t.Reference.Text, ReferenceToolCalls = t.Reference.ToolCalls.Count < 1 ? null : TestText.Calls(t.Reference.ToolCalls) }).ToList();
+            return session.Turns.Select(t => new TestTurn { User = t.User, Tag = t.Tag, Reference = t.Reference.Text, ReferenceToolCalls = t.Reference.ToolCalls.Count < 1 ? null : TestText.Calls(t.Reference.ToolCalls), Branches = TestText.Branches(t) }).ToList();
         }
 
         // Without the lists that are empty.

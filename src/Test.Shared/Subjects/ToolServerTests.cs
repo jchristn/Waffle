@@ -50,6 +50,7 @@ namespace Test.Shared.Subjects
                 SuiteHelper.Case(_Suite, "Applicability", "Which cases run on a harness with and without the server, and why not", Applicability),
                 SuiteHelper.Case(_Suite, "References", "Every reference for simulated tools passes its own checks when it is played over MCP, many at once", References),
                 SuiteHelper.Case(_Suite, "FakeHarnessTurns", "A process calls tools over two turns with one state, also with the token in the address", FakeTurns),
+                SuiteHelper.Case(_Suite, "Branches", "A user that reacts sees the calls and files of the server", Branches),
                 SuiteHelper.Case(_Suite, "FakeHarnessMistakes", "Unknown tools and wrong arguments are recorded as for API subjects", FakeMistakes),
                 SuiteHelper.Case(_Suite, "FakeHarnessParallel", "Calls made at once are all carried out and recorded one by one", FakeParallel),
                 SuiteHelper.Case(_Suite, "FakeHarnessCrash", "A crash is an error, and the calls before it stay visible", FakeCrash),
@@ -353,7 +354,8 @@ namespace Test.Shared.Subjects
             List<TurnScript> turns = c.Sessions.SelectMany(s => s.Turns).ToList();
             using (FakeAgent agent = new FakeAgent(async (request, call, token) =>
             {
-                ReferenceResponse reference = turns[call - 1].Reference;
+                // The turn itself or the branch whose words the user said.
+                ReferenceResponse reference = TurnPicker.Forms(turns[call - 1]).First(f => request.Prompt.StartsWith(f.User, StringComparison.Ordinal)).Reference;
                 using (HttpClient http = Client(request.ToolServer!.Token))
                 {
                     await Post(http, request.ToolServer.Url, Message("tools/list", "{}"), token).ConfigureAwait(false);
@@ -433,6 +435,37 @@ namespace Test.Shared.Subjects
                 TestAssert.Contains(s.Messages[0].Content, "casetools", behavior + " the prompt names the server");
                 TestAssert.Equal("turn 1", s.Messages[4].Content, behavior + " the note comes once");
                 TestAssert.True(!s.FilesBefore!.ContainsKey("b.txt") && s.FilesAfter!["b.txt"] == "two", behavior + " files before and after");
+            }
+        }
+
+        private static async Task Branches(CancellationToken ct)
+        {
+            foreach (string tool in new string[] { StandardTools.WriteFile, StandardTools.ReadFile })
+            {
+                CaseInstance c = Case(2);
+                c.Sessions[0].Turns[1].Branches = new List<TurnBranch> { new TurnBranch { Id = "wrote", Called = new List<string> { StandardTools.WriteFile }, Rules = new List<ToolRule> { new ToolRule { Kind = ToolRuleEnum.FileExists, Path = "b.txt", Message = "none" } }, Turn = new TurnScript { User = "you wrote it" } } };
+                List<string> prompts = new List<string>();
+                using (FakeAgent agent = new FakeAgent(async (request, call, token) =>
+                {
+                    prompts.Add(request.Prompt);
+                    using (HttpClient http = Client(request.ToolServer!.Token))
+                    {
+                        await Post(http, request.ToolServer.Url, Message("tools/list", "{}"), token).ConfigureAwait(false);
+                        if (call == 1) await Post(http, request.ToolServer.Url, Message("tools/call", "{\"name\":\"" + tool + "\",\"arguments\":{\"path\":\"b.txt\",\"content\":\"x\"}}"), token).ConfigureAwait(false);
+                    }
+                    return "done";
+                }))
+                {
+                    agent.Capabilities.MultiTurn = true;
+                    agent.Capabilities.SimulatedTools = false;
+                    agent.Capabilities.SandboxTools = true;
+                    agent.Capabilities.ToolServer = true;
+                    TrialOutcome outcome = await Run(agent, c, new TrialRunSettings(), 0, ct).ConfigureAwait(false);
+                    bool wrote = tool == StandardTools.WriteFile;
+                    TestAssert.True(outcome.Error == null, tool + ": " + outcome.Error);
+                    TestAssert.Equal(wrote ? "you wrote it" : "turn 1", prompts[1], tool + " second prompt");
+                    TestAssert.Equal(wrote ? ",wrote" : ",", String.Join(",", outcome.Transcript.Sessions[0].Branches!), tool + " branches");
+                }
             }
         }
 

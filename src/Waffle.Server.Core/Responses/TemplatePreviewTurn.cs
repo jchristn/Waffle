@@ -11,6 +11,7 @@ namespace Waffle.Server.Core.Responses
         private string _User = "";
         private string _Reference = "";
         private List<TestToolCall> _ReferenceToolCalls = new List<TestToolCall>();
+        private List<TestBranch>? _Branches = null;
 
         /// <summary>
         /// User message.
@@ -42,6 +43,15 @@ namespace Waffle.Server.Core.Responses
         {
             get { return _ReferenceToolCalls; }
             set { _ReferenceToolCalls = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// What the user says instead, depending on what the model did in the turn before. Null for a fixed message.
+        /// </summary>
+        public List<TestBranch>? Branches
+        {
+            get { return _Branches; }
+            set { _Branches = value == null ? null : Require.NoNulls(value); }
         }
     }
 }

@@ -103,6 +103,7 @@ namespace Waffle.Suites
         {
             if (Holds(t.Paraphrases)) return "paraphrases";
             if (Holds(t.Turns)) return "turns";
+            if (HoledBranch(t.Turns)) return "branches";
             if (Holds(t.Graders)) return "graders";
             if (Holds(t.ReferenceToolCalls)) return "referenceToolCalls";
             if (Holds(t.Hints?.Values)) return "hints";
@@ -115,12 +116,18 @@ namespace Waffle.Suites
             {
                 if (Holds(t.Sessions)) return "sessions";
                 if (t.Sessions.Any(x => Holds(x.Turns))) return "turns";
+                if (t.Sessions.Any(x => HoledBranch(x.Turns))) return "branches";
                 if (t.Sessions.SelectMany(x => x.Turns).Any(x => Holds(x.Hints?.Values))) return "hints";
                 if (t.Sessions.SelectMany(x => x.Turns).Any(x => Holds(x.ReferenceToolCalls))) return "referenceToolCalls";
                 string? hole = t.Sessions.Select(x => NullPart(x.Tools)).FirstOrDefault(x => x != null);
                 if (hole != null) return hole;
             }
             return NullPart(t.Tools);
+        }
+
+        private static bool HoledBranch(List<TemplateTurn>? turns)
+        {
+            return turns != null && turns.SelectMany(x => x.Branches ?? new List<TemplateBranch>()).Any(b => Holds(b.Hints?.Values));
         }
 
         private static string? NullPart(TemplateTools? tools)
@@ -236,6 +243,15 @@ namespace Waffle.Suites
                 if (turn.Reference != null) texts.Add(turn.Reference);
                 if (turn.Hints != null) texts.AddRange(turn.Hints.Values);
                 if (turn.ReferenceToolCalls != null) texts.AddRange(turn.ReferenceToolCalls.Select(c => c.ArgumentsJson ?? ""));
+                foreach (TemplateBranch b in turn.Branches ?? new List<TemplateBranch>())
+                {
+                    texts.Add(b.User);
+                    if (b.Reference != null) texts.Add(b.Reference);
+                    if (b.Hints != null) texts.AddRange(b.Hints.Values);
+                    if (b.Said != null) texts.AddRange(b.Said);
+                    if (b.ReferenceToolCalls != null) texts.AddRange(b.ReferenceToolCalls.Select(c => c.ArgumentsJson));
+                    if (b.Rules != null) texts.AddRange(b.Rules.SelectMany(r => r.Values.Concat(new string[] { r.Path, r.Field, r.Text, r.Message })));
+                }
             }
             if (t.Hints != null) texts.AddRange(t.Hints.Values);
             if (t.ReferenceToolCalls != null) texts.AddRange(t.ReferenceToolCalls.Select(c => c.ArgumentsJson ?? ""));

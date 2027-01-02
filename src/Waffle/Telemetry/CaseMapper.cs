@@ -32,10 +32,10 @@ namespace Waffle.Telemetry
             {
                 prompts.Add(s.System ?? "");
                 tokens += RequestGateway.EstimateTokens(s.System);
-                foreach (TurnScript t in s.Turns)
+                foreach (TurnScript t in s.Turns.SelectMany(TurnPicker.Forms))
                 {
                     prompts.Add(t.User);
-                    tokens += RequestGateway.EstimateTokens(t.User);
+                    if (s.Turns.Contains(t)) tokens += RequestGateway.EstimateTokens(t.User);
                     references.Add(t.Reference.Text);
                     foreach (ToolCallPlan c in t.Reference.ToolCalls)
                     {

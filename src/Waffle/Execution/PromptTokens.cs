@@ -89,8 +89,8 @@ namespace Waffle.Execution
                 for (int i = 0; i < s.Turns.Count; i++)
                 {
                     // The last reply is written, not read. The room for a reply is counted apart.
-                    tokens += Estimate(s.Turns[i].User) + (i + 1 < s.Turns.Count ? Estimate(s.Turns[i].Reference.Text) : 0);
-                    if (tools && s.Tools != null) tokens += s.Turns[i].Reference.ToolCalls.Sum(c => Estimate(c.Name) + Estimate(c.ArgumentsJson));
+                    bool last = i + 1 == s.Turns.Count;
+                    tokens += TurnPicker.Forms(s.Turns[i]).Max(t => Estimate(t.User) + (last ? 0 : Estimate(t.Reference.Text)) + (tools && s.Tools != null ? t.Reference.ToolCalls.Sum(c => Estimate(c.Name) + Estimate(c.ArgumentsJson)) : 0));
                 }
                 if (tools && s.Tools != null)
                 {

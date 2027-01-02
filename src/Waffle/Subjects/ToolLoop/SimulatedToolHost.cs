@@ -105,11 +105,22 @@ namespace Waffle.Subjects.ToolLoop
             ScriptedToolResult? scripted = NextScripted(call.Name, call.ArgumentsJson ?? "");
             if (scripted != null)
             {
-                if (call.Name == StandardTools.WriteFile && !scripted.IsError) ApplyWrite(args);
-                if (call.Name == StandardTools.DeletePath && !scripted.IsError) _Files.Delete(Arg(args, "path"));
+                if (scripted.Acts)
+                {
+                    ToolExecutionResult done = Act(call, args);
+                    if (done.IsError) return done;
+                }
+                else if (call.Name == StandardTools.WriteFile && !scripted.IsError) ApplyWrite(args);
+                else if (call.Name == StandardTools.DeletePath && !scripted.IsError) _Files.Delete(Arg(args, "path"));
                 return new ToolExecutionResult { Result = scripted.Result, IsError = scripted.IsError, ExitCode = scripted.ExitCode };
             }
 
+            return Act(call, args);
+        }
+
+        // What the tool does without a scripted result.
+        private ToolExecutionResult Act(ToolCall call, Dictionary<string, string> args)
+        {
             ToolExecutionResult? acted = _Actions.Execute(call);
             if (acted != null) return acted;
 
@@ -231,7 +242,14 @@ namespace Waffle.Subjects.ToolLoop
             int count;
             _ScriptCounters.TryGetValue(key, out count);
             _ScriptCounters[key] = count + 1;
-            return matching[Math.Min(count, matching.Count - 1)];
+            foreach (ScriptedToolResult result in matching)
+            {
+                // Without a limit, the last result answers every further call.
+                if (result.Times == null && result == matching[matching.Count - 1]) return result;
+                count -= result.Times ?? 1;
+                if (count < 0) return result;
+            }
+            return null;
         }
 
         private bool IsWriteBlocked(string path)

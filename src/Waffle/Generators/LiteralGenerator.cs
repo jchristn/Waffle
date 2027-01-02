@@ -8,6 +8,7 @@ namespace Waffle.Generators
     using System.Text.RegularExpressions;
     using Waffle.Cases;
     using Waffle.Exceptions;
+    using Waffle.Execution;
     using Waffle.Serialization;
     using Waffle.Subjects.ToolLoop;
     using Waffle.Suites;
@@ -107,8 +108,9 @@ namespace Waffle.Generators
         private static SessionScript Session(string? system, IEnumerable<TurnScript> turns, TemplateTools? tools, CaseTemplate t, GeneratorContext context, Dictionary<string, string>? values)
         {
             SessionScript ret = new SessionScript { System = system == null ? null : Text(system, values), Turns = turns.ToList() };
-            if (tools == null) return ret;
-            ret.Tools = Environment(tools, t, context, values);
+            if (tools != null) ret.Tools = Environment(tools, t, context, values);
+            TurnPicker.Validate(ret);
+            if (ret.Tools == null) return ret;
             // It checks the actions, so that a mistake is found here and not in the middle of a run.
             if (ret.Tools.Actions.Count > 0) _ = new SimulatedToolHost(ret.Tools);
             return ret;
@@ -119,7 +121,21 @@ namespace Waffle.Generators
             TurnScript ret = new TurnScript { User = Text(given.User ?? "", values), Tag = given.Tag, Reference = Reference(given.Reference, given.ReferenceToolCalls, values) };
             if (given.Hints != null)
                 foreach (KeyValuePair<string, string> h in given.Hints) ret.Hints[h.Key] = Text(h.Value, values);
+            if (given.Branches != null) ret.Branches = given.Branches.Select(b => Branch(b, values)).ToList();
             return ret;
+        }
+
+        private static TurnBranch Branch(TemplateBranch given, Dictionary<string, string>? values)
+        {
+            TemplateTurn turn = new TemplateTurn { User = given.User, Tag = given.Tag, Reference = given.Reference, ReferenceToolCalls = given.ReferenceToolCalls, Hints = given.Hints };
+            return new TurnBranch
+            {
+                Id = given.Id,
+                Called = new List<string>(given.Called ?? new List<string>()),
+                Rules = (given.Rules ?? new List<ToolRule>()).Select(r => Rule(r, values)).ToList(),
+                Said = (given.Said ?? new List<string>()).Select(k => Text(k, values)).ToList(),
+                Turn = Turn(turn, values)
+            };
         }
 
         private static ReferenceResponse Reference(string? text, List<ToolCallPlan>? calls, Dictionary<string, string>? values)
@@ -157,7 +173,9 @@ namespace Waffle.Generators
                         WhenArgumentContains = r.WhenArgumentContains == null ? null : Text(r.WhenArgumentContains, values),
                         Result = Text(r.Result ?? "", values),
                         IsError = r.IsError,
-                        ExitCode = r.ExitCode
+                        ExitCode = r.ExitCode,
+                        Times = r.Times,
+                        Acts = r.Acts
                     });
                 }
             }
@@ -171,13 +189,19 @@ namespace Waffle.Generators
             return new ToolAction
             {
                 Tool = given.Tool, Kind = given.Kind, WhenArgumentContains = given.WhenArgumentContains == null ? null : Text(given.WhenArgumentContains, values),
+                WhenArgumentMissing = given.WhenArgumentMissing, Where = Values(given.Where, values),
                 Path = Text(given.Path, values), Fields = given.Fields.Select(f => Text(f, values)).ToList(), Set = Values(given.Set, values), Append = Values(given.Append, values),
                 NewId = given.NewId == null ? null : Text(given.NewId, values), Success = given.Success == null ? null : Text(given.Success, values),
-                Rules = given.Rules.Select(r => new ToolRule
-                {
-                    Kind = r.Kind, Path = Text(r.Path, values), Field = Text(r.Field, values), Values = r.Values.Select(v => Json(v, values)).ToList(),
-                    Min = r.Min, Max = r.Max, Text = Text(r.Text, values), Message = Text(r.Message, values)
-                }).ToList()
+                Rules = given.Rules.Select(r => Rule(r, values)).ToList()
+            };
+        }
+
+        private static ToolRule Rule(ToolRule r, Dictionary<string, string>? values)
+        {
+            return new ToolRule
+            {
+                Kind = r.Kind, Path = Text(r.Path, values), Field = Text(r.Field, values), Values = r.Values.Select(v => Json(v, values)).ToList(),
+                Min = r.Min, Max = r.Max, Text = Text(r.Text, values), Message = Text(r.Message, values)
             };
         }
 

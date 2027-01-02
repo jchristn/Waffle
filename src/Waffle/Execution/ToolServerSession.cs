@@ -8,6 +8,7 @@ namespace Waffle.Execution
     using Waffle.Cases;
     using Waffle.Subjects;
     using Waffle.Subjects.Harness;
+    using Waffle.Subjects.ToolLoop;
     using Waffle.Subjects.ToolServer;
     using Waffle.Telemetry;
 
@@ -74,7 +75,9 @@ namespace Waffle.Execution
             if (!String.IsNullOrEmpty(session.System)) st.Messages.Add(new ChatMessage { Role = MessageRoleEnum.System, Content = session.System });
             for (int turn = 0; turn < session.Turns.Count; turn++)
             {
-                string prompt = session.Turns[turn].User + (turn == 0 ? Note : "");
+                TurnBranch? branch = TurnPicker.Pick(session.Turns[turn], st.ToolCalls.Where(c => c.Turn == turn - 1), new VirtualFileSystem(server.Files()), st.TurnResponses.LastOrDefault());
+                TurnPicker.Record(session, st, branch);
+                string prompt = (branch?.Turn ?? session.Turns[turn]).User + (turn == 0 ? Note : "");
                 st.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = prompt });
                 EpisodeRequest request = new EpisodeRequest
                 {

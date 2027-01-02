@@ -30,7 +30,13 @@ namespace Waffle.Execution
             ArgumentNullException.ThrowIfNull(testCase);
             ArgumentNullException.ThrowIfNull(capabilities);
             return !capabilities.SimulatedTools && capabilities.SandboxTools && capabilities.ToolServer
-                && (testCase.Requires.Contains(RequirementEnum.SimulatedTools) || testCase.Sessions.Any(s => s.Tools != null && (s.Tools.FailWrites.Count > 0 || s.Tools.Actions.Count > 0)));
+                && (testCase.Requires.Contains(RequirementEnum.SimulatedTools) || testCase.Sessions.Any(s => s.Tools != null && (s.Tools.FailWrites.Count > 0 || KeepsRecords(s.Tools))));
+        }
+
+        // Scripts in a sandbox only print: they change no records, and do not stop after a number of answers.
+        private static bool KeepsRecords(ToolEnvironment tools)
+        {
+            return tools.Actions.Count > 0 || tools.Scripted.Any(r => r.Times != null || r.Acts);
         }
 
         /// <summary>
@@ -64,7 +70,7 @@ namespace Waffle.Execution
                     if (!simulated && !sandbox) return "needs tool calling, which this subject does not support";
                     bool failWrites = testCase.Sessions.Any(se => se.Tools != null && se.Tools.FailWrites != null && se.Tools.FailWrites.Count > 0);
                     if (failWrites && !simulated) return "needs simulated write failures, which a real sandbox cannot enforce (agents can replace read-only files)";
-                    if (!simulated && testCase.Sessions.Any(se => se.Tools != null && se.Tools.Actions.Count > 0)) return sandbox ? _NoToolServer : "needs simulated tools that keep records, which this subject does not support";
+                    if (!simulated && testCase.Sessions.Any(se => se.Tools != null && KeepsRecords(se.Tools))) return sandbox ? _NoToolServer : "needs simulated tools that keep records, which this subject does not support";
                     if (!capabilities.SimulatedTools && testCase.Graders.Any(g => g.Checks.Any(c => c.Required && !String.IsNullOrEmpty(c.ParallelCalls)))) return "checks which tool calls came in one reply, which a harness does not show";
                 }
             }
@@ -96,7 +102,7 @@ namespace Waffle.Execution
             long max = 0;
             foreach (SessionScript s in testCase.Sessions)
             {
-                long chars = (s.System ?? "").Length + s.Turns.Sum(t => (long)t.User.Length + t.Reference.Text.Length);
+                long chars = (s.System ?? "").Length + s.Turns.Sum(t => TurnPicker.Forms(t).Max(f => (long)f.User.Length + f.Reference.Text.Length));
                 if (s.Tools != null) chars += s.Tools.Files.Values.Sum(v => (long)v.Length) + s.Tools.Scripted.Sum(x => (long)x.Result.Length);
                 long tokens = (chars + 3) / 4;
                 if (tokens > max) max = tokens;

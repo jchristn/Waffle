@@ -2115,6 +2115,23 @@ One user message of a test, with the correct answer to it.
 | `reference` | string | yes | Correct answer to this turn. At most 1,000,000 characters. |
 | `hints` | map of string | yes | Notes for the test models of Waffle. No model sees them. At most 1,000 entries. |
 | `referenceToolCalls` | `TestToolCall[]` | yes | Tool calls that a correct run makes in this turn before its answer. At most 1,000 entries. |
+| `branches` | `TestBranch[]` | yes | What the user says instead, depending on what the model did in the turn before. The first one that fits is used, and the turn itself when none does. Null for a fixed message. The first message has none. At most 100 entries. |
+
+### TestBranch
+
+Another form of a user message. It is used when every condition that it sets holds after the turn before.
+
+| Field | Type | Null | Description |
+|---|---|---|---|
+| `id` | string | no | Name, unique in its turn. At most 256 characters. |
+| `called` | string[] | yes | One of these tools worked since the last user message. Null for no condition. At most 1,000 entries. |
+| `rules` | `TestToolRule[]` | yes | The simulated files meet all of these rules. Null for no condition. At most 1,000 entries. |
+| `said` | string[] | yes | The last reply contains one of these keywords. Null for no condition. At most 1,000 entries. |
+| `user` | string | no | User message. At most 1,000,000 characters. |
+| `tag` | string | yes | Label of the turn, recorded with its cases. At most 256 characters. |
+| `reference` | string | yes | Correct answer in this branch. At most 1,000,000 characters. |
+| `hints` | map of string | yes | Notes for the test models of Waffle. No model sees them. At most 1,000 entries. |
+| `referenceToolCalls` | `TestToolCall[]` | yes | Tool calls that a correct run makes in this branch before its answer. At most 1,000 entries. |
 
 ### TestParameter
 
@@ -2149,6 +2166,8 @@ What a tool does with the simulated files, for a tool whose result depends on th
 | `tool` | string | no | Tool. At most 256 characters. |
 | `kind` | string | no | What it does with the simulated files, a code of `testToolAction`. Default `read`. At most 256 characters. |
 | `whenArgumentContains` | string | yes | Use it only when the arguments contain this text. At most 10,000 characters. |
+| `whenArgumentMissing` | string | yes | Use it only when the call lacks the argument with this name, or has an empty text for it. At most 256 characters. |
+| `where` | map of string | yes | `read`: search the folder in `path` for records whose fields have these values, written as in `set`. Null reads one record. At most 1,000 entries. |
 | `path` | string | yes | Path of the record. `{name}` stands for an argument of the call, `{new}` for the id of a new record. Needed for all but `check`. At most 10,000 characters. |
 | `fields` | string[] | yes | `read`: the fields to return, in order. Null for the whole file. At most 1,000 entries. |
 | `set` | map of string | yes | `update` and `create`: field to its new value. A value is one `{name}`, which copies the argument, or JSON. Dots reach into nested objects. At most 1,000 entries. |
@@ -2194,6 +2213,8 @@ A prepared result of a tool. Several results of a tool are returned in order, an
 | `result` | string | no | Text the model gets. At most 1,000,000 characters. |
 | `isError` | boolean | no | Whether the result is a failure, such as a failed test run. |
 | `exitCode` | integer | yes | Exit code. |
+| `times` | integer | yes | How many calls get this result, 1 to 1,000. Null for one, or for every further call when it is the last. After the last result with a limit the tool works as without prepared results. |
+| `acts` | boolean | no | Whether the call also does its work, although the model gets this result. For a timeout after the work was done. |
 
 ### TestToolCall
 
@@ -3009,6 +3030,7 @@ One turn of a generated case.
 | `tag` | string | yes | Label of the turn. |
 | `reference` | string | no | Correct answer. |
 | `referenceToolCalls` | `TestToolCall[]` | no | Tool calls a correct run makes before its answer. |
+| `branches` | `TestBranch[]` | yes | What the user says instead, depending on what the model did in the turn before. Null for a fixed message. |
 
 ### GraderInfo
 

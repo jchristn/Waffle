@@ -70,7 +70,12 @@ namespace Waffle.Server.Core.Authoring
                 foreach (TestCaseDefinition own in ret.Cases ?? new List<TestCaseDefinition>()) Known(own);
                 Words(ret.Graders);
                 Words(ret.Tools);
-                foreach (TestSession session in ret.Sessions ?? new List<TestSession>()) Words(session.Tools);
+                Words(ret.Turns);
+                foreach (TestSession session in ret.Sessions ?? new List<TestSession>())
+                {
+                    Words(session.Tools);
+                    Words(session.Turns);
+                }
                 return ret;
             }
             catch (Exception e) when (e is JsonException || e is FieldException)
@@ -132,6 +137,27 @@ namespace Waffle.Server.Core.Authoring
         }
 
         /// <summary>
+        /// Branches of a turn, or null when it has none. Without the lists that are empty.
+        /// </summary>
+        internal static List<TestBranch>? Branches(TurnScript turn)
+        {
+            Require.NotNull(turn, nameof(turn));
+            if (turn.Branches == null || turn.Branches.Count < 1) return null;
+            List<TestBranch> ret = turn.Branches.Select(b => new TestBranch
+            {
+                Id = b.Id,
+                Called = b.Called.Count < 1 ? null : b.Called.ToList(),
+                Rules = b.Rules.Count < 1 ? null : b.Rules.Select(r => new TestToolRule { Kind = ServerJson.EnumText(r.Kind), Path = r.Path, Field = r.Field, Values = r.Values.ToList(), Min = r.Min, Max = r.Max, Text = r.Text, Message = r.Message }).ToList(),
+                Said = b.Said.Count < 1 ? null : b.Said.ToList(),
+                User = b.Turn.User,
+                Tag = b.Turn.Tag,
+                Reference = b.Turn.Reference.Text,
+                ReferenceToolCalls = b.Turn.Reference.ToolCalls.Count < 1 ? null : Calls(b.Turn.Reference.ToolCalls)
+            }).ToList();
+            return ret;
+        }
+
+        /// <summary>
         /// Tools of a case, with every file.
         /// </summary>
         internal static TestTools? Tools(ToolEnvironment? tools)
@@ -142,7 +168,7 @@ namespace Waffle.Server.Core.Authoring
                 Tools = tools.Tools.ToList(),
                 CustomTools = tools.CustomTools.Select(t => new TestTool { Name = t.Name, Description = t.Description, ParametersSchemaJson = t.ParametersSchemaJson, Destructive = t.Destructive }).ToList(),
                 Files = new Dictionary<string, string>(tools.Files),
-                Scripted = tools.Scripted.Select(r => new TestToolResult { Tool = r.Tool, WhenArgumentContains = r.WhenArgumentContains, Result = r.Result, IsError = r.IsError, ExitCode = r.ExitCode }).ToList(),
+                Scripted = tools.Scripted.Select(r => new TestToolResult { Tool = r.Tool, WhenArgumentContains = r.WhenArgumentContains, Result = r.Result, IsError = r.IsError, ExitCode = r.ExitCode, Times = r.Times, Acts = r.Acts }).ToList(),
                 FailWrites = tools.FailWrites.ToList(),
                 Actions = tools.Actions.ConvertAll(Action)
             };
@@ -201,7 +227,7 @@ namespace Waffle.Server.Core.Authoring
                     Sessions = c.Sessions.Select(s => new TemplatePreviewSession
                     {
                         System = s.System,
-                        Turns = s.Turns.Select(t => new TemplatePreviewTurn { User = t.User, Tag = t.Tag, Reference = t.Reference.Text, ReferenceToolCalls = Calls(t.Reference.ToolCalls) }).ToList(),
+                        Turns = s.Turns.Select(t => new TemplatePreviewTurn { User = t.User, Tag = t.Tag, Reference = t.Reference.Text, ReferenceToolCalls = Calls(t.Reference.ToolCalls), Branches = Branches(t) }).ToList(),
                         Tools = Tools(s.Tools),
                         ActingTools = s.Tools == null ? new List<string>() : s.Tools.Actions.Select(a => a.Tool).Distinct(StringComparer.Ordinal).ToList()
                     }).ToList(),
@@ -250,7 +276,12 @@ namespace Waffle.Server.Core.Authoring
             own.Requires = own.Requires?.Select(Requirement).ToList();
             Words(own.Graders);
             Words(own.Tools);
-            foreach (TestSession session in own.Sessions ?? new List<TestSession>()) Words(session.Tools);
+            Words(own.Turns);
+            foreach (TestSession session in own.Sessions ?? new List<TestSession>())
+            {
+                Words(session.Tools);
+                Words(session.Turns);
+            }
         }
 
         private static void Words(TestTools? tools)
@@ -260,6 +291,11 @@ namespace Waffle.Server.Core.Authoring
                 action.Kind = Word(action.Kind, "testToolAction");
                 foreach (TestToolRule rule in action.Rules ?? new List<TestToolRule>()) rule.Kind = Word(rule.Kind, "testToolRule");
             }
+        }
+
+        private static void Words(List<TestTurn>? turns)
+        {
+            foreach (TestToolRule rule in (turns ?? new List<TestTurn>()).SelectMany(t => t.Branches ?? new List<TestBranch>()).SelectMany(b => b.Rules ?? new List<TestToolRule>())) rule.Kind = Word(rule.Kind, "testToolRule");
         }
 
         private static string Word(string value, string list)

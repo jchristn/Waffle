@@ -16,6 +16,7 @@ namespace Waffle.Suites
 
         private string _User = "";
         private List<ToolCallPlan>? _ReferenceToolCalls = null;
+        private List<TemplateBranch>? _Branches = null;
 
         /// <summary>
         /// User text, with {{parameter}} placeholders.
@@ -51,5 +52,16 @@ namespace Waffle.Suites
         /// Turn hints, with placeholders.
         /// </summary>
         public Dictionary<string, string>? Hints { get; set; }
+
+        /// <summary>
+        /// Other forms of the turn, for a user who reacts to what the model did. Null (default) for a fixed turn. At most
+        /// <see cref="TurnBranch.MaxBranches"/>, without null. The first turn cannot have any.
+        /// </summary>
+        /// <exception cref="ArgumentException">Too many, or one is null.</exception>
+        public List<TemplateBranch>? Branches
+        {
+            get { return _Branches; }
+            set { _Branches = Guard.Items(value, TurnBranch.MaxBranches); }
+        }
     }
 }

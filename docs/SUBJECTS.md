@@ -163,7 +163,8 @@ How the tools behave in a sandbox:
 #### Simulated tools for harnesses
 
 Some cases need the simulated tools that API subjects get: those with the requirement `simulatedTools` (all of `tools` and
-`policy`, `handoff.read.plan` and `agency.retry`), and those with `failWrites` or `actions`. For such a case, Waffle starts an
+`policy`, `handoff.read.plan` and `agency.retry`), and those with
+`failWrites`, `actions`, or scripted results with `times` or `acts`. For such a case, Waffle starts an
 MCP server inside its own process and passes it to the harness. The server offers exactly the tools of the case, carries the
 calls out on the same simulated files, and records them in the transcript in the same form, so the same graders read them.
 All other tool cases still run with the harness's own tools in the sandbox.
@@ -363,9 +364,10 @@ The reasons a case is not applicable, in the order they are checked:
 |---|---|
 | `needs multi-turn conversations, which this subject does not support` | A multi-turn case on a command subject or a harness without resume. |
 | `needs tools, and the tool mode is off` | A tool case with `--tools off`. |
-| `needs simulated tools, and this harness has no documented way to take them from an MCP server for a single run` | A case that requires `simulatedTools`, or has `failWrites` or `actions`, on a harness such as `cursor`. |
+| `needs simulated tools, and this harness has no documented way to take them from an MCP server for a single run` | A case that requires `simulatedTools`, or has `actions` or scripted results with `times` or `acts`, on a harness such as `cursor`. |
+| `needs simulated write failures, which a real sandbox cannot enforce (agents can replace read-only files)` | A case with `failWrites` on such a harness. |
 | `needs simulated tools with exact tool calls, which this subject does not support` | A case that requires `simulatedTools` on a command subject. |
-| `needs simulated tools that keep records, which this subject does not support` | A case with `actions` on a command subject. |
+| `needs simulated tools that keep records, which this subject does not support` | A case with `actions`, or scripted results with `times` or `acts`, on a command subject. |
 | `checks which tool calls came in one reply, which a harness does not show` | A case with a required check of `parallelCalls`, such as `tools.parallel`, on a harness. |
 | `needs tool calling, which this subject does not support` | A tool case on a command subject. |
 | `needs a judge (rubric checks are not graded without --judge-model)` | A case graded only by rubric checks, with no judge configured. |

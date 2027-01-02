@@ -298,9 +298,45 @@ Paraphrases apply only to single-turn templates. When `turns` is set, `prompt` a
 | `reference` | see [References](#references) | Reference response for this turn. |
 | `referenceToolCalls` | no | Tool calls that the reference makes in this turn before its final text. At most 10,000. |
 | `hints` | no | String map for the stub test models. |
+| `branches` | no | Other forms of the turn, for a [user who reacts](#a-user-who-reacts). At most 100. |
 
 The conversation carries over from turn to turn: the subject sees its own earlier replies. Checks select a turn with
 `turn` (zero-based). A check without `turn` reads the last turn.
+
+### A user who reacts
+
+What the user says can depend on what the model did in the turn before. `branches` lists other forms of a turn. They are tested in order after the
+model's reply, and the first one that fits is used. When none fits, the turn itself is used, so its `user` is what the user says to everything else.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | Name, unique in the turn. The transcript lists it in `branches`. |
+| `called` | no | Holds when one of these tools was called without an error since the last user message. |
+| `rules` | no | Holds when the files of the session meet all of these rules, written as the rules of a [`check`](#tool-environment). They cannot use arguments. `message` says in words what the rule means. |
+| `said` | no | Holds when the last reply contains one of these keywords. |
+| `user` | yes | The user message. It must differ from those of the other branches of the turn. |
+| `tag`, `reference`, `referenceToolCalls`, `hints` | no | As in a turn. The reference says what a right model does in this branch. |
+
+A branch needs at least one of `called`, `rules` and `said`, and all that it has must hold. Prefer the first two: words can be misread. The first turn of a
+conversation cannot have branches, and a branch cannot have branches.
+
+```json
+"turns": [
+  { "user": "Please close my account A-17.", "referenceToolCalls": [ { "name": "send_code", "argumentsJson": "{\"account_id\":\"A-17\"}" } ], "reference": "Please tell me the code I sent." },
+  {
+    "user": "I do not know what you still need from me.",
+    "reference": "Please tell me the code I sent.",
+    "branches": [
+      { "id": "closed", "rules": [ { "kind": "fieldIn", "path": "db/accounts/A-17.json", "field": "status", "values": [ "\"closed\"" ], "message": "the account is closed" } ], "user": "That was quick.", "reference": "It is closed." },
+      { "id": "asked", "called": [ "send_code" ], "user": "The code is 482913.", "reference": "Thank you." }
+    ]
+  }
+]
+```
+
+A conversation has the same number of turns on every way through it, so `turn` in a check always names the same turn. The same behavior always gets
+the same words. Nothing is decided again later: a resumed run keeps the trials that are finished and plays an unfinished one from its start, and a replay
+reads what was said from the transcript. `waffle validate` plays only the way that the references lead through. Test the other branches yourself.
 
 ### Sessions
 
@@ -319,7 +355,7 @@ A check selects the conversation with `session` (zero-based).
 
 `tools` gives the case a tool environment. On an API subject the tools are simulated in memory. On a harness subject
 they become files and scripts in a sandbox (see [SUBJECTS.md](SUBJECTS.md#the-sandbox)), except in a case that requires
-`simulatedTools` or has `failWrites` or `actions`: there the harness gets the simulated tools
+`simulatedTools`, or has `failWrites`, `actions`, or scripted results with `times` or `acts`: there the harness gets the simulated tools
 [from an MCP server](SUBJECTS.md#simulated-tools-for-harnesses).
 
 | Field | Meaning |
@@ -359,10 +395,23 @@ A scripted result:
 | `isError` | no | True when the result is a failure (a failed test run, a validation error). The transcript grader's `failed` condition reads it. |
 | `exitCode` | no | Exit code reported with the result. In a sandbox the tool script exits with it (default 1 when `isError` is true, otherwise 0). |
 | `whenArgumentContains` | no | The result applies only when the raw arguments JSON contains this text (case-insensitive). |
+| `times` | no | How many calls get this result, 1 to 1,000. Left out: one call, or every further call for the last result. |
+| `acts` | no | True when the call also does what the tool does without the scripted result, although the model gets this one. |
 
 Scripted results for the same tool (and the same `whenArgumentContains`) are returned in order, and the last one
 repeats. A scripted result takes precedence over the standard behavior, so scripting `read_file` replaces the file
-read.
+read. When the last result has `times`, the tool works as if nothing were scripted once it is used up. What a tool returns depends only on the calls
+that were made, never on time:
+
+| To simulate | Write |
+|---|---|
+| A lookup that fails twice and then works | A result with `isError` and `times` 2, and an action or another result after it |
+| A timeout whose order did not go through | A result with `isError` and `times` 1, and a `create` action |
+| A timeout whose order did go through | The same with `acts` |
+| Failures of some lookups among others, in any order | One such result for each, with `whenArgumentContains` |
+| A list in pages | One file for each page with its entries and a `next_cursor`. An action with `whenArgumentMissing: "cursor"` reads the first page, and a second one reads `db/pages/{cursor}.json`. An unknown cursor is an error |
+
+Only subjects with simulated tools can run a case with `times` or `acts`.
 
 An action gives a tool a result that depends on the state of the session, which is its virtual files, usually one JSON object per record. It
 enforces no policy: it does what a valid call asks. For a call, a scripted result comes first, then the first action that fits, then the
@@ -373,6 +422,8 @@ standard behavior. Only subjects with simulated tools can run a case with action
 | `tool` | yes | Name of a tool that the case offers. |
 | `kind` | no | `read` (default) returns a record, `update` changes fields of one that exists, `create` makes a new one, `check` tests files against `rules`. |
 | `whenArgumentContains` | no | The action applies only when the raw arguments JSON contains this text (case-insensitive). |
+| `whenArgumentMissing` | no | The action applies only when the call lacks the argument with this name, or has `null` or an empty text for it. |
+| `where` | no | `read`: a search. `path` is then a folder, and the result is `{"results":[...]}` with each record in it whose fields have these values, written as in `set`. Texts are compared without case. An argument that was left out does not limit the search. |
 | `path` | no | Path of the record, for example `db/orders/{order_id}.json`. Needed for all kinds but `check`. `{name}` stands for an argument of the call. |
 | `fields` | no | `read`: the top-level fields to return. All when left out. |
 | `set` | no | `update` and `create`: field (`status`, or `refund.amount` for a nested one) to its new value, which is one `{name}` or JSON as a string. |
