@@ -68,7 +68,7 @@ namespace Test.FakeHarness
             return 0;
         }
 
-        private async Task ConnectAsync()
+        internal async Task ConnectAsync()
         {
             using (HttpResponseMessage probe = await PostAsync("server/discover", new JsonObject()).ConfigureAwait(false))
                 if ((int)probe.StatusCode != 400 || (await probe.Content.ReadAsStringAsync().ConfigureAwait(false)).Length > 0) throw new InvalidOperationException("The probe got " + (int)probe.StatusCode + ".");

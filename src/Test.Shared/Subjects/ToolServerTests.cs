@@ -544,7 +544,7 @@ namespace Test.Shared.Subjects
 
         private static async Task NeverConnected(CancellationToken ct)
         {
-            TrialOutcome outcome = await Play("[]", "echo", 1, 60, 3, ct).ConfigureAwait(false);
+            TrialOutcome outcome = await Play("[]", "no-mcp", 1, 60, 3, ct).ConfigureAwait(false);
             TestAssert.Contains(outcome.Error, "did not connect", "error");
             TestAssert.Equal(0, outcome.Counters.Retries, "another attempt would not help");
         }

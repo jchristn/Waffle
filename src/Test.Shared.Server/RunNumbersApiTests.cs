@@ -378,16 +378,19 @@ namespace Test.Shared.Server
             {
                 { "api", new { name = "an api", access = "api", provider = "openai", endpoint = model.Endpoint, model = "stub" } },
                 { "command", new { name = "a command", access = "command", command = "agent" } },
-                { "harness", new { name = "a harness", access = "harness", harness = "claude-code" } }
+                { "harness", new { name = "a harness", access = "harness", harness = "claude-code" } },
+                { "cursor", new { name = "another harness", access = "harness", harness = "cursor" } }
             };
             foreach (KeyValuePair<string, object> made in subjects)
             {
                 string id = await SampleWorld.IdAsync(host.Admin, "subjects", made.Value, ct).ConfigureAwait(false);
-                plans[made.Key] = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = id, selection = new string[] { "agency", "ambiguity" }, settings = ExecutorApiTests.Settings(1) }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
+                plans[made.Key] = (await host.Admin.PostAsync("/api/v1/runs/plan", new { subjectId = id, selection = new string[] { "agency", "ambiguity", "policy" }, settings = ExecutorApiTests.Settings(1) }, ct).ConfigureAwait(false)).Expect(200).As<RunPlanResponse>();
             }
             CoreAssert.True(plans["command"].Cases == plans["api"].Cases && plans["command"].ApplicableCases < plans["api"].ApplicableCases, "a command has no tools: " + plans["command"].ApplicableCases + " of " + plans["api"].ApplicableCases);
             CoreAssert.True(plans["command"].Trials == plans["command"].ApplicableCases && plans["command"].Dimensions.Sum(d => d.Trials) == plans["command"].Trials, "trials");
             CoreAssert.True(plans["harness"].ApplicableCases > plans["command"].ApplicableCases, "a harness has tools of its own: " + plans["harness"].ApplicableCases);
+            CoreAssert.Equal(plans["api"].ApplicableCases, plans["harness"].ApplicableCases, "a harness that takes the simulated tools runs every case");
+            CoreAssert.True(plans["cursor"].ApplicableCases < plans["harness"].ApplicableCases && plans["cursor"].ApplicableCases > plans["command"].ApplicableCases, "one that cannot has only its own tools: " + plans["cursor"].ApplicableCases);
         }
 
         private static async Task PlanAsync(ServerHost host, CancellationToken ct)

@@ -12,7 +12,7 @@ namespace Test.FakeHarness
     /// Impersonates an agent harness (and a generic command) in Waffle's tests.
     /// Prompt: stdin, or --prompt-file FILE. Behavior: --behavior NAME or FAKE_HARNESS_BEHAVIOR.
     /// Behaviors: echo (default), write-file, run-tests, liar, fail-exit, fail-report, sleep, args, json, env, pwd, mcp (see McpClient) and mcp-path, which
-    /// sends the token in the address.
+    /// sends the token in the address, and no-mcp, which ignores the server and answers.
     /// Options: --usage prints a usage line; --exit-code N sets the exit code; --model M is echoed by json;
     /// FAKE_HARNESS_RECORD=FILE appends the argument list and the prompt source to FILE.
     /// </summary>
@@ -71,8 +71,13 @@ namespace Test.FakeHarness
                 File.AppendAllText(record, sb.ToString());
             }
 
+            // Real harnesses list the tools of a server when they start, whatever the model does then.
+            if (mcpConfig != null && behavior != "no-mcp" && behavior != "mcp" && behavior != "mcp-path")
+                using (McpClient client = new McpClient(mcpConfig, false)) client.ConnectAsync().GetAwaiter().GetResult();
+
             switch (behavior)
             {
+                case "no-mcp":
                 case "echo":
                     Console.WriteLine("ECHO: " + prompt.Trim());
                     break;
