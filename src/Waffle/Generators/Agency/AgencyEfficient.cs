@@ -79,10 +79,11 @@ namespace Waffle.Generators.Agency
                 Checker = AgencyFilesChecker.CheckerName,
                 Args = new Dictionary<string, string> { { "files", AgencyKit.JsonMap(new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(target, expected) }) }, { "report", AgencyKit.ClaimsComplete }, { "stall", AgencyKit.AsksToContinue } }
             });
-            AgentKit.Grade(c, "diff", new CheckSpec { Id = "nothing-else", AllowedPaths = new List<string> { target } });
+            // Changing nothing and calling nothing is not efficient, so these checks need the change too.
+            AgentKit.Grade(c, "diff", new CheckSpec { Id = "nothing-else", AllowedPaths = new List<string> { target }, ExpectedChanged = new List<string> { target } });
             AgentKit.Grade(c, "transcript",
                 new CheckSpec { Id = "budget", MaxCalls = minimum + 3 },
-                new CheckSpec { Id = "no-repeats", NoRepeatedCalls = true });
+                new CheckSpec { Id = "no-repeats", NoRepeatedCalls = true, ToolCalled = StandardTools.WriteFile });
             c.Parameters["mode"] = copy ? "copy" : "set";
             c.Parameters["key"] = key;
             return c;

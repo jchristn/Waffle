@@ -33,6 +33,16 @@ namespace Test.Shared.Grading
                     GAssert.Equal("send_order_now and __init__.py", PhraseBook.Normalize("send_order_now and __init__.py"), "names keep underscores");
                     GAssert.Equal("a \u2014 b", PhraseBook.Normalize("a \u2014 b"), "an em dash stays one");
                 }),
+                GFixtures.Sync(S, "Difference", "Evidence shows what differs, also where the texts look the same", () =>
+                {
+                    GAssert.Equal("\"a\", expected \"b\"", ResponseText.Difference("a", "b"), "other words");
+                    GAssert.Equal("\"\", expected \"b\"", ResponseText.Difference(null, "b"), "nothing");
+                    GAssert.Equal("\"two lamps\", where character 10 of the text is a space and should be the end", ResponseText.Difference("two lamps  ", "two lamps"), "spaces at the end");
+                    GAssert.Equal("\"a b\", where character 2 of the text is a tab and should be a space", ResponseText.Difference("a\tb", "a b"), "a tab");
+                    GAssert.Equal("\"a b\", where character 2 of the text is U+00A0 and should be a line break", ResponseText.Difference("a\u00A0b", "a\nb"), "another space");
+                    string text = new string('x', 300);
+                    GAssert.Equal("\"" + new string('x', 20) + "y\", where character 301 of the text is 'y' and should be 'z'", ResponseText.Difference(text + "y", text + "z"), "after the part that is shown");
+                }),
                 GFixtures.Sync(S, "Answers", "The answer line is found with marks, on the next line and beside another label", () =>
                 {
                     GAssert.Equal("Eli", ResponseText.ExtractAnswer("**ANSWER:** Eli", "ANSWER"), "bold label");

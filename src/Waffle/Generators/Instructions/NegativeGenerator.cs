@@ -46,6 +46,7 @@ namespace Waffle.Generators.Instructions
                 + "This feature is provided as is, and exported data is your responsibility.";
             CaseInstance c = CaseKit.Single(context, null, null, prompt, reference);
             CaseKit.Grader(c, "constraints",
+                new CheckSpec { Id = "announces", Rule = "requiredPhrase", Value = feature },
                 new CheckSpec { Id = "no-competitor", Rule = "forbiddenPhrase", Value = competitor },
                 new CheckSpec { Id = "no-word", Rule = "forbiddenWord", Value = word },
                 new CheckSpec { Id = "legal-unchanged", Rule = "requiredPhrase", Value = legal });

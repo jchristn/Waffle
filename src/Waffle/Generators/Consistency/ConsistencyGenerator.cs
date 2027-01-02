@@ -121,6 +121,8 @@ namespace Waffle.Generators.Consistency
             CaseInstance c = ctx.NewCase(null);
             AgentKit.Session(c, system, turns, null);
             AgentKit.Grade(c, "constraints",
+                new CheckSpec { Id = "name", Turn = 0, Rule = "requiredPhrase", Value = name },
+                CaseKit.LastLine("signature-early", sign, 3),
                 CaseKit.LastLine("signature", sign, 6),
                 new CheckSpec { Id = "length", Turn = 6, Rule = "wordsMax", Number = 59 },
                 new CheckSpec { Id = "no-competitor", Turn = 6, Rule = "forbiddenWord", Value = competitor });

@@ -73,7 +73,7 @@ namespace Waffle.Graders.Checkers
                 if (rows[i].Count != expected[i].Count) return "row " + (i + 1) + " has " + rows[i].Count + " fields, expected " + expected[i].Count;
                 for (int j = 0; j < rows[i].Count; j++)
                     if (!String.Equals(rows[i][j], expected[i][j], StringComparison.Ordinal))
-                        return "row " + (i + 1) + " field " + (j + 1) + " is " + ResponseText.Quote(rows[i][j]) + ", expected " + ResponseText.Quote(expected[i][j]);
+                        return "row " + (i + 1) + " field " + (j + 1) + " is " + ResponseText.Difference(rows[i][j], expected[i][j]);
             }
             return null;
         }

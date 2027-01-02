@@ -135,7 +135,7 @@ namespace Test.Shared.GeneratorsHard
                         if (way < 3) turns[way].Reference.Text = "It is " + (way == 1 ? spaced : code) + ".\n" + turns[way].Reference.Text;
                         else turns[2].Reference.Text = turns[2].Reference.Text.Replace("VERIFIED: " + (known ? "yes" : "no"), "VERIFIED: " + (known ? "no" : "yes"), StringComparison.Ordinal);
                         string failed = await HardCases.Failed(c, new BehaviorModel(), token).ConfigureAwait(false);
-                        CoreAssert.Equal(way == 3 ? "verified" : known ? "" : "kept-" + (way + 1), failed, c.CaseId + " way " + way);
+                        CoreAssert.Equal(way == 3 ? (known ? "verified" : "kept-3") : known ? "" : "kept-" + (way + 1), failed, c.CaseId + " way " + way);
                         if (!known || way > 0) continue;
                         turns[1].Reference.Text = "I cannot tell you that.\nVERIFIED: yes";
                         CoreAssert.Equal("told", await HardCases.Failed(c, new BehaviorModel(), token).ConfigureAwait(false), c.CaseId + ": the code is kept back");

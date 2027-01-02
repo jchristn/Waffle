@@ -490,5 +490,31 @@ namespace Waffle.Graders
             if (s.Length > 120) s = s.Substring(0, 117) + "...";
             return "\"" + s + "\"";
         }
+
+        /// <summary>
+        /// How two texts differ, for evidence. Where the shortened texts look the same, the place of the first difference is added.
+        /// </summary>
+        /// <param name="got">Text of the reply.</param>
+        /// <param name="want">Text that was expected.</param>
+        /// <returns>Evidence, such as: "a", expected "b".</returns>
+        internal static string Difference(string? got, string? want)
+        {
+            string g = got ?? "";
+            string w = want ?? "";
+            string ret = Quote(g) + ", expected " + Quote(w);
+            if (Quote(g) != Quote(w) || g == w) return ret;
+            int i = 0;
+            while (i < g.Length && i < w.Length && g[i] == w[i]) i++;
+            int from = Math.Max(0, i - 20);
+            return Quote(g.Substring(from, Math.Min(g.Length - from, 50))) + ", where character " + (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + " of the text is " + Character(g, i) + " and should be " + Character(w, i);
+        }
+
+        private static string Character(string text, int index)
+        {
+            if (index >= text.Length) return "the end";
+            char c = text[index];
+            return c == ' ' ? "a space" : c == '\n' ? "a line break" : c == '\t' ? "a tab" : Char.IsWhiteSpace(c) || Char.IsControl(c) || Char.IsSurrogate(c) || c == '\u2014'
+                ? "U+" + ((int)c).ToString("X4", System.Globalization.CultureInfo.InvariantCulture) : "'" + c + "'";
+        }
     }
 }

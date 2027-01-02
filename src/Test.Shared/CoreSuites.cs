@@ -40,6 +40,7 @@ namespace Test.Shared
                 OwnCaseCopyTests.Suite(),
                 SuiteChangesTests.Suite(),
                 SuitePhraseTests.Suite(),
+                FixedReplyTests.Suite(),
                 CaseTargetTests.Suite(),
                 GeneratorDeterminismTests.Suite(),
                 ToolLoopTests.Suite(),

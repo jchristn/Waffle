@@ -172,7 +172,7 @@ namespace Waffle.Generators.Output.Data
                     if (got.Value != want.Value && Math.Abs(Double.Parse(got.Value, NumberStyles.Float, CultureInfo.InvariantCulture) - Double.Parse(want.Value, NumberStyles.Float, CultureInfo.InvariantCulture)) > 1e-9) values.Add(at + " is " + got.Value + ", expected " + want.Value);
                     return;
                 default:
-                    if (got.Value != want.Value) values.Add(at + " is " + ResponseText.Quote(got.Value) + ", expected " + ResponseText.Quote(want.Value));
+                    if (got.Value != want.Value) values.Add(at + " is " + ResponseText.Difference(got.Value, want.Value));
                     return;
             }
         }

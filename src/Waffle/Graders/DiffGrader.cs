@@ -99,7 +99,7 @@ namespace Waffle.Graders
                 string gl = i < g.Count ? g[i] : "(missing)";
                 string wl = i < w.Count ? w[i] : "(missing)";
                 if (!String.Equals(gl, wl, StringComparison.Ordinal))
-                    return CheckResults.Make(spec, false, Type, "line " + (i + 1) + " differs: got " + ResponseText.Quote(gl) + ", expected " + ResponseText.Quote(wl));
+                    return CheckResults.Make(spec, false, Type, "line " + (i + 1) + " differs: got " + ResponseText.Difference(gl, wl));
             }
             return CheckResults.Make(spec, false, Type, "texts differ");
         }
