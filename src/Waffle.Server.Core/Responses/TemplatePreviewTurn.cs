@@ -28,7 +28,12 @@ namespace Waffle.Server.Core.Responses
         public string? Tag { get; set; }
 
         /// <summary>
-        /// Correct answer.
+        /// Fixed reply of the assistant, which the model finds in the conversation as its own. Null when the model is asked.
+        /// </summary>
+        public string? Given { get; set; }
+
+        /// <summary>
+        /// Correct answer. Empty in a turn with a fixed reply.
         /// </summary>
         public string Reference
         {

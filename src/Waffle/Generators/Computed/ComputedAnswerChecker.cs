@@ -17,6 +17,9 @@ namespace Waffle.Generators.Computed
     /// <item><description>expected: the number as 42 or 7/36, the options separated by commas, or UNDETERMINED for number
     /// and choice when the right answer is that the facts do not settle it.</description></item>
     /// <item><description>options: every option that may be named, separated by commas. Required except for number.</description></item>
+    /// <item><description>tolerance: for number, how far a decimal number or a percentage may be from the key, as in 0.0001. A
+    /// fraction must still be exact, and when the line gives the value in several forms, all must be right. Without it, every
+    /// value must be exact.</description></item>
     /// <item><description>tag: name of the answer line, ANSWER by default.</description></item>
     /// </list>
     /// One result per check. Thread safe (stateless).
@@ -66,7 +69,11 @@ namespace Waffle.Generators.Computed
             {
                 case "number":
                     if (open) return AnswerReader.Undetermined;
+                    string? tolerance = null;
+                    check.Args?.TryGetValue("tolerance", out tolerance);
+                    BigInteger[]? off = String.IsNullOrWhiteSpace(tolerance) ? null : AnswerReader.Number(tolerance) ?? throw new GraderException("computedAnswer check '" + check.Id + "' needs a number in Args[\"tolerance\"].");
                     BigInteger[] key = AnswerReader.Number(expected) ?? throw new GraderException("computedAnswer check '" + check.Id + "' needs a number in Args[\"expected\"].");
+                    if (off != null) return v => !AnswerReader.Undetermined(v) && AnswerReader.IsNear(v, key, off);
                     return v =>
                     {
                         BigInteger[]? n = AnswerReader.Undetermined(v) ? null : AnswerReader.Number(v);

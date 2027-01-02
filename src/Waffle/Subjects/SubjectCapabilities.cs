@@ -13,6 +13,12 @@ namespace Waffle.Subjects
         public bool MultiTurn { get; set; } = true;
 
         /// <summary>
+        /// Takes the earlier messages of a conversation from each request, so that they can hold replies that the model did not write.
+        /// Default true. False for a subject that keeps its own conversation, such as an agent harness, or reads the last message only.
+        /// </summary>
+        public bool GivenReplies { get; set; } = true;
+
+        /// <summary>
         /// Supports native tool calling against simulated in-memory tools.
         /// </summary>
         public bool SimulatedTools { get; set; } = false;

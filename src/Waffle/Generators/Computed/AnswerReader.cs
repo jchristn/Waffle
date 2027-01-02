@@ -100,6 +100,30 @@ namespace Waffle.Generators.Computed
         }
 
         /// <summary>
+        /// Whether every form in which a cleaned value gives a number is right: a fraction exactly, a decimal number or percentage within
+        /// a tolerance. "5 in 12", "5 of 12" and "5/12 or 41.67%" are read too.
+        /// </summary>
+        internal static bool IsNear(string value, BigInteger[] key, BigInteger[] tolerance)
+        {
+            string s = Regex.Replace(value, @"(?<=\d)\s*(?:in|out of|of)\s*(?=\d)", "/", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout);
+            s = Regex.Replace(s, @"(?<=\d)\s*per\s?cent\b", "%", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout);
+            // What stands before the last equals sign is the way to the result, or the name of it.
+            s = s.Split('=', StringSplitOptions.RemoveEmptyEntries).LastOrDefault(p => p.Trim().Length > 0) ?? "";
+            int found = 0;
+            foreach (string part in Regex.Split(s, @"[\u2248~();]|\bor\b|,(?!\d{3}(?!\d))|\b(?:about|approximately|approx|roughly|i\.e)\b\.?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout))
+            {
+                if (!part.Any(Char.IsAsciiDigit)) continue;
+                BigInteger[]? n = Number(part);
+                if (n == null) return false;
+                BigInteger bottom = n[1] * key[1];
+                BigInteger apart = BigInteger.Abs(n[0] * key[1] - key[0] * n[1]);
+                if (part.Contains('/', StringComparison.Ordinal) ? !apart.IsZero : apart * tolerance[1] > tolerance[0] * bottom) return false;
+                found++;
+            }
+            return found > 0;
+        }
+
+        /// <summary>
         /// The options that a value names, in the order in which it names them. A longer option wins over a shorter one
         /// inside it.
         /// </summary>

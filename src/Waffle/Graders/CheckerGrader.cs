@@ -39,7 +39,7 @@ namespace Waffle.Graders
                     ret.Add(CheckResults.NoResponse(spec, Type));
                     continue;
                 }
-                CheckerContext cc = new CheckerContext { Case = context.Case, Check = spec, Response = text, Session = session, Phrases = context.Phrases };
+                CheckerContext cc = new CheckerContext { Case = context.Case, Check = spec, Response = text, Session = session, Transcript = context.Transcript, Phrases = context.Phrases };
                 List<CheckResult> results = checker.Check(cc) ?? new List<CheckResult>();
                 foreach (CheckResult r in results)
                 {

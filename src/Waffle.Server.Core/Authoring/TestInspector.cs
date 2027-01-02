@@ -122,7 +122,7 @@ namespace Waffle.Server.Core.Authoring
             {
                 string field = root + ".turns[" + Number(i) + "]";
                 if (String.IsNullOrWhiteSpace(turns[i].User)) Need(field + ".user", "The user message");
-                if (!Any(turns[i].Reference)) _Found.Warning(field + ".reference", TestWarnings.ReferenceEmpty, "There is no correct answer to turn " + (i + 1) + ".", "turn", Number(i));
+                if (!Any(turns[i].Reference) && !Any(turns[i].Given)) _Found.Warning(field + ".reference", TestWarnings.ReferenceEmpty, "There is no correct answer to turn " + (i + 1) + ".", "turn", Number(i));
                 foreach (KeyValuePair<string, TestToolCall> call in Calls(turns[i].ReferenceToolCalls, field)) Call(call.Value, call.Key);
                 Branches(turns[i], i, field);
             }
@@ -556,6 +556,7 @@ namespace Waffle.Server.Core.Authoring
             {
                 string field = root + ".turns[" + i + "]";
                 Text(turns[i].User, field + ".user");
+                Text(turns[i].Given, field + ".given");
                 Text(turns[i].Reference, field + ".reference");
                 Text(turns[i].Hints, field + ".hints");
                 Texts(turns[i].ReferenceToolCalls, field);

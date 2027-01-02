@@ -61,6 +61,7 @@ namespace Waffle.Execution
             if (capabilities != null)
             {
                 if (multi && !capabilities.MultiTurn) return "needs multi-turn conversations, which this subject does not support";
+                if (!capabilities.GivenReplies && testCase.Sessions.Any(s => s.Turns.Any(t => t.Given != null))) return "needs a conversation with a reply that the model did not write, which a subject that keeps its own conversation cannot take";
                 if (tools)
                 {
                     if (toolMode == ToolModeEnum.Off) return "needs tools, and the tool mode is off";

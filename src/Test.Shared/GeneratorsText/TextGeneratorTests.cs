@@ -153,7 +153,7 @@ namespace Test.Shared.GeneratorsText
                 new TestCaseDescriptor(_Suite, "ShortsightedHints", "Every needle case carries a needle offset and a Shortsighted reply that fails", async ct =>
                 {
                     List<CaseInstance> cases = await TextCases.GenerateAsync("context", 1, 8, 200000, ct).ConfigureAwait(false);
-                    foreach (CaseInstance c in cases.Where(x => x.TemplateId != "context.instruction.far"))
+                    foreach (CaseInstance c in cases.Where(x => x.TemplateId != "context.instruction.far" && x.TemplateId != "context.negative"))
                     {
                         CoreAssert.True(c.Hints.ContainsKey("needleOffset"), c.CaseId + " needle offset");
                         GradeResult r = await TextCases.GradeAsync(c, c.Sessions[0].Turns[0].Hints["flaw.Shortsighted"], ct).ConfigureAwait(false);

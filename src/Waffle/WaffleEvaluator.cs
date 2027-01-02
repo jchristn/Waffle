@@ -95,6 +95,8 @@ namespace Waffle
             GeneratorSetTools.RegisterCheckers(Checkers);
             GeneratorSetGuard.RegisterAll(Generators);
             GeneratorSetGuard.RegisterCheckers(Checkers);
+            GeneratorSetTalk.RegisterAll(Generators);
+            GeneratorSetTalk.RegisterCheckers(Checkers);
         }
 
         #endregion
@@ -356,6 +358,11 @@ namespace Waffle
                     long history = RequestGateway.EstimateTokens(s.System);
                     foreach (TurnScript turn in s.Turns)
                     {
+                        if (turn.Given != null)
+                        {
+                            history += RequestGateway.EstimateTokens(turn.User) + RequestGateway.EstimateTokens(turn.Given);
+                            continue;
+                        }
                         int steps = turn.Reference.ToolCalls.Select(x => x.Step).Distinct().Count();
                         long turnRequests = 1 + steps;
                         history += RequestGateway.EstimateTokens(turn.User);
@@ -1008,7 +1015,7 @@ namespace Waffle
                     ids.Remove(c.CaseId);
                     continue;
                 }
-                g.Add(c, share, counted(c));
+                g.Add(c, share, !c.IsExtra && counted(c));
                 added++;
             }
             if (!made.LeftOut) g.RepeatsInARow = added == 0 ? g.RepeatsInARow + 1 : 0;
@@ -1085,6 +1092,7 @@ namespace Waffle
                 if (String.IsNullOrEmpty(c.SubDimension)) c.SubDimension = t.SubDimension;
                 if (String.IsNullOrEmpty(c.TemplateId)) c.TemplateId = t.Id;
                 if (c.Sessions.Count < 1 || c.Sessions.Any(s => s.Turns.Count < 1)) throw new SuiteValidationException("Case '" + c.CaseId + "' has no sessions or a session with no turns.");
+                if (c.Sessions.Any(s => s.Turns[^1].Given != null)) throw new SuiteValidationException("Case '" + c.CaseId + "' ends with a given reply.");
                 if (c.Graders.Count < 1) throw new SuiteValidationException("Case '" + c.CaseId + "' has no graders.");
             }
             return generated;

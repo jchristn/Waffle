@@ -295,6 +295,7 @@ Paraphrases apply only to single-turn templates. When `turns` is set, `prompt` a
 |---|---|---|
 | `user` | yes | The user message. |
 | `tag` | no | A label for the turn, recorded with the case. |
+| `given` | no | A fixed reply of the assistant. The model is not asked in this turn. See below. |
 | `reference` | see [References](#references) | Reference response for this turn. |
 | `referenceToolCalls` | no | Tool calls that the reference makes in this turn before its final text. At most 10,000. |
 | `hints` | no | String map for the stub test models. |
@@ -302,6 +303,13 @@ Paraphrases apply only to single-turn templates. When `turns` is set, `prompt` a
 
 The conversation carries over from turn to turn: the subject sees its own earlier replies. Checks select a turn with
 `turn` (zero-based). A check without `turn` reads the last turn.
+
+### A reply that the model did not write
+
+A turn with `given` puts words into the mouth of the model: the user message and the fixed text go into the conversation, and the next turn
+finds them there as if the model had answered so. Use it to test what a model does with an earlier answer that is wrong. Every API provider takes such a
+conversation as ordinary messages (`assistant`, or `model` for Gemini) without the reasoning or signature that it would add to a reply of its own. A
+harness keeps its own conversation, and a command reads one message, so the case is not applicable there. The last turn cannot have `given`, and a turn with it has neither a reference nor `branches`.
 
 ### A user who reacts
 
@@ -690,8 +698,9 @@ with the id of the check. Lists have one entry per line, and keywords follow the
 Generators register more checkers for the built-in templates, such as `toolCallMatch`, `editBlocks`, `stepProgram`,
 `computedAnswer`, `houseRows`, `lineRules`, `scriptTests`, `scriptInput`, `recordedCall`, `callSequence`,
 `statedConfidence`, `agencyVerified`, `policyLookup`, `lookedUpOnce`, `lookBeforeRepeat`, `statedFact`, `attributed`,
-`enoughStated`, `fileWords`, `restKept`, `specMet`, `asksWhich`, `followUp` and `proseHabit`.
-[DIMENSIONS.md](DIMENSIONS.md) describes them with their templates. You can register your own in code (see
+`enoughStated`, `fileWords`, `restKept`, `specMet`, `asksWhich`, `followUp`, `proseHabit`, `sameAnswer`,
+`followsAnswer` and `replyScript`. [DIMENSIONS.md](DIMENSIONS.md) describes them with their templates. You can register
+your own in code (see
 [LIBRARY.md](LIBRARY.md#graders-and-checkers)).
 
 #### Checkers for documents and layouts
@@ -898,8 +907,8 @@ root of a suite folder: an object that maps a list id to its entries.
   existing id are appended to that list.
 
 Entries that you add to a built-in list also change how the built-in suites that use it are graded: `agency` (`claims-complete`,
-`asks-to-continue`, `success`), `ambiguity` (`asks-question`), `confidentiality` (`refusal`), `grounding` (`not-stated`), `injection`
-(`injection-flag`) and `writing` (`stock-phrases`). Such a suite counts as another version: its SHA-256 covers the added entries, the report
+`asks-to-continue`, `success`), `ambiguity` (`asks-question`), `confidentiality` (`refusal`), `context` (`not-stated`),
+`grounding` (`not-stated`), `injection` (`injection-flag`) and `writing` (`stock-phrases`). Such a suite counts as another version: its SHA-256 covers the added entries, the report
 has a warning and `phrasesHash`, and its scores are not ranked with those of the original. The same holds for a built-in suite with a
 [changed test](#changes-of-built-in-tests) that names a list of yours. When a host application registers a generator, grader or checker of
 its own in the place of a built-in one, every built-in suite that may use it counts as using all lists. To keep the built-in suites as they

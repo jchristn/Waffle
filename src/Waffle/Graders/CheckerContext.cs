@@ -13,6 +13,7 @@ namespace Waffle.Graders
         private CheckSpec _Check = new CheckSpec();
         private string _Response = "";
         private SessionTranscript _Session = new SessionTranscript();
+        private TrialTranscript _Transcript = new TrialTranscript();
         private PhraseBook _Phrases = new PhraseBook();
 
         /// <summary>
@@ -49,6 +50,15 @@ namespace Waffle.Graders
         {
             get { return _Session; }
             set { _Session = value ?? new SessionTranscript(); }
+        }
+
+        /// <summary>
+        /// Every conversation of the trial, for a check that compares several. Never null.
+        /// </summary>
+        public TrialTranscript Transcript
+        {
+            get { return _Transcript; }
+            set { _Transcript = value ?? new TrialTranscript(); }
         }
 
         /// <summary>

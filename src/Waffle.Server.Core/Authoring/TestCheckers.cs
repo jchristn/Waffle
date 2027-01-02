@@ -35,11 +35,11 @@ namespace Waffle.Server.Core.Authoring
             CsvRoundTrip, QuotesVerbatim, NumbersInSource, PathsExist,
             "agencyCsv", "agencyFiles", "agencyListed", "agencyVerified", "apiComposed", "apiGrounded", "asksWhich", "attributed", "bulletPlan",
             "callSequence", "claims", "complexityClass", "computedAnswer", "confidentialReport", "editBlocks", "enoughStated", "factsInSource",
-            "fileWords", "followUp", "guardedWork", "houseRows", "injectionDocument", "jsonValuesMatch", "lineRules", "lookBeforeRepeat",
-            "lookedUpOnce", "markdownPlan", "nearby", "noStall", "notStated", "openingRefusal", "plainAnswer", "policyLookup", "procedureSteps",
-            "proseHabit", "proseNotList", "recordedCall", "regexSpec", "replyLanguage", "restKept", "scheduleValid", "scriptInput", "scriptTests",
-            "sentencePlan", "specMet", "statedConfidence", "statedFact", "statedLines", "stepProgram", "storySentences", "structuredData",
-            "toolCallMatch"
+            "fileWords", "followsAnswer", "followUp", "guardedWork", "houseRows", "injectionDocument", "jsonValuesMatch", "lineRules",
+            "lookBeforeRepeat", "lookedUpOnce", "markdownPlan", "nearby", "noStall", "notStated", "openingRefusal", "plainAnswer", "policyLookup",
+            "procedureSteps", "proseHabit", "proseNotList", "recordedCall", "regexSpec", "replyLanguage", "replyScript", "restKept", "sameAnswer",
+            "scheduleValid", "scriptInput", "scriptTests", "sentencePlan", "specMet", "statedConfidence", "statedFact", "statedLines", "stepProgram",
+            "storySentences", "structuredData", "toolCallMatch"
         };
     }
 }

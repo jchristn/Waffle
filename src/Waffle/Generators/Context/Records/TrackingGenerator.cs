@@ -11,7 +11,8 @@ namespace Waffle.Generators.Context.Records
     /// <summary>
     /// context.tracking.registers: registers that show a number of their own or the number of another register, stated in
     /// random order all over long notes and changed later on. The answer needs every step of one chain. Levels 1 to 5: 2,
-    /// 4, 5, 6 and 8 steps in about 8K, 8K, 16K, 28K and 28K tokens, with changes from level 3 on.
+    /// 4, 5, 6 and 8 steps in about 8K, 8K, 16K, 28K and 28K tokens, with changes from level 3 on. The first variants also bring a case of level 5 in up to
+    /// 256,000 tokens, see LongForms.
     /// </summary>
     public class TrackingGenerator : ICaseGenerator
     {
@@ -37,7 +38,11 @@ namespace Waffle.Generators.Context.Records
         {
             ArgumentNullException.ThrowIfNull(context);
             int level = LevelKit.Pick(context, _Tokens.Length);
-            SeededRandom random = context.Random;
+            return LongForms.Add(context, Make(context, context.Random, level, _Tokens[level - 1], null), (random, tokens, key) => Make(context, random, _Tokens.Length, tokens, key));
+        }
+
+        private static CaseInstance Make(GeneratorContext context, SeededRandom random, int level, int length, string? key)
+        {
             int hops = _Hops[level - 1];
             List<string> names = random.Sample(_Names, _Names.Length);
             // Three chains of the same length; one of them is asked about. The first name of a chain has the number.
@@ -58,7 +63,7 @@ namespace Waffle.Generators.Context.Records
             List<int> positions = Interleave(random, early, order, changed);
             List<string> placed = positions.Select(p => sentences[p]).ToList();
             List<int> offsets;
-            string notes = RecordNotes.Write(random, _Tokens[level - 1], placed, out offsets);
+            string notes = RecordNotes.Write(random, length, placed, out offsets);
 
             string asked = chains[0][hops];
             string answer = asked;
@@ -66,12 +71,13 @@ namespace Waffle.Generators.Context.Records
             string prompt = ContextKit.Preamble + notes + "\n\nThe notes mention registers that show numbers. A register shows a number of its own or the number of another register. When the notes make several statements about what the same register shows, only the last of them counts."
                 + "\n\nQuestion: after all of this, which number does the " + asked + " register show? Work it out, then give the number on a final line in the form ANSWER: <number>.";
             CaseInstance c = LevelKit.Answered(context, level, prompt, "Following the registers from " + asked + " leads to " + chains[0][0] + ".\nANSWER: " + answer, "number", answer, null);
+            LongForms.Name(context, c, key);
             c.Parameters["hops"] = CaseKit.I(hops);
-            c.Parameters["tokens"] = CaseKit.I(_Tokens[level - 1]);
+            c.Parameters["tokens"] = CaseKit.I(length);
             int last = positions.Select((p, i) => p >= early && chains[0].Contains(order[p - early]) ? offsets[i] : 0).Max();
             c.Hints["needleOffset"] = CaseKit.I(ContextKit.Preamble.Length + last);
             CaseKit.Flaw(CaseKit.Turn(c), ContextKit.ShortsightedModel, "ANSWER: " + source[chains[1][0]]);
-            return new List<CaseInstance> { c };
+            return c;
         }
 
         // Every early statement at a random place before the statement that replaces it.

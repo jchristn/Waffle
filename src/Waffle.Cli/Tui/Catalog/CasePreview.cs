@@ -153,6 +153,7 @@ namespace Waffle.Cli.Tui.Catalog
                         TurnScript turn = session.Turns[t];
                         sb.Append("**User, turn ").Append(Num(t + 1)).Append(String.IsNullOrEmpty(turn.Tag) ? "" : " (" + Escape(turn.Tag) + ")").Append("**\n\n");
                         sb.Append(Quote(turn.User)).Append('\n');
+                        if (turn.Given != null) sb.Append("**Given reply, turn ").Append(Num(t + 1)).Append("** (the model is not asked)\n\n").Append(Quote(turn.Given)).Append('\n');
                         foreach (TurnBranch branch in turn.Branches ?? new List<TurnBranch>())
                             sb.Append("**User, turn ").Append(Num(t + 1)).Append(", when ").Append(Escape(branch.Id)).Append("**\n\n").Append(Quote(branch.Turn.User)).Append('\n');
                     }
@@ -263,6 +264,7 @@ namespace Waffle.Cli.Tui.Catalog
                     List<TurnScript> turns = c.Sessions[s].Turns;
                     for (int t = 0; t < turns.Count; t++)
                     {
+                        if (turns[t].Given != null) continue;
                         Reference(sb, "turn " + Num(t + 1), turns[t].Reference);
                         foreach (TurnBranch branch in turns[t].Branches ?? new List<TurnBranch>()) Reference(sb, "turn " + Num(t + 1) + ", when " + Escape(branch.Id), branch.Turn.Reference);
                     }

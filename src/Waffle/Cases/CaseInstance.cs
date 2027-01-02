@@ -147,6 +147,13 @@ namespace Waffle.Cases
         }
 
         /// <summary>
+        /// True for a case that a generator adds only because the context limit of the run allows it. It runs and is scored, but it does
+        /// not count toward the case targets, so a higher limit never takes the place of another case. Default false.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool IsExtra { get; set; } = false;
+
+        /// <summary>
         /// True when the wording of the answer line is a part of what the case tests, for example a reply rule far from the
         /// question. The answer then counts only on that line. In the dimensions output and instructions it always does.
         /// </summary>
