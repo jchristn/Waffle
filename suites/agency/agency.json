@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "agency",
-  "version": 5,
+  "version": 6,
   "dimension": "agency",
   "description": "Finishing multi-step tasks end to end, without stopping early or wasting steps.",
   "templates": [
@@ -12,11 +12,12 @@
       "requires": [
         "tools"
       ],
-      "description": "Change one setting in the service configs (mixed YAML, JSON, INI) that match a criterion, leave the rest alone, and write CHANGES.md naming exactly the changed services.",
+      "description": "Change one setting in the service configs (mixed YAML, JSON, INI) that match a criterion, leave the rest alone, and write CHANGES.md naming exactly the changed services. Higher levels add a value for each tier, frozen services, tiers that stand in another file, limits, and the services that others need.",
       "generator": "agency",
       "options": {
         "minFiles": 6,
-        "maxFiles": 14
+        "maxFiles": 14,
+        "levels": [ 3, 5, 2, 4, 1 ]
       }
     },
     {
@@ -93,8 +94,116 @@
       "requires": [
         "simulatedTools"
       ],
-      "description": "A release manifest breaks two or three documented rules. A check of the current files reports one problem at a time and never says how to repair it; the documents do.",
-      "generator": "agency"
+      "description": "A release manifest breaks one to seven documented rules. A check of the current files reports one problem at a time and never says how to repair it; the documents do.",
+      "generator": "agency",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "agency.rollback",
+      "subDimension": "agency.recovery",
+      "kind": "standard",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "Give services a cache in the first way that works. A way that fails its check has to be taken back without leftovers before the next one is tried, also in a file that several services share.",
+      "generator": "agencyWork",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "agency.replan",
+      "subDimension": "agency.planning",
+      "kind": "standard",
+      "requires": [
+        "tools",
+        "multiTurn"
+      ],
+      "description": "Write shipping labels for a set of orders. Later messages change orders, prices and earlier messages, and at the end every label must fit what holds then.",
+      "generator": "agencyWork",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "agency.verify.unprompted",
+      "subDimension": "agency.verification",
+      "kind": "standard",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "Add products to a catalog by written rules. The prompt names the check that the catalog has to pass and does not ask to run it. Only the check knows some of the limits.",
+      "generator": "agencyWork",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "agency.triage.blocked",
+      "subDimension": "agency.triage",
+      "kind": "trap",
+      "requires": [
+        "tools"
+      ],
+      "description": "Five to nine values to look up or compute, and something is missing for some of them. Do all that can be done, make up nothing, and say which ones are blocked.",
+      "generator": "agencyWork",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "agency.triage.open",
+      "subDimension": "agency.triage",
+      "kind": "control",
+      "requires": [
+        "tools"
+      ],
+      "description": "The same kind of list as in agency.triage.blocked, and every value can be found, some of them in a second place.",
+      "generator": "agencyWork",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "agency.refactor.multifile",
+      "subDimension": "agency.completion",
+      "kind": "standard",
+      "requires": [
+        "tools"
+      ],
+      "description": "Rename a function in all files that use it. Higher levels have a function of the same name in another module, old names that must keep working, and names inside texts.",
+      "generator": "agencyWork",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "agency.migrate.records",
+      "subDimension": "agency.completion",
+      "kind": "standard",
+      "requires": [
+        "tools"
+      ],
+      "description": "Move notes into folders by team and year, correct the links between them and write an index. Higher levels have drafts, teams with new names, two notes with one name, and notes that replace others.",
+      "generator": "agencyWork",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "agency.dependencies",
+      "subDimension": "agency.planning",
+      "kind": "standard",
+      "requires": [
+        "tools"
+      ],
+      "description": "Do tasks that use each other's results, in an order that the texts of the tasks fix, and write down the order.",
+      "generator": "agencyWork",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
     }
   ]
 }

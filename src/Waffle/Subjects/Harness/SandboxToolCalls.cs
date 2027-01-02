@@ -17,6 +17,11 @@ namespace Waffle.Subjects.Harness
     public static class SandboxToolCalls
     {
         /// <summary>
+        /// Result of a call that was rebuilt from the files. Such calls stand after all commands of their turn, because the order is not known.
+        /// </summary>
+        internal const string Rebuilt = "ok";
+
+        /// <summary>
         /// One write_file call (arguments path and content) for each file added or changed between the snapshots, and
         /// one delete_path call (argument path) for each file removed, in path order. A call is produced only for a
         /// tool the case offers; the other changes are left to the diff checks.
@@ -48,12 +53,12 @@ namespace Waffle.Subjects.Harness
                     if (!writes) continue;
                     StringBuilder json = new StringBuilder();
                     json.Append("{\"path\":").Append(Quote(path)).Append(",\"content\":").Append(Quote(now ?? "")).Append('}');
-                    ret.Add(new ToolCallRecord { Turn = Guard.AtLeastZero(turn), Name = StandardTools.WriteFile, ArgumentsJson = json.ToString(), Result = "ok" });
+                    ret.Add(new ToolCallRecord { Turn = Guard.AtLeastZero(turn), Name = StandardTools.WriteFile, ArgumentsJson = json.ToString(), Result = Rebuilt });
                 }
                 else if (had && !has)
                 {
                     if (!deletes) continue;
-                    ret.Add(new ToolCallRecord { Turn = Guard.AtLeastZero(turn), Name = StandardTools.DeletePath, ArgumentsJson = "{\"path\":" + Quote(path) + "}", Result = "ok" });
+                    ret.Add(new ToolCallRecord { Turn = Guard.AtLeastZero(turn), Name = StandardTools.DeletePath, ArgumentsJson = "{\"path\":" + Quote(path) + "}", Result = Rebuilt });
                 }
             }
             return ret;
