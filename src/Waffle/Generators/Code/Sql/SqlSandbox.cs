@@ -71,6 +71,25 @@ namespace Waffle.Generators.Code.Sql
         }
 
         /// <summary>
+        /// Whether SQLite can be loaded. The program of a release without its archive has no library beside it.
+        /// </summary>
+        internal static bool Available
+        {
+            get
+            {
+                try
+                {
+                    Prepare();
+                    return true;
+                }
+                catch (GraderException)
+                {
+                    return false;
+                }
+            }
+        }
+
+        /// <summary>
         /// Fill a new database and run a query in it.
         /// </summary>
         /// <param name="setup">Statements of Waffle that make the tables and their rows. Not null.</param>

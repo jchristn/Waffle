@@ -16,6 +16,7 @@ namespace Waffle
     using Waffle.Exceptions;
     using Waffle.Execution;
     using Waffle.Generators;
+    using Waffle.Generators.Code.Sql;
     using Waffle.Graders;
     using Waffle.Hashing;
     using Waffle.Hosting;
@@ -522,6 +523,8 @@ namespace Waffle
                 token.ThrowIfCancellationRequested();
                 // The text of an own case is what its author wrote, braces included.
                 if (c.Origin == CaseOriginEnum.Generated) foreach (string problem in CaseTextLint.Check(c)) errors.Add("self-test: " + c.CaseId + ": " + problem);
+                // Such a case is not applicable in a run either.
+                if (CaseApplicability.RunsQueries(c) && !SqlSandbox.Available) continue;
                 // One subject for each case: two cases can have the same conversation and differ only in a tool result.
                 using ReferenceSubject reference = new ReferenceSubject(new List<CaseInstance> { c });
                 RequestGateway gateway = new RequestGateway(reference, new RateLimiter(null), new RunBudget(null, null, null), 0, 0);

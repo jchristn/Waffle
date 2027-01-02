@@ -1004,7 +1004,8 @@ The keys do not come from SQLite. The generator works out the rows in C#, and th
 wrong one. A wrong query is used only when one of the hidden databases shows the mistake.
 
 On the three desktop systems, SQLite is a file beside the program: `libe_sqlite3.dylib`, `libe_sqlite3.so` or `e_sqlite3.dll`. A native AOT build needs it
-there. Without it the checks of `code.sql.write` and `code.sql.debug` are not graded, and the report says why; everything else works.
+there. Without it, `code.sql.write` and `code.sql.debug` are not applicable, the report says why, and `waffle validate` leaves their references out. Everything
+else works. In a release, the archives have the library and the single program file does not.
 
 ### How the keys of the newer templates were checked
 

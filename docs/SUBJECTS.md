@@ -399,6 +399,7 @@ The reasons a case is not applicable, in the order they are checked:
 | `checks which tool calls came in one reply, which a harness does not show` | A case with a required check of `parallelCalls`, such as `tools.parallel`, on a harness. |
 | `needs tool calling, which this subject does not support` | A tool case on a command subject. |
 | `needs a judge (rubric checks are not graded without --judge-model)` | A case graded only by rubric checks, with no judge configured. |
+| `needs the library of SQLite, which is not beside this program (the archive of a release has it)` | A `code.sql.write` or `code.sql.debug` case where [SQLite is missing](DIMENSIONS.md#sql-queries). |
 | `needs about N tokens of context, above the limit of M` | A long-context case larger than `--max-context` (default 32768, estimated at four characters per token; for an Ollama or OpenAI-compatible endpoint on this machine, a real run without `--max-context` uses the model's context window reported by the server when that is larger, see [CLI.md](CLI.md#run)). |
 | `does not fit the context window of N tokens (source): the prompt has about P tokens, and the reply needs room for R` | The endpoint gives the model a smaller window than the case needs. See below. |
 | `the endpoint read N tokens of a prompt of about P, so a part of the prompt was cut` | The reply came, but the endpoint had read only a part of the prompt. See below. |

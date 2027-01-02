@@ -9,6 +9,8 @@ namespace Test.Shared.GeneratorsCoding
     using System.Threading.Tasks;
     using Test.Shared.Core;
     using Touchstone.Core;
+    using Waffle;
+    using Waffle.Execution;
     using Waffle.Generators.Code.Sql;
 
     /// <summary>
@@ -28,6 +30,14 @@ namespace Test.Shared.GeneratorsCoding
         {
             return new TestSuiteDescriptor(_Suite, "Queries in memory", new List<TestCaseDescriptor>
             {
+                new TestCaseDescriptor(_Suite, "Needed", "Only the tests whose grading runs a query need the library of SQLite, and it is here", async ct =>
+                {
+                    CoreAssert.True(SqlSandbox.Available, "SQLite is here");
+                    EvaluationPlan plan = await new WaffleEvaluator().PlanAsync(new EvaluationRequest { Dimensions = new List<string> { "code", "review" } }, ct).ConfigureAwait(false);
+                    List<string> needed = plan.Cases.Where(c => CaseApplicability.RunsQueries(c.Case)).Select(c => c.Case.TemplateId).Distinct(StringComparer.Ordinal).OrderBy(t => t, StringComparer.Ordinal).ToList();
+                    CoreAssert.Equal("code.sql.debug,code.sql.write", String.Join(",", needed), "templates");
+                    CoreAssert.True(plan.Cases.All(c => c.Applicable), "all are applicable here");
+                }),
                 Case("Reads", "Queries of every usual form give their rows", () =>
                 {
                     CoreAssert.True(SqlSandbox.Version.StartsWith("3.", StringComparison.Ordinal), SqlSandbox.Version);

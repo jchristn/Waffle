@@ -3,6 +3,7 @@ namespace Waffle.Execution
     using System;
     using System.Linq;
     using Waffle.Cases;
+    using Waffle.Generators.Code.Sql;
     using Waffle.Subjects;
 
     /// <summary>
@@ -15,6 +16,11 @@ namespace Waffle.Execution
         /// Why a case that only a judge can grade is left out of a run without one.
         /// </summary>
         internal const string NeedsJudge = "needs a judge (rubric checks are not graded without --judge-model)";
+
+        /// <summary>
+        /// Why a case with a query of the model is left out where SQLite is missing.
+        /// </summary>
+        internal const string NeedsSqlite = "needs the library of SQLite, which is not beside this program (the archive of a release has it)";
 
         private const string _NoToolServer = "needs simulated tools, and this harness has no documented way to take them from an MCP server for a single run";
 
@@ -76,10 +82,22 @@ namespace Waffle.Execution
                 }
             }
             if (judgeOnly && !judgeConfigured) return NeedsJudge;
+            if (RunsQueries(testCase) && !SqlSandbox.Available) return NeedsSqlite;
 
             long tokens = EstimateContextTokens(testCase);
             if (tokens > maxContextTokens) return "needs about " + tokens + " tokens of context, above the limit of " + maxContextTokens;
             return null;
+        }
+
+        /// <summary>
+        /// Whether the grading of the case runs a query of the model in SQLite.
+        /// </summary>
+        /// <param name="testCase">Case. Not null.</param>
+        /// <returns>True when a check uses SQLite.</returns>
+        internal static bool RunsQueries(CaseInstance testCase)
+        {
+            ArgumentNullException.ThrowIfNull(testCase);
+            return testCase.Graders.Any(g => g.Checks.Any(c => String.Equals(c.Checker, SqlQueryChecker.CheckerName, StringComparison.Ordinal)));
         }
 
         /// <summary>
