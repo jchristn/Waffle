@@ -235,7 +235,7 @@ namespace Waffle.Subjects.ToolLoop
         {
             List<ScriptedToolResult> matching = (_Environment.Scripted ?? new List<ScriptedToolResult>())
                 .Where(s => String.Equals(s.Tool, tool, StringComparison.Ordinal)
-                    && (String.IsNullOrEmpty(s.WhenArgumentContains) || argumentsJson.IndexOf(s.WhenArgumentContains, StringComparison.OrdinalIgnoreCase) >= 0))
+                    && ArgumentText.Holds(argumentsJson, s.WhenArgumentContains))
                 .ToList();
             if (matching.Count < 1) return null;
             string key = tool + "\u001f" + (matching[0].WhenArgumentContains ?? "");

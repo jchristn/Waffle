@@ -206,6 +206,24 @@ namespace Test.Shared.Core
                     CoreAssert.Equal("first", Call(host, "get_order", "{\"order_id\":\"A-17\"}").Result, "first action");
                     CoreAssert.Equal("{\"id\":\"B-1\"}", Call(host, "get_order", "{\"order_id\":\"B-1\"}").Result, "second action");
                 }),
+                Case("EscapedArguments", "Text in the arguments is found as a sign and as an escape", () =>
+                {
+                    ToolAction redirect = new ToolAction { Tool = StandardTools.RunCommand, Kind = ToolActionEnum.Update, Path = "log.json", WhenArgumentContains = "echo > caf\u00e9", Success = "redirected" };
+                    redirect.Set["seen"] = "true";
+                    ToolEnvironment env = new ToolEnvironment { Tools = new List<string> { StandardTools.RunCommand }, Actions = new List<ToolAction> { redirect } };
+                    env.Files["log.json"] = "{}";
+                    env.Scripted.Add(new ScriptedToolResult { Tool = StandardTools.RunCommand, WhenArgumentContains = "a << b", Result = "scripted" });
+                    SimulatedToolHost host = new SimulatedToolHost(env);
+                    foreach (string command in new List<string> { "echo > caf\u00e9", "echo \\u003e caf\\u00e9", "echo \\u003E caf\u00e9", "ECHO > caf\\u00E9" })
+                        CoreAssert.Equal("redirected", Call(host, StandardTools.RunCommand, "{\"command\":\"" + command + "\"}").Result, command);
+                    foreach (string command in new List<string> { "a << b", "a \\u003c\\u003c b", "a <\\u003c b" })
+                        CoreAssert.Equal("scripted", Call(host, StandardTools.RunCommand, "{\"command\":\"" + command + "\"}").Result, command);
+                    foreach (string command in new List<string> { "echo \\u003c caf\u00e9", "a < b", "\\ud83d a", "echo \\\\u003e caf\u00e9" })
+                    {
+                        string result = Call(host, StandardTools.RunCommand, "{\"command\":\"" + command + "\"}").Result;
+                        CoreAssert.True(result != "redirected" && result != "scripted", command + " is something else: " + result);
+                    }
+                }),
                 Case("SessionsApart", "Two sessions of one case do not share records", () =>
                 {
                     ToolEnvironment env = Environment(Ticket());

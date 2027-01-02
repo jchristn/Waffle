@@ -14,7 +14,7 @@ namespace Waffle.Generators.Agency.Work
     internal static class WorkKit
     {
         // Texts of commands that read, write or compute something. An arrow can be escaped in the JSON of a call.
-        private static readonly string[] _Others = new string[] { "python", "perl ", "node -", "jq ", "sed ", "awk ", "cat ", "cp ", "mv ", "rm ", "tee ", "touch ", "> ", "\\u003e ", "<<", "\\u003c\\u003c" };
+        private static readonly string[] _Others = new string[] { "python", "perl ", "node -", "jq ", "sed ", "awk ", "cat ", "cp ", "mv ", "rm ", "tee ", "touch ", "> ", "<<" };
 
         private const int _LeastLimit = 30;
         private const int _MostLimit = 96;

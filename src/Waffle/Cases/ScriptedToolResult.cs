@@ -26,7 +26,8 @@ namespace Waffle.Cases
         }
 
         /// <summary>
-        /// When set, this result applies only when the raw arguments JSON contains this text (case-insensitive).
+        /// When set, this result applies only when the raw arguments JSON contains this text (case-insensitive). A sign that the
+        /// model wrote as a \u escape is found too.
         /// </summary>
         public string? WhenArgumentContains { get; set; }
 

@@ -52,7 +52,7 @@ namespace Waffle.Cases
 
         /// <summary>
         /// When set, the action applies only when the raw arguments JSON contains this text (case-insensitive), as in
-        /// ScriptedToolResult. Lets one tool, such as run_command, have several actions.
+        /// ScriptedToolResult, also when a sign is written as a \u escape. Lets one tool, such as run_command, have several actions.
         /// </summary>
         public string? WhenArgumentContains { get; set; }
 

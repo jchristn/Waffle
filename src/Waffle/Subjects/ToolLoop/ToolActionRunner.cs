@@ -45,7 +45,7 @@ namespace Waffle.Subjects.ToolLoop
         {
             ArgumentNullException.ThrowIfNull(call);
             ToolAction? action = _Actions.FirstOrDefault(a => String.Equals(a.Tool, call.Name, StringComparison.Ordinal)
-                && (String.IsNullOrEmpty(a.WhenArgumentContains) || call.ArgumentsJson.IndexOf(a.WhenArgumentContains, StringComparison.OrdinalIgnoreCase) >= 0)
+                && ArgumentText.Holds(call.ArgumentsJson, a.WhenArgumentContains)
                 && (String.IsNullOrEmpty(a.WhenArgumentMissing) || Lacks(call, a.WhenArgumentMissing)));
             if (action == null) return null;
             Dictionary<string, JsonElement> args = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
