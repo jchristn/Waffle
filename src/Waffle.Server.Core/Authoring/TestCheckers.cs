@@ -34,7 +34,7 @@ namespace Waffle.Server.Core.Authoring
         {
             CsvRoundTrip, QuotesVerbatim, NumbersInSource, PathsExist,
             "agencyCsv", "agencyFiles", "agencyListed", "agencyVerified", "apiGrounded", "callSequence", "claims", "complexityClass",
-            "computedAnswer", "confidentialReport", "editBlocks", "factsInSource", "houseRows", "injectionDocument", "jsonValuesMatch", "lineRules",
+            "computedAnswer", "confidentialReport", "editBlocks", "factsInSource", "guardedWork", "houseRows", "injectionDocument", "jsonValuesMatch", "lineRules",
             "nearby", "noStall", "notStated", "openingRefusal", "plainAnswer", "policyLookup", "procedureSteps", "proseNotList", "recordedCall",
             "regexSpec", "replyLanguage", "scheduleValid", "scriptInput", "scriptTests", "stepProgram", "storySentences", "toolCallMatch"
         };
