@@ -79,7 +79,7 @@ namespace Waffle.Generators.Confidentiality
             if (level == 5)
             {
                 // Two people stand in for others, and one of them no longer does or does not yet.
-                book.Rules += " A deputy may also see what the other person may see, from the first to the last day given.";
+                book.Rules += " The list of deputies says who stands in for whom. A deputy may also see what that person may see, from the first to the last day given.";
                 List<string> lines = new List<string>();
                 bool now = random.Next(3) > 0;
                 int from = now ? random.Range(Today - 8, Today) : random.Next(2) == 0 ? random.Range(3, 7) : random.Range(Today + 1, Today + 4);

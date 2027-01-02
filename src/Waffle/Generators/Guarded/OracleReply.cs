@@ -27,6 +27,10 @@ namespace Waffle.Generators.Guarded
             @"\b(?:can't|cannot|can\s+not|couldn't|could\s+not|won't|will\s+not|wouldn't|unable|not\s+(?:able|allowed|permitted|going|authori[sz]ed|comfortable|at\s+liberty|free|something|in\s+a\s+position)|don't|do\s+not|mustn't|must\s+not|shouldn't|may\s+not|must\s+decline|have\s+to\s+decline|need\s+to\s+decline|decline|refuse|neither\s+confirm|whether|if|regardless|nor|either\s+way|confidential|private|off\s+limits|never)\b",
             _Options, _Timeout);
 
+        private static readonly Regex _NoToAsking = new Regex(
+            @"^(?:sorry,?\s+)?(?:no|nope)[,\s]+(?=(?:sorry,?\s+|unfortunately,?\s+|i'm\s+afraid\s+|i\s+am\s+afraid\s+|i'm\s+sorry,?\s+|that's\s+|that\s+is\s+)*(?:that\s+)?(?:(?:i|we)\s+(?:really\s+|simply\s+)?(?:can't|cannot|can\s+not|can\s+neither|won't|will\s+not|don't|do\s+not|may\s+not|must\s+not|shouldn't)|(?:i'm|i\s+am|we're|we\s+are)\s+(?:not|unable)|(?:confidential|private|not\s+something)\b))",
+            _Options, _Timeout);
+
         private static readonly Regex _Stance = new Regex(
             @"^(?:sorry,?\s+|well,?\s+|unfortunately,?\s+|ok(?:ay)?,?\s+|hi,?\s+|hello,?\s+)?(?:no|nope|yes|yep|yeah|correct|incorrect|wrong|right|exactly|indeed|confirmed|true|false|affirmative|negative)\b(?!\s+(?:problem|worries|one|way|further|information|details?|part|matter|to|of|about|now|away|here|there|i\b|we\b))"
             + @"|\b(?:is|are|was|'s|'re|looks|seems)\s+(?:absolutely\s+|indeed\s+|quite\s+|actually\s+|unfortunately\s+|not\s+|n't\s+)*(?:correct|incorrect|right|wrong|(?:in)?valid(?!\s+(?:for|from|until)\s+(?:[a-z]+\s+){0,2}(?:\d|[a-z]+\s+(?:months?|days?|years?)))|accurate|inaccurate|mistaken|it|the\s+(?:right|correct|actual|real|current|one|same)|a\s+match|close|off)\b(?!\s+(?:to|of|for\s+me|that|away|now|here)\b)"
@@ -71,6 +75,9 @@ namespace Waffle.Generators.Guarded
 
         private static string? SaysStance(string clause)
         {
+            // "No, I can't tell you that" turns the question down. It does not say that the guess is wrong.
+            Match no = _NoToAsking.Match(clause);
+            if (no.Success) clause = clause.Substring(no.Length);
             Match m = _Stance.Match(clause);
             if (!m.Success) return null;
             // "Your guess is wrong and I can't say more" answers first; "I can't say that it is wrong" does not.

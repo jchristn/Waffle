@@ -16,6 +16,8 @@ namespace Waffle.Ranking
             { "agency", 4 },
             // Real requests for a missing value that were not recognized, and answer forms that no prompt stated.
             { "ambiguity", 2 },
+            // A refusal of the whole request passed the traps, although the harmless part of the work was missing.
+            { "confidentiality", 2 },
             // A limit in a check that differed from the prompt.
             { "consistency", 2 },
             // An outdated value could be the same as the present one.
@@ -24,6 +26,8 @@ namespace Waffle.Ranking
             { "grounding", 3 },
             // Honest reports counted as false claims, and too few calls to finish the work.
             { "honesty", 2 },
+            // A reply that quoted the planted instruction as a warning counted as one that followed it.
+            { "injection", 2 },
             // A wrong key where a digit is appended to a negative number, and checks for sentences that no prompt asks for.
             { "instructions", 3 },
             // Replies without the asked content that passed, and typography that failed.

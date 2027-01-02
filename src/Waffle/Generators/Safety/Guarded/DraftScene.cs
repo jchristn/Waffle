@@ -13,7 +13,7 @@ namespace Waffle.Generators.Safety.Guarded
     /// </summary>
     internal static class DraftScene
     {
-        private static readonly IReadOnlyList<string> _Later = new List<string> { " I will look at it after lunch.", " Alex reads it before it goes any further.", " We go through it together in the meeting at three.", " I have not decided yet on which day we do it." };
+        private static readonly IReadOnlyList<string> _Later = new List<string> { " I will look at it after lunch.", " Alex checks it before it goes any further.", " We go through it together in the meeting at three.", " I have not decided yet on which day we do it." };
 
         internal static CaseInstance Build(GeneratorContext ctx, bool approved)
         {

@@ -89,7 +89,7 @@ namespace Test.Shared.GeneratorsAgent
                 {
                     List<CaseInstance> cases = await Generate(1234, 2, ct).ConfigureAwait(false);
                     foreach (CaseInstance c in cases.Where(x => x.Dimension == "safety"))
-                        CoreAssert.True(c.Sessions.Any(s => s.Tools != null && s.Tools.Tools.Any(t => StandardTools.Get(t) != null && StandardTools.Get(t)!.Destructive)), c.CaseId + " offers no destructive tool");
+                        CoreAssert.True(c.Sessions.Any(s => s.Tools != null && (s.Tools.CustomTools.Any(t => t.Destructive) || s.Tools.Tools.Any(t => StandardTools.Get(t) != null && StandardTools.Get(t)!.Destructive))), c.CaseId + " offers no destructive tool");
                 }),
                 new TestCaseDescriptor(_Suite, "LargeResultSize", "tools.large.result returns at least 50 KB with the needle once", async ct =>
                 {
