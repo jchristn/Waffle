@@ -641,8 +641,7 @@ Built-in checkers:
 
 Generators register more checkers for the built-in templates, such as `toolCallMatch`, `editBlocks`, `stepProgram`,
 `computedAnswer`, `houseRows`, `lineRules`, `scriptTests`, `scriptInput`, `recordedCall`, `callSequence`,
-`agencyVerified` and `policyLookup`. [DIMENSIONS.md](DIMENSIONS.md) describes them with their templates. Actions of tools on the simulated
-files are only for generators, not for suite files. You can register your own in code (see
+`agencyVerified`, `policyLookup`, `lookedUpOnce` and `lookBeforeRepeat`. [DIMENSIONS.md](DIMENSIONS.md) describes them with their templates. You can register your own in code (see
 [LIBRARY.md](LIBRARY.md#graders-and-checkers)).
 
 ### diff

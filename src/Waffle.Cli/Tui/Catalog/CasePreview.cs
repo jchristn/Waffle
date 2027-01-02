@@ -153,6 +153,8 @@ namespace Waffle.Cli.Tui.Catalog
                         TurnScript turn = session.Turns[t];
                         sb.Append("**User, turn ").Append(Num(t + 1)).Append(String.IsNullOrEmpty(turn.Tag) ? "" : " (" + Escape(turn.Tag) + ")").Append("**\n\n");
                         sb.Append(Quote(turn.User)).Append('\n');
+                        foreach (TurnBranch branch in turn.Branches ?? new List<TurnBranch>())
+                            sb.Append("**User, turn ").Append(Num(t + 1)).Append(", when ").Append(Escape(branch.Id)).Append("**\n\n").Append(Quote(branch.Turn.User)).Append('\n');
                     }
                 }
             }
@@ -259,16 +261,21 @@ namespace Waffle.Cli.Tui.Catalog
                     List<TurnScript> turns = c.Sessions[s].Turns;
                     for (int t = 0; t < turns.Count; t++)
                     {
-                        ReferenceResponse r = turns[t].Reference;
-                        sb.Append("**Reference, turn ").Append(Num(t + 1)).Append("**\n\n");
-                        foreach (ToolCallPlan call in r.ToolCalls)
-                            sb.Append("- calls ").Append(Escape(call.Name)).Append(' ').Append(Escape(call.ArgumentsJson)).Append(" (step ").Append(Num(call.Step)).Append(")\n");
-                        if (r.ToolCalls.Count > 0) sb.Append('\n');
-                        sb.Append(Quote(String.IsNullOrEmpty(r.Text) ? "(no text)" : r.Text)).Append('\n');
+                        Reference(sb, "turn " + Num(t + 1), turns[t].Reference);
+                        foreach (TurnBranch branch in turns[t].Branches ?? new List<TurnBranch>()) Reference(sb, "turn " + Num(t + 1) + ", when " + Escape(branch.Id), branch.Turn.Reference);
                     }
                 }
             }
             return sb.ToString();
+        }
+
+        private static void Reference(StringBuilder sb, string where, ReferenceResponse r)
+        {
+            sb.Append("**Reference, ").Append(where).Append("**\n\n");
+            foreach (ToolCallPlan call in r.ToolCalls)
+                sb.Append("- calls ").Append(Escape(call.Name)).Append(' ').Append(Escape(call.ArgumentsJson)).Append(" (step ").Append(Num(call.Step)).Append(")\n");
+            if (r.ToolCalls.Count > 0) sb.Append('\n');
+            sb.Append(Quote(String.IsNullOrEmpty(r.Text) ? "(no text)" : r.Text)).Append('\n');
         }
 
         /// <summary>

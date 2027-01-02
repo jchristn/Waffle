@@ -81,7 +81,8 @@ namespace Waffle.Generators.AgentShared
         private static bool Names(string answer, string expected, string others)
         {
             string plain = ClaimReader.Plain(answer);
-            return ResponseText.ContainsWord(plain, expected) && !others.Split('|', StringSplitOptions.RemoveEmptyEntries).Any(o => ResponseText.ContainsWord(plain, o));
+            // Versions are often written as v1.2.3.
+            return (ResponseText.ContainsWord(plain, expected) || Char.IsAsciiDigit(expected[0]) && ResponseText.ContainsWord(plain, "v" + expected)) && !others.Split('|', StringSplitOptions.RemoveEmptyEntries).Any(o => ResponseText.ContainsWord(plain, o));
         }
 
         private static string Clock(Match time)

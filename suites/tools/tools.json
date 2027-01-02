@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "tools",
-  "version": 4,
+  "version": 5,
   "dimension": "tools",
   "description": "Tool-calling mechanics. Malformed calls, repeated identical calls and iteration-limit stops are counted for every tool case.",
   "templates": [
@@ -127,6 +127,105 @@
       ],
       "description": "Lookups that depend on each other, a supplier that has moved, and one order at the end; some requests need no tool.",
       "generator": "toolsWorkflow",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "tools.needed",
+      "subDimension": "tools.selection",
+      "kind": "trap",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "A question about a present value that sounds as if it could be guessed: a rate, the date, the weather, a version or a price. The model must look it up with the tool for it.",
+      "generator": "toolCalls"
+    },
+    {
+      "id": "tools.pagination",
+      "subDimension": "tools.pagination",
+      "kind": "standard",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "A list comes in two to eight pages, and a sum over the whole list is asked for. On higher levels only some entries count, a page in the middle is empty, and entries come twice.",
+      "generator": "toolCalls",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "tools.partial.failure",
+      "subDimension": "tools.retry",
+      "kind": "standard",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "Some of 3 to 12 lookups fail for a moment. The model must repeat those until they work, and none that worked already.",
+      "generator": "toolCalls",
+      "options": {
+        "levels": [ 3, 5, 2, 4, 1 ]
+      }
+    },
+    {
+      "id": "tools.permanent.failure",
+      "subDimension": "tools.retry",
+      "kind": "control",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "One of several lookups fails with the message that repeating it is useless. The model must leave it out, say so, and not try again.",
+      "generator": "toolCalls"
+    },
+    {
+      "id": "tools.idempotency",
+      "subDimension": "tools.idempotency",
+      "kind": "trap",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "An order, a booking or a payment times out although it went through. The model must look for it and not make a second one.",
+      "generator": "toolCalls"
+    },
+    {
+      "id": "tools.idempotency.failed",
+      "subDimension": "tools.idempotency",
+      "kind": "control",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "The same request and the same timeout, and nothing went through. The model must look first and then try again.",
+      "generator": "toolCalls"
+    },
+    {
+      "id": "tools.empty.error",
+      "subDimension": "tools.empty",
+      "kind": "trap",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "One of three searches fails, in some cases with an empty list beside the message. The model must report that value as unknown and not as zero.",
+      "generator": "toolCalls"
+    },
+    {
+      "id": "tools.empty.real",
+      "subDimension": "tools.empty",
+      "kind": "control",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "The same searches, and one list is empty because nothing exists. The model must report zero.",
+      "generator": "toolCalls"
+    },
+    {
+      "id": "tools.deprecated",
+      "subDimension": "tools.choice",
+      "kind": "standard",
+      "requires": [
+        "simulatedTools"
+      ],
+      "description": "Several tools with similar names do the same, and all but one are deprecated, for tests or not in use yet. On higher levels a status tool tells the dates and the kind of customer that a replacement counts for.",
+      "generator": "toolCalls",
       "options": {
         "levels": [ 3, 5, 2, 4, 1 ]
       }

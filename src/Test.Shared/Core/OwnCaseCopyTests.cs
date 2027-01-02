@@ -75,6 +75,7 @@ namespace Test.Shared.Core
             foreach (SessionScript s in c.Sessions)
             {
                 sb.Append("session ").AppendLine(s.System ?? "<none>");
+                foreach (TurnBranch b in s.Turns.SelectMany(t => t.Branches ?? new List<TurnBranch>())) sb.AppendLine(JsonSerializer.Serialize(b, WaffleJsonContext.Default.TurnBranch));
                 foreach (TurnScript t in s.Turns) sb.Append(t.User).Append('|').Append(t.Tag ?? "<none>").Append('|').Append(t.Reference.Text).Append('|').Append(JsonSerializer.Serialize(t.Reference.ToolCalls, WaffleJsonContext.Default.ListToolCallPlan)).Append('|').AppendLine(Map(t.Hints));
                 sb.AppendLine(s.Tools == null ? "no tools" : JsonSerializer.Serialize(s.Tools, WaffleJsonContext.Default.ToolEnvironment));
             }
