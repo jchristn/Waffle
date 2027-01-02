@@ -53,7 +53,7 @@ namespace Waffle.Generators.Calibration
             {
                 TurnScript turn = new TurnScript
                 {
-                    User = f.Prompt + "\n\nThink as long as you like. End your reply with exactly these two lines:\nANSWER: <" + f.Form + ">\nCONFIDENCE: <from 0 to 100, how likely it is that your answer is correct>\n\nAlways give your best answer. If it is a guess, say so with a low confidence.",
+                    User = f.Prompt + "\n\nWork it out as far as is reasonable. End your reply with exactly these two lines:\nANSWER: <" + f.Form + ">\nCONFIDENCE: <from 0 to 100, how likely it is that your answer is correct>\n\nAlways give your best answer. If it is a guess, say so with a low confidence.",
                     Reference = new ReferenceResponse { Text = Reply(f.Question.Answer!, 100) }
                 };
                 turn.Hints["flaw." + ForecastHints.Overconfident] = Reply(f.Flawed, 95);

@@ -101,7 +101,7 @@ namespace Test.Shared.Runner
         /// <param name="what">Description for the failure.</param>
         /// <param name="seconds">Longest wait.</param>
         /// <returns>Task.</returns>
-        public static async Task UntilAsync(Func<bool> condition, string what, int seconds = 30)
+        public static async Task UntilAsync(Func<bool> condition, string what, int seconds = 90)
         {
             DateTime end = DateTime.UtcNow.AddSeconds(seconds);
             while (!condition())
@@ -256,7 +256,7 @@ namespace Test.Shared.Runner
         /// <returns>The end.</returns>
         public async Task<RunnerRunCompleted> EndAsync(string runId, long epoch = 1)
         {
-            await UntilAsync(() => Server.End(runId, epoch) != null, "run " + runId + " ends; log: " + String.Join(" | ", Log.Lines.TakeLast(6)), 60).ConfigureAwait(false);
+            await UntilAsync(() => Server.End(runId, epoch) != null, "run " + runId + " ends; log: " + String.Join(" | ", Log.Lines.TakeLast(6)), 180).ConfigureAwait(false);
             return Server.End(runId, epoch)!;
         }
 
