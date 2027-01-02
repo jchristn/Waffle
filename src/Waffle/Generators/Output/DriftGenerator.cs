@@ -36,8 +36,8 @@ namespace Waffle.Generators.Output
         {
             ArgumentNullException.ThrowIfNull(context);
             int level = LevelKit.PickOrNone(context, 5);
-            if (level > 1) return new List<CaseInstance> { DriftCases.Make(context, level) };
             int count = context.GetInt("items", 40);
+            if (level > 1) return new List<CaseInstance> { DriftCases.Make(context, level) };
             List<string> words = context.Random.Sample(Words, count);
             StringBuilder reference = new StringBuilder();
             StringBuilder flaw = new StringBuilder();

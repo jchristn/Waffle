@@ -62,7 +62,7 @@ namespace Waffle.Generators.Output.Layout
             CaseInstance c = CaseKit.Single(context, null, null, p.ToString(), reference);
             c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             c.Parameters["items"] = CaseKit.I(count);
-            List<CheckSpec> checks = lines.Select((l, i) => new CheckSpec { Id = ids[i], Rule = "regexMust", Pattern = "(?m)^" + Regex.Escape(l) + @"[ \t]*\r?$", Group = "item" }).ToList();
+            List<CheckSpec> checks = lines.Select((l, i) => new CheckSpec { Id = ids[i], Rule = "regexMust", Pattern = "(?m)^" + Regex.Escape(l) + @"\.?[ \t]*\r?$", Group = "item" }).ToList();
             c.Graders.Add(new GraderSpec { Type = "constraints", Checks = checks });
             int half = lines.Count / 2;
             // After half of the lines every line has the form of the first one.

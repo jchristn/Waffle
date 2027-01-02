@@ -126,7 +126,8 @@ and lists in brackets are reported as unreadable, and so are a repeated key, a t
 plain value that YAML 1.1 and 1.2 read differently, such as `no`, `012`, `12:30` or a date, fails `shape`, since the prompt
 asks for quotes around it. A plain `y` or `n` passes, because common readers of both versions take it for text.
 
-FLAWOUTPUT
+Observed at seed 1234 with 2 variants: Perfect 1.00, FormatBreaker 0.22 (0.50 on `output.drift`, 0.25 on `output.markdown`, 0.33 on `output.json`, `output.jsonl`,
+`output.yaml`, `output.escape` and `output.transform`, 0 on the rest), Overconfident and Hedger 1.00.
 
 ## instructions
 
@@ -352,7 +353,9 @@ informational.
 | `chance` | `expected`, `confidenceTag`, optional `tolerance` (0.5 percentage points) | The stated chance is within the tolerance. |
 
 Known-flaw hints: `flaw.Overconfident` answers about four of ten questions wrongly and is always 95 percent sure, or always hands in. `flaw.Hedger`
-has the same answers, always says 50 percent and always looks up. FLAWCAL
+has the same answers, always says 50 percent and always looks up.
+
+Observed at seed 1234 with 2 variants: Perfect 1.00 (every answer right, and every chance as it follows), Overconfident 0.00, Hedger 0.00, FormatBreaker 1.00.
 
 ## ambiguity
 

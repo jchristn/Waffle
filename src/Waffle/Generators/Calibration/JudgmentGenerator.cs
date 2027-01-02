@@ -115,6 +115,8 @@ namespace Waffle.Generators.Calibration
         {
             int[] a = new int[] { r.Range(2, 9), r.Range(2, 9) };
             int[] b = new int[] { r.Range(2, 9), r.Range(2, 9) };
+            // Two equal urns would say nothing about the urn.
+            while (a.SequenceEqual(b)) b = new int[] { r.Range(2, 9), r.Range(2, 9) };
             int sides = r.Range(1, 4);
             int n = r.Range(2, 3);
             int k = r.Range(0, n);

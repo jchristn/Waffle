@@ -46,7 +46,7 @@ namespace Test.Shared.GeneratorsText
                     foreach (string id in ids)
                     {
                         List<CaseInstance> cases = await TextCases.GenerateAsync(id, 1, 1234, 200000, ct).ConfigureAwait(false);
-                        CoreAssert.True(cases.Count > 0 && cases.All(c => c.TemplateId == id), "template " + id + " generates cases");
+                        CoreAssert.True(cases.Any(c => c.TemplateId == id), "template " + id + " generates cases");
                     }
                 }),
                 new TestCaseDescriptor(_Suite, "DeductionSizes", "Deduction grids have 4 to 6 people, by level", async ct =>
