@@ -16,9 +16,9 @@ namespace Waffle.Generators.Computed
     internal static class AnswerReader
     {
         private static readonly TimeSpan _Timeout = TimeSpan.FromSeconds(2);
-        private static readonly Regex _Fraction = new Regex(@"\\[dt]?frac\s*\{\s*(-?[\d,]+)\s*\}\s*\{\s*(-?[\d,]+)\s*\}", RegexOptions.CultureInvariant, _Timeout);
+        private static readonly Regex _Fraction = new Regex(@"\\[dt]?frac\s*\{\s*(-?[\d,]+(?:\.\d+)?)\s*\}\s*\{\s*(-?[\d,]+(?:\.\d+)?)\s*\}", RegexOptions.CultureInvariant, _Timeout);
         private static readonly Regex _Command = new Regex(@"\\[a-zA-Z]+|\\[,;:!()\[\] ]", RegexOptions.CultureInvariant, _Timeout);
-        private static readonly Regex _Number = new Regex(@"(?<![\d.])(?:(?<![\p{L}\p{N})])[-+])?\d+(?:\.\d+)?(?:\s*/\s*\d+)?", RegexOptions.CultureInvariant, _Timeout);
+        private static readonly Regex _Number = new Regex(@"(?<![\d.])(?:(?<![\p{L}\p{N})])[-+])?\d+(?:\.\d+)?(?:\s*/\s*\d+(?:\.\d+)?)?", RegexOptions.CultureInvariant, _Timeout);
         private static readonly string[] _Words = new string[] { "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve" };
 
         /// <summary>
@@ -88,7 +88,16 @@ namespace Waffle.Generators.Computed
             if (numbers.Count > 1) return null;
             string[] parts = numbers[0].Replace(" ", "", StringComparison.Ordinal).TrimStart('+').Split('/');
             string whole = parts[0];
-            BigInteger bottom = parts.Length > 1 ? BigInteger.Parse(parts[1], CultureInfo.InvariantCulture) : BigInteger.One;
+            string below = parts.Length > 1 ? parts[1] : "1";
+            BigInteger times = BigInteger.One;
+            int belowPoint = below.IndexOf('.', StringComparison.Ordinal);
+            if (belowPoint >= 0)
+            {
+                // 11/42.5 is 110/425.
+                times = BigInteger.Pow(10, below.Length - belowPoint - 1);
+                below = below.Remove(belowPoint, 1);
+            }
+            BigInteger bottom = BigInteger.Parse(below, CultureInfo.InvariantCulture);
             int point = whole.IndexOf('.', StringComparison.Ordinal);
             if (point >= 0)
             {
@@ -96,7 +105,7 @@ namespace Waffle.Generators.Computed
                 whole = whole.Remove(point, 1);
             }
             if (Regex.IsMatch(s, @"\d\s?%", RegexOptions.CultureInvariant, _Timeout)) bottom *= 100;
-            return bottom.IsZero ? null : new BigInteger[] { BigInteger.Parse(whole, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture), bottom };
+            return bottom.IsZero ? null : new BigInteger[] { times * BigInteger.Parse(whole, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture), bottom };
         }
 
         /// <summary>

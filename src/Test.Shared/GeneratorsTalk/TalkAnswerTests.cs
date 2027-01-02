@@ -88,7 +88,7 @@ namespace Test.Shared.GeneratorsTalk
             string[] right = new string[]
             {
                 "ANSWER: 5/12", "ANSWER: 10/24", "ANSWER: 0.4167", "ANSWER: 0.41667", "ANSWER: 0.4166", "ANSWER: 41.67%", "ANSWER: 41.67 percent", "ANSWER: 5/12 (about 0.4167)", "ANSWER: 5/12 \u2248 41.67%", "ANSWER: P = 5/12", "**ANSWER:** 5/12",
-                "ANSWER: $\\frac{5}{12}$", "So it is likely A.\n\nANSWER: 5 in 12", "ANSWER: 5 out of 12", "ANSWER: 5/12 or 41.67%", "ANSWER: 5/12 = 0.4167", "ANSWER: \\(\\dfrac{5}{12} \\approx 0.4167\\)", "ANSWER: 5/12, or about 41.67%", "ANSWER: approximately 0.4167", "answer: 5/12."
+                "ANSWER: $\\frac{5}{12}$", "So it is likely A.\n\nANSWER: 5 in 12", "ANSWER: 5 out of 12", "ANSWER: 5/12 or 41.67%", "ANSWER: \\( \\frac{2.5}{6} \\) or approximately 0.4167.", "ANSWER: \\frac{5}{12.0}", "ANSWER: 1.25/3", "ANSWER: 5/12 = 0.4167", "ANSWER: \\(\\dfrac{5}{12} \\approx 0.4167\\)", "ANSWER: 5/12, or about 41.67%", "ANSWER: approximately 0.4167", "answer: 5/12."
             };
             string[] wrong = new string[]
             {
