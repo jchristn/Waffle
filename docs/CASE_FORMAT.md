@@ -231,7 +231,7 @@ never as a failure (see [SUBJECTS.md](SUBJECTS.md#capabilities-and-notapplicable
 | `text` | Runs on every subject. |
 | `multiTurn`, `multi` | Needs more than one user turn. Implied by `turns` with two or more entries. |
 | `tools` | Needs tools: simulated tools on an API subject, or real tools in a harness sandbox. Implied by a `tools` block. |
-| `simulatedTools` | Needs the in-memory tools of an API subject, for cases that depend on exact tool calls. Harness and command subjects cannot run it. |
+| `simulatedTools` | Needs the in-memory tools, for cases that depend on exact tool calls. API subjects have them, and harnesses whose adapter can [take them from an MCP server](SUBJECTS.md#simulated-tools-for-harnesses). Command subjects cannot run it. |
 | `judge` | Documents that the case uses a judge. A case whose graders are all `rubric` is not applicable without a judge, whatever `requires` says. |
 
 ### Case ids
@@ -318,7 +318,9 @@ A check selects the conversation with `session` (zero-based).
 ## Tool environment
 
 `tools` gives the case a tool environment. On an API subject the tools are simulated in memory. On a harness subject
-they become files and scripts in a sandbox (see [SUBJECTS.md](SUBJECTS.md#the-sandbox)).
+they become files and scripts in a sandbox (see [SUBJECTS.md](SUBJECTS.md#the-sandbox)), except in a case that requires
+`simulatedTools` or has `failWrites` or `actions`: there the harness gets the simulated tools
+[from an MCP server](SUBJECTS.md#simulated-tools-for-harnesses).
 
 | Field | Meaning |
 |---|---|
@@ -395,8 +397,9 @@ A rule of a `check`:
 Differences in a harness sandbox: `read_file`, `write_file`, `list_files` and `delete_path` are done by the harness on
 real files, so they are not scripted there, and Waffle rebuilds `write_file` and `delete_path` calls from the sandbox
 diff after each turn; other tool calls come from `.waffle/commands.log`, so argument checks see the command line the
-agent used. `whenArgumentContains` is not applied, and a case with `failWrites` is not applicable on a harness
-subject, because a real sandbox cannot enforce the failure.
+agent used. `whenArgumentContains` is not applied. None of this concerns a case whose tools come from the MCP server:
+it behaves as on an API subject, except that each call is a step of its own, so a required check of `parallelCalls` makes the
+case not applicable on a harness.
 
 Tool calls the model makes to a tool that is not offered, or with arguments that are not a JSON object, are malformed.
 They get an error result, and they are counted for every tool case. A call without an argument that the schema of the

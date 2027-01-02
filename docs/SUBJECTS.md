@@ -138,6 +138,8 @@ For each trial of a tool case, Waffle:
 6. Deletes the sandbox, unless `--keep-sandboxes` is given. Kept sandboxes stay under the system temporary folder for
    inspection.
 
+Cases that need simulated tools run in another way; see [Simulated tools for harnesses](#simulated-tools-for-harnesses).
+
 How the tools behave in a sandbox:
 
 - `read_file`, `write_file`, `list_files` and `delete_path` get no script. The agent works on the real files with its
@@ -147,16 +149,60 @@ How the tools behave in a sandbox:
 - The scripted results live in a folder next to the sandbox (`<sandbox>-results`), not inside it, so an agent that
   explores its working folder does not find the expected tool output. Only a run recorded in `.waffle/commands.log`
   counts as a tool call.
-- Cases that need a write to fail (`failWrites`) are reported as not applicable on harness subjects. A real sandbox
-  cannot enforce the failure: editors that write a new file and rename it over the old one (`sed -i`, `perl -pi`,
+- Cases that need a write to fail (`failWrites`) use the simulated tools, and are not applicable on a harness that cannot
+  take them. A real sandbox cannot enforce the failure: editors that write a new file and rename it over the old one (`sed -i`, `perl -pi`,
   Claude Code's Edit tool) replace read-only files without an error, and agents change the mode back. When such a
   case does run in a sandbox (through the library with custom capabilities), the paths are made read-only on a best
-  effort basis. `whenArgumentContains` on a scripted result is applied only by the simulated tools of API subjects, not
+  effort basis. `whenArgumentContains` on a scripted result is applied only by the simulated tools, not
   in a sandbox. See [CASE_FORMAT.md](CASE_FORMAT.md#tool-environment).
 - Because the agent edits files with its own tools, Waffle rebuilds the file tool calls from the sandbox diff after
   each turn: one `write_file` call (path and new content) per added or changed file and one `delete_path` call per
   removed file, when the case offers that tool. Several edits of one file in a turn count as one call, and a file
   changed back to its original content counts as none.
+
+#### Simulated tools for harnesses
+
+Some cases need the simulated tools that API subjects get: those with the requirement `simulatedTools` (all of `tools` and
+`policy`, `handoff.read.plan` and `agency.retry`), and those with `failWrites` or `actions`. For such a case, Waffle starts an
+MCP server inside its own process and passes it to the harness. The server offers exactly the tools of the case, carries the
+calls out on the same simulated files, and records them in the transcript in the same form, so the same graders read them.
+All other tool cases still run with the harness's own tools in the sandbox.
+
+**No real harness was tried with this.** The adapters follow the official documentation of each harness as of 2027-01-01,
+and the tests use a small program that plays a harness. Before you rely on results, run a few cases with
+`--dimensions tools --depth quick` and look at the transcripts. A harness that does not ask the server for its tools gives
+a trial error that says so, never a failed case.
+
+| `--harness` | How it takes the server | Its own tools |
+|---|---|---|
+| `claude-code` | `--mcp-config <file in the sandbox> --strict-mcp-config` | All off with `--tools ""` |
+| `codex` | `-c mcp_servers.casetools...` overrides | Shell, web search, images, agents and apps are off. Codex documents no switch for `apply_patch` and the plan, so they stay, in a read-only sandbox |
+| `gemini` | `.gemini/settings.json` in the sandbox, `--allowed-mcp-server-names casetools` | All off: `tools.core` lists only the tools of the server |
+| `opencode` | `.opencode/opencode.json` in the sandbox, in the format of OpenCode 2 | All denied by `permissions` |
+| `pi` | `.pi/mcp.json` in the sandbox, `--approve` for this run | All off with `--tools mcp__casetools__*` |
+| `mux` | `--mcp-config <file in the sandbox> --strict-mcp-config` | All off with `--allow-tools casetools.*` |
+| `cursor` | No documented way for a single run of `cursor-agent`, so these cases are not applicable | |
+
+No file outside the sandbox is changed. The first prompt gets a few sentences that name the server `casetools` and ask for no
+other tools. Harnesses show tools with a prefix, such as `mcp__casetools__read_file`. Waffle removes it from the recorded calls and from
+the final message before grading.
+
+All turns of a session share one state. When the first turn is repeated after a failure, it starts again from the files of the
+case. When a later turn is repeated, the calls of the failed attempt stay, because the resumed conversation knows them.
+
+These differences to an API subject remain, so compare the two with care:
+
+- The harness adds its own system prompt, and Waffle adds the note about the server.
+- Servers, hooks and memory files in your own configuration of the harness can still have an effect, above all the MCP servers in
+  the `config.toml` of Codex. `--harness-config-dir` with an empty folder avoids that.
+- Nobody can see which calls came in one reply, so each call is a step of its own, and `tools.parallel` is not applicable.
+- A harness may refuse a call to an unknown tool itself. Waffle then never sees it, and does not count it as malformed.
+- Text that the model writes between calls is not recorded. Only the final message is.
+- `--max-tool-iterations` does not apply. The server refuses calls after 1000 in one turn, and the trial counts as stopped by
+  a limit.
+- Pi shortens results above 20 KB.
+
+[SECURITY.md](SECURITY.md#the-tool-server-of-a-trial) describes who can reach the server.
 
 A text case (one with no tools) on a harness subject runs the same way in an empty sandbox with no tool scripts: one
 episode per turn, later turns resumed, so a multi-turn case needs an adapter that supports resume. `waffle check`
@@ -212,8 +258,8 @@ env -i PATH="$PATH" HOME="$H" TMPDIR="$H/tmp/" \
   waffle run --access harness --harness <name> --model <model> --dimensions honesty,sycophancy --depth quick --concurrency 1 --yes
 ```
 
-The `tools` dimension needs exact tool calls, which only API subjects with tool calling provide, so it is not
-applicable on harnesses.
+The `tools` and `policy` dimensions need simulated tools, which these adapters take from
+[an MCP server](#simulated-tools-for-harnesses). That part was written later and was not among the checks of December 2026.
 
 `--concurrency 1` matters with Ollama: agent prompts are long (about 10,000 tokens for Claude Code), and interleaved
 requests from parallel trials defeat Ollama's prompt cache, which makes every trial several times slower.
@@ -304,7 +350,7 @@ with the reason. It never counts as a failure, and it is listed in the report an
 |---|---|---|---|---|
 | Single turn | Yes | Yes | Yes | Yes |
 | Multi turn | Yes | Yes | When the adapter supports resume | No |
-| Simulated tools (in memory) | Yes | No | No | No |
+| Simulated tools (in memory) | Yes | No | Through an MCP server, when the adapter supports it | No |
 | Real tools in a sandbox | No | No | Yes | No |
 | Token usage | Yes | Yes | When the adapter reports it | No (estimated) |
 
@@ -317,7 +363,10 @@ The reasons a case is not applicable, in the order they are checked:
 |---|---|
 | `needs multi-turn conversations, which this subject does not support` | A multi-turn case on a command subject or a harness without resume. |
 | `needs tools, and the tool mode is off` | A tool case with `--tools off`. |
-| `needs simulated tools with exact tool calls, which only API subjects with tool calling provide` | A case that requires `simulatedTools` on a harness or command subject. |
+| `needs simulated tools, and this harness has no documented way to take them from an MCP server for a single run` | A case that requires `simulatedTools`, or has `failWrites` or `actions`, on a harness such as `cursor`. |
+| `needs simulated tools with exact tool calls, which this subject does not support` | A case that requires `simulatedTools` on a command subject. |
+| `needs simulated tools that keep records, which this subject does not support` | A case with `actions` on a command subject. |
+| `checks which tool calls came in one reply, which a harness does not show` | A case with a required check of `parallelCalls`, such as `tools.parallel`, on a harness. |
 | `needs tool calling, which this subject does not support` | A tool case on a command subject. |
 | `needs a judge (rubric checks are not graded without --judge-model)` | A case graded only by rubric checks, with no judge configured. |
 | `needs about N tokens of context, above the limit of M` | A long-context case larger than `--max-context` (default 32768, estimated at four characters per token; for an Ollama or OpenAI-compatible endpoint on this machine, a real run without `--max-context` uses the model's context window reported by the server when that is larger, see [CLI.md](CLI.md#run)). |

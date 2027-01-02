@@ -655,6 +655,12 @@ diffs the files and reads `.waffle/commands.log`. Put `.waffle/bin` on the agent
 Every case, text or tool, runs as an episode in a fresh sandbox; later turns of a multi-turn case resume the episode
 (`EpisodeRequest.Resume`), so set `Capabilities.MultiTurn` only when the agent can resume.
 
+Cases with simulated tools run only when `Capabilities.ToolServer` is true as well. `EpisodeRequest.ToolServer` is then set for
+them: connect the agent to this MCP server (streamable HTTP, with `Token` as the bearer token or `UrlWithToken` as the
+address), and turn off all of its other tools. Name the server `ToolServerEndpoint.ServerName`, so that Waffle can remove the
+prefix that the agent puts before the names of the tools. Address and token work for this episode only. An episode that never lists the tools is
+a trial error. In all other cases `ToolServer` is null, and the agent works in the sandbox as before.
+
 ```csharp
 namespace Example
 {
@@ -748,7 +754,9 @@ namespace Example
 executable, the argument list, resume support, the config folder variable and output parsing. To drive another agent
 CLI, implement `IHarnessAdapter` (or derive from `HarnessAdapterBase`) and pass it to
 `new HarnessSubject(options, adapter)`; `options.Harness` is then ignored. The single-argument constructor finds a
-built-in adapter by name through `HarnessAdapterRegistry`.
+built-in adapter by name through `HarnessAdapterRegistry`. An adapter that returns true for `SupportsToolServer` says in
+`SetUpToolServer` which files in the sandbox, variables and arguments make its CLI use the MCP server with simulated tools for
+one run. Without it, those cases are not applicable.
 
 ### Graders and checkers
 

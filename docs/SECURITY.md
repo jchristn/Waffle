@@ -13,6 +13,7 @@ server: there, keys come from the environment, and reports and traces never cont
 5. [Captured content](#captured-content)
 6. [Outgoing requests](#outgoing-requests)
 7. [Runners](#runners)
+8. [The tool server of a trial](#the-tool-server-of-a-trial)
 8. [Commands of task packs](#commands-of-task-packs)
 9. [Requests from web pages](#requests-from-web-pages)
 10. [Audit log and request history](#audit-log-and-request-history)
@@ -155,6 +156,25 @@ or from the server, use a key that the runner looks up itself.
 
 A runner keeps the finished trials of runs that did not complete for up to 30 days, so that they can continue. They hold
 prompts and replies, are readable only by the user of the runner, and go away when the run completes or is deleted.
+
+## The tool server of a trial
+
+For a case with simulated tools, the program that runs a harness opens
+[an MCP server](SUBJECTS.md#simulated-tools-for-harnesses): the `waffle` tool, the runner, or a program that uses the library. Each
+trial has its own.
+
+- It listens on 127.0.0.1 only, on a free port that the system picks, and closes with the trial, also after a failure or a cancel.
+- Every request needs a random token of 256 bits. Each turn and each repeated attempt has a new one, and the server answers only while the
+  harness runs. Requests with a foreign `Host` or `Origin` are refused, so a web page cannot use it.
+- It can only work on the simulated files of that case in memory. It starts no program, reads no real file, and reaches nothing else
+  in the process.
+- A request may have 8 MB and take 30 seconds. A turn may make 1000 calls, and 64 connections may be open.
+- The harness gets the token in an environment variable, never in an argument. Mux cannot send headers, so its token is in a
+  file in the sandbox that only your account can read. Waffle removes the token from recorded output.
+
+A program that runs under the same account can read the environment and files of the harness, and with them the token. It could
+then change the result of that trial, and nothing more. The built-in tools of most harnesses are off in these cases, but the other cases
+still give a harness the rights of the account.
 
 ## Commands of task packs
 

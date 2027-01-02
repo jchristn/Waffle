@@ -118,7 +118,8 @@ namespace Waffle.Cli.Commands
             }
 
             string tools;
-            if (subject.Capabilities.SandboxTools) tools = "not probed (the harness brings its own tools; Waffle's tools run as sandbox scripts)";
+            if (subject.Capabilities.ToolServer) tools = "not probed (the harness brings its own tools; cases with simulated tools reach it through an MCP server of Waffle)";
+            else if (subject.Capabilities.SandboxTools) tools = "not probed (the harness brings its own tools; Waffle's tools run as sandbox scripts)";
             else if (!probeTools && info.Access == AccessKindEnum.Api) tools = "not offered (--tools off; tool cases are reported as not applicable)";
             else if (!subject.Capabilities.SimulatedTools) tools = "not supported by this access kind (tool cases are reported as not applicable)";
             else tools = "not probed";
