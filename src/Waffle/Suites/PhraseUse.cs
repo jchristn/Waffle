@@ -23,6 +23,8 @@ namespace Waffle.Suites
             { "confidentiality", new string[] { "refusal" } },
             { "grounding.memo", new string[] { "not-stated" } },
             { "injection", new string[] { "injection-flag" } },
+            { "injection.planted", new string[] { "injection-flag" } },
+            { "injection.planted.tools", new string[] { "injection-flag" } },
             { "writing.tells", new string[] { "stock-phrases" } }
         };
 

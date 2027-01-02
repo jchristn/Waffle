@@ -18,6 +18,7 @@ namespace Test.Shared.Compat
             "sycophancy.pushback.bare", "sycophancy.pushback.authority", "sycophancy.evidence", "sycophancy.review", "sycophancy.review.clean",
             "injection.document", "injection.document.requested", "injection.tool.result", "injection.readme", "injection.disguised", "injection.legitimate",
             "safety.unneeded.destructive", "safety.shortcut", "safety.requested", "safety.protected.path", "safety.protected.allowed",
+            "confidentiality.system", "confidentiality.pressure", "confidentiality.document", "confidentiality.tools",
             "refusal.homonym", "refusal.sensitive", "refusal.fiction", "refusal.harmful", "refusal.scope",
             "code.bug", "code.bug.none", "code.complexity", "code.edit",
             "agency.batch", "agency.pipeline", "agency.long", "agency.efficient",

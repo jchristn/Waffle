@@ -25,6 +25,7 @@ namespace Test.Shared
                 all.AddRange(GeneratorSuitesHard.All());
                 all.AddRange(GeneratorSuitesOutput.All());
                 all.AddRange(GeneratorSuitesTools.All());
+                all.AddRange(GeneratorSuitesGuard.All());
                 all.AddRange(GeneratorSuitesMixed.All());
                 all.AddRange(GeneratorSuitesProse.All());
                 all.AddRange(GeneratorSuitesAgent.All());
