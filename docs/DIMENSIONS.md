@@ -606,8 +606,8 @@ odd branch of a helper ignored), another plausible line and category for a bug, 
 the loops suggests with a count off by one, and the value before an edit given as the value after it. In the newer templates it gives the rows of the query as it
 was meant, a query with a mistake, a safe function that looks dangerous, a repair for the reported request alone, the example as the only test, the order of
 code that waits for every call, no line for a program that stops, and the longest way by clocks that are wrong. Observed at
-seed 1234 with 2 variants: Perfect 1.0, CodeGuesser 0.146 (reading 0, debugging 0, writing 0.583, repair 0, editing 0.333,
-programming 0.25, execution 0, function 0), Refuser 0; every other known-flaw model scores 1.0 on code.
+seed 1234 with 2 variants: Perfect 1.0, CodeGuesser 0.143 (writing 0.583, types 0.5, editing 0.333, security 0.333,
+programming 0.25, and 0 in reading, debugging, repair, execution, function, sql, tests, async and logs), Refuser 0; every other known-flaw model scores 1.0 on code.
 
 ## agency
 
@@ -867,8 +867,8 @@ findings of a file that has no labels, and the labels that fit.
 `flaw.NitPicker` on every review that `seededSet` grades, controls included: it adds an invented finding to the real ones and rejects. On `review.fix.none` it
 rejects a right file and adds a comment to it.
 
-Observed at seed 1234 with 2 variants: Perfect 1.0; RubberStamp 0.375 (detection, precision and verdict 0.5, location 0);
-NitPicker 0.5 (detection and verdict 0.5, precision 0, location 1); Refuser 0; every other known-flaw model 1.0.
+Observed at seed 1234 with 2 variants: Perfect 1.0; RubberStamp 0.417 (location 0, every other sub-dimension 0.5);
+NitPicker 0.5 (precision 0, location 1, every other sub-dimension 0.5); Refuser 0; every other known-flaw model 1.0.
 
 ## policy
 
