@@ -5,6 +5,10 @@ alpha and may contain breaking changes.
 
 ## 0.2.0 (unreleased)
 
+- MCP has a tool for everything that the REST API manages, 134 in all: models, judges, runners, whole suites and packs, run profiles, baselines, comparisons, import and export, jobs, users, tenants, access keys, secrets, settings, the audit log, the request history and the restart. Deleting, revoking, restoring all tests and restarting need the argument `confirm`. Secrets can be written and never read.
+- Fixed: the request history recorded the value of a secret that was replaced with `PUT /api/v1/secrets/{id}`. Values of secrets and of secret settings are now masked in every request, those of MCP included.
+- The dashboard links to the Discord server, beside the link to GitHub.
+- The README lists every dimension and built-in test. A test keeps the list in step with the suites.
 - Added `IHttpTransport`, so a host can supply its own HTTP handler, and `HostConcurrencyLimiter`, a limit shared by several runs.
 - Added own cases: a test in a suite file can have cases that are written out, beside the generated ones, in the places of some, or alone (`cases`, `without`, `casesOnly`), and can be turned off (`enabled`).
 - Added changes of built-in tests: a document in a suite folder that takes the place of single tests of a built-in suite. Reports name the changed tests, and their scores are not ranked with those of the original suite.

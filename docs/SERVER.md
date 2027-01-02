@@ -254,8 +254,8 @@ does not remove it.
 - **Runners**: a runner of an earlier version still takes every run with the original tests. For changed tests or written cases it has to
   be updated, and `suiteChangesUnsupported` says so when a run is planned.
 
-MCP has the same as tools, for example `waffle_get_test`, `waffle_update_test_case` and `waffle_act_on_tests`. See
-[MCP_API.md](../MCP_API.md).
+MCP has the same as tools, for example `waffle_get_test`, `waffle_update_test_case` and `waffle_act_on_tests`. So it is with everything
+else that the REST API manages. See [MCP_API.md](../MCP_API.md).
 
 ## Back up and restore
 

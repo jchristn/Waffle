@@ -6,6 +6,7 @@ namespace Waffle.Server.Mcp.Tools
     using System.Text;
     using System.Text.Json.Nodes;
     using System.Threading.Tasks;
+    using Waffle.Server.Core;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Errors;
@@ -141,24 +142,36 @@ namespace Waffle.Server.Mcp.Tools
             long offset = call.Whole("offset");
             Payload payload = await call.Services.Contents.ReadAsync(call.Caller, call.Id("payloadId"), call.Token).ConfigureAwait(false);
             byte[] bytes = await call.Services.Contents.ReadContentAsync(call.Caller, payload, offset, (int)call.Whole("length"), call.Token).ConfigureAwait(false);
-            string? text = Decode(bytes, offset + bytes.Length < payload.SizeBytes, out int used);
+            return Part(new JsonObject { ["payloadId"] = payload.Id, ["contentType"] = payload.ContentType }, bytes, offset, payload.SizeBytes);
+        }
+
+        /// <summary>
+        /// Add a part of a file to a result: as text when it is text, otherwise as base64, with the place of the next part.
+        /// </summary>
+        /// <param name="result">Result to add to.</param>
+        /// <param name="bytes">The part.</param>
+        /// <param name="offset">Place of its first byte.</param>
+        /// <param name="size">Size of the file.</param>
+        /// <returns>The result.</returns>
+        internal static JsonObject Part(JsonObject result, byte[] bytes, long offset, long size)
+        {
+            Require.NotNull(result, nameof(result));
+            Require.NotNull(bytes, nameof(bytes));
+            Require.Range(offset, 0, Int64.MaxValue, nameof(offset));
+            Require.Range(size, 0, Int64.MaxValue, nameof(size));
+            string? text = Decode(bytes, offset + bytes.Length < size, out int used);
             long end = offset + used;
-            JsonObject ret = new JsonObject
+            result["sizeBytes"] = size;
+            result["offset"] = offset;
+            result["length"] = used;
+            result["encoding"] = text == null ? "base64" : "utf-8";
+            result["content"] = text ?? Convert.ToBase64String(bytes);
+            if (used > 0 && end < size)
             {
-                ["payloadId"] = payload.Id,
-                ["contentType"] = payload.ContentType,
-                ["sizeBytes"] = payload.SizeBytes,
-                ["offset"] = offset,
-                ["length"] = used,
-                ["encoding"] = text == null ? "base64" : "utf-8",
-                ["content"] = text ?? Convert.ToBase64String(bytes)
-            };
-            if (used > 0 && end < payload.SizeBytes)
-            {
-                ret["nextOffset"] = end;
-                ret["nextStep"] = "Repeat the call with offset " + end.ToString(System.Globalization.CultureInfo.InvariantCulture) + " for the next part.";
+                result["nextOffset"] = end;
+                result["nextStep"] = "Repeat the call with offset " + end.ToString(System.Globalization.CultureInfo.InvariantCulture) + " for the next part.";
             }
-            return ret;
+            return result;
         }
 
         private static string? Decode(byte[] bytes, bool more, out int used)

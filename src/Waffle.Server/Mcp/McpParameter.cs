@@ -86,6 +86,17 @@ namespace Waffle.Server.Mcp
         }
 
         /// <summary>
+        /// The confirmation that a tool needs before it deletes or stops something.
+        /// </summary>
+        /// <param name="expected">What the caller has to send, in words.</param>
+        /// <returns>Parameter.</returns>
+        public static McpParameter Confirm(string expected)
+        {
+            Require.NotBlank(expected, nameof(expected));
+            return Text("confirm", "Confirmation: " + expected + ". Ask the user before you send it. With any other text nothing happens, and the error says what would happen.", 128, true);
+        }
+
+        /// <summary>
         /// Text.
         /// </summary>
         /// <param name="name">Name.</param>
@@ -107,15 +118,16 @@ namespace Waffle.Server.Mcp
         /// <param name="description">Description.</param>
         /// <param name="values">Allowed values, at least one.</param>
         /// <param name="standard">Default, or null.</param>
+        /// <param name="required">Whether it must be given.</param>
         /// <returns>Parameter.</returns>
-        public static McpParameter Choice(string name, string description, IReadOnlyList<string> values, string? standard = null)
+        public static McpParameter Choice(string name, string description, IReadOnlyList<string> values, string? standard = null, bool required = false)
         {
             Require.NotNull(name, nameof(name));
             Require.NotNull(description, nameof(description));
             Require.NotNull(values, nameof(values));
             if (values.Count < 1) throw new ArgumentException("Give at least one value.", nameof(values));
             if (standard != null && !values.Contains(standard, StringComparer.Ordinal)) throw new ArgumentException("The default is not one of the values.", nameof(standard));
-            return new McpParameter(name, McpParameterTypeEnum.Text, description) { Values = values, Default = standard == null ? null : JsonSerializer.Serialize(standard) };
+            return new McpParameter(name, McpParameterTypeEnum.Text, description) { Values = values, Required = required, Default = standard == null ? null : JsonSerializer.Serialize(standard) };
         }
 
         /// <summary>

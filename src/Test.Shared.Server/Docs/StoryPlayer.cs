@@ -19,7 +19,7 @@ namespace Test.Shared.Server.Docs
     internal sealed class StoryPlayer
     {
         private static readonly HttpClient _Http = new HttpClient();
-        private static readonly string[] _Hidden = new string[] { "sessionToken", "userToken", "secretKey", "userPassword", "newPassword", "modelKey", "enrollmentToken", "runnerCredential" };
+        private static readonly string[] _Hidden = new string[] { "sessionToken", "userToken", "secretKey", "userPassword", "newPassword", "modelKey", "enrollmentToken", "runnerCredential", "mcpSecretKey", "mcpEnrollmentToken" };
         private static int _Counter = 0;
         private readonly string _BaseUrl;
         private readonly Dictionary<string, string> _Hides = new Dictionary<string, string>();
@@ -129,8 +129,9 @@ namespace Test.Shared.Server.Docs
             string response = reply.Bytes.Length < 1 ? "" : reply.Text.Contains('\0', StringComparison.Ordinal) ? "(binary)" : ExampleText.Shorten(reply.Text);
             if (step.Tool != null)
             {
-                if (reply.Json.GetProperty("result").GetProperty("isError").GetBoolean()) return;
-                request = ExampleText.Indent(JsonDocument.Parse(body!).RootElement.GetProperty("params").GetProperty("arguments").GetRawText());
+                // Only the tools that are shown with a wrong confirmation have an error as their example.
+                if (reply.Json.GetProperty("result").GetProperty("isError").GetBoolean() && !McpStory.Refused.Contains(step.Tool.Name)) return;
+                request = (body!.Length > 5000 ? (Func<string, string>)ExampleText.Shorten : ExampleText.Indent)(JsonDocument.Parse(body!).RootElement.GetProperty("params").GetProperty("arguments").GetRawText());
                 response = ExampleText.Shorten(reply.Json.GetProperty("result").GetProperty("structuredContent").GetRawText());
             }
             Examples[key] = new ApiExample(Hide(request), reply.Status, Hide(response));

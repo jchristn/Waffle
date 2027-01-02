@@ -6,6 +6,7 @@ namespace Waffle.Server.Core.Security
     using System.Text.Json;
     using System.Text.Json.Nodes;
     using System.Text.RegularExpressions;
+    using Waffle.Server.Core.Settings;
 
     /// <summary>
     /// Removes secrets from headers, URLs and JSON bodies before they are stored.
@@ -112,10 +113,33 @@ namespace Waffle.Server.Core.Security
                 {
                     JsonNode? value = map[name];
                     if (value is JsonValue && IsSecret(name) && !(_Harmless.Contains(name, StringComparer.Ordinal) && !IsText(value, name))) map[name] = Mask;
-                    // The value of a stored secret, and settings that hold keys.
-                    else if (value is JsonValue && name == "value" && map.Count <= 4 && map.ContainsKey("name")) map[name] = Mask;
+                    // The value of a stored secret, also in a change that names it by its id or changes nothing else.
+                    else if (value is JsonValue && name == "value" && map.Count <= 5 && (map.ContainsKey("name") || map.ContainsKey("secretId") || map.All(p => p.Key == "value" || p.Key == "description"))) map[name] = Mask;
+                    // A setting that holds a key under a name that does not say so.
+                    else if (value is JsonValue && SettingsCatalog.Find(name)?.Secret == true) map[name] = Mask;
+                    // The result of an MCP tool comes a second time as text.
+                    else if (value is JsonValue && name == "text" && value.GetValueKind() == JsonValueKind.String) map[name] = Inner(value.GetValue<string>());
                     else Walk(value);
                 }
+            }
+        }
+
+        private static string Inner(string text)
+        {
+            if (!text.StartsWith('{') && !text.StartsWith('[')) return text;
+            try
+            {
+                JsonNode? node = JsonNode.Parse(text);
+                if (node == null) return text;
+                string before = node.ToJsonString(ServerJson.Options);
+                Walk(node);
+                string after = node.ToJsonString(ServerJson.Options);
+                // Text without a secret stays as it was sent.
+                return after == before ? text : after;
+            }
+            catch (Exception e) when (e is JsonException || e is ArgumentException)
+            {
+                return text;
             }
         }
 

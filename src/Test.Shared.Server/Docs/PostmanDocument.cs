@@ -96,6 +96,22 @@ namespace Test.Shared.Server.Docs
             new string[] { "mcpTestId", "", "Test made through MCP." },
             new string[] { "mcpTestHash", "", "Hash of that test, as it was last read." },
             new string[] { "mcpPackId", "", "Pack made through MCP." },
+            new string[] { "mcpSecretId", "", "Secret made through MCP." },
+            new string[] { "mcpSubjectId", "", "Model added through MCP." },
+            new string[] { "mcpJudgeId", "", "Judge made through MCP." },
+            new string[] { "mcpEnrollmentToken", "", "Token to enroll a runner, made through MCP. Secret." },
+            new string[] { "mcpSuiteId", "", "Suite made through MCP." },
+            new string[] { "mcpFileId", "", "File of a suite." },
+            new string[] { "mcpProfileId", "", "Profile made through MCP." },
+            new string[] { "mcpChangesHash", "", "State of the changed tests." },
+            new string[] { "mcpCopyId", "", "Run repeated through MCP." },
+            new string[] { "mcpBaselineId", "", "Baseline made through MCP." },
+            new string[] { "mcpJobId", "", "Import started through MCP." },
+            new string[] { "mcpExportId", "", "Export started through MCP." },
+            new string[] { "mcpTenantId", "", "Tenant made through MCP." },
+            new string[] { "mcpUserId", "", "User made through MCP." },
+            new string[] { "mcpCredentialId", "", "Access key made through MCP." },
+            new string[] { "mcpSecretKey", "", "Secret key of the access key made through MCP. Secret." },
             new string[] { "mcpPackHash", "", "Hash of that pack, as it was last read." },
             new string[] { "mcpTaskId", "", "Task made through MCP." },
             new string[] { "mcpSuiteHash", "", "Hash of the suite of that test, as it was last read." },
@@ -103,7 +119,7 @@ namespace Test.Shared.Server.Docs
         };
 
         /// <summary>Variables that a script sets for one request only.</summary>
-        public static IReadOnlyList<string> Local { get; } = new List<string> { "modelKeyOrNone", "requestIdOrNone", "payloadIdOrNone" };
+        public static IReadOnlyList<string> Local { get; } = new List<string> { "modelKeyOrNone", "requestIdOrNone", "payloadIdOrNone", "runnerIdOrNone", "judgedRunIdOrNone" };
 
         private readonly RestDocument _Rest;
 
@@ -175,7 +191,7 @@ namespace Test.Shared.Server.Docs
             request["header"] = headers;
             if (step.Body != null)
             {
-                string raw = step.Body == "\"{{exampleReport}}\"" ? report : Pretty(step.Body);
+                string raw = step.Body == "\"{{exampleReport}}\"" ? report : Pretty(step.Body.Replace("\"{{exampleReport}}\"", report, StringComparison.Ordinal));
                 request["body"] = new JsonObject { ["mode"] = "raw", ["raw"] = raw, ["options"] = new JsonObject { ["raw"] = new JsonObject { ["language"] = "json" } } };
             }
             if (step.File != null) request["body"] = new JsonObject { ["mode"] = "file", ["file"] = new JsonObject { ["src"] = step.File } };
@@ -225,7 +241,7 @@ namespace Test.Shared.Server.Docs
             foreach (string name in step.Needs) ret.Append("if (!pm.variables.get(\"" + name + "\")) pm.collectionVariables.set(\"" + name + "\", \"none\");\n");
             if (step.Route?.Path == "/api/v1/users" && step.Method == "POST" && step.Name == "Create a user") ret.Append("pm.collectionVariables.set(\"userEmail\", \"user-\" + Date.now() + \"@waffle.example\");\n");
             if (step.Body != null && step.Body.Contains("{{idempotencyKey}}", StringComparison.Ordinal)) ret.Append("pm.collectionVariables.set(\"idempotencyKey\", pm.variables.replaceIn(\"{{$guid}}\"));\n");
-            foreach (string name in new string[] { "requestId", "payloadId" })
+            foreach (string name in new string[] { "requestId", "payloadId", "runnerId", "judgedRunId" })
             {
                 if (step.Body != null && step.Body.Contains("{{" + name + "OrNone}}", StringComparison.Ordinal)) ret.Append("pm.variables.set(\"" + name + "OrNone\", pm.variables.get(\"" + name + "\") || \"none\");\n");
             }

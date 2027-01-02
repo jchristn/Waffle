@@ -77,21 +77,21 @@ namespace Waffle.Server.Mcp.Tools
             yield return new McpTool(_Group, "waffle_copy_pack", "Copy a task pack", RoleEnum.TenantAdministrator,
                 "Copies a pack, also one that ships with Waffle, so that the copy can be changed and run. The files are the same byte for byte, so a runner that approved the pack also takes the copy, until it is changed.",
                 new List<McpParameter> { McpParameter.Id("packId", "Pack, from waffle_enumerate_packs with origin all."), McpParameter.Text("name", "Name of the copy. Default: the name of the pack.", 128), McpParameter.Id("tenantId", _Tenant, false) },
-                async call => McpShape.Object(await call.Services.Packs.CopyAsync(await CallerAsync(call).ConfigureAwait(false), call.Id("packId"), call.To<PackCopyRequest>("packId", "tenantId"), call.Token).ConfigureAwait(false)))
+                async call => McpShape.Object(await call.Services.Packs.CopyAsync(await call.InTenantAsync().ConfigureAwait(false), call.Id("packId"), call.To<PackCopyRequest>("packId", "tenantId"), call.Token).ConfigureAwait(false)))
             {
                 Changes = true, Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.Conflict, ErrorCodes.TenantNotFound }
             };
             yield return new McpTool(_Group, "waffle_create_pack", "Create a task pack", RoleEnum.TenantAdministrator,
-                "Makes a pack without tasks. Add tasks with waffle_create_pack_task. A run can use the pack when it has a task and a runner approved it.",
-                new List<McpParameter> { McpParameter.Text("name", "Name of the pack, also in reports.", 128, true), McpParameter.Text("description", "What its tasks are about, for the list of packs.", 1024), McpParameter.Id("tenantId", _Tenant, false) },
+                "Makes a pack. Without files it has no task yet: add tasks with waffle_create_pack_task. With files it is the finished pack you send, with waffle-pack.json. A run can use the pack when it has a task and a runner approved it.",
+                new List<McpParameter> { McpParameter.Text("name", "Name of the pack, also in reports.", 128, true), McpParameter.Text("description", "What its tasks are about, for the list of packs.", 1024), McpParameter.Map("files", "Every file of a finished pack: paths with the text of each.", FileSet.MaxFiles, TestLimits.MaxText), McpParameter.Id("tenantId", _Tenant, false) },
                 async call =>
                 {
-                    PackRequest request = call.To<PackRequest>("tenantId");
-                    request.Files = new List<UploadFile>();
-                    return McpShape.Object(await call.Services.Catalog.CreatePackAsync(await CallerAsync(call).ConfigureAwait(false), request, call.Token).ConfigureAwait(false));
+                    PackRequest request = call.To<PackRequest>("tenantId", "files");
+                    request.Files = CatalogAdminTools.Files(call) ?? new List<UploadFile>();
+                    return McpShape.Object(await call.Services.Catalog.CreatePackAsync(await call.InTenantAsync().ConfigureAwait(false), request, call.Token).ConfigureAwait(false));
                 })
             {
-                Changes = true, Errors = new List<string> { ErrorCodes.Conflict, ErrorCodes.TenantNotFound }
+                Changes = true, Errors = new List<string> { ErrorCodes.Conflict, ErrorCodes.UploadInvalid, ErrorCodes.TenantNotFound }
             };
             yield return new McpTool(_Group, "waffle_update_pack", "Change a task pack", RoleEnum.TenantAdministrator,
                 "Changes the values, the order of the tasks or the files of an own pack. The pack gets another hash, so the owner of a runner has to approve it again before a run can use it.",
@@ -176,16 +176,6 @@ namespace Waffle.Server.Mcp.Tools
             {
                 Changes = true, Destructive = true, Errors = new List<string> { ErrorCodes.NotFound, ErrorCodes.Conflict, ErrorCodes.BuiltIn, ErrorCodes.InvalidState }
             };
-        }
-
-        /// <summary>The caller, limited to the tenant that a system administrator chose.</summary>
-        private static async Task<Caller> CallerAsync(McpCall call)
-        {
-            string? tenantId = call.Text("tenantId");
-            if (String.IsNullOrWhiteSpace(tenantId)) return call.Caller;
-            Caller ret = call.Caller.InTenant(tenantId);
-            if (call.Caller.IsSystemAdministrator && await call.Services.Database.Tenants.ReadAsync(TenantScope.All, tenantId, call.Token).ConfigureAwait(false) == null) throw new ServerException(ErrorCodes.TenantNotFound, "No such tenant.");
-            return ret;
         }
 
         private static List<PackFileEdit>? Edits(McpCall call)

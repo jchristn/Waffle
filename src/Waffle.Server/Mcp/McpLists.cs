@@ -74,8 +74,9 @@ namespace Waffle.Server.Mcp
         /// <param name="content">Whether it may hold text from the evaluated model.</param>
         /// <param name="source">Reads a page.</param>
         /// <param name="parent">Whether it reads the record it lists from, which may not exist.</param>
+        /// <param name="role">Lowest role that may call it.</param>
         /// <returns>Tool.</returns>
-        public static McpTool Create<TFilter, TItem>(string group, string name, string title, string description, IReadOnlyList<McpParameter> filters, IReadOnlyList<string> own, IReadOnlyList<string>? fields, string? detail, bool content, Func<McpCall, TFilter, Task<EnumerationResult<TItem>>> source, bool parent = false) where TFilter : EnumerationQuery, new() where TItem : class
+        public static McpTool Create<TFilter, TItem>(string group, string name, string title, string description, IReadOnlyList<McpParameter> filters, IReadOnlyList<string> own, IReadOnlyList<string>? fields, string? detail, bool content, Func<McpCall, TFilter, Task<EnumerationResult<TItem>>> source, bool parent = false, RoleEnum role = RoleEnum.Viewer) where TFilter : EnumerationQuery, new() where TItem : class
         {
             Require.NotNull(group, nameof(group));
             Require.NotNull(name, nameof(name));
@@ -84,11 +85,12 @@ namespace Waffle.Server.Mcp
             Require.NotNull(filters, nameof(filters));
             Require.NotNull(own, nameof(own));
             Require.NotNull(source, nameof(source));
+            Require.Defined(role, nameof(role));
             List<string> all = McpShape.FieldsOf(typeof(TItem));
             List<string> shown = (fields ?? all).ToList();
             string? wrong = shown.FirstOrDefault(f => !all.Contains(f, StringComparer.Ordinal));
             if (wrong != null) throw new ArgumentException(typeof(TItem).Name + " has no field " + wrong + ".", nameof(fields));
-            return new McpTool(group, name, title, RoleEnum.Viewer, description, filters.Concat(Paging()).ToList(), async call =>
+            return new McpTool(group, name, title, role, description, filters.Concat(Paging()).ToList(), async call =>
             {
                 EnumerationResult<TItem> page = await source(call, call.To<TFilter>(own.ToArray())).ConfigureAwait(false);
                 return McpShape.Page(page, shown, detail);

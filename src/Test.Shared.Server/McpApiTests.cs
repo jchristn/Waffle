@@ -135,7 +135,7 @@ namespace Test.Shared.Server
             CoreAssert.True(await client.ConnectStatelessAsync(host.Server.BaseUrl, "/mcp", null, false, ct).ConfigureAwait(false), "connect");
             CoreAssert.True(client.IsStateless && (await client.DiscoverAsync(ct).ConfigureAwait(false)).Instructions == McpEndpoint.Instructions, "discover");
             McpListToolsResult tools = await client.CallStatelessAsync<McpListToolsResult>("tools/list", null, null, ct).ConfigureAwait(false);
-            CoreAssert.Equal(McpToolTable.All.Count, tools.Tools.Count, "tools");
+            CoreAssert.Equal(McpToolTable.All.Count(t => t.Role != Waffle.Server.Core.Enums.RoleEnum.SystemAdministrator), tools.Tools.Count, "tools");
             JsonRpcResponse reply = await client.CallToolStatelessAsync("waffle_whoami", new { }, null, 1, ct).ConfigureAwait(false);
             CoreAssert.True(new McpToolReply("waffle_whoami", ServerJson.ToElement(reply.Result)).Good().Text.Contains(host.Admin.UserId, StringComparison.Ordinal), "call");
             JsonRpcResponse listen = await client.ListenAsync(new McpSubscriptionFilter(), ct).ConfigureAwait(false);

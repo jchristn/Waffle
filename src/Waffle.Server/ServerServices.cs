@@ -11,10 +11,12 @@ namespace Waffle.Server
     using Waffle.Server.Core.Content;
     using Waffle.Server.Core.Database;
     using Waffle.Server.Core.Endpoints;
+    using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Events;
     using Waffle.Server.Core.Jobs;
     using Waffle.Server.Core.Models;
+    using Waffle.Server.Core.Requests;
     using Waffle.Server.Core.Responses;
     using Waffle.Server.Core.Results;
     using Waffle.Server.Core.Runners;
@@ -261,6 +263,45 @@ namespace Waffle.Server
             Metrics.Dispose();
             _LogFile?.Dispose();
             await Logging.DisposeAsync().ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Change settings, apply them, and tell the audit log and the dashboards.
+        /// </summary>
+        /// <param name="caller">Caller, a system administrator.</param>
+        /// <param name="request">Settings with their new values.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Every setting.</returns>
+        public async Task<SettingsResponse> UpdateSettingsAsync(Caller caller, SettingsUpdateRequest request, CancellationToken token = default)
+        {
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.SystemAdministrator);
+            Require.NotNull(request, nameof(request));
+            if (request.Values == null || request.Values.Count < 1) throw ServerException.Invalid("values", "required", "Send at least one setting.");
+            List<string> changed = await Settings.UpdateAsync(request.Values, token).ConfigureAwait(false);
+            ApplySettings();
+            if (changed.Count > 0)
+            {
+                string names = String.Join(", ", changed);
+                await Audit.RecordAsync(caller, "settingsChanged", "settings", null, names, names, token: CancellationToken.None).ConfigureAwait(false);
+                Events.Publish("settings.updated", null, null, new Dictionary<string, List<string>> { { "names", changed } }, RoleEnum.SystemAdministrator);
+            }
+            return Settings.Describe();
+        }
+
+        /// <summary>
+        /// Record who asked for a restart, and ask for it.
+        /// </summary>
+        /// <param name="server">Server.</param>
+        /// <param name="caller">Caller, a system administrator.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>State of the server.</returns>
+        public async Task<HealthResponse> RestartAsync(WaffleServer server, Caller caller, CancellationToken token = default)
+        {
+            Require.NotNull(server, nameof(server));
+            Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.SystemAdministrator);
+            await Audit.RecordAsync(caller, "restartRequested", token: token).ConfigureAwait(false);
+            server.RequestRestart();
+            return new HealthResponse { Status = "restarting" };
         }
 
         /// <summary>

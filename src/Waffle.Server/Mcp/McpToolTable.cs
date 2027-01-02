@@ -14,7 +14,11 @@ namespace Waffle.Server.Mcp
         /// <summary>
         /// Every tool, grouped.
         /// </summary>
-        public static IReadOnlyList<McpTool> All { get; } = IdentityTools.All().Concat(CatalogTools.All()).Concat(TestTools.All()).Concat(PackTools.All()).Concat(SubjectTools.All()).Concat(RunTools.All()).Concat(ResultTools.All()).Concat(TraceTools.All()).Concat(AnalysisTools.All()).ToList();
+        public static IReadOnlyList<McpTool> All { get; } = new IEnumerable<McpTool>[]
+        {
+            IdentityTools.All(), RecordTools.All(), CatalogTools.All(), CatalogAdminTools.All(), TestTools.All(), PackTools.All(), SubjectTools.All(), SubjectAdminTools.All(), RunTools.All(), RunAdminTools.All(),
+            ResultTools.All(), TraceTools.All(), AnalysisTools.All(), AnalysisAdminTools.All(), TransferTools.All(), AdministrationTools.All()
+        }.SelectMany(t => t).ToList();
 
         /// <summary>
         /// Find a tool.

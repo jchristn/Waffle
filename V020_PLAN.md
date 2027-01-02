@@ -648,17 +648,22 @@ The server exposes `/mcp` on the same port through Voltaic, using Streamable HTT
 | Group | Tools |
 |---|---|
 | Identity and status | `waffle_whoami`, `waffle_get_server_info` |
-| Catalog | `waffle_enumerate_dimensions`, `waffle_enumerate_templates`, `waffle_enumerate_suites`, `waffle_enumerate_packs`, `waffle_enumerate_profiles`, `waffle_get_profile`, `waffle_resolve_profile` |
-| Subjects | `waffle_enumerate_subjects`, `waffle_get_subject`, `waffle_test_subject`, `waffle_enumerate_judges`, `waffle_enumerate_runners` |
-| Runs | `waffle_plan_run`, `waffle_start_run`, `waffle_get_run`, `waffle_get_run_request`, `waffle_enumerate_runs`, `waffle_pause_run`, `waffle_resume_run`, `waffle_cancel_run` |
+| Records | `waffle_get_record`, `waffle_delete_record` |
+| Catalog | `waffle_enumerate_dimensions`, `waffle_enumerate_templates`, `waffle_enumerate_suites`, `waffle_enumerate_packs`, `waffle_enumerate_profiles`, `waffle_get_profile`, `waffle_resolve_profile`, `waffle_get_test`, `waffle_check_test`, `waffle_explain_patterns`, `waffle_copy_test`, `waffle_create_test`, `waffle_update_test`, `waffle_delete_test`, `waffle_get_suite_file`, `waffle_enumerate_suite_files`, `waffle_create_suite`, `waffle_update_suite`, `waffle_validate_suite`, `waffle_validate_pack`, `waffle_enumerate_pack_files`, `waffle_create_profile`, `waffle_update_profile`, `waffle_validate_profile`, `waffle_preview_template`, `waffle_enumerate_graders`, `waffle_enumerate_telemetry_fields`, `waffle_get_test_changes_summary`, `waffle_restore_all_tests`, `waffle_enumerate_test_cases`, `waffle_get_test_case`, `waffle_add_test_cases`, `waffle_update_test_case`, `waffle_act_on_test_cases`, `waffle_change_test`, `waffle_act_on_tests`, `waffle_enumerate_test_changes`, `waffle_get_pack`, `waffle_get_pack_task`, `waffle_get_pack_file`, `waffle_check_pack`, `waffle_copy_pack`, `waffle_create_pack`, `waffle_update_pack`, `waffle_create_pack_task`, `waffle_copy_pack_task`, `waffle_update_pack_task`, `waffle_delete_pack_task` |
+| Subjects, judges and runners | `waffle_enumerate_subjects`, `waffle_get_subject`, `waffle_test_subject`, `waffle_enumerate_judges`, `waffle_enumerate_runners`, `waffle_create_subject`, `waffle_update_subject`, `waffle_list_models`, `waffle_create_judge`, `waffle_update_judge`, `waffle_enumerate_runner_events`, `waffle_enumerate_runner_enrollments`, `waffle_enroll_runner`, `waffle_revoke_runner` |
+| Runs | `waffle_plan_run`, `waffle_start_run`, `waffle_get_run`, `waffle_get_run_request`, `waffle_enumerate_runs`, `waffle_pause_run`, `waffle_resume_run`, `waffle_cancel_run`, `waffle_update_run`, `waffle_clone_run`, `waffle_replay_run`, `waffle_pin_run`, `waffle_get_run_report`, `waffle_get_run_usage`, `waffle_enumerate_run_records`, `waffle_get_trial_timeline` |
 | Results | `waffle_get_run_summary`, `waffle_enumerate_dimension_results`, `waffle_enumerate_cases`, `waffle_get_case`, `waffle_enumerate_trials`, `waffle_get_trial`, `waffle_get_performance`, `waffle_enumerate_task_results` |
 | Trace | `waffle_enumerate_requests`, `waffle_get_request`, `waffle_enumerate_tool_calls`, `waffle_enumerate_commands`, `waffle_enumerate_errors`, `waffle_get_payload` |
-| Analysis | `waffle_compare_runs`, `waffle_get_comparison`, `waffle_get_leaderboard`, `waffle_get_model_profiles`, `waffle_get_test_quality`, `waffle_explain_score` |
+| Analysis | `waffle_compare_runs`, `waffle_get_comparison`, `waffle_get_leaderboard`, `waffle_get_model_profiles`, `waffle_get_test_quality`, `waffle_enumerate_test_sets`, `waffle_explain_score`, `waffle_enumerate_baselines`, `waffle_create_baseline`, `waffle_update_baseline`, `waffle_enumerate_comparisons`, `waffle_update_comparison`, `waffle_get_analytics` |
+| Import, export and jobs | `waffle_import_report`, `waffle_export_runs`, `waffle_get_export`, `waffle_enumerate_jobs`, `waffle_cancel_job`, `waffle_retry_job` |
+| Administration | `waffle_enumerate_users`, `waffle_create_user`, `waffle_update_user`, `waffle_enumerate_credentials`, `waffle_create_credential`, `waffle_update_credential`, `waffle_enumerate_secrets`, `waffle_create_secret`, `waffle_update_secret`, `waffle_enumerate_tenants`, `waffle_create_tenant`, `waffle_update_tenant`, `waffle_enumerate_settings`, `waffle_update_settings`, `waffle_restart_server`, `waffle_enumerate_audit_events`, `waffle_enumerate_api_requests`, `waffle_get_api_request_summary`, `waffle_delete_api_requests` |
 
 - List tools return small records and page counts. The matching get tool returns one full record.
 - `waffle_start_run` returns immediately with a run id. It accepts the idempotency key and requires a token or cost limit unless the profile has one.
 - `waffle_get_payload` returns a bounded range and marks the content as untrusted, because model output can contain instructions aimed at the reading agent.
-- Secrets, users, tenants, settings and runner policy have no MCP tools in 0.2.0.
+- Everything that REST manages has a tool with the same role. Exceptions: signing in and out, changing your own password, zip files (the tools take the files themselves), and the routes for supervisors and metrics. A test maps every REST route to its tool or to the reason why it has none.
+- Deleting, revoking, restoring all tests and restarting need `confirm`. Without the right one nothing changes, and the error says what would be lost.
+- Keys, passwords and secret settings can be written and never read.
 - Resources expose the telemetry catalog, dimension documentation and report schema.
 
 `MCP_API.md` will document every tool with its schema, role, example, errors and paging. It will also have connection examples for common clients.
@@ -971,7 +976,7 @@ At this point Armada can replace its battery grading.
 - [x] Live telemetry of runs. A resumed run keeps its earlier records and places new ones later on the timeline.
 - [x] Stable codes for run events, plans, warnings and findings, with a list of every code in the contract; the dashboard shows them in every language.
 - [x] Task diffs, mutants, judge votes, setting origins and live progress in the API, and partial results of paused and cancelled runs.
-- [x] MCP tools, `REST_API.md`, `MCP_API.md` and the Postman collection.
+- [x] MCP tools for everything that REST manages (134), `REST_API.md`, `MCP_API.md` and the Postman collection.
 - [x] Check the MCP client setup instructions against each client's current documentation. Tried with Claude Code, Codex and the bridge for Claude Desktop; Cursor and Visual Studio Code were only checked against their documentation.
 
 Exit: Newman completes the "Start here" flow, and an MCP client plans, starts and explains a run.

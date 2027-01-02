@@ -9,7 +9,7 @@ import SetupWizard, { useSetupDismissed } from './SetupWizard.tsx';
 import ActionMenu from './ActionMenu.tsx';
 import TabLinks from './TabLinks.tsx';
 import Tour from './Tour.tsx';
-import { REPOSITORY } from '../config/links.ts';
+import { DISCORD, REPOSITORY } from '../config/links.ts';
 import { NAVIGATION, NEW_RUN, activePage, hubOf, tabAddress } from '../config/navigation.ts';
 import { useSession } from '../context/SessionContext.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
@@ -112,6 +112,7 @@ export default function Layout() {
           <span className="chip hide-medium" {...hint(valueHelp('role', identity?.role), label('role', identity?.role))}><span>{label('role', identity?.role)}</span></span>
           <LanguageSelector id="topbar-language" />
           <a className="icon-btn hide-small" href={REPOSITORY} target="_blank" rel="noreferrer" aria-label={t('shell.repository')} {...hint(t('hint.repository'), t('shell.repository'))}><Icon name="github" size={18} /></a>
+          <a className="icon-btn hide-small" href={DISCORD} target="_blank" rel="noreferrer" aria-label={t('shell.discord')} {...hint(t('hint.discord'), t('shell.discord'))}><Icon name="discord" size={18} /></a>
           <button type="button" className="icon-btn" onClick={toggle} aria-label={theme === 'dark' ? t('shell.light') : t('shell.dark')} {...hint(t('hint.theme'), theme === 'dark' ? t('shell.light') : t('shell.dark'))}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} /></button>
           {identity?.sessionId && <ActionMenu name={identity.user.email} actions={[{ label: t('password.title'), hint: t('password.about'), icon: 'key', onSelect: () => setPassword(true) }]} />}
           <button type="button" className="icon-btn" onClick={() => void signOut()} aria-label={t('shell.signOut')} {...hint(t('hint.signOut'), t('shell.signOut'))}><Icon name="logout" size={18} /></button>

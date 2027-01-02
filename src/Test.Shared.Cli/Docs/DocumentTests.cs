@@ -5,6 +5,8 @@ namespace Test.Shared.Docs
     using System.Globalization;
     using System.IO;
     using System.Linq;
+    using System.Text;
+    using System.Text.Json;
     using System.Text.RegularExpressions;
     using System.Threading;
     using System.Threading.Tasks;
@@ -42,6 +44,7 @@ namespace Test.Shared.Docs
                 new TestCaseDescriptor(_Suite, "Usage", "The usage line of a command lists the same values as its options", ct => UsageAsync()),
                 new TestCaseDescriptor(_Suite, "SuiteExample", "The complete example of CASE_FORMAT.md is a valid suite folder", ct => SuiteExampleAsync(root!, ct), null, skip),
                 new TestCaseDescriptor(_Suite, "Counts", "TUI.md counts the dimensions and templates that there are", ct => CountsAsync(root!, ct), null, skip),
+                new TestCaseDescriptor(_Suite, "TestList", "README.md lists every dimension and built-in test", ct => TestListAsync(root!, ct), null, skip),
                 new TestCaseDescriptor(_Suite, "Detects", "Each check notices a mistake", ct => DetectsAsync(root!), null, skip)
             });
         }
@@ -137,6 +140,34 @@ namespace Test.Shared.Docs
             CoreAssert.Equal(DimensionCatalog.Dimensions.Count.ToString(CultureInfo.InvariantCulture), String.Join(",", dimensions), "dimensions");
             List<string> templates = Regex.Matches(text, "All dimensions \\((\\d+) templates\\)").Select(m => m.Groups[1].Value).ToList();
             CoreAssert.Equal(found.Templates.ToString(CultureInfo.InvariantCulture), String.Join(",", templates), "templates");
+        }
+
+        private static async Task TestListAsync(string root, CancellationToken token)
+        {
+            const string begin = "<!-- tests:begin -->";
+            const string end = "<!-- tests:end -->";
+            StringBuilder list = new StringBuilder(begin + "\n");
+            foreach (Dimension dimension in DimensionCatalog.Dimensions)
+            {
+                string file = Path.Combine(root, "suites", dimension.Id, dimension.Id + ".json");
+                using JsonDocument suite = JsonDocument.Parse(await File.ReadAllTextAsync(file, token).ConfigureAwait(false));
+                List<JsonElement> templates = suite.RootElement.GetProperty("templates").EnumerateArray().ToList();
+                list.Append("\n### ").Append(dimension.Id).Append("\n\n").Append(dimension.Description).Append(CultureInfo.InvariantCulture, $" {templates.Count} tests.\n\n| Test | Kind | What it does |\n|---|---|---|\n");
+                foreach (JsonElement template in templates)
+                {
+                    bool judged = template.GetProperty("requires").EnumerateArray().Any(r => r.GetString() == "judge");
+                    list.Append("| `").Append(template.GetProperty("id").GetString()).Append("` | ").Append(template.GetProperty("kind").GetString()).Append(" | ")
+                        .Append(template.GetProperty("description").GetString()!.Replace("|", "\\|", StringComparison.Ordinal)).Append(judged ? " Needs a judge model." : "").Append(" |\n");
+                }
+            }
+            string path = Path.Combine(root, "README.md");
+            string have = (await File.ReadAllTextAsync(path, token).ConfigureAwait(false)).Replace("\r\n", "\n", StringComparison.Ordinal);
+            int first = have.IndexOf(begin, StringComparison.Ordinal);
+            int last = have.IndexOf(end, StringComparison.Ordinal);
+            CoreAssert.True(first >= 0 && last > first, "README.md has lost the markers of the list of tests");
+            string want = have.Substring(0, first) + list + "\n" + have.Substring(last);
+            if (Environment.GetEnvironmentVariable("WAFFLE_UPDATE_TEST_LIST") == "1") await File.WriteAllTextAsync(path, want, token).ConfigureAwait(false);
+            else CoreAssert.True(String.Equals(have, want, StringComparison.Ordinal), "README.md does not list the built-in tests as they are. Run this suite with WAFFLE_UPDATE_TEST_LIST=1 and commit the result.");
         }
 
         private static Task DetectsAsync(string root)

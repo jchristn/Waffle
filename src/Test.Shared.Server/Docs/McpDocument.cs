@@ -60,7 +60,7 @@ namespace Test.Shared.Server.Docs
         public static string Describe(McpTool tool)
         {
             ArgumentNullException.ThrowIfNull(tool);
-            StringBuilder ret = new StringBuilder(tool.Description + "\n\nRole: `" + ServerJson.EnumText(tool.Role) + "`. " + (tool.CallsModel ? "Sends requests to a model. " : "") + (tool.Destructive ? "Stops work. " : "") + (tool.Changes ? "Changes records." : "Changes nothing.") + "\n");
+            StringBuilder ret = new StringBuilder(tool.Description + "\n\nRole: `" + ServerJson.EnumText(tool.Role) + "`. " + (tool.CallsModel ? "Sends requests to a model. " : "") + (tool.Destructive ? "Stops, replaces or deletes something. " : "") + (tool.Changes ? "Changes records." : "Changes nothing.") + "\n");
             if (tool.Parameters.Count > 0)
             {
                 ret.Append("\n| Argument | Type | Required | Limits and default | Description |\n|---|---|---|---|---|\n");
@@ -120,7 +120,7 @@ The tools call the same code as the [REST API](REST_API.md). Sign-in, roles, ten
 
 ## Connect a client
 
-Create a credential for the client first. Its role decides which tools the client sees: `viewer` can read, `tenantAdministrator` can also start runs. With the token of a sign-in (`REST_API.md` shows how to get one):
+Create a credential for the client first. Its role decides which tools the client sees: `viewer` can read, `tenantAdministrator` can also start runs and manage everything in its tenant, and `systemAdministrator` adds tenants, settings and the restart of the server. A client can do all that its role allows, so give it the lowest role that is enough. With the token of a sign-in (`REST_API.md` shows how to get one):
 
 ```sh
 curl -s http://127.0.0.1:8840/api/v1/credentials \
@@ -299,6 +299,12 @@ A tool that fails returns a result with `isError: true` and these fields. The co
 | `requestId` | Id of the request in the server log. |
 
 Every tool can return `validationFailed`, `notAuthenticated`, `accessDenied`, `internalError`, `databaseUnavailable` and `shuttingDown`. An unknown tool is a JSON-RPC error.
+
+### Confirmations and secrets
+
+`waffle_delete_record`, `waffle_delete_api_requests`, `waffle_restore_all_tests`, `waffle_revoke_runner` and `waffle_restart_server` need the argument `confirm`. With a wrong one nothing changes, and the error names the record or says how much would be lost, so that the client can ask you first. For a record, `confirm` is its id.
+
+Keys of models, passwords and secret settings can be stored and replaced, and no tool returns them. An access key or an enrollment token is returned once, by the tool that makes it. The request history masks all of them. They still pass through the AI client and its model, so type a valuable key into the dashboard instead.
 
 ### Text from models
 

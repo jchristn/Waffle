@@ -2,7 +2,9 @@ namespace Test.Shared.Server
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using System.Security.Cryptography;
+    using System.Text.Json;
     using System.Threading.Tasks;
     using Test.Shared.Core;
     using Touchstone.Core;
@@ -118,6 +120,12 @@ namespace Test.Shared.Server
                     CoreAssert.Equal("/a?token=[redacted]&b=1&continuationToken=z", Redactor.Url("/a?token=x&b=1&continuationToken=z"), "query");
                     CoreAssert.Equal("{\"email\":\"e\",\"password\":\"[redacted]\"}", Redactor.Body("{\"email\":\"e\",\"password\":\"p\"}"), "password");
                     CoreAssert.Equal("{\"name\":\"n\",\"value\":\"[redacted]\"}", Redactor.Body("{\"name\":\"n\",\"value\":\"v\"}"), "value of a stored secret");
+                    CoreAssert.Equal("{\"value\":\"[redacted]\"} {\"description\":\"d\",\"value\":\"[redacted]\"} {\"secretId\":\"s\",\"value\":\"[redacted]\"}", Redactor.Body("{\"value\":\"v\"}") + " " + Redactor.Body("{\"description\":\"d\",\"value\":\"v\"}") + " " + Redactor.Body("{\"secretId\":\"s\",\"value\":\"v\"}"), "new value of a stored secret");
+                    CoreAssert.Equal("{\"id\":\"n\",\"rule\":\"requiredPhrase\",\"value\":\"42\"}", Redactor.Body("{\"id\":\"n\",\"rule\":\"requiredPhrase\",\"value\":\"42\"}"), "value of a check");
+                    foreach (string name in SettingsCatalog.All.Where(s => s.Secret).Select(s => s.Name)) CoreAssert.True(!Redactor.Body("{\"values\":{\"" + name + "\":\"hidden words\"}}").Contains("hidden", StringComparison.Ordinal), name);
+                    string inner = Redactor.Body(JsonSerializer.Serialize(new { content = new object[] { new { type = "text", text = "{\"credential\":{\"name\":\"n\"},\"secretKey\":\"hidden words\"}" } } }));
+                    CoreAssert.True(!inner.Contains("hidden", StringComparison.Ordinal) && inner.Contains("redacted", StringComparison.Ordinal) && inner.Contains("credential", StringComparison.Ordinal), "a secret inside the text of a tool result: " + inner);
+                    CoreAssert.Equal("{\"text\":\"{ not json\"}", Redactor.Body("{\"text\":\"{ not json\"}"), "text that only looks like JSON");
                     CoreAssert.Equal("{\"values\":{\"security.masterKey\":\"[redacted]\",\"runs.maxActive\":\"3\"}}", Redactor.Body("{\"values\":{\"security.masterKey\":\"k\",\"runs.maxActive\":\"3\"}}"), "settings");
                     CoreAssert.Equal("[{\"a\":[{\"api_key\":\"[redacted]\"}],\"inputTokens\":5,\"maxTokens\":7,\"secretId\":\"sec_1\"}]", Redactor.Body("[{\"a\":[{\"api_key\":\"k\"}],\"inputTokens\":5,\"maxTokens\":7,\"secretId\":\"sec_1\"}]"), "nested, and harmless names");
                     CoreAssert.Equal("{\"note\":\"key [redacted] end\"}", Redactor.Body("{\"note\":\"key sk-abcdefghijklmnop end\"}"), "a key inside text");

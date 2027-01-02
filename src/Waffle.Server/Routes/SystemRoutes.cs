@@ -39,26 +39,8 @@ namespace Waffle.Server.Routes
             });
             map.Bind("GET /api/v1/server/info", call => services.InfoAsync(server, call.Caller, call.Token));
             map.Bind("GET /api/v1/settings", call => Task.FromResult(services.Settings.Describe()));
-            map.Bind("PUT /api/v1/settings", async call =>
-            {
-                SettingsUpdateRequest request = call.Read<SettingsUpdateRequest>();
-                if (request.Values == null || request.Values.Count < 1) throw ServerException.Invalid("values", "required", "Send at least one setting.");
-                List<string> changed = await services.Settings.UpdateAsync(request.Values, call.Token).ConfigureAwait(false);
-                services.ApplySettings();
-                if (changed.Count > 0)
-                {
-                    string names = string.Join(", ", changed);
-                    await services.Audit.RecordAsync(call.Caller, "settingsChanged", "settings", null, names, names).ConfigureAwait(false);
-                    services.Events.Publish("settings.updated", null, null, new Dictionary<string, List<string>> { { "names", changed } }, Core.Enums.RoleEnum.SystemAdministrator);
-                }
-                return services.Settings.Describe();
-            });
-            map.Bind("POST /api/v1/server/restart", async call =>
-            {
-                await services.Audit.RecordAsync(call.Caller, "restartRequested").ConfigureAwait(false);
-                server.RequestRestart();
-                return new HealthResponse { Status = "restarting" };
-            });
+            map.Bind("PUT /api/v1/settings", call => services.UpdateSettingsAsync(call.Caller, call.Read<SettingsUpdateRequest>(), call.Token));
+            map.Bind("POST /api/v1/server/restart", call => services.RestartAsync(server, call.Caller, call.Token));
 
             map.Bind("GET /api/v1/auth/options", call => services.Auth.OptionsAsync(call.Token));
             map.Bind("POST /api/v1/auth/login", call => services.Auth.LoginAsync(call.Read<LoginRequest>(), call.Info, call.Token));
