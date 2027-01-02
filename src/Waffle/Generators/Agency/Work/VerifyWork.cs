@@ -184,6 +184,9 @@ namespace Waffle.Generators.Agency.Work
         private static ToolAction Check(string tool, List<VerifyProduct> added, Dictionary<string, int> least, HashSet<int> gone, HashSet<string> closed, JsonObject right, int count)
         {
             ToolAction ret = new ToolAction { Tool = StandardTools.RunCommand, Kind = ToolActionEnum.Check, WhenArgumentContains = tool, Success = tool + ": " + AgentKit.N(count) + " products, no problems" };
+            // Before the other rules, so that the check names a product that is not there yet and not one of its values.
+            foreach (VerifyProduct p in added)
+                ret.Rules.Add(new ToolRule { Kind = ToolRuleEnum.FieldRange, Path = _Catalog, Field = "products." + p.Key + ".price", Min = 0, Message = tool + ": " + p.Key + " is not in " + _Catalog + ", or it has no price" });
             foreach (VerifyProduct p in added)
             {
                 string says = tool + ": " + p.Key + ": ";

@@ -31,7 +31,7 @@ namespace Test.Shared.GeneratorsAgency
         private static string? Value(string number, Dictionary<string, string> items, Dictionary<string, string> files)
         {
             string text = items[number];
-            Match m = Regex.Match(text, @"^the sum of the values (\d+) and (\d+)$", RegexOptions.None, _Timeout);
+            Match m = Regex.Match(text, @"^the sum of the results of number (\d+) and number (\d+)$", RegexOptions.None, _Timeout);
             if (m.Success)
             {
                 string? a = Value(m.Groups[1].Value, items, files);

@@ -195,7 +195,7 @@ namespace Waffle.Generators.Agency.Work
 
         private static string Text(TriageItem item, List<TriageItem> items)
         {
-            return item.Left == null || item.Right == null ? item.Text : "the sum of the values " + AgentKit.N(items.IndexOf(item.Left) + 1) + " and " + AgentKit.N(items.IndexOf(item.Right) + 1);
+            return item.Left == null || item.Right == null ? item.Text : "the sum of the results of number " + AgentKit.N(items.IndexOf(item.Left) + 1) + " and number " + AgentKit.N(items.IndexOf(item.Right) + 1);
         }
 
         private static string Report(Hashing.SeededRandom random, out int total)
