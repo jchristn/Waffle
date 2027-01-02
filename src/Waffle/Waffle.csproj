@@ -22,6 +22,8 @@
 
   <ItemGroup>
     <PackageReference Include="PrettyId" Version="2.0.3" />
+    <!-- Runs the queries of the code.sql tests in memory. The same version that Microsoft.Data.Sqlite brings to the server. -->
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
   </ItemGroup>
 
   <ItemGroup>
