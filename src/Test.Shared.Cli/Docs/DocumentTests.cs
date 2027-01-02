@@ -24,7 +24,7 @@ namespace Test.Shared.Docs
         private const string _Suite = "Documents";
         private static readonly string[] _SkippedFolders = new string[] { "node_modules", "bin", "obj", "out", "packs", "dist", ".git", ".claude", "test-results", "playwright-report" };
         // They tell what was true or wanted at a date, so their commands are not compared with today's.
-        private static readonly string[] _History = new string[] { "archive/", "user-testing/", "V020_PLAN.md", "CHANGELOG.md" };
+        private static readonly string[] _History = new string[] { "archive/", "user-testing/", "V020_PLAN.md", "DIMENSIONS_PLAN.md", "CHANGELOG.md" };
 
         /// <summary>
         /// The suite.
