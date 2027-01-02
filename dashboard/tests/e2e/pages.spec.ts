@@ -207,6 +207,21 @@ test.describe('keyboard and layout', () => {
     await expect(count).toHaveText(`1 to ${total} of ${total} records`);
   });
 
+  test('the links to GitHub and Discord are at the top right, in this order', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signIn(page);
+    await go(page, '/home');
+    const github = page.locator('.topbar-tools').getByRole('link', { name: 'Source code on GitHub' });
+    const discord = page.locator('.topbar-tools').getByRole('link', { name: 'Community on Discord' });
+    await expect(github).toHaveAttribute('href', 'https://github.com/jchristn/waffle');
+    await expect(discord).toHaveAttribute('href', 'https://discord.gg/tRAN8HgvK5');
+    await expect(discord).toHaveAttribute('rel', /noreferrer/);
+    const [left, right] = [await github.boundingBox(), await discord.boundingBox()];
+    expect(right!.x).toBeGreaterThanOrEqual(left!.x + left!.width);
+    expect(right!.x - left!.x - left!.width).toBeLessThan(30);
+    expect(Math.abs(right!.y - left!.y)).toBeLessThan(2);
+  });
+
   test('changing language keeps the page and its state', async ({ page }) => {
     await signIn(page);
     await go(page, '/runs?size=10');
