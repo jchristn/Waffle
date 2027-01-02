@@ -14,7 +14,7 @@ import { MAX_SEED, seedOf } from '../../src/views/tests/seed.ts';
 
 const home = { dimension: 'agency', subDimension: 'agency.multistep', kind: 'trap', requires: ['tools'] };
 const define = (more: Partial<TestCaseDefinition>): TestCaseDefinition => ({ ...newCase(), prompt: 'Close order 7741 on Friday.', reference: 'Closed.', graders: [], ...more });
-const talk = (user: string) => ({ system: null, tools: null, turns: [{ user, tag: null, reference: 'Yes', referenceToolCalls: null, hints: null }] });
+const talk = (user: string) => ({ system: null, tools: null, carriedFiles: null, turns: [{ user, tag: null, reference: 'Yes', given: null, branches: null, referenceToolCalls: null, hints: null }] });
 const t: Translate = (key, params) => i18next.t(key, params ?? {});
 
 describe('names of cases', () => {

@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { Tag } from '../../components/Badge.tsx';
+import Icon from '../../components/Icon.tsx';
 import { hint } from '../../i18n/hints.ts';
 import { useText } from '../../i18n/useText.ts';
 import { splitList, type CheckerArg, type CheckerSpec, type ReadArg } from '../../testcases/checkers.ts';
-import { readData, readGrid, readValue, type ValueNode } from '../../testcases/jsonValue.ts';
+import { readData, readGrid, readValue, type GridCell, type ValueNode } from '../../testcases/jsonValue.ts';
 import { alternatives, isPattern } from '../../testcases/sentenceParts.ts';
 import { examplesOf } from '../../testcases/patterns.ts';
+import { blockKind, readTask } from '../../testcases/markdownBlocks.ts';
 import { likeText } from '../../testcases/speak.ts';
 import { DataText, FileCard, LongText, ModelText, ReadableValue, Some, Table, ToolCall } from './parts.tsx';
 import { usePatternBook } from './patternBook.ts';
@@ -28,21 +30,53 @@ function DataTable({ node, name }: { node: ValueNode; name: string }) {
   return <div className="stack-xs"><span className="muted small" {...hint(t('testHint.dataTable'), name)}>{name}</span><Table head={columns} rows={rows.map((r) => r.children)} label={name} /></div>;
 }
 
+function CallList({ node }: { node: ValueNode }) {
+  return <ol className="call-list">{node.children.map((c) => <li key={c.key}><ToolCall name={find(c, 'tool')?.text ?? ''} node={find(c, 'arguments') ?? null} /></li>)}</ol>;
+}
+
+/** What a function gets and what it must give, one card for each try. */
+function FunctionTests({ node, name }: { node: ValueNode; name: string }) {
+  const { t } = useText();
+  return <Some list={node.children} first={3}>{(shown) => shown.map((c) => (
+    <div key={c.key} className="call-card function-test">
+      <div className="stack-xs"><span className="muted small" {...hint(t('testHint.functionGets'), name)}>{t('tests.functionGets', { name })}</span>{(find(c, 'args')?.children ?? []).map((a) => <ReadableValue key={a.key} node={a} />)}{(find(c, 'args')?.children.length ?? 0) === 0 && <span className="muted">{t('tests.emptyList')}</span>}</div>
+      <div className="stack-xs"><span className="muted small" {...hint(t('testHint.functionGives'), t('tests.functionGives'))}>{t('tests.functionGives')}</span>{find(c, 'expected') && <ReadableValue node={find(c, 'expected')!} />}</div>
+    </div>
+  ))}</Some>;
+}
+
+/** One part of a Markdown document: its kind, and what stands in it. */
+function Block({ node }: { node: ValueNode }) {
+  const { t } = useText();
+  const kind = blockKind(node), inner = kind && find(node, kind);
+  if (!kind || !inner) return <ReadableValue node={node} />;
+  const name = t(`markdownBlock.${kind}`), text = find(node, 'text')?.text ?? '';
+  return (
+    <div className="stack-xs">
+      <span className="muted small" {...hint(t('testHint.markdownBlock'), name)}>{name}{(kind === 'h' || kind === 'free' || (kind === 'code' && inner.text !== '')) && <>: <bdi>{inner.text}</bdi></>}</span>
+      {kind === 'h' && <strong dir="auto">{text}</strong>}
+      {kind === 'code' && <ModelText text={text} code />}
+      {kind === 'table' && (inner.children.length > 0 && inner.children.every((r) => r.kind === 'list') ? <Table head={inner.children[0]!.children.map((c) => c.text)} rows={inner.children.slice(1).map((r) => r.children)} label={name} /> : <ReadableValue node={inner} />)}
+      {kind === 'list' && <ReadableValue node={inner} />}
+      {kind === 'tasks' && <ul className="plain">{inner.children.map((c) => { const task = readTask(c.text); return <li key={c.key} dir="auto"><Icon name={task?.done ? 'check' : 'minus'} size={13} /> {task ? task.text : c.text} <span className="muted small">{task && t(task.done ? 'markdownBlock.done' : 'markdownBlock.open')}</span></li>; })}</ul>}
+    </div>
+  );
+}
+
 function Drawn({ arg, text, read }: { arg: CheckerArg; text: string; read: ReadArg }): ReactNode {
   const { t } = useText();
   switch (arg.shape) {
-    case 'grid': { const grid = readGrid(text); return grid ? <Table head={grid[0] ?? []} rows={grid.slice(1).map((r) => r.map((c) => readCell(c)))} label={t(`checkArg.${arg.label}`)} /> : <DataText text={text} />; }
+    case 'grid': { const grid = readGrid(text); return grid ? <Table head={(grid[0] ?? []).map((c) => c ?? '')} rows={grid.slice(1).map((r) => r.map((c) => readCell(c)))} label={t(`checkArg.${arg.label}`)} /> : <DataText text={text} />; }
     case 'files': { const node = readData(text); return node ? <div className="stack-sm">{node.children.map((c) => <FileCard key={c.key} name={c.name} content={c.text} open={node.children.length === 1} />)}</div> : <DataText text={text} />; }
-    case 'calls': { const node = readData(text); return node ? <ol className="call-list">{node.children.map((c) => <li key={c.key}><ToolCall name={find(c, 'tool')?.text ?? ''} node={find(c, 'arguments') ?? null} /></li>)}</ol> : <DataText text={text} />; }
-    case 'functionTests': {
-      const node = readData(text), name = read('function');
-      return node ? <Some list={node.children} first={3}>{(shown) => shown.map((c) => (
-        <div key={c.key} className="call-card function-test">
-          <div className="stack-xs"><span className="muted small" {...hint(t('testHint.functionGets'), name)}>{t('tests.functionGets', { name })}</span>{(find(c, 'args')?.children ?? []).map((a) => <ReadableValue key={a.key} node={a} />)}{(find(c, 'args')?.children.length ?? 0) === 0 && <span className="muted">{t('tests.emptyList')}</span>}</div>
-          <div className="stack-xs"><span className="muted small" {...hint(t('testHint.functionGives'), t('tests.functionGives'))}>{t('tests.functionGives')}</span>{find(c, 'expected') && <ReadableValue node={find(c, 'expected')!} />}</div>
-        </div>
-      ))}</Some> : <DataText text={text} />;
-    }
+    case 'calls': { const node = readData(text); return node ? <CallList node={node} /> : <DataText text={text} />; }
+    case 'functionTests': { const node = readData(text); return node ? <FunctionTests node={node} name={read('function')} /> : <DataText text={text} />; }
+    case 'testSets': { const node = readData(text); return node ? <div className="stack">{node.children.map((c) => <FunctionTests key={c.key} node={c} name={c.name} />)}</div> : <DataText text={text} />; }
+    case 'ways': { const node = readData(text); return node ? <div className="stack-sm">{node.children.map((w, i) => <div key={w.key} className="stack-xs">{node.children.length > 1 && <span className="muted small" {...hint(t('testHint.way'), t('testEdit.wayNumber', { number: i + 1 }))}>{t('testEdit.wayNumber', { number: i + 1 })}</span>}<CallList node={w} /></div>)}</div> : <DataText text={text} />; }
+    case 'codes': { const node = readData(text); return node ? <Some list={node.children} first={3}>{(shown) => <ol className="value-list">{shown.map((c) => <li key={c.key}><ModelText text={c.text} code /></li>)}</ol>}</Some> : <DataText text={text} />; }
+    case 'rowSets': { const node = readData(text); return node ? <ol className="value-list">{node.children.map((c) => <li key={c.key}>{c.children.length === 0 ? <span className="muted">{t('tests.noRows')}</span> : <ReadableValue node={c} />}</li>)}</ol> : <DataText text={text} />; }
+    case 'matrix': { const node = readData(text); return node && node.children.length === 0 ? <span className="muted">{t('tests.noRows')}</span> : <DataText text={text} />; }
+    case 'records': { const node = readData(text); return node ? <div className="stack-sm">{node.children.map((c) => <div key={c.key} className="call-card"><div className="row"><Icon name="file" size={14} /><strong className="mono ltr wrap-anywhere">{c.name}</strong></div><ReadableValue node={c} /></div>)}</div> : <DataText text={text} />; }
+    case 'blocks': { const node = readData(text); return node ? <ol className="value-list">{node.children.map((c) => <li key={c.key}><Block node={c} /></li>)}</ol> : <DataText text={text} />; }
     case 'programCases': {
       const node = readData(text);
       return node ? <Some list={node.children} first={1}>{(shown) => shown.map((c) => (
@@ -55,7 +89,7 @@ function Drawn({ arg, text, read }: { arg: CheckerArg; text: string; read: ReadA
     default: return <div className="quoted"><ModelText text={text} code={arg.shape === 'code'} /></div>;
   }
 }
-const readCell = (text: string): ValueNode => ({ key: text, name: '', kind: 'text', text, children: [] });
+const readCell = (text: GridCell): ValueNode => ({ key: text ?? 'nothing', name: '', kind: text === null ? 'nothing' : 'text', text: text ?? '', children: [] });
 
 /** What the sentence of a checker cannot hold: tables, files, calls and long texts. */
 export default function CheckerDetails({ spec, read }: { spec: CheckerSpec; read: ReadArg }) {

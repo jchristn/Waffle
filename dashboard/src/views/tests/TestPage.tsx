@@ -11,7 +11,7 @@ import { useLiveReload } from '../../hooks/useLive.ts';
 import { useRemote } from '../../hooks/useRemote.ts';
 import { fieldHelp, hint, valueHelp } from '../../i18n/hints.ts';
 import { dimensionText, humanize, useText } from '../../i18n/useText.ts';
-import { toDraft } from '../../testcases/draft.ts';
+import { talksOf, toDraft } from '../../testcases/draft.ts';
 import { patternsOf } from '../../testcases/patterns.ts';
 import { errorText } from '../../utils/errorText.ts';
 import CaseTable from './CaseTable.tsx';
@@ -95,7 +95,7 @@ function Shown({ test, version, onChanged }: { test: TestDetail; version: number
 
   const draft = useMemo(() => toDraft(plain && !chosen ? definition : { ...definition, graders: shown?.graders ?? [], turns: null, sessions: null }), [plain, chosen, definition, shown]);
   const turns = useMemo(() => shown?.sessions.map((s) => s.turns.length) ?? [1], [shown]);
-  const patterns = useMemo(() => patternsOf(draft.graders, draft.tools?.custom.map((c) => c.schema)), [draft]);
+  const patterns = useMemo(() => patternsOf(draft.graders, draft.tools?.custom.map((c) => c.schema), talksOf(draft).flatMap((s) => s.turns.flatMap((x) => x.branches ?? []))), [draft]);
   const book = useExplained(patterns, shown?.patterns ?? NONE);
   const admin = can('tenantAdministrator'), change = admin && test.casesEditable;
   const fixed = written && definition.parameters === null && (definition.paraphrases ?? []).length === 0 && test.ownCases === 0;

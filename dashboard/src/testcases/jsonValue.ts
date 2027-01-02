@@ -76,14 +76,16 @@ export function kindForType(type: string): ValueKind {
   return type === 'integer' || type === 'number' ? 'number' : type === 'boolean' ? 'yesNo' : type === 'array' ? 'list' : type === 'object' ? 'group' : 'text';
 }
 
+/** A cell of a table. Null stands for a cell without a value, which is not the same as an empty text. */
+export type GridCell = string | null;
 /** Reads rows of texts, such as the wanted lines of a CSV table. Null when the text is something else. */
-export function readGrid(text: string): string[][] | null {
+export function readGrid(text: string): GridCell[][] | null {
   try {
     const value = JSON.parse(text) as unknown;
-    return Array.isArray(value) && value.every((r) => Array.isArray(r) && r.every((x) => typeof x === 'string')) ? (value as string[][]) : null;
+    return Array.isArray(value) && value.every((r) => Array.isArray(r) && r.every((x) => typeof x === 'string' || x === null)) ? (value as GridCell[][]) : null;
   } catch { return null; }
 }
-export const writeGrid = (rows: readonly (readonly string[])[]): string => JSON.stringify(rows);
+export const writeGrid = (rows: readonly (readonly GridCell[])[]): string => JSON.stringify(rows);
 
 /** Reads a text that holds a group or a list, such as the result of a tool. Null for any other text, which a person can read as it is. */
 export function readData(text: string): ValueNode | null {

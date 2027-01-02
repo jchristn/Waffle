@@ -217,7 +217,7 @@ export function ToolSet({ tools, readSchema }: { tools: TestTools; readSchema: (
           <h4 {...hint(t('testHint.results'), t('tests.results'))}>{t('tests.results')}</h4>
           {tools.scripted!.map((x, i) => (
             <div key={i} className="call-card">
-              <div className="row"><Icon name="tool" size={14} /><strong className="mono ltr">{x.tool}</strong>{x.isError && <Tag help={t('testHint.resultFailed')}>{t('tests.resultFailed')}</Tag>}{x.exitCode !== null && <span className="muted small">{t('tests.exitCode', { code: String(x.exitCode) })}</span>}</div>
+              <div className="row"><Icon name="tool" size={14} /><strong className="mono ltr">{x.tool}</strong>{x.isError && <Tag help={t('testHint.resultFailed')}>{t('tests.resultFailed')}</Tag>}{x.acts && <Tag help={t('testHint.acts')}>{t('tests.acts')}</Tag>}{x.times !== null && <span className="muted small" {...hint(t('testHint.times'), t('tests.times', { number: x.times }))}>{t('tests.times', { number: x.times })}</span>}{x.exitCode !== null && <span className="muted small">{t('tests.exitCode', { code: String(x.exitCode) })}</span>}</div>
               {x.whenArgumentContains && <p className="muted small">{t('tests.resultWhen')} <bdi className="mono"><ChipText text={x.whenArgumentContains} /></bdi></p>}
               {x.result === '' ? <p className="muted small">{t('tests.emptyText')}</p> : <DataText text={x.result} />}
             </div>

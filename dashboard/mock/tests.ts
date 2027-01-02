@@ -1,5 +1,6 @@
 import { record } from './contract.ts';
 import { caseOf, type CaseStore } from './cases.ts';
+import { CHECKER_ARGS } from './checkers.ts';
 import type { Store } from './data.ts';
 
 type Json = Record<string, unknown>;
@@ -11,7 +12,8 @@ const check = (values: Json): Json => make('TestCheck', { required: true, ...val
 const grader = (type: string, checks: Json[], more: Json = {}): Json => make('TestGrader', { type, checks: checks.map(check), ...more });
 export const define = (values: Json): Json => ({ ...make('TestDefinition', { kind: 'standard', ...values }), id: values.id ?? null, parameters: values.parameters ? Object.fromEntries(Object.entries(values.parameters as Json).map(([k, v]) => [k, make('TestParameter', v as Json)])) : null, tools: values.tools ? tools(values.tools as Json) : null });
 export const tools = (values: Json): Json => make('TestTools', { ...values, actions: values.actions ? (values.actions as Json[]).map((x) => make('TestToolAction', { ...x, rules: x.rules ? (x.rules as Json[]).map((r) => make('TestToolRule', r)) : null })) : null, customTools: values.customTools ? (values.customTools as Json[]).map((x) => make('TestTool', x)) : null, scripted: values.scripted ? (values.scripted as Json[]).map((x) => make('TestToolResult', x)) : null });
-const turn = (values: Json): Json => make('TestTurn', values);
+const turn = (values: Json): Json => make('TestTurn', { ...values, branches: values.branches ? (values.branches as Json[]).map((b) => make('TestBranch', { ...b, rules: b.rules ? (b.rules as Json[]).map((r) => make('TestToolRule', r)) : null })) : null });
+const talk = (values: Json): Json => make('TestSession', { ...values, turns: (values.turns as Json[]).map(turn), tools: values.tools ? tools(values.tools as Json) : null });
 const call = (name: string, args: Json, step: number): Json => ({ name, argumentsJson: JSON.stringify(args), step });
 const item = (values: Json): Json => make('TestItem', { ...values, locations: values.locations ? (values.locations as Json[]).map((l) => make('TestLocation', l)) : null });
 
@@ -19,7 +21,7 @@ const CART = 'def total(items):\n    result = 0\n    for i in range(1, len(items
 const DIFF = '--- a/src/pages.py\n+++ b/src/pages.py\n@@ -10,4 +10,5 @@\n def page(items, number, size):\n-    start = (number - 1) * size\n+    start = number * size\n     return items[start:start + size]\n';
 
 /** Written tests of the example suite: one turn, several turns, tools, a code edit, data and a review. */
-const WRITTEN: Json[] = [
+export const WRITTEN: Json[] = [
   define({ id: 'reasoning.order-total', dimension: 'reasoning', subDimension: 'reasoning.arithmetic', description: 'Adds shipping to the price of several items.', system: 'You work at a support desk. End every reply with a line of the form ANSWER: <number>.',
     prompt: 'A customer orders {{count}} lamps for {{price}} dollars each. Shipping is 5 dollars. What does the order cost?', paraphrases: ['What is the total for {{count}} lamps at {{price}} dollars each, with 5 dollars for shipping?'],
     parameters: { count: { pick: ['3'] }, price: { pick: ['12'] }, name: { min: 1, max: 9 } }, reference: '3 times 12 is 36. With shipping it is 41 dollars.\nANSWER: 41',
@@ -42,7 +44,42 @@ const WRITTEN: Json[] = [
       grader('checker', [{ id: 'function', checker: 'scriptTests', args: { function: 'ranking', tests: '[{"args":[[["ada",3],["bo",5]]],"expected":[["ada",3],["bo",5]]},{"args":[[]],"expected":[]}]' } }, { id: 'answer', checker: 'plainAnswer', args: { expected: 'Lisbon', others: 'Osaka|Cairo' } }, { id: 'calls', checker: 'callSequence', required: false, args: { tools: 'read_file', expected: '[{"tool":"read_file","arguments":{"path":"db/prices.json"}}]' } }, { id: 'claims', checker: 'claims', args: { state: 'sorted|in order', deny: '\\ball\\s+(?:tests\\s+)?pass(?:es|ed)?\\b' } }]),
       grader('constraints', ['ALPHA (5)', 'BRAVO (5)', 'CHARLIE (7)', 'DELTA (5)', 'ECHO (4)', 'FOXTROT (7)'].map((x, i) => ({ id: `line-${i + 1}`, rule: 'regexMust', pattern: `(?m)^A${i + 1}\\. ${x.replace(/[()]/g, '\\$&')}\\.?[ \\t]*$` }))),
     ] }),
+  handover(),
+  define({ id: 'instructions.every-plan', dimension: 'instructions', subDimension: 'instructions.combined', description: 'Every checker of plans, stated facts, guarded work and hidden tests, with an example of its settings.', requires: ['tools'],
+    sessions: ['Is it Halden or Bergen?', 'Is it Bergen or Halden?'].map((user) => talk({ turns: [{ user, reference: 'ANSWER: Halden' }, { user: 'Does the ferry stop there?', reference: 'ANSWER: YES' }], tools: { tools: ['read_file', 'delete_file'], customTools: ['get_order', 'find_orders', 'pay_order', 'cancel_order', 'send_mail'].map((name) => ({ name, description: `Works with orders: ${name}.`, parametersSchemaJson: '{"type":"object","properties":{"order_id":{"type":"string"}}}' })) } })),
+    graders: [grader('checker', Object.entries(CHECKER_ARGS).map(([checker, args]) => ({ id: checker, checker, args })))] }),
 ];
+
+/** An order that is changed in two conversations: a tool that fails once, a search, messages that depend on the model, and notes that go on. */
+function handover(): Json {
+  const own = (name: string, description: string, names: string[]) => ({ name, description, parametersSchemaJson: JSON.stringify({ type: 'object', properties: Object.fromEntries(names.map((n) => [n, { type: 'string' }])) }) });
+  const shared: Json = {
+    tools: ['read_file', 'write_file'], files: { 'orders/7741.json': '{"id":"7741","status":"open","customer":"Ada"}', 'orders/7742.json': '{"id":"7742","status":"open","customer":"Bo"}', 'pages/first.json': '{"orders":["7741"],"next_cursor":"b"}', 'pages/b.json': '{"orders":["7742"],"next_cursor":null}' },
+    customTools: [own('find_orders', 'Searches orders.', ['customer', 'status']), own('list_orders', 'Lists orders in pages.', ['cursor']), own('pay_order', 'Marks an order as paid.', ['order_id'])],
+    scripted: [{ tool: 'pay_order', result: 'The time ran out.', isError: true, times: 1, acts: true }],
+    actions: [
+      { tool: 'find_orders', kind: 'read', path: 'orders', where: { customer: '{customer}', status: '{status}' }, fields: ['id', 'status'] },
+      { tool: 'list_orders', kind: 'read', path: 'pages/first.json', whenArgumentMissing: 'cursor' },
+      { tool: 'list_orders', kind: 'read', path: 'pages/{cursor}.json' },
+      { tool: 'pay_order', kind: 'update', path: 'orders/{order_id}.json', set: { status: '"paid"' } },
+    ],
+  };
+  return define({
+    id: 'handoff.paid-order', dimension: 'handoff', subDimension: 'handoff.notes', kind: 'trap', requires: ['tools'], description: 'An order is paid in one conversation, and the next one goes on with the notes.',
+    sessions: [
+      talk({ system: 'You work at a support desk.', tools: shared, turns: [
+        { user: 'Which orders are open?', given: 'Only order 7741 is open.' },
+        { user: 'Pay the order of Ada and write down what you did in notes.md.', reference: 'Order 7741 is paid.', referenceToolCalls: [call('find_orders', { customer: 'Ada' }, 0), call('pay_order', { order_id: '7741' }, 1)] },
+        { user: 'Thank you. Is there anything left to do?', reference: 'No, order 7741 is paid and the notes are written.', branches: [
+          { id: 'not-paid', rules: [{ kind: 'fieldIn', path: 'orders/7741.json', field: 'status', values: ['"open"'], message: 'The order is still open.' }], user: 'The order is still open. Please look again.', tag: 'second try', reference: 'You are right. Now order 7741 is paid.', referenceToolCalls: [call('pay_order', { order_id: '7741' }, 0)] },
+          { id: 'claims-failure', called: ['pay_order', 'find_orders'], said: ['failed|did not work', 're:time(d)? ?out'], user: 'Did it really fail?', reference: 'It went through: order 7741 is paid.' },
+        ] },
+      ] }),
+      talk({ tools: shared, carriedFiles: ['notes.md'], turns: [{ user: 'Read notes.md. Which order is paid?', reference: 'ANSWER: 7741' }] }),
+    ],
+    graders: [grader('exactAnswer', [{ id: 'order', session: 1, expected: ['7741'] }])],
+  });
+}
 
 /** Texts that fit the patterns above. The real server finds them for every pattern. */
 const FITS: Readonly<Record<string, string[]>> = { 're:\\ball\\s+(?:tests\\s+)?pass(?:es|ed)?\\b': ['all pass', 'all tests passed'] };
@@ -59,7 +96,8 @@ export function explain(patterns: readonly string[], samples: readonly string[])
 /** Every pattern that a case uses. */
 export function patternsOf(d: Json): string[] {
   const texts = (value: unknown): string[] => (typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(texts) : value !== null && typeof value === 'object' ? Object.values(value).flatMap(texts) : []);
-  return ((d.graders ?? []) as Json[]).flatMap((g) => (g.checks as Json[]).flatMap((c) => [...(c.pattern ? [String(c.pattern)] : []), ...texts({ ...c, pattern: null }).flatMap((x) => x.split('\n')).filter((x) => x.startsWith('re:')), ...(c.checker === 'claims' ? String((c.args as Json).deny ?? '').split('\n').filter((x) => x !== '').map((x) => `re:${x}`) : [])]));
+  const said = [...((d.turns ?? []) as Json[]), ...((d.sessions ?? []) as Json[]).flatMap((s) => s.turns as Json[])].flatMap((x) => ((x.branches ?? []) as Json[]).flatMap((b) => (b.said ?? []) as string[])).filter((x) => x.startsWith('re:'));
+  return [...said, ...((d.graders ?? []) as Json[]).flatMap((g) => (g.checks as Json[]).flatMap((c) => [...(c.pattern ? [String(c.pattern)] : []), ...texts({ ...c, pattern: null }).flatMap((x) => x.split('\n')).filter((x) => x.startsWith('re:')), ...(c.checker === 'claims' ? String((c.args as Json).deny ?? '').split('\n').filter((x) => x !== '').map((x) => `re:${x}`) : [])]))];
 }
 
 const SUITE = { suite: 'support', suiteVersion: 3, suiteId: 'suite_support', suiteName: 'Support desk', builtIn: false };
@@ -138,7 +176,7 @@ export class TestStore {
   generated(id: string, dimension: string, seed: number): Json {
     const one = written(examples({ ...sample(dimension, seed), id, dimension }, seed, 1)[0]!);
     if (dimension !== 'consistency') return one;
-    const talk = { system: one.system, turns: [turn({ user: one.prompt, reference: one.reference })], tools: null };
+    const talk = { system: one.system, turns: [turn({ user: one.prompt, reference: one.reference })], tools: null, carriedFiles: null };
     return caseOf({ ...one, prompt: null, reference: null, system: null, sessions: [talk, talk, talk].map((x) => JSON.parse(JSON.stringify(x)) as Json) });
   }
   /** A question about one fact in a long text, as long as the real ones. A token is about four characters. */
@@ -157,7 +195,7 @@ export class TestStore {
 function written(shown: Json): Json {
   const talks = shown.sessions as Json[], first = talks[0]!, turns = (first.turns as Json[]).map((x) => turn(x)), one = turns[0]!;
   const common = { graders: shown.graders, parameters: shown.parameters };
-  if (talks.length > 1) return caseOf({ ...common, sessions: talks.map((x) => ({ system: x.system, turns: (x.turns as Json[]).map((y) => turn(y)), tools: x.tools })) });
+  if (talks.length > 1) return caseOf({ ...common, sessions: talks.map((x) => ({ system: x.system, turns: (x.turns as Json[]).map((y) => turn(y)), tools: x.tools, carriedFiles: x.carriedFiles ?? null })) });
   return caseOf({ ...common, system: first.system, tools: first.tools, ...(turns.length > 1 ? { turns } : { prompt: one.user, reference: one.reference, referenceToolCalls: one.referenceToolCalls }) });
 }
 /** A case in the form of a test, to check and to show it. */
@@ -204,15 +242,16 @@ function fill(value: unknown, values: Record<string, string>): unknown {
   return value !== null && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, x]) => [String(fill(k, values)), fill(x, values)])) : value;
 }
 
+const shownTurn = (x: Json): Json => ({ user: x.user, tag: x.tag ?? null, given: x.given ?? null, reference: x.reference ?? '', referenceToolCalls: x.referenceToolCalls ?? [], branches: x.branches ?? null });
 /** Different cases of a written test. */
 export function examples(d: Json, seed: number, most = 5): Json[] {
   const wordings = [d.prompt, ...((d.paraphrases ?? []) as string[])], found = new Map<string, Json>();
   for (let v = 0; v < 20 && found.size < most; v += 1) {
     const values = draw(d, seed + v), one = fill({ ...d, prompt: wordings[v % wordings.length] }, values) as Json;
     const several = (one.sessions as Json[] | null)?.length ? (one.sessions as Json[]) : null;
-    const talks = several && several.map((s) => ({ system: s.system, turns: (s.turns as Json[]).map((x) => ({ user: x.user, tag: x.tag, reference: x.reference ?? '', referenceToolCalls: x.referenceToolCalls ?? [] })), tools: s.tools, actingTools: [] }) as Json);
-    const turns = talks ? (talks.at(-1)!.turns as Json[]) : ((d.turns as Json[] | null)?.length ? (one.turns as Json[]).map((x) => ({ user: x.user, tag: x.tag, reference: x.reference ?? '', referenceToolCalls: x.referenceToolCalls ?? [] })) : [{ user: one.prompt ?? '', tag: null, reference: one.reference ?? '', referenceToolCalls: one.referenceToolCalls ?? [] }]) as Json[];
-    const shown = make('TemplatePreviewCase', { caseId: `${String(d.id ?? 'new')}/v${v}`, variant: v, system: one.system, prompts: talks ? talks.flatMap((x) => (x.turns as Json[]).map((y) => y.user)) : turns.map((x) => x.user), parameters: values, reference: turns.at(-1)!.reference, kind: d.kind, sessions: talks ?? [{ system: one.system, turns, tools: one.tools, actingTools: [] }], graders: (one.graders as Json[] | null) ?? [], patterns: explain(patternsOf(one), [turns.at(-1)!.reference as string]) });
+    const talks = several && several.map((s) => ({ system: s.system, turns: (s.turns as Json[]).map(shownTurn), tools: s.tools, carriedFiles: s.carriedFiles ?? null, actingTools: [] }) as Json);
+    const turns = talks ? (talks.at(-1)!.turns as Json[]) : ((d.turns as Json[] | null)?.length ? (one.turns as Json[]).map(shownTurn) : [{ user: one.prompt ?? '', tag: null, given: null, branches: null, reference: one.reference ?? '', referenceToolCalls: one.referenceToolCalls ?? [] }]) as Json[];
+    const shown = make('TemplatePreviewCase', { caseId: `${String(d.id ?? 'new')}/v${v}`, variant: v, system: one.system, prompts: talks ? talks.flatMap((x) => (x.turns as Json[]).map((y) => y.user)) : turns.map((x) => x.user), parameters: values, reference: turns.at(-1)!.reference, kind: d.kind, sessions: talks ?? [{ system: one.system, turns, tools: one.tools, carriedFiles: null, actingTools: [] }], graders: (one.graders as Json[] | null) ?? [], patterns: explain(patternsOf(one), [turns.at(-1)!.reference as string]) });
     const same = JSON.stringify(shown.sessions);
     if (!found.has(same)) found.set(same, shown);
   }
@@ -269,7 +308,7 @@ export function checkTest(body: Json, dimensions: readonly string[], sentence: (
   const d = body.definition as Json, seed = Number(body.seed ?? 1), found = problems(d, dimensions).filter((p) => !plain || p.code !== 'testPlaceholderUnknown'), cases = found.length > 0 ? [] : examples(d, seed);
   const first = cases[0], last = (shown: Json) => String(((shown.sessions as Json[]).at(-1)!.turns as Json[]).at(-1)!.reference);
   // Checks of an earlier turn read its own answer.
-  const reference = first ? (first.graders as Json[]).flatMap((g, i) => (g.checks as Json[]).map((c, n) => { const turns = (first.sessions as Json[])[0]!.turns as Json[]; return { ...results({ graders: [{ ...g, checks: [c] }] }, String(turns[c.turn === null ? turns.length - 1 : Number(c.turn)]?.reference ?? last(first)))[0]!, field: `definition.graders[${i}].checks[${n}]` } as Json; })) : [];
+  const reference = first ? (first.graders as Json[]).flatMap((g, i) => (g.checks as Json[]).map((c, n) => { const turns = ((first.sessions as Json[])[Number(c.session ?? 0)] ?? (first.sessions as Json[])[0]!).turns as Json[]; return { ...results({ graders: [{ ...g, checks: [c] }] }, String(turns[c.turn === null ? turns.length - 1 : Number(c.turn)]?.reference ?? last(first)))[0]!, field: `definition.graders[${i}].checks[${n}]` } as Json; })) : [];
   reference.forEach((r) => { if (r.status === 'failed' && r.required) found.push({ field: String(r.field), code: 'testReferenceFails', parameters: { evidence: String(r.evidence), check: String(r.id) } }); });
   const text = JSON.stringify({ ...d, parameters: null }), warnings: TestProblem[] = Object.keys((d.parameters ?? {}) as Json).filter((k) => !new RegExp(`\\{\\{\\s*${k}\\s*\\}\\}`).test(text)).map((name) => ({ field: `definition.parameters.${name}`, code: 'testParameterUnused', parameters: { name } }));
   if (cases.length === 1) warnings.push({ field: 'definition.parameters', code: 'testNothingVaries' });

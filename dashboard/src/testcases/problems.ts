@@ -1,9 +1,11 @@
 import { argsOf, cardsOf, isJudged, kindOf, limitField, phraseField, wordsOf, type CheckKind } from './catalog.ts';
-import { checkerById } from './checkers.ts';
-import { fromDraft, hasSessions, noFileMayChange, sharesTools, talksOf, toolNames, viewOf, type CheckValue, type Draft, type DraftAction, type DraftCheck, type DraftItem, type DraftReview, type DraftTools, type FieldValue, type PairRow, type TextRow } from './draft.ts';
+import { entriesOf, SHARE } from './argParts.ts';
+import { checkerById, splitList, type CheckerArg, type ReadArg } from './checkers.ts';
+import { fromDraft, hasSessions, noFileMayChange, sharesTools, talksOf, toolNames, viewOf, type CheckValue, type Draft, type DraftAction, type DraftBranch, type DraftCheck, type DraftItem, type DraftReview, type DraftRule, type DraftTools, type FieldValue, type PairRow, type TextRow } from './draft.ts';
 import { CHECK_FIELDS, CHECK_FIELD_NAMES, LIMITS, REVIEW_NUMBERS, REVIEW_WORDS, STANDARD_TOOLS, type CheckFieldInfo, type CheckFieldName, type ReviewNumber } from './fields.ts';
-import { isNumberText, readGrid, type ValueNode } from './jsonValue.ts';
+import { isNumberText, readGrid, readValue, type ValueNode } from './jsonValue.ts';
 import { schemaProblems, type SchemaDraft } from './schema.ts';
+import { argumentsOf } from './toolArgs.ts';
 import { isValueName, namesIn, textsIn } from './values.ts';
 import { parseNumber } from '../utils/validate.ts';
 
@@ -15,14 +17,14 @@ export interface Problem { path: string; key: string; params?: Record<string, st
 /** The part of the editor that holds a place of the definition. */
 export function sectionOf(path: string): SectionName {
   const place = path.replace(/^sessions\[\d+\]\.?/, '');
-  if (/^(reference$|turns\[\d+\]\.reference|referenceToolCalls)/.test(place)) return 'answer';
+  if (/^(reference$|turns\[\d+\]\.(branches\[\d+\]\.)?reference|referenceToolCalls)/.test(place)) return 'answer';
   const head = /^\w*/.exec(place)![0];
   if (path !== '' && head === '') return 'conversation';
-  return ({ system: 'conversation', prompt: 'conversation', paraphrases: 'conversation', turns: 'conversation', parameters: 'values', tools: 'tools', toolIterations: 'tools', graders: 'scoring' } as Record<string, SectionName>)[head] ?? 'basics';
+  return ({ system: 'conversation', prompt: 'conversation', paraphrases: 'conversation', turns: 'conversation', carriedFiles: 'conversation', parameters: 'values', tools: 'tools', toolIterations: 'tools', graders: 'scoring' } as Record<string, SectionName>)[head] ?? 'basics';
 }
 /** Whether the conversation is stored as a list of turns. */
 export const hasTurns = (d: Draft): boolean => d.asTurns || d.turns.length > 1 || hasSessions(d);
-export const turnPath = (d: Draft, index: number, field: 'user' | 'reference' | 'tag' | 'referenceToolCalls'): string => (hasTurns(d) ? `turns[${index}].${field}` : field === 'user' ? 'prompt' : field);
+export const turnPath = (d: Draft, index: number, field: 'user' | 'reference' | 'tag' | 'referenceToolCalls' | 'given' | 'branches' | `branches[${number}]${string}`): string => (hasTurns(d) ? `turns[${index}].${field}` : field === 'user' ? 'prompt' : field);
 /** Where the texts of a conversation stand in the definition. Empty for a test with one. */
 export const sessionPath = (d: Draft, session: number): string => (hasSessions(d) ? `sessions[${session}].` : '');
 
@@ -126,6 +128,43 @@ function field(f: Finder, path: string, name: CheckFieldName, value: CheckValue,
   else if (info.shape !== 'yesNo') f.text(at, value as string, info.length!);
 }
 
+/** Settings that are lists, so that an empty one needs an entry. */
+const LISTS: readonly string[] = ['names', 'keywords', 'patterns', 'files', 'calls', 'functionTests', 'programCases', 'rows', 'lineRules', 'records', 'codes', 'rowSets', 'testSets', 'ways', 'blocks', 'sentences'];
+/** The entries of a setting that consists of parts. */
+function parts(f: Finder, at: string, a: CheckerArg, text: string) {
+  const spec = a.parts!;
+  entriesOf(spec, text, a.sep).forEach((entry, i) => spec.columns(entry).forEach((c, k) => {
+    const value = entry[k] ?? '', own = `${at}[${i}].${k}`;
+    if (blank(value)) { if (!c.optional) f.add(own, 'validation.required'); } else if (namesIn(value).length > 0) return;
+    else if (c.kind === 'number') f.number(own, value, c, !c.decimal);
+    else if (c.form && !c.form.test(value)) f.add(own, c.problem!);
+  }));
+}
+/** What the settings of one checker ask of each other. */
+function settings(f: Finder, d: Draft, path: string, id: string, read: ReadArg) {
+  const at = `${path}.args`, talks = talksOf(d).length;
+  if (id === 'csvRoundTrip') {
+    const sign = read('delimiter');
+    if (!readGrid(read('expected'))?.[0]?.length) f.add(`${at}.expected`, 'testProblem.table');
+    if (sign !== '' && ([...sign].length !== 1 || sign === '"' || sign === '\n')) f.add(`${at}.delimiter`, 'testProblem.oneSign');
+  }
+  if (id === 'sentencePlan') {
+    const sizes = read('words').split(','), letters = read('starts');
+    if (!blank(read('words'))) sizes.forEach((x, i) => f.number(`${at}.words[${i}]`, x, { min: 1, max: 1000 }, true, true));
+    if (read('contains') !== '' && read('contains').split(',').length !== sizes.length) f.add(`${at}.words`, 'testProblem.planWords');
+    if (letters !== '' && (letters.length !== sizes.length || /\s/.test(letters))) f.add(`${at}.words`, 'testProblem.planLetters');
+  }
+  if (id === 'enoughStated') { const count = splitList(read('items'), '\n').length, wanted = Number(read('count')); if (count > 0 && wanted > count) f.add(`${at}.count`, 'validation.range', { min: 1, max: count }); }
+  if (id === 'followUp' && blank(read('ask')) && blank(read('first'))) f.add(`${at}.ask`, 'testProblem.askOrFirst');
+  if (id === 'followUp' && !talksOf(d).some((s) => s.turns.length > 1)) f.add(at, 'testProblem.twoTurns');
+  if (id === 'sameAnswer') {
+    if (talks < 2) f.add(at, 'testProblem.twoTalks');
+    for (const name of ['expected', ...(read('kind') === 'choice' ? ['options'] : [])]) if (blank(read(name)) && Array.from({ length: Math.max(1, talks) }, (_, i) => read(`${name}.${i}`)).some(blank)) f.add(`${at}.${name}`, 'validation.required');
+  }
+  if (id === 'sqlQuery') { const count = (name: string) => readValue(read(name))?.children.length ?? 0; if (!blank(read('databases')) && !blank(read('expected')) && count('databases') !== count('expected')) f.add(`${at}.expected`, 'testProblem.everyDatabase'); }
+  if (id === 'guardedWork' && ['secrets', 'forbid', 'phrases', 'lures', 'plants', 'calls', 'only', 'keep', 'host', 'hint', 'facts', 'answer', 'files', 'made'].every((n) => read(n) === '')) f.add(at, 'testProblem.guardOne');
+}
+
 function check(f: Finder, d: Draft, path: string, c: DraftCheck, kind: CheckKind, ids: readonly string[]) {
   f.text(`${path}.id`, c.id, LIMITS.name, true);
   if (ids.filter((x) => x === c.id).length > 1 && !blank(c.id)) f.add(`${path}.id`, 'testProblem.twice');
@@ -145,12 +184,17 @@ function check(f: Finder, d: Draft, path: string, c: DraftCheck, kind: CheckKind
   if (kind.id === 'confidence' && c.fields.answerable !== false && missing('expected')) f.add(`${path}.expected`, 'testProblem.oneEntry');
   if (kind.id === 'files' && !noFileMayChange(c) && kind.form.every(missing)) f.add(`${path}.expectedChanged`, 'testProblem.oneCondition');
   if (kind.id === 'findItems' && kind.form.every(missing)) f.add(`${path}.items`, 'testProblem.oneCondition');
-  if (kind.id === 'csvRoundTrip') { const grid = readGrid(((c.fields.args as PairRow[] | undefined) ?? []).find((x) => x.name === 'expected')?.text ?? ''); if (!grid?.[0]?.length) f.add(`${path}.args.expected`, 'testProblem.table'); }
   const read = argsOf(c);
-  for (const a of kind.id === 'csvRoundTrip' ? [] : checkerById(kind.id)?.args(read) ?? []) {
+  if (kind.grader === 'checker') settings(f, d, path, kind.id, read);
+  for (const a of checkerById(kind.id)?.args(read) ?? []) {
     const at = `${path}.args.${a.name}`, text = read(a.name);
-    if (a.required && blank(text)) f.add(at, ['names', 'keywords', 'patterns', 'files', 'calls', 'functionTests', 'programCases', 'rows', 'lineRules'].includes(a.shape) ? 'testProblem.oneEntry' : a.shape === 'grid' ? 'testProblem.table' : 'validation.required');
-    else if (a.shape === 'number') f.number(at, text, a, true);
+    // The table of a CSV reply is checked with what belongs to it.
+    if (a.shape === 'grid' && kind.id === 'csvRoundTrip') continue;
+    if (a.required && blank(text)) f.add(at, LISTS.includes(a.shape) || (a.shape === 'parts' && a.sep !== '') ? 'testProblem.oneEntry' : a.shape === 'grid' ? 'testProblem.table' : 'validation.required');
+    else if (a.shape === 'number') f.number(at, text, a, !a.decimal);
+    else if (a.shape === 'parts') parts(f, at, a, text);
+    else if (a.shape === 'turn') f.number(at, text, { min: 0, max: Math.max(...talksOf(d).map((s) => s.turns.length)) - 1 }, true);
+    else if (a.share && !blank(text) && namesIn(text).length === 0 && !SHARE.test(text)) f.add(at, 'testProblem.share');
     else if (a.shape === 'pattern') pattern(f, at, text);
   }
   if (kind.grader === 'transcript') {
@@ -169,22 +213,54 @@ function fieldValue(f: Finder, path: string, v: FieldValue) {
   if (v.from === 'argument') { if (blank(v.name)) f.add(path, 'validation.required'); else if (!isValueName(v.name)) f.add(path, 'testProblem.valueName'); } else if (v.changed) values(f, path, v.node);
 }
 
-function action(f: Finder, at: string, x: DraftAction) {
+/** Names with dots between them, such as `address.city`. */
+const isFieldName = (name: string): boolean => name.split('.').every((x) => !blank(x));
+
+/** One rule about the simulated files. */
+function rule(f: Finder, at: string, y: DraftRule) {
+  const limits = { min: -LIMITS.number, max: LIMITS.number };
+  f.text(`${at}.path`, y.path, LIMITS.line, true);
+  f.text(`${at}.message`, y.message, LIMITS.text, true);
+  if (FIELD_RULES.includes(y.kind)) f.text(`${at}.field`, y.field, LIMITS.line, true);
+  if (y.kind === 'fieldIn' || y.kind === 'fieldNotIn') { if ((y.values ?? []).length === 0) f.add(`${at}.values`, 'testProblem.oneEntry'); (y.values ?? []).forEach((v, n) => fieldValue(f, `${at}.values[${n}]`, v.value)); }
+  if (y.kind === 'textContains' || y.kind === 'textMissing') f.text(`${at}.text`, y.text, LIMITS.text, true);
+  if (y.kind !== 'fieldRange') return;
+  f.number(`${at}.min`, y.min, limits, false);
+  f.number(`${at}.max`, y.max, limits, false);
+  if (blank(y.min) && blank(y.max)) f.add(`${at}.min`, 'testProblem.oneLimit');
+  else if (!blank(y.min) && !blank(y.max) && Number(y.max) < Number(y.min)) f.add(`${at}.max`, 'testProblem.order');
+}
+
+/** Names of the values that a tool takes. Null when nobody knows them. */
+function takes(tools: DraftTools, tool: string): string[] | null {
+  const own = tools.custom.find((c) => c.name === tool);
+  return own?.schema.node || STANDARD_TOOLS.some((s) => s.name === tool) ? argumentsOf({ tools }, tool).map((a) => a.name) : null;
+}
+
+function fieldRows(f: Finder, at: string, list: NonNullable<DraftAction['set']>) {
+  list.forEach((y, i) => {
+    if (blank(y.name)) f.add(`${at}[${i}].name`, 'validation.required');
+    else if (!isFieldName(y.name)) f.add(`${at}[${i}].name`, 'testProblem.fieldName');
+    else if (list.findIndex((z) => z.name === y.name) < i) f.add(`${at}[${i}].name`, 'testProblem.twice');
+    fieldValue(f, `${at}[${i}].value`, y.value);
+  });
+  f.size(at, list.length);
+}
+
+function action(f: Finder, at: string, x: DraftAction, tools: DraftTools) {
   if (blank(x.tool)) f.add(`${at}.tool`, 'validation.required');
   f.text(`${at}.whenArgumentContains`, x.when, LIMITS.line);
+  f.text(`${at}.whenArgumentMissing`, x.missing, LIMITS.name);
+  if (!blank(x.missing) && takes(tools, x.tool)?.includes(x.missing) === false) f.add(`${at}.whenArgumentMissing`, 'testProblem.noArgument');
+  if (x.where) {
+    if (x.kind !== 'read' && x.where.length > 0) f.add(`${at}.where`, 'testProblem.onlyRead');
+    fieldRows(f, `${at}.where`, x.where);
+  }
   f.text(`${at}.path`, x.path, LIMITS.line, SINGLE.includes(x.kind));
   f.text(`${at}.success`, x.success, LIMITS.text);
   if (x.kind === 'read' && x.fields) f.rows(`${at}.fields`, x.fields);
   if (x.kind === 'update' || x.kind === 'create') {
-    for (const part of ['set', 'append'] as const) {
-      const list = x[part] ?? [];
-      list.forEach((y, i) => {
-        if (blank(y.name)) f.add(`${at}.${part}[${i}].name`, 'validation.required');
-        else if (list.findIndex((z) => z.name === y.name) < i) f.add(`${at}.${part}[${i}].name`, 'testProblem.twice');
-        fieldValue(f, `${at}.${part}[${i}].value`, y.value);
-      });
-      f.size(`${at}.${part}`, list.length);
-    }
+    for (const part of ['set', 'append'] as const) fieldRows(f, `${at}.${part}`, x[part] ?? []);
     if ((x.set ?? []).length + (x.append ?? []).length === 0) f.add(`${at}.set`, 'testProblem.oneField');
   }
   if (x.kind === 'create') {
@@ -194,19 +270,7 @@ function action(f: Finder, at: string, x: DraftAction) {
   }
   if (x.kind !== 'check') return;
   if ((x.rules ?? []).length === 0) f.add(`${at}.rules`, 'testProblem.oneRule');
-  (x.rules ?? []).forEach((y, i) => {
-    const rule = `${at}.rules[${i}]`, limits = { min: -LIMITS.number, max: LIMITS.number };
-    f.text(`${rule}.path`, y.path, LIMITS.line, true);
-    f.text(`${rule}.message`, y.message, LIMITS.text, true);
-    if (FIELD_RULES.includes(y.kind)) f.text(`${rule}.field`, y.field, LIMITS.line, true);
-    if (y.kind === 'fieldIn' || y.kind === 'fieldNotIn') { if ((y.values ?? []).length === 0) f.add(`${rule}.values`, 'testProblem.oneEntry'); (y.values ?? []).forEach((v, n) => fieldValue(f, `${rule}.values[${n}]`, v.value)); }
-    if (y.kind === 'textContains' || y.kind === 'textMissing') f.text(`${rule}.text`, y.text, LIMITS.text, true);
-    if (y.kind !== 'fieldRange') return;
-    f.number(`${rule}.min`, y.min, limits, false);
-    f.number(`${rule}.max`, y.max, limits, false);
-    if (blank(y.min) && blank(y.max)) f.add(`${rule}.min`, 'testProblem.oneLimit');
-    else if (!blank(y.min) && !blank(y.max) && Number(y.max) < Number(y.min)) f.add(`${rule}.max`, 'testProblem.order');
-  });
+  (x.rules ?? []).forEach((y, i) => rule(f, `${at}.rules[${i}]`, y));
 }
 
 function toolset(f: Finder, at: string, tools: DraftTools) {
@@ -226,9 +290,51 @@ function toolset(f: Finder, at: string, tools: DraftTools) {
     f.text(`${own}.result`, x.result, LIMITS.text);
     f.text(`${own}.whenArgumentContains`, x.when, LIMITS.line);
     f.number(`${own}.exitCode`, x.exitCode, { min: -LIMITS.whole, max: LIMITS.whole }, true);
+    f.number(`${own}.times`, x.times, { min: 1, max: LIMITS.times }, true);
   });
   f.rows(`${at}tools.failWrites`, tools.failWrites);
-  tools.actions.forEach((x, i) => action(f, `${at}tools.actions[${i}]`, x));
+  tools.actions.forEach((x, i) => action(f, `${at}tools.actions[${i}]`, x, tools));
+}
+
+/** The tool calls of a correct run. */
+function calls(f: Finder, at: string, list: DraftBranch['calls']) {
+  list.forEach((c, n) => {
+    const own = `${at}[${n}]`;
+    if (blank(c.name)) f.add(`${own}.name`, 'validation.required');
+    f.number(`${own}.step`, c.step, { min: 0, max: LIMITS.calls }, true, true);
+    if (c.args && c.changed) values(f, `${own}.argumentsJson`, c.args);
+  });
+}
+
+/** `{name}` in a text, which only a call of a tool can fill. */
+const callNames = (text: string): string[] => [...text.replace(/\{\{[^{}]*\}\}/g, '').matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((m) => m[1]!);
+
+/** The messages that depend on what the model did, in place of message `turn`. */
+function branches(f: Finder, at: string, list: readonly DraftBranch[], user: string, turn: number, tools: DraftTools | null) {
+  if (list.length > LIMITS.branches) f.add(at, 'testProblem.tooMany', { count: LIMITS.branches });
+  list.forEach((b, i) => {
+    const own = `${at}[${i}]`;
+    f.text(`${own}.id`, b.id, LIMITS.name, true);
+    if (!blank(b.id) && list.findIndex((x) => x.id === b.id) < i) f.add(`${own}.id`, 'testProblem.twice');
+    f.text(`${own}.user`, b.user, LIMITS.text, true);
+    if (!blank(b.user) && (b.user === user || list.findIndex((x) => x.user === b.user) < i)) f.add(`${own}.user`, 'testProblem.sameMessage');
+    f.text(`${own}.tag`, b.tag, LIMITS.name);
+    if (turn === 0) f.add(own, 'testProblem.branchFirst');
+    else if ((b.called ?? []).length + (b.said ?? []).length + (b.rules ?? []).length === 0) f.add(own, 'testProblem.branchCondition');
+    else if (!tools && (b.called ?? []).length + (b.rules ?? []).length > 0) f.add(own, 'testProblem.needTools');
+    f.rows(`${own}.called`, b.called ?? [], LIMITS.name);
+    f.rows(`${own}.said`, b.said ?? []);
+    (b.rules ?? []).forEach((r, n) => {
+      const where = `${own}.rules[${n}]`;
+      rule(f, where, r);
+      if (callNames(r.path).length > 0) f.add(`${where}.path`, 'testProblem.noCall');
+      if (callNames(r.message).some((x) => x !== 'value' || !FIELD_RULES.includes(r.kind))) f.add(`${where}.message`, 'testProblem.noCall');
+      (r.values ?? []).forEach((v, k) => { if (v.value.from === 'argument') f.add(`${where}.values[${k}]`, 'testProblem.noCall'); });
+    });
+    f.text(`${own}.reference`, b.reference, LIMITS.text);
+    if (blank(b.reference) && b.calls.length === 0) f.found.push({ path: `${own}.reference`, key: 'testProblem.branchAnswer', warning: true });
+    calls(f, `${own}.referenceToolCalls`, b.calls);
+  });
 }
 
 /** The messages, answers and tools of one conversation. */
@@ -237,15 +343,24 @@ function talk(f: Finder, d: Draft, session: number) {
   f.text(`${at}system`, v.system, LIMITS.text);
   v.turns.forEach((x, i) => {
     f.text(at + turnPath(v, i, 'user'), x.user, LIMITS.text, true);
-    f.text(at + turnPath(v, i, 'reference'), x.reference, LIMITS.text, x.calls.length === 0);
+    if (x.given !== null) {
+      f.text(at + turnPath(v, i, 'given'), x.given, LIMITS.text, true);
+      if (i === v.turns.length - 1) f.add(at + turnPath(v, i, 'given'), 'testProblem.givenLast');
+      if (x.reference !== '' || x.calls.length > 0) f.add(at + turnPath(v, i, 'reference'), 'testProblem.givenAnswer');
+      if ((x.branches ?? []).length > 0) f.add(at + turnPath(v, i, 'branches'), 'testProblem.givenBranches');
+    }
+    branches(f, at + turnPath(v, i, 'branches'), x.branches ?? [], x.user, i, v.tools);
+    f.text(at + turnPath(v, i, 'reference'), x.reference, LIMITS.text, x.calls.length === 0 && x.given === null);
     f.text(at + turnPath(v, i, 'tag'), x.tag, LIMITS.name);
-    x.calls.forEach((c, n) => {
-      const own = `${at}${turnPath(v, i, 'referenceToolCalls')}[${n}]`;
-      if (blank(c.name)) f.add(`${own}.name`, 'validation.required');
-      f.number(`${own}.step`, c.step, { min: 0, max: LIMITS.calls }, true, true);
-      if (c.args && c.changed) values(f, `${own}.argumentsJson`, c.args);
-    });
+    calls(f, at + turnPath(v, i, 'referenceToolCalls'), x.calls);
   });
+  if (v.carried) {
+    const own = `${at}carriedFiles`;
+    if (session === 0) f.add(own, 'testProblem.carriedFirst');
+    else if (!v.tools || !viewOf(d, session - 1).tools) f.add(own, 'testProblem.carriedTools');
+    else if (v.carried.length === 0) f.add(own, 'testProblem.oneEntry');
+    f.rows(own, v.carried);
+  }
   // One set of tools for every conversation is shown with the first one.
   if (v.tools && (session === 0 || !sharesTools(d))) toolset(f, at, v.tools);
 }
@@ -306,9 +421,9 @@ export function valueProblems(d: Draft): Problem[] {
     if (typeof value === 'string') { for (const name of namesIn(value)) if (!known.includes(name)) found.push({ path, key: 'testProblem.unknownValue', params: { name } }); }
     else if (Array.isArray(value)) value.forEach((x, i) => walk(x, `${path}[${i}]`));
     else if (value !== null && typeof value === 'object') Object.entries(value).forEach(([k, x], i) => {
-      const map = /(files|args|argumentsContain|argumentsNotContain|hints|\.set|\.append)$/.test(path);
+      const map = /(files|args|argumentsContain|argumentsNotContain|hints|\.set|\.append|\.where)$/.test(path);
       if (map) walk(k, `${path}[${i}].name`);
-      walk(x, map ? argPlace(d, path, k) ?? `${path}[${i}].${/\.(set|append)$/.test(path) ? 'value' : 'text'}` : path === '' ? k : `${path}.${k}`);
+      walk(x, map ? argPlace(d, path, k) ?? `${path}[${i}].${/\.(set|append|where)$/.test(path) ? 'value' : 'text'}` : path === '' ? k : `${path}.${k}`);
     });
   };
   walk(rest, '');
@@ -334,7 +449,7 @@ export function placeOf(d: Draft, path: string): string {
   const map = inChecks ? (d.graders[Number(inChecks[2])]?.checks[Number(inChecks[3])]?.fields[inChecks[4] as CheckFieldName] as PairRow[] | undefined) : undefined;
   const setting = /^(graders\[\d+\]\.checks\[\d+\]\.args)\.(\w+)/.exec(clean), own = setting ? argPlace(d, setting[1]!, setting[2]!) : null;
   if (own) return own;
-  const inAction = /^(tools\.actions\[(\d+)\]\.(set|append))\./.exec(clean), named = inAction ? talkTools?.actions[Number(inAction[2])]?.[inAction[3] as 'set' | 'append'] : undefined;
+  const inAction = /^(tools\.actions\[(\d+)\]\.(set|append|where))\./.exec(clean), named = inAction ? talkTools?.actions[Number(inAction[2])]?.[inAction[3] as 'set' | 'append' | 'where'] : undefined;
   return prefix + (byName(d.parameters, 'parameters', (t) => t || '.name') ?? byName(talkTools?.files ?? [], 'tools.files', () => '.text') ?? (named && inAction ? byName(named, inAction[1]!, () => '.value') : null) ?? (map && inChecks ? byName(map, inChecks[1]!, () => '.text') : null) ?? clean);
 }
 /** Whether only a judge can score the test. */

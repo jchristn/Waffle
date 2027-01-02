@@ -1,7 +1,8 @@
 import type { TestCaseDefinition } from '../api/types.ts';
 import { actionSentences, ruleSentence } from './actions.ts';
+import { branchSentences } from './branches.ts';
 import { cardsOf } from './catalog.ts';
-import { fromGrader, sharesTools, talksOf, toCaseDraft, type CaseHome, type Draft, type DraftCall, type DraftTools } from './draft.ts';
+import { fromGrader, sharesTools, talksOf, toCaseDraft, type CaseHome, type Draft, type DraftBranch, type DraftCall, type DraftTools } from './draft.ts';
 import { speak, speakCheck } from './speak.ts';
 import { writeSchema } from './schema.ts';
 
@@ -37,12 +38,23 @@ const lists = (what: string, before: readonly string[], now: readonly string[]):
 
 const callText = (c: DraftCall): string => `${c.name} ${JSON.stringify([c.step, c.changed ? c.args : c.source], (key, value: unknown) => (key === 'key' ? undefined : value))}`;
 
+/** A message that depends on what the model did, as one text: its name, when it is said, and what it says. */
+const branchText = (b: DraftBranch): string => `${b.id}: ${[...branchSentences(b).map((s) => speak(s)), b.user].join(' ')}`;
+/** Answers, calls and notes of the branches, which their texts do not show. */
+const branchRest = (b: DraftBranch): string => JSON.stringify([b.id, b.tag, b.reference, b.calls.map(callText), (b.rules ?? []).map((r) => r.message), (b.hints ?? []).map((x) => [x.name, x.text])]);
+function branches(a: readonly DraftBranch[] | null, b: readonly DraftBranch[] | null): Found[] {
+  const before = a ?? [], now = b ?? [], texts = lists('branch', before.map(branchText), now.map(branchText));
+  const inner = before.filter((x) => now.some((y) => branchText(y) === branchText(x) && branchRest(y) !== branchRest(x))).map((x): Found => ({ what: 'branchAnswer', params: { name: x.id }, kind: 'changed' }));
+  const moved = texts.length === 0 && before.map((x) => x.id).join('\n') !== now.map((x) => x.id).join('\n');
+  return [...texts, ...inner, ...(moved ? [{ what: 'branchOrder', kind: 'changed' as const }] : [])];
+}
+
 function tools(a: DraftTools | null, b: DraftTools | null): Found[] {
   const names = (x: DraftTools | null) => [...(x?.standard ?? []), ...(x?.custom.map((c) => c.name) ?? [])], file = (x: DraftTools | null, name: string) => x?.files.find((f) => f.name === name)?.text;
   const files = [...new Set([...(a?.files ?? []), ...(b?.files ?? [])].map((f) => f.name))];
   const own = (x: DraftTools | null) => new Map(x?.custom.map((c) => [c.name, JSON.stringify([c.description, c.destructive, writeSchema(c.schema)])]) ?? []), mine = own(a), theirs = own(b);
   const acts = (x: DraftTools | null) => (x?.actions ?? []).map((y) => [...actionSentences(y).map((s) => speak(s)), ...(y.rules ?? []).flatMap((r) => { const s = ruleSentence(r); return s ? [`${speak(s)} ${r.message}`] : []; })].join(' '));
-  const results = (x: DraftTools | null) => (x?.scripted ?? []).map((r) => [r.tool, r.when, r.isError ? '!' : '', r.exitCode, r.result].filter((y) => y !== '').join(' '));
+  const results = (x: DraftTools | null) => (x?.scripted ?? []).map((r) => [r.tool, r.when, r.isError ? '!' : '', r.exitCode, r.times === '' ? '' : `x${r.times}`, r.acts ? '+' : '', r.result].filter((y) => y !== '').join(' '));
   return [
     ...lists('tool', names(a), names(b)),
     ...[...mine].filter(([name, value]) => theirs.has(name) && theirs.get(name) !== value).map(([name]): Found => ({ what: 'toolRules', params: { name }, kind: 'changed' })),
@@ -70,11 +82,12 @@ export function compareCases(original: TestCaseDefinition, changed: TestCaseDefi
     const x = before[i], y = now[i], session = before.length > 1 || now.length > 1 ? i : undefined;
     if (!x || !y) { found.push({ what: 'session', kind: x ? 'removed' : 'added', session, said: shorten((x ?? y!).turns[0]?.user ?? '') }); continue; }
     found.push(...text('system', x.system, y.system).map((c) => ({ ...c, session })));
+    found.push(...lists('carried', (x.carried ?? []).map((f) => f.text), (y.carried ?? []).map((f) => f.text)).map((c) => ({ ...c, session })));
     const many = x.turns.length > 1 || y.turns.length > 1;
     for (let n = 0; n < Math.max(x.turns.length, y.turns.length); n += 1) {
       const p = x.turns[n], q = y.turns[n], turn = many ? n : undefined;
       if (!p || !q) { found.push({ what: 'user', kind: p ? 'removed' : 'added', session, turn, said: shorten((p ?? q!).user) }); continue; }
-      found.push(...[...text('user', p.user, q.user), ...text('tag', p.tag, q.tag), ...(JSON.stringify(p.calls.map(callText)) === JSON.stringify(q.calls.map(callText)) ? [] : [{ what: 'calls', kind: 'changed' as const }]), ...text('answer', p.reference, q.reference)].map((c) => ({ ...c, session, turn })));
+      found.push(...[...text('user', p.user, q.user), ...text('tag', p.tag, q.tag), ...text('given', p.given ?? '', q.given ?? ''), ...branches(p.branches, q.branches), ...(JSON.stringify(p.calls.map(callText)) === JSON.stringify(q.calls.map(callText)) ? [] : [{ what: 'calls', kind: 'changed' as const }]), ...text('answer', p.reference, q.reference)].map((c) => ({ ...c, session, turn })));
     }
     if (i === 0 || !once) found.push(...tools(x.tools, y.tools).map((c) => ({ ...c, session: once ? undefined : session })));
   }

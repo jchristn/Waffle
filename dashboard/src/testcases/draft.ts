@@ -3,17 +3,19 @@ import { readValue, toNode, writeValue, type ValueNode } from './jsonValue.ts';
 import { newKey, numberText, type Keyed } from './keys.ts';
 import { isValueName, renameValue } from './values.ts';
 import { readSchema, writeSchema, type SchemaDraft } from './schema.ts';
-import type { TestCaseDefinition, TestCheck, TestDefinition, TestGrader, TestItem, TestReview, TestSession, TestToolAction, TestToolCall, TestToolRule, TestTools, TestTurn } from '../api/types.ts';
+import type { TestBranch, TestCaseDefinition, TestCheck, TestDefinition, TestGrader, TestItem, TestReview, TestSession, TestToolAction, TestToolCall, TestToolRule, TestTools, TestTurn } from '../api/types.ts';
 
 /** One entry of a list of texts. */
 export interface TextRow extends Keyed { text: string }
 /** A name with a text, such as a file with its content. */
 export interface PairRow extends Keyed { name: string; text: string }
 
-export interface DraftTurn extends Keyed { user: string; reference: string; tag: string; hints: PairRow[] | null; /** Tool calls before the answer. */ calls: DraftCall[] }
+export interface DraftTurn extends Keyed { user: string; reference: string; tag: string; hints: PairRow[] | null; /** Tool calls before the answer. */ calls: DraftCall[]; /** A fixed reply, so that the model is not asked. Null asks it. */ given: string | null; /** Other messages, which depend on what the model did before. */ branches: DraftBranch[] | null }
+/** A message in place of the usual one. Null conditions are not set. */
+export interface DraftBranch extends Keyed { id: string; called: TextRow[] | null; rules: DraftRule[] | null; said: TextRow[] | null; user: string; tag: string; reference: string; hints: PairRow[] | null; calls: DraftCall[] }
 export interface DraftParameter extends Keyed { name: string; /** The name that the texts use while another one is typed. */ used?: string; kind: 'list' | 'range'; picks: TextRow[]; min: string; max: string }
 export interface DraftTool extends Keyed { name: string; description: string; destructive: boolean; schema: SchemaDraft }
-export interface DraftResult extends Keyed { tool: string; when: string; result: string; isError: boolean; exitCode: string }
+export interface DraftResult extends Keyed { tool: string; when: string; result: string; isError: boolean; exitCode: string; /** How many calls get it. Empty for one, or for all when it is the last. */ times: string; /** The tool also does its work. */ acts: boolean }
 export interface DraftCall extends Keyed { name: string; step: string; args: ValueNode | null; source: string; changed: boolean }
 /** A field of a record with the value that it gets. */
 export interface DraftField extends Keyed { name: string; value: FieldValue }
@@ -21,10 +23,10 @@ export interface DraftField extends Keyed { name: string; value: FieldValue }
 export type FieldValue = { from: 'argument'; name: string } | { from: 'fixed'; node: ValueNode; source: string; changed: boolean };
 export interface DraftRule extends Keyed { kind: string; path: string; field: string; values: { key: string; value: FieldValue }[] | null; min: string; max: string; text: string; message: string }
 /** What a tool does with the simulated files. */
-export interface DraftAction extends Keyed { tool: string; kind: string; when: string; path: string; fields: TextRow[] | null; set: DraftField[] | null; append: DraftField[] | null; newId: string; rules: DraftRule[] | null; success: string }
+export interface DraftAction extends Keyed { tool: string; kind: string; when: string; /** Name of a value that the call must lack. */ missing: string; path: string; /** What a search compares. Null reads one record. */ where: DraftField[] | null; fields: TextRow[] | null; set: DraftField[] | null; append: DraftField[] | null; newId: string; rules: DraftRule[] | null; success: string }
 export interface DraftTools { standard: string[]; custom: DraftTool[]; fixture: string; files: PairRow[]; scripted: DraftResult[]; failWrites: TextRow[]; actions: DraftAction[] }
 /** One conversation. A test with several has a list of them, and they do not see each other. */
-export interface DraftTalk { system: string; turns: DraftTurn[]; /** The conversation was written as a list of turns, although it has only one. */ asTurns: boolean; tools: DraftTools | null }
+export interface DraftTalk { system: string; turns: DraftTurn[]; /** The conversation was written as a list of turns, although it has only one. */ asTurns: boolean; tools: DraftTools | null; /** Files that it takes over from the conversation before. */ carried: TextRow[] | null }
 export interface DraftSession extends Keyed, DraftTalk {}
 /** What only a written case has. */
 export interface DraftCase { id: string | null; name: string; enabled: boolean; replaces: string | null; /** Kind and needs of the test, which count when the case has none of its own. */ testKind: string; testRequires: string[]; ownRequires: boolean; kept: Pick<TestCaseDefinition, 'testsAnswerLine' | 'parameters' | 'curveParameter' | 'gridParameters'> }
@@ -65,20 +67,22 @@ const someMap = (list: readonly PairRow[]): Record<string, string> | null => (li
 const textOr = (text: string): string | null => (text === '' ? null : text);
 const numberOr = (text: string): number | null => (text.trim() !== '' && Number.isFinite(Number(text)) ? Number(text) : null);
 
-export const newTurn = (): DraftTurn => ({ key: newKey(), user: '', reference: '', tag: '', hints: null, calls: [] });
+export const newTurn = (): DraftTurn => ({ key: newKey(), user: '', reference: '', tag: '', hints: null, calls: [], given: null, branches: null });
+export const newBranch = (id = ''): DraftBranch => ({ key: newKey(), id, called: null, rules: null, said: [row()], user: '', tag: '', reference: '', hints: null, calls: [] });
+export const newResult = (): DraftResult => ({ key: newKey(), tool: '', when: '', result: '', isError: false, exitCode: '', times: '', acts: false });
 export const newItem = (): DraftItem => ({ key: newKey(), id: '', description: '', keywords: [row()], placeKeywords: [], locations: [] });
 export const newLocation = (): DraftLocation => ({ key: newKey(), file: '', startLine: '', endLine: '' });
 export const newTools = (): DraftTools => ({ standard: [], custom: [], fixture: '', files: [], scripted: [], failWrites: [], actions: [] });
 export const newParameter = (): DraftParameter => ({ key: newKey(), name: '', kind: 'list', picks: [row(), row()], min: '', max: '' });
 export const newCall = (name = '', step = '0'): DraftCall => ({ key: newKey(), name, step, args: { key: newKey(), name: '', kind: 'group', text: '', children: [] }, source: '{}', changed: true });
 export const newRule = (): DraftRule => ({ key: newKey(), kind: 'fileExists', path: '', field: '', values: null, min: '', max: '', text: '', message: '' });
-export const newAction = (tool = '', kind = 'read'): DraftAction => ({ key: newKey(), tool, kind, when: '', path: '', fields: null, set: kind === 'update' || kind === 'create' ? [newField()] : null, append: null, newId: '', rules: kind === 'check' ? [newRule()] : null, success: '' });
+export const newAction = (tool = '', kind = 'read'): DraftAction => ({ key: newKey(), tool, kind, when: '', missing: '', path: '', where: null, fields: null, set: kind === 'update' || kind === 'create' ? [newField()] : null, append: null, newId: '', rules: kind === 'check' ? [newRule()] : null, success: '' });
 export const newField = (): DraftField => ({ key: newKey(), name: '', value: fixedValue() });
 export const fixedValue = (text = ''): FieldValue => ({ from: 'fixed', node: toNode(text), source: JSON.stringify(text), changed: true });
 export const newReview = (): DraftReview => ({ format: '', scores: null, verdictTag: '', lineTolerance: '', maxLineSpan: '', maxFalsePositives: '', maxUnrelated: '', approveWords: null, rejectWords: null, nonBlockingWords: null });
 const NOTHING_KEPT: Draft['kept'] = { enabled: null, casesOnly: null, cases: null, without: null };
 export function newDraft(): Draft {
-  return { id: '', dimension: '', subDimension: '', kind: 'standard', requires: [], description: '', system: '', paraphrases: [], turns: [newTurn()], asTurns: false, others: [], asSessions: false, unusedCalls: [], parameters: [], tools: null, graders: [], hints: [], toolIterations: '', kept: NOTHING_KEPT, case: null };
+  return { id: '', dimension: '', subDimension: '', kind: 'standard', requires: [], description: '', system: '', paraphrases: [], turns: [newTurn()], asTurns: false, others: [], asSessions: false, unusedCalls: [], parameters: [], tools: null, carried: null, graders: [], hints: [], toolIterations: '', kept: NOTHING_KEPT, case: null };
 }
 
 function toItem(item: TestItem): DraftItem {
@@ -155,43 +159,49 @@ const toFields = (map: Readonly<Record<string, string>> | null | undefined): Dra
 const fromFields = (list: readonly DraftField[] | null): Record<string, string> | null => (list ? Object.fromEntries(list.filter((x) => x.name !== '').map((x) => [x.name, fromFieldValue(x.value)])) : null);
 const toRule = (r: TestToolRule): DraftRule => ({ key: newKey(), kind: r.kind, path: r.path, field: r.field ?? '', values: r.values?.map((x) => ({ key: newKey(), value: toFieldValue(x) })) ?? null, min: numberText(r.min), max: numberText(r.max), text: r.text ?? '', message: r.message });
 const fromRule = (r: DraftRule): TestToolRule => ({ kind: r.kind, path: r.path, field: textOr(r.field), values: r.values?.map((x) => fromFieldValue(x.value)) ?? null, min: numberOr(r.min), max: numberOr(r.max), text: textOr(r.text), message: r.message });
-export const toAction = (a: TestToolAction): DraftAction => ({ key: newKey(), tool: a.tool, kind: a.kind, when: a.whenArgumentContains ?? '', path: a.path ?? '', fields: a.fields ? rows(a.fields) : null, set: toFields(a.set), append: toFields(a.append), newId: a.newId ?? '', rules: a.rules?.map(toRule) ?? null, success: a.success ?? '' });
-const fromAction = (a: DraftAction): TestToolAction => ({ tool: a.tool, kind: a.kind, whenArgumentContains: textOr(a.when), path: textOr(a.path), fields: a.fields ? texts(a.fields) : null, set: fromFields(a.set), append: fromFields(a.append), newId: textOr(a.newId), rules: a.rules?.map(fromRule) ?? null, success: textOr(a.success) });
+export const toAction = (a: TestToolAction): DraftAction => ({ key: newKey(), tool: a.tool, kind: a.kind, when: a.whenArgumentContains ?? '', missing: a.whenArgumentMissing ?? '', path: a.path ?? '', where: toFields(a.where), fields: a.fields ? rows(a.fields) : null, set: toFields(a.set), append: toFields(a.append), newId: a.newId ?? '', rules: a.rules?.map(toRule) ?? null, success: a.success ?? '' });
+const fromAction = (a: DraftAction): TestToolAction => ({ tool: a.tool, kind: a.kind, whenArgumentContains: textOr(a.when), whenArgumentMissing: textOr(a.missing), where: fromFields(a.where), path: textOr(a.path), fields: a.fields ? texts(a.fields) : null, set: fromFields(a.set), append: fromFields(a.append), newId: textOr(a.newId), rules: a.rules?.map(fromRule) ?? null, success: textOr(a.success) });
 
 const toTools = (tools: TestTools | null | undefined): DraftTools | null => tools ? {
   standard: [...(tools.tools ?? [])], fixture: tools.fixture ?? '', files: pairs(tools.files), failWrites: rows(tools.failWrites),
   custom: (tools.customTools ?? []).map((c) => ({ key: newKey(), name: c.name, description: c.description ?? '', destructive: c.destructive ?? false, schema: readSchema(c.parametersSchemaJson) })),
-  scripted: (tools.scripted ?? []).map((s) => ({ key: newKey(), tool: s.tool, when: s.whenArgumentContains ?? '', result: s.result, isError: s.isError ?? false, exitCode: numberText(s.exitCode) })),
+  scripted: (tools.scripted ?? []).map((s) => ({ key: newKey(), tool: s.tool, when: s.whenArgumentContains ?? '', result: s.result, isError: s.isError ?? false, exitCode: numberText(s.exitCode), times: numberText(s.times), acts: s.acts ?? false })),
   actions: (tools.actions ?? []).map(toAction),
 } : null;
 const fromTools = (tools: DraftTools | null): TestTools | null => tools && {
   tools: some([...tools.standard]), fixture: textOr(tools.fixture), files: someMap(tools.files), failWrites: some(texts(tools.failWrites)),
   customTools: some(tools.custom.map((c) => ({ name: c.name, description: c.description, parametersSchemaJson: textOr(writeSchema(c.schema)), destructive: c.destructive }))),
-  scripted: some(tools.scripted.map((s) => ({ tool: s.tool, whenArgumentContains: textOr(s.when), result: s.result, isError: s.isError, exitCode: numberOr(s.exitCode) }))),
+  scripted: some(tools.scripted.map((s) => ({ tool: s.tool, whenArgumentContains: textOr(s.when), result: s.result, isError: s.isError, exitCode: numberOr(s.exitCode), times: numberOr(s.times), acts: s.acts }))),
   actions: some(tools.actions.map(fromAction)),
 };
 
-const toTurn = (x: TestTurn): DraftTurn => ({ key: newKey(), user: x.user, reference: x.reference ?? '', tag: x.tag ?? '', hints: x.hints ? pairs(x.hints) : null, calls: (x.referenceToolCalls ?? []).map(toCall) });
-const fromTurn = (x: DraftTurn): TestTurn => ({ user: x.user, tag: textOr(x.tag), reference: textOr(x.reference), hints: x.hints ? mapOf(x.hints) : null, referenceToolCalls: some(x.calls.map(fromCall)) });
+/** What a message and one of its branches have alike. */
+type Said = Pick<DraftTurn, 'key' | 'user' | 'reference' | 'tag' | 'hints' | 'calls'>;
+const toSaid = (x: Pick<TestTurn, 'user' | 'reference' | 'tag' | 'hints' | 'referenceToolCalls'>): Said => ({ key: newKey(), user: x.user, reference: x.reference ?? '', tag: x.tag ?? '', hints: x.hints ? pairs(x.hints) : null, calls: (x.referenceToolCalls ?? []).map(toCall) });
+const fromSaid = (x: Said) => ({ user: x.user, tag: textOr(x.tag), reference: textOr(x.reference), hints: x.hints ? mapOf(x.hints) : null, referenceToolCalls: some(x.calls.map(fromCall)) });
+export const toBranch = (x: TestBranch): DraftBranch => ({ ...toSaid(x), id: x.id, called: x.called ? rows(x.called) : null, rules: x.rules?.map(toRule) ?? null, said: x.said ? rows(x.said) : null });
+const fromBranch = (x: DraftBranch): TestBranch => ({ id: x.id, called: x.called ? texts(x.called) : null, rules: x.rules?.map(fromRule) ?? null, said: x.said ? texts(x.said) : null, ...fromSaid(x) });
+export const toTurn = (x: TestTurn): DraftTurn => ({ ...toSaid(x), given: x.given ?? null, branches: x.branches?.map(toBranch) ?? null });
+const fromTurn = (x: DraftTurn): TestTurn => ({ ...fromSaid(x), given: x.given, branches: x.branches?.map(fromBranch) ?? null });
 
 /** The part of a definition that a test and a written case share. */
 type Talking = Pick<TestDefinition, 'system' | 'prompt' | 'turns' | 'sessions' | 'tools' | 'reference' | 'referenceToolCalls'>;
-function toTalks(test: Talking): Pick<Draft, 'system' | 'turns' | 'asTurns' | 'tools' | 'others' | 'asSessions' | 'unusedCalls'> {
+function toTalks(test: Talking): Pick<Draft, 'system' | 'turns' | 'asTurns' | 'tools' | 'carried' | 'others' | 'asSessions' | 'unusedCalls'> {
   if (test.sessions && test.sessions.length > 0) {
     const first = JSON.stringify(test.sessions[0]!.tools), shared = toTools(test.sessions[0]!.tools);
     // Conversations with the same tools share one set, which is then shown and changed once.
-    const talks = test.sessions.map((s, i): DraftSession => ({ key: newKey(), system: s.system ?? '', asTurns: true, turns: s.turns.length > 0 ? s.turns.map(toTurn) : [newTurn()], tools: i === 0 || JSON.stringify(s.tools) === first ? shared : toTools(s.tools) }));
-    const { system, turns, asTurns, tools } = talks[0]!;
-    return { system, turns, asTurns, tools, others: talks.slice(1), asSessions: true, unusedCalls: [] };
+    const talks = test.sessions.map((s, i): DraftSession => ({ key: newKey(), system: s.system ?? '', asTurns: true, turns: s.turns.length > 0 ? s.turns.map(toTurn) : [newTurn()], tools: i === 0 || JSON.stringify(s.tools) === first ? shared : toTools(s.tools), carried: s.carriedFiles ? rows(s.carriedFiles) : null }));
+    const { system, turns, asTurns, tools, carried } = talks[0]!;
+    return { system, turns, asTurns, tools, carried, others: talks.slice(1), asSessions: true, unusedCalls: [] };
   }
   const asTurns = (test.turns?.length ?? 0) > 0, calls = (test.referenceToolCalls ?? []).map(toCall);
   return {
-    system: test.system ?? '', tools: toTools(test.tools), asTurns, others: [], asSessions: false, unusedCalls: asTurns ? calls : [],
+    system: test.system ?? '', tools: toTools(test.tools), carried: null, asTurns, others: [], asSessions: false, unusedCalls: asTurns ? calls : [],
     turns: asTurns ? test.turns!.map(toTurn) : [{ ...newTurn(), user: test.prompt ?? '', reference: test.reference ?? '', calls }],
   };
 }
 function fromTalks(d: Draft): Talking {
-  if (hasSessions(d)) return { system: null, prompt: null, turns: null, tools: null, reference: null, referenceToolCalls: null, sessions: talksOf(d).map((s): TestSession => ({ system: textOr(s.system), turns: s.turns.map(fromTurn), tools: fromTools(s.tools) })) };
+  if (hasSessions(d)) return { system: null, prompt: null, turns: null, tools: null, reference: null, referenceToolCalls: null, sessions: talksOf(d).map((s): TestSession => ({ system: textOr(s.system), turns: s.turns.map(fromTurn), tools: fromTools(s.tools), carriedFiles: s.carried ? texts(s.carried) : null })) };
   const many = d.asTurns || d.turns.length > 1, first = d.turns[0] ?? newTurn();
   return {
     system: textOr(d.system), prompt: many ? null : first.user, reference: many ? null : textOr(first.reference), turns: many ? d.turns.map(fromTurn) : null, sessions: null, tools: fromTools(d.tools),
@@ -251,27 +261,28 @@ function followTurns(graders: readonly DraftGrader[], session: number, to: (turn
   return graders.map((g) => ({ ...g, checks: g.checks.map((c) => { const now = numberOr(c.turn); return now === null || (numberOr(c.session) ?? 0) !== session ? c : { ...c, turn: numberText(to(now)) }; }) }));
 }
 /** One conversation as if it were the whole test, so that every part of the form can work on any of them. */
-export const viewOf = (d: Draft, session: number): Draft => { const s = session > 0 ? d.others[session - 1] : undefined; return s ? { ...d, system: s.system, turns: s.turns, asTurns: s.asTurns, tools: s.tools } : d; };
+export const viewOf = (d: Draft, session: number): Draft => { const s = session > 0 ? d.others[session - 1] : undefined; return s ? { ...d, system: s.system, turns: s.turns, asTurns: s.asTurns, tools: s.tools, carried: s.carried } : d; };
 /** Changes a conversation through its view. */
 export function changeView(d: Draft, session: number, make: (view: Draft) => Draft): Draft {
   const shared = sharesTools(d), at = d.others[session - 1];
   const next = make(viewOf(d, session));
-  const { system, turns, asTurns, tools } = next, all = { tools };
+  const { system, turns, asTurns, tools, carried } = next, all = { tools };
   if (session === 0 || !at) return shared && tools !== d.tools ? { ...next, others: next.others.map((s) => ({ ...s, ...all })) } : next;
-  const base = { ...next, system: d.system, turns: d.turns, asTurns: d.asTurns, tools: shared ? tools : d.tools };
-  return { ...base, others: next.others.map((s, i) => (i === session - 1 ? { ...s, system, turns, asTurns, tools } : shared ? { ...s, ...all } : s)) };
+  const base = { ...next, system: d.system, turns: d.turns, asTurns: d.asTurns, carried: d.carried, tools: shared ? tools : d.tools };
+  return { ...base, others: next.others.map((s, i) => (i === session - 1 ? { ...s, system, turns, asTurns, tools, carried } : shared ? { ...s, ...all } : s)) };
 }
 /** Adds a conversation with the same tools. */
-export const addSession = (d: Draft): Draft => ({ ...d, others: [...d.others, { key: newKey(), system: d.system, turns: [newTurn()], asTurns: true, tools: d.tools }] });
-const again = (turn: DraftTurn): DraftTurn => ({ ...turn, key: newKey(), calls: turn.calls.map((c) => ({ ...c, key: newKey() })) });
+export const addSession = (d: Draft): Draft => ({ ...d, others: [...d.others, { key: newKey(), system: d.system, turns: [newTurn()], asTurns: true, tools: d.tools, carried: null }] });
+const anew = <T extends Keyed>(list: readonly T[]): T[] => list.map((x) => ({ ...x, key: newKey() }));
+const again = (turn: DraftTurn): DraftTurn => ({ ...turn, key: newKey(), calls: anew(turn.calls), branches: turn.branches && turn.branches.map((b) => ({ ...b, key: newKey(), called: b.called && anew(b.called), said: b.said && anew(b.said), rules: b.rules && anew(b.rules), calls: anew(b.calls) })) });
 /** The same conversation once more, at the end. */
-export const repeatSession = (d: Draft, session: number): Draft => { const s = viewOf(d, session); return { ...d, others: [...d.others, { key: newKey(), system: s.system, turns: s.turns.map(again), asTurns: true, tools: s.tools }] }; };
-/** Removes a conversation. A check that read it reads the last message of the first one. */
+export const repeatSession = (d: Draft, session: number): Draft => { const s = viewOf(d, session); return { ...d, others: [...d.others, { key: newKey(), system: s.system, turns: s.turns.map(again), asTurns: true, tools: s.tools, carried: s.carried && anew(s.carried) }] }; };
+/** Removes a conversation. A check that read it reads the last message of the first one, and a new first one has no files to take over. */
 export function removeSession(d: Draft, session: number): Draft {
   if (d.others.length === 0 || session < 0 || session > d.others.length) return d;
   const left = talksOf(d).filter((_, i) => i !== session), first = left[0]!;
   const graders = d.graders.map((g) => ({ ...g, checks: g.checks.map((c) => { const now = numberOr(c.session) ?? 0; return now === session ? { ...c, session: '', turn: '' } : now > session ? { ...c, session: now === 1 ? '' : numberText(now - 1) } : c; }) }));
-  return { ...d, system: first.system, turns: first.turns, asTurns: first.asTurns, tools: first.tools, others: left.slice(1) as DraftSession[], graders };
+  return { ...d, system: first.system, turns: first.turns, asTurns: first.asTurns, tools: first.tools, carried: session === 0 ? null : d.carried, others: left.slice(1) as DraftSession[], graders };
 }
 /** Gives each conversation tools of its own, or all of them those of the first one. */
 export const splitTools = (d: Draft): Draft => ({ ...d, others: d.others.map((s) => ({ ...s, tools: s.tools && { ...s.tools } })) });

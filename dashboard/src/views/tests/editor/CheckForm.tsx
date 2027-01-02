@@ -134,7 +134,7 @@ function Arguments({ path, check, set, kind }: FormProps & { kind: CheckKind }) 
     return put(c, 'args', text === '' ? now.filter((x) => x.name !== name) : now.some((x) => x.name === name) ? now.map((x) => (x.name === name ? { ...x, text } : x)) : [...now, pair(name, text)]);
   });
   const spec = kind.grader === 'checker' ? checkerById(kind.id) : undefined;
-  if (spec) return <CheckerForm path={path} spec={spec} read={read} write={write} />;
+  if (spec) return <CheckerForm path={path} spec={spec} args={args} read={read} write={write} />;
   switch (kind.id) {
     case 'rubric': return <TextField path={`${at}.context`} long label={t('checkArg.context')} about={t('checkArgHelp.context')} help={t('checkArgHelp.context')} value={read('context')} onChange={(text) => write('context', text)} />;
     default: return (
