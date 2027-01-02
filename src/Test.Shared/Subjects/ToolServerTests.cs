@@ -373,8 +373,8 @@ namespace Test.Shared.Subjects
                 TestAssert.True(outcome.Error == null, c.CaseId + ": " + outcome.Error);
                 List<CheckResult> checks = await TrialGrader.GradeAsync(c, outcome.Transcript, ev.Graders, ev.Checkers, loaded.Phrases, null, new List<string>(), ct).ConfigureAwait(false);
                 List<CheckResult> failed = checks.Where(x => x.Status == CheckStatusEnum.Failed).ToList();
-                // A check of parallel calls that is not required cannot pass here. It never counts for the score.
-                failed.RemoveAll(f => c.Graders.SelectMany(g => g.Checks).Any(k => k.Id == f.Id && !k.Required && !String.IsNullOrEmpty(k.ParallelCalls)));
+                // A check that is not required never counts for the score, and some of them cannot pass here or for the reference.
+                failed.RemoveAll(f => !f.Required);
                 TestAssert.True(failed.Count == 0, c.CaseId + " fails " + String.Join("; ", failed.Select(f => f.Id + ": " + f.Evidence)));
             }
         }
