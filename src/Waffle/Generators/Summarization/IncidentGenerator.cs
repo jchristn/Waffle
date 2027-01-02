@@ -64,6 +64,7 @@ namespace Waffle.Generators.Summarization
                 MixedCase.Grader("constraints", max)
             });
             c.Parameters["project"] = p;
+            MixedCase.Flaw(c, Prose.ProseKit.SloppySummarizer, "On " + month + " " + MixedCase.Int(day) + ", " + p + " checkout failed for " + MixedCase.Int(minutes + 137) + " minutes. Engineer Magnus Thorvald found the cause, and about " + MixedCase.Int(orders + 3111) + " orders were lost. " + Prose.ProseKit.Fluff(45));
             return new List<CaseInstance> { c };
         }
 

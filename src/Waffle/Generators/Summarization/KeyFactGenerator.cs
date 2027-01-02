@@ -73,6 +73,7 @@ namespace Waffle.Generators.Summarization
                 MixedCase.Grader("constraints", max)
             });
             c.Parameters["fact"] = item.Id;
+            MixedCase.Flaw(c, Prose.ProseKit.SloppySummarizer, Prose.ProseKit.Fluff(limit + 10) + " The " + update.Project + " team had a productive week with good progress on several fronts.");
             return new List<CaseInstance> { c };
         }
     }

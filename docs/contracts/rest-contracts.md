@@ -2103,6 +2103,7 @@ One conversation of a test that has several. They do not see each other.
 | `system` | string | yes | System prompt. Null for none. At most 1,000,000 characters. |
 | `turns` | `TestTurn[]` | no | User messages in order, at least one. At most 1,000 entries. |
 | `tools` | `TestTools` | yes | Tools of this conversation. Null for none. |
+| `carriedFiles` | string[] | yes | Paths of files taken over from the conversation before, as they stood at its end. Null for none. At most 1,000 entries. |
 
 ### TestTurn
 
@@ -2997,6 +2998,7 @@ One conversation of a generated case.
 | `system` | string | yes | System prompt. |
 | `turns` | `TemplatePreviewTurn[]` | no | Turns in order. |
 | `tools` | `TestTools` | yes | Tools, with the files of `fixture` in `files`. Null without tools. |
+| `carriedFiles` | string[] | yes | Paths of files taken over from the conversation before, as they stood at its end. Null for none. |
 | `actingTools` | string[] | no | Tools that change the simulated files by rules of the generator. |
 
 ### TemplatePreviewTurn

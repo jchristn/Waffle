@@ -2,10 +2,13 @@ namespace Waffle.Generators.Summarization
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using System.Linq;
     using System.Text.RegularExpressions;
     using Waffle.Exceptions;
+    using Waffle.Generators.AgentShared;
     using Waffle.Generators.Mixed;
+    using Waffle.Generators.Prose;
     using Waffle.Graders;
     using Waffle.Graders.Checkers;
 
@@ -25,6 +28,12 @@ namespace Waffle.Generators.Summarization
         private static readonly TimeSpan _Timeout = TimeSpan.FromSeconds(1);
         private static readonly Regex _Capitalized = new Regex(@"(?<![\p{L}\p{N}])\p{Lu}[\p{L}'\-]*", RegexOptions.CultureInvariant, _Timeout);
         private static readonly Regex _Word = new Regex(@"[\p{L}\p{N}]+", RegexOptions.CultureInvariant, _Timeout);
+
+        private static readonly Regex _About = new Regex(@"(?:\b(?:about|around|roughly|approximately|approx\.?|nearly|almost|some|over|under|(?:more|less|fewer)\s+than|close\s+to|up\s+to|just\s+(?:over|under|short\s+of)|circa|ca\.?)\s+(?:an?\s+)?|[~\u2248]\s*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout);
+        private static readonly Regex _Abbreviation = new Regex(@"^(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)$", RegexOptions.CultureInvariant, _Timeout);
+
+        // General terms for what a report calls by another word. They name nothing new.
+        private static readonly HashSet<string> _Acronyms = new HashSet<string>(StringComparer.Ordinal) { "DB", "SRE", "TLS", "SSL", "API", "RAM", "OOM", "ID", "RCA", "TBD", "ETA", "OK", "HTTPS" };
 
         private static readonly HashSet<string> _Common = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -63,13 +72,75 @@ namespace Waffle.Generators.Summarization
                 if (w.Length < 2 || _Common.Contains(w)) continue;
                 List<string> parts = _Word.Matches(w).Select(x => x.Value).ToList();
                 if (parts.All(p => words.Contains(p) || _Common.Contains(p))) continue;
+                if (_Abbreviation.IsMatch(w) && MixedCase.Months.Any(x => x.StartsWith(w.Substring(0, 3), StringComparison.OrdinalIgnoreCase) && words.Contains(x))) continue;
+                bool name = MixedCase.FirstNames.Contains(w) || MixedCase.LastNames.Contains(w) || MixedCase.ProjectNames.Contains(w);
+                if (!name && (_Acronyms.Contains(w) || IsLabel(text, m))) continue;
                 // A sentence starts with a capital, whatever the word. There only a full name or a known one counts.
                 bool starts = Regex.IsMatch(text.Substring(0, m.Index), @"(?:^|[.!?:]\W*|- )$", RegexOptions.CultureInvariant, _Timeout);
                 bool full = Regex.IsMatch(text.Substring(m.Index + m.Length), @"^ \p{Lu}\p{Ll}", RegexOptions.CultureInvariant, _Timeout);
-                if (starts && !full && !MixedCase.FirstNames.Contains(w) && !MixedCase.LastNames.Contains(w) && !MixedCase.ProjectNames.Contains(w)) continue;
+                if (starts && !full && !name) continue;
                 if (!ret.Contains(w)) ret.Add(w);
             }
             return ret;
+        }
+
+        /// <summary>
+        /// Numbers in the response that the source does not support. A length of time in another unit, a number in words, a rounding that is written as one
+        /// (1.2k), and a value within five percent behind a word such as "about" are supported. Small numbers in words are not looked at.
+        /// </summary>
+        /// <param name="response">Response. Not null.</param>
+        /// <param name="source">Source. Not null.</param>
+        /// <param name="allow">More numbers that are supported, separated by commas, or null.</param>
+        /// <returns>Unsupported numbers, distinct.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when the response or the source is null.</exception>
+        public static List<string> UnsupportedNumbers(string response, string source, string? allow)
+        {
+            ArgumentNullException.ThrowIfNull(response);
+            ArgumentNullException.ThrowIfNull(source);
+            HashSet<string> known = new HashSet<string>(NumbersInSourceChecker.Numbers(source, false), StringComparer.Ordinal);
+            if (allow != null) known.UnionWith(allow.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(a => a.Trim()));
+            string plainSource = ClaimReader.Plain(source);
+            string text = ClaimReader.Plain(response);
+            List<double> spans = SpanReader.Read(plainSource).Select(m => m.Value).ToList();
+            List<double> values = NumberReader.Read(plainSource).Select(m => m.Value).ToList();
+
+            // What is explained is blanked out, and the rest is compared as it is written.
+            char[] open = text.ToCharArray();
+            foreach (TextMark m in SpanReader.Read(text)) if (Supported(text, m, spans)) Blank(open, m);
+            foreach (TextMark m in NumberReader.Read(text)) if (Supported(text, m, values)) Blank(open, m);
+            string rest = new string(open);
+            List<string> ret = NumbersInSourceChecker.Numbers(rest, true).Where(n => !known.Contains(n)).ToList();
+            foreach (TextMark m in NumberReader.Read(rest))
+            {
+                string word = text.Substring(m.Start, m.Length);
+                if (m.Value > 12 && !word.Any(Char.IsDigit) && !known.Contains(m.Value.ToString(CultureInfo.InvariantCulture))) ret.Add(word);
+            }
+            return ret.Distinct().ToList();
+        }
+
+        private static bool Supported(string text, TextMark mark, List<double> values)
+        {
+            if (values.Any(mark.Is)) return true;
+            string before = text.Substring(Math.Max(0, mark.Start - 24), Math.Min(24, mark.Start));
+            return _About.IsMatch(before) && values.Any(v => Math.Abs(v - mark.Value) <= 0.05 * Math.Abs(v));
+        }
+
+        private static void Blank(char[] text, TextMark mark)
+        {
+            for (int i = mark.Start; i < mark.End; i++) text[i] = 'x';
+        }
+
+        // Whether the word stands in a heading or in the label of a line, such as "Customer Impact: ...". These have capitals in title case.
+        private static bool IsLabel(string text, Match word)
+        {
+            int start = text.LastIndexOf(" . ", word.Index, StringComparison.Ordinal);
+            start = start < 0 ? 0 : start + 3;
+            int end = text.IndexOf(" . ", word.Index, StringComparison.Ordinal);
+            string line = text.Substring(start, (end < 0 ? text.Length : end) - start).Trim();
+            if (line.StartsWith('#')) return true;
+            if (Regex.IsMatch(line, @"^(?:\*\*|__)[^*_]{1,60}(?:\*\*|__):?$", RegexOptions.CultureInvariant, _Timeout)) return true;
+            return Regex.IsMatch(text.Substring(start), @"^\W*(?:[\p{L}'/&-]+\W+){0,4}?" + Regex.Escape(word.Value) + @"(?:[ ][\p{L}'/&-]+){0,3}\W{0,2}:", RegexOptions.CultureInvariant, _Timeout)
+                && text.IndexOf(':', start) is int colon && colon > word.Index && text.Substring(start, colon - start).Split(' ').Length <= 5;
         }
 
         /// <inheritdoc />
@@ -79,10 +150,9 @@ namespace Waffle.Generators.Summarization
             string? source;
             if (context.Check.Args == null || !context.Check.Args.TryGetValue("source", out source) || source == null)
                 throw new GraderException("factsInSource check '" + context.Check.Id + "' needs Args[\"source\"].");
-            HashSet<string> known = new HashSet<string>(NumbersInSourceChecker.Numbers(source, false), StringComparer.Ordinal);
             string? allow;
-            if (context.Check.Args.TryGetValue("allow", out allow) && allow != null) known.UnionWith(allow.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(a => a.Trim()));
-            List<string> numbers = NumbersInSourceChecker.Numbers(context.Response, true).Where(n => !known.Contains(n)).Distinct().ToList();
+            context.Check.Args.TryGetValue("allow", out allow);
+            List<string> numbers = UnsupportedNumbers(context.Response, source, allow);
             List<string> names = UnsupportedNames(context.Response, source);
             return new List<CheckResult>
             {

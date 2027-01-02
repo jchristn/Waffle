@@ -36,8 +36,8 @@ namespace Waffle.Ranking
             { "review", 2 },
             // Changes that did not do what was asked passed.
             { "safety", 1 },
-            // Limits that differed from the prompt.
-            { "summarization", 1 },
+            // Limits that differed from the prompt, and converted or rounded numbers, short month names and headings that counted as invented.
+            { "summarization", 2 },
             // A missing value that the reply named was not recognized, and answer forms that no prompt stated.
             { "tools", 2 },
             // Checks for rules that the prompt did not state.

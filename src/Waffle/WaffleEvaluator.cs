@@ -80,6 +80,8 @@ namespace Waffle
             GeneratorSetText.RegisterCheckers(Checkers);
             GeneratorSetMixed.RegisterAll(Generators);
             GeneratorSetMixed.RegisterCheckers(Checkers);
+            GeneratorSetProse.RegisterAll(Generators);
+            GeneratorSetProse.RegisterCheckers(Checkers);
             GeneratorSetAgent.RegisterAll(Generators);
             GeneratorSetAgent.RegisterCheckers(Checkers);
             GeneratorSetHard.RegisterAll(Generators);

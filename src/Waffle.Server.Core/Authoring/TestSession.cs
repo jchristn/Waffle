@@ -9,6 +9,7 @@ namespace Waffle.Server.Core.Authoring
     {
         private string? _System = null;
         private List<TestTurn> _Turns = new List<TestTurn>();
+        private List<string>? _CarriedFiles = null;
 
         /// <summary>
         /// System prompt. Null for none. At most 1,000,000 characters.
@@ -32,5 +33,14 @@ namespace Waffle.Server.Core.Authoring
         /// Tools of this conversation. Null for none.
         /// </summary>
         public TestTools? Tools { get; set; }
+
+        /// <summary>
+        /// Paths of files taken over from the conversation before, as they stood at its end. Null for none. At most 1,000 entries.
+        /// </summary>
+        public List<string>? CarriedFiles
+        {
+            get { return _CarriedFiles; }
+            set { _CarriedFiles = TestLimits.Items(value); }
+        }
     }
 }

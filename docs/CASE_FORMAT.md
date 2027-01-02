@@ -312,6 +312,10 @@ to ask the same question in three fresh conversations and compare the answers. E
 | `system` | no | System prompt of the conversation. |
 | `turns` | yes | Its [turns](#turns), at least one. |
 | `tools` | no | Its [tool environment](#tool-environment). |
+| `carriedFiles` | no | Paths of files that the conversation takes over from the one before it, as they stood at its end. They join the files of `tools` and replace one with the same path. A file that the earlier conversation did not leave is missing here too. Both conversations need `tools`. At most 1,000. |
+
+Conversations do not see each other. With `carriedFiles` exactly the files that it names pass from one to the next, for example the notes that an
+agent leaves, and no message, tool call or other file does. This works with simulated tools and in the sandbox of a harness.
 
 A check selects the conversation with `session` (zero-based).
 

@@ -183,6 +183,8 @@ namespace Waffle.Cli.Tui.Catalog
                     sb.Append("**Tools:** ").Append(tools.Count > 0 ? Escape(String.Join(", ", tools)) : "none").Append("\n\n");
                     if (env.FailWrites.Count > 0) sb.Append("**Writes fail for:** ").Append(Escape(String.Join(", ", env.FailWrites))).Append("\n\n");
                     sb.Append("**Files:** ").Append(Num(env.Files.Count)).Append("\n\n");
+                    List<string>? carried = c.Sessions[s].CarriedFiles;
+                    if (carried != null && carried.Count > 0) sb.Append("**Files from the session before:** ").Append(Escape(String.Join(", ", carried))).Append("\n\n");
                     foreach (KeyValuePair<string, string> f in env.Files.OrderBy(f => f.Key, StringComparer.Ordinal))
                     {
                         sb.Append("- ").Append(Escape(f.Key)).Append(" (").Append(Num(f.Value.Length)).Append(" characters)\n\n");

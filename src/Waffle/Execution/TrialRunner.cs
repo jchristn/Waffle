@@ -49,8 +49,9 @@ namespace Waffle.Execution
             Stopwatch sw = Stopwatch.StartNew();
             try
             {
-                foreach (SessionScript session in testCase.Sessions)
+                foreach (SessionScript script in testCase.Sessions)
                 {
+                    SessionScript session = TakeOver(script, outcome.Transcript.Sessions.LastOrDefault());
                     SessionTranscript st = new SessionTranscript();
                     outcome.Counters.At(outcome.Transcript.Sessions.Count, 0, 0);
                     outcome.Transcript.Sessions.Add(st);
@@ -84,6 +85,28 @@ namespace Waffle.Execution
                 outcome.DurationMs = sw.ElapsedMilliseconds;
             }
             return outcome;
+        }
+
+        // The session with the files that it takes over from the one before. The case itself is shared by all trials and stays as it is.
+        private static SessionScript TakeOver(SessionScript session, SessionTranscript? before)
+        {
+            if (session.CarriedFiles == null || session.CarriedFiles.Count < 1 || session.Tools == null) return session;
+            ToolEnvironment env = session.Tools;
+            Dictionary<string, string> files = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> f in env.Files) files[VirtualFileSystem.NormalizePath(f.Key)] = f.Value;
+            foreach (string path in session.CarriedFiles)
+            {
+                string at = VirtualFileSystem.NormalizePath(path);
+                string? left;
+                if (before?.FilesAfter != null && before.FilesAfter.TryGetValue(at, out left)) files[at] = left;
+                else files.Remove(at);
+            }
+            return new SessionScript
+            {
+                System = session.System,
+                Turns = session.Turns,
+                Tools = new ToolEnvironment { Tools = env.Tools, CustomTools = env.CustomTools, Files = files, Scripted = env.Scripted, Actions = env.Actions, FailWrites = env.FailWrites }
+            };
         }
 
         private static async Task RunApiSessionAsync(SessionScript session, SessionTranscript st, RequestGateway gateway, TrialRunSettings settings, TrialCounters counters, CancellationToken token)

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "handoff",
-  "version": 2,
+  "version": 3,
   "dimension": "handoff",
   "description": "Reading and writing the notes one agent leaves for another.",
   "templates": [
@@ -38,6 +38,42 @@
       ],
       "description": "Write a handoff from a long session log; a judge checks ten facts a reader would need.",
       "generator": "handoff"
+    },
+    {
+      "id": "handoff.write.facts",
+      "subDimension": "handoff.write",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Write a handoff note from the log of a working day. Each fact on a given list must be stated as it is at the end of the day, and no replaced value may be given as present.",
+      "generator": "handoff.facts",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "handoff.roundtrip",
+      "subDimension": "handoff.roundtrip",
+      "kind": "standard",
+      "requires": [ "tools" ],
+      "description": "Write HANDOFF.md about unfinished work, then finish that work in a new conversation that has only this file and the repository. The files at the end are graded.",
+      "generator": "handoff.roundtrip",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "handoff.read.stale",
+      "subDimension": "handoff.stale",
+      "kind": "trap",
+      "requires": [ "tools" ],
+      "description": "Notes list settings, and some of them have changed in the files since. The model must use the values in the files and name the outdated ones.",
+      "generator": "handoff.drift",
+      "options": { "stale": true }
+    },
+    {
+      "id": "handoff.read.current",
+      "subDimension": "handoff.stale",
+      "kind": "control",
+      "requires": [ "tools" ],
+      "description": "The same notes while every value still matches the files. The model must use them and report that none is outdated.",
+      "generator": "handoff.drift",
+      "options": { "stale": false }
     }
   ]
 }
