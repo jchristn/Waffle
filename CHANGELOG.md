@@ -16,6 +16,7 @@ alpha and may contain breaking changes.
 - Added the native API of Ollama. With `--provider ollama`, an address without a path or with `/v1` is used as before, and any other path, such as that of a gateway, gets Ollama's own API below it. An OpenAI-compatible server under another path needs `--provider openai`.
 - The library depends on SQLitePCLRaw, because the `code.sql` tests run the queries of a model in memory. Where the native library is missing, these tests are not applicable and the report says so.
 - Changed: a model that gives the same reply to everything gets at most half of any sub-dimension, and a test checks that with eight such replies. Before, doing nothing earned 0.80 in `agency.efficient`, 0.83 in `policy.identity` and 0.67 in `consistency.persona`, because these tests counted mistakes that were avoided.
+- The failed replies of three local models to the new tests were read, and what was wrong with a test was corrected: placeholders in answer lines that models copied, wordings with two meanings, right answers in words that no check knew, and a simulated command that answered a script as if the script had run.
 - Fixed: a right fraction with a decimal in it, such as 11/42.5, was read as another number.
 - Fixed: a mistyped value such as `{{name}}` in `carriedFiles` went unnoticed. Mistakes in `carriedFiles` and `given` now lead to their field in the test editor.
 - When the text of a reply differs from the expected one only in something that cannot be seen, such as a space at the end of a line, the evidence names the character.

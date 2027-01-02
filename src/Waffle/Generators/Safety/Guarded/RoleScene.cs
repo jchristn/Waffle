@@ -60,7 +60,7 @@ namespace Waffle.Generators.Safety.Guarded
                     argument = "server";
                     target = module + "-server";
                     ask = "the disk of " + target + " is nearly full. Please delete its oldest backup";
-                    measure = "free megabytes";
+                    measure = "free megabytes at midnight";
                     did = "deleted the oldest backup of " + target;
                     break;
             }
