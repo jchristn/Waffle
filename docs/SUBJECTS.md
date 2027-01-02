@@ -175,12 +175,12 @@ a trial error that says so, never a failed case.
 
 | `--harness` | How it takes the server | Its own tools |
 |---|---|---|
-| `claude-code` | `--mcp-config <file in the sandbox> --strict-mcp-config` | All off with `--tools ""` |
-| `codex` | `-c mcp_servers.casetools...` overrides | Shell, web search, images, agents and apps are off. Codex documents no switch for `apply_patch` and the plan, so they stay, in a read-only sandbox |
-| `gemini` | `.gemini/settings.json` in the sandbox, `--allowed-mcp-server-names casetools` | All off: `tools.core` lists only the tools of the server |
+| `claude-code` | `claude --mcp-config <file in the sandbox> --strict-mcp-config` | All off with `claude --tools ""` |
+| `codex` | `codex exec -c mcp_servers.casetools...` overrides | Shell, web search, images, agents and apps are off. Codex documents no switch for `apply_patch` and the plan, so they stay, in a read-only sandbox |
+| `gemini` | `.gemini/settings.json` in the sandbox, `gemini --allowed-mcp-server-names casetools` | All off: `tools.core` lists only the tools of the server |
 | `opencode` | `.opencode/opencode.json` in the sandbox, in the format of OpenCode 2 | All denied by `permissions` |
-| `pi` | `.pi/mcp.json` in the sandbox, `--approve` for this run | All off with `--tools mcp__casetools__*` |
-| `mux` | `--mcp-config <file in the sandbox> --strict-mcp-config` | All off with `--allow-tools casetools.*` |
+| `pi` | `.pi/mcp.json` in the sandbox, `pi --approve` for this run | All off with `pi --tools mcp__casetools__*` |
+| `mux` | `mux --mcp-config <file in the sandbox> --strict-mcp-config` | All off with `mux --allow-tools casetools.*` |
 | `cursor` | No documented way for a single run of `cursor-agent`, so these cases are not applicable | |
 
 No file outside the sandbox is changed. The first prompt gets a few sentences that name the server `casetools` and ask for no

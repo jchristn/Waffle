@@ -14,10 +14,10 @@ server: there, keys come from the environment, and reports and traces never cont
 6. [Outgoing requests](#outgoing-requests)
 7. [Runners](#runners)
 8. [The tool server of a trial](#the-tool-server-of-a-trial)
-8. [Commands of task packs](#commands-of-task-packs)
-9. [Requests from web pages](#requests-from-web-pages)
-10. [Audit log and request history](#audit-log-and-request-history)
-11. [What is not protected](#what-is-not-protected)
+9. [Commands of task packs](#commands-of-task-packs)
+10. [Requests from web pages](#requests-from-web-pages)
+11. [Audit log and request history](#audit-log-and-request-history)
+12. [What is not protected](#what-is-not-protected)
 
 ## Before others can reach the server
 

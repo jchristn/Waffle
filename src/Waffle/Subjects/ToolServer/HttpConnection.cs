@@ -104,6 +104,16 @@ namespace Waffle.Subjects.ToolServer
         }
 
         /// <summary>
+        /// Read and forget what the other side still sends, until it closes or the limit is reached.
+        /// </summary>
+        internal async Task DrainAsync(int maxBytes, CancellationToken token)
+        {
+            maxBytes = Guard.AtLeastZero(maxBytes);
+            while (maxBytes > 0 && await FillAsync(token).ConfigureAwait(false)) maxBytes -= _End;
+            _Start = _End;
+        }
+
+        /// <summary>
         /// Answer a request.
         /// </summary>
         /// <param name="status">Status.</param>

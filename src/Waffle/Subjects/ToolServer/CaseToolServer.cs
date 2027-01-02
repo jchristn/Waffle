@@ -261,6 +261,10 @@ namespace Waffle.Subjects.ToolServer
                     {
                         limit.CancelAfter(TimeSpan.FromSeconds(_Limits.RequestTimeoutSeconds));
                         open = await AnswerAsync(connection, limit.Token).ConfigureAwait(false);
+                        if (open) continue;
+                        // Closing with unread bytes would reset the connection, and the client could lose the answer.
+                        client.Client.Shutdown(SocketShutdown.Send);
+                        await connection.DrainAsync(Math.Max(_Limits.MaxBodyBytes, 1024 * 1024), limit.Token).ConfigureAwait(false);
                     }
                 }
             }

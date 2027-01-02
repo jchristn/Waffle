@@ -62,10 +62,10 @@ namespace Waffle.Subjects.ToolServer
         {
             ArgumentNullException.ThrowIfNull(url);
             ArgumentException.ThrowIfNullOrWhiteSpace(token);
+            _ToolNames = new List<string>(Guard.NoNulls(toolNames, nameof(toolNames)));
             Uri? parsed;
             if (!Uri.TryCreate(url, UriKind.Absolute, out parsed) || parsed.Scheme != Uri.UriSchemeHttp || !parsed.IsLoopback)
                 throw new ArgumentException("The address of a tool server must be an http address of this computer.", nameof(url));
-            _ToolNames = new List<string>(Guard.NoNulls(toolNames, nameof(toolNames)));
             Url = url.TrimEnd('/');
             Token = token;
         }
