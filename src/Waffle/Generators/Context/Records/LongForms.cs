@@ -7,6 +7,7 @@ namespace Waffle.Generators.Context.Records
     using Waffle.Exceptions;
     using Waffle.Generators.Text;
     using Waffle.Hashing;
+    using Waffle.Suites;
 
     /// <summary>
     /// Additional cases in much longer notes. The option longLengths lists lengths in tokens, which the first variants go through twice.
@@ -17,11 +18,13 @@ namespace Waffle.Generators.Context.Records
     internal static class LongForms
     {
         internal const int Shortest = 32769;
-        internal const int Longest = 1000000;
+        internal const int Longest = 256000;
         private const string _Option = "longLengths";
         private const int _Rounds = 2;
         // Left free for the question and for a count of tokens that is a little higher than the estimate.
         private const int _Free = 1000;
+        // A text of a test has at most TemplateSize.MaxTextCharacters characters, four for each token, so that every case can be copied and stored.
+        private const int _MostTokens = TemplateSize.MaxTextCharacters / 4 - _Free;
 
         internal static List<CaseInstance> Add(GeneratorContext context, CaseInstance first, Func<SeededRandom, int, string, CaseInstance> make)
         {
@@ -34,7 +37,7 @@ namespace Waffle.Generators.Context.Records
             if (context.Variant >= lengths.Count * _Rounds) return ret;
             int length = lengths[context.Variant % lengths.Count];
             if (length > context.MaxContextTokens) return ret;
-            CaseInstance c = make(SeededRandom.From(context.Seed, context.Template.Id, "long", CaseKit.I(length), CaseKit.I(context.Variant)), length - _Free, "l" + CaseKit.I(length));
+            CaseInstance c = make(SeededRandom.From(context.Seed, context.Template.Id, "long", CaseKit.I(length), CaseKit.I(context.Variant)), Math.Min(length - _Free, _MostTokens), "l" + CaseKit.I(length));
             c.IsExtra = true;
             ret.Add(c);
             return ret;

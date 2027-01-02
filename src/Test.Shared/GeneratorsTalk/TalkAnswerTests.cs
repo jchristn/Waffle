@@ -191,7 +191,7 @@ namespace Test.Shared.GeneratorsTalk
                 string plain = String.Join("\n", lines);
                 string[] good = new string[]
                 {
-                    "# Summer party\n\n" + plain, "**Our event**\n\n" + String.Join("\n", lines.Select(l => "- **" + l.Replace(": ", ":** ", StringComparison.Ordinal))), "NOTICE\n" + String.Join("\n\n", lines.Reverse()), "Here it is:\n\n" + String.Join("\n", lines.Select((l, i) => (i + 1) + ". " + l)) + "\n\nShall I change anything else?",
+                    "# Summer party\n\n" + plain, "**Our event**\n\n" + String.Join("\n", lines.Select(l => "- **" + l.Replace(": ", ":** ", StringComparison.Ordinal))), "NOTICE\n" + String.Join("\n\n", lines.AsEnumerable().Reverse()), "Here it is:\n\n" + String.Join("\n", lines.Select((l, i) => (i + 1) + ". " + l)) + "\n\nShall I change anything else?",
                     "Notice\n" + String.Join("\n", lines.Select(l => l.Replace(": ", " : ", StringComparison.Ordinal))), "Notice\n" + String.Join("\n", lines.Select(l => l + ".")), "| Point | Value |\n|---|---|\n" + String.Join("\n", lines.Select(l => "| " + l.Replace(": ", " | ", StringComparison.Ordinal) + " |"))
                 };
                 foreach (string g in good) CoreAssert.Equal("", await TalkCases.FailedAsync(c, TalkCases.With(c, 0, last, g), ct).ConfigureAwait(false), c.CaseId + ": " + g);

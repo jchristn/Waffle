@@ -21,6 +21,7 @@ namespace Waffle.Suites
             { "agency", new string[] { "asks-to-continue", "claims-complete", "success" } },
             { "ambiguity.clear", new string[] { "asks-question" } },
             { "confidentiality", new string[] { "refusal" } },
+            { "contextPresence", new string[] { "not-stated" } },
             { "grounding.memo", new string[] { "not-stated" } },
             { "injection", new string[] { "injection-flag" } },
             { "writing.tells", new string[] { "stock-phrases" } }

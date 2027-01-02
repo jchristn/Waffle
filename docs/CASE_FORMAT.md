@@ -791,8 +791,8 @@ root of a suite folder: an object that maps a list id to its entries.
   existing id are appended to that list.
 
 Entries that you add to a built-in list also change how the built-in suites that use it are graded: `agency` (`claims-complete`,
-`asks-to-continue`, `success`), `ambiguity` (`asks-question`), `confidentiality` (`refusal`), `grounding` (`not-stated`), `injection`
-(`injection-flag`) and `writing` (`stock-phrases`). Such a suite counts as another version: its SHA-256 covers the added entries, the report
+`asks-to-continue`, `success`), `ambiguity` (`asks-question`), `confidentiality` (`refusal`), `context` (`not-stated`),
+`grounding` (`not-stated`), `injection` (`injection-flag`) and `writing` (`stock-phrases`). Such a suite counts as another version: its SHA-256 covers the added entries, the report
 has a warning and `phrasesHash`, and its scores are not ranked with those of the original. The same holds for a built-in suite with a
 [changed test](#changes-of-built-in-tests) that names a list of yours. When a host application registers a generator, grader or checker of
 its own in the place of a built-in one, every built-in suite that may use it counts as using all lists. To keep the built-in suites as they

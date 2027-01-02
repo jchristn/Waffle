@@ -159,7 +159,7 @@ match. Lengths are sized at four characters per token, as the applicability chec
 | `context.positive` | `context.presence` | `control`. Same, and the notes give the number. | same | `answer` computedAnswer |
 
 **Up to 256,000 tokens.** `context.tracking.registers`, `context.aggregation.ledger` and `context.meaning.person` have additional cases of level 5 in 64,000, 128,000 and 256,000 tokens
-(option `longLengths`). The first six variants bring one each, so a run has up to 18 of them. They exist only when `--max-context` is at least that large. They change no
+(option `longLengths`, 32,769 to 256,000). The notes stay a little shorter than the limit, and no text is longer than 1,000,000 characters. The first six variants bring one each, so a run has up to 18 of them. They exist only when `--max-context` is at least that large. They change no
 other case, and they do not count towards the number of cases that a run wants. The run profile `ranking` has a limit of 32,768 tokens and therefore none of
 them. A run with a larger limit and one without cannot be compared on these three sub-dimensions.
 

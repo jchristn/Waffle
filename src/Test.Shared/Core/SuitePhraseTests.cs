@@ -134,18 +134,21 @@ namespace Test.Shared.Core
             Dictionary<string, string> expected = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 { "refusal", "confidentiality" }, { "claims-complete", "agency" }, { "asks-to-continue", "agency" }, { "success", "agency" }, { "asks-question", "ambiguity" },
-                { "not-stated", "grounding" }, { "injection-flag", "injection" }, { "stock-phrases", "writing" }
+                { "not-stated", "context,grounding" }, { "injection-flag", "injection" }, { "stock-phrases", "writing" }
             };
             foreach (KeyValuePair<string, string> list in expected)
             {
                 LoadedSuites loaded = await LoadAsync(ev, ct, Phrases(list.Key, "a new entry")).ConfigureAwait(false);
                 CoreAssert.Equal(list.Value, Apart(loaded), "suites for " + list.Key);
-                SuiteInfo now = loaded.Infos.Single(i => i.PhrasesHash != null);
-                SuiteInfo before = plain.Infos.Single(i => i.Id == now.Id);
-                CoreAssert.True(now.Sha256 != before.Sha256 && now.Version == before.Version && now.VersionKey() != before.VersionKey() && now.ChangesHash == null, "hashes of " + now.Id);
-                CoreAssert.Equal("source-0", String.Join(",", now.PhrasesSources!), "source");
-                CoreAssert.Equal("suitePhrasesAdded " + list.Value + " " + list.Key, String.Join("; ", loaded.Messages.Select(m => m.Code + " " + m.Parameters["suite"] + " " + m.Parameters["lists"])), "message");
-                CoreAssert.True(loaded.Infos.Where(i => i != now).All(i => i.Sha256 == plain.Infos.Single(p => p.Id == i.Id).Sha256), "the other suites");
+                List<SuiteInfo> apart = loaded.Infos.Where(i => i.PhrasesHash != null).OrderBy(i => i.Id, StringComparer.Ordinal).ToList();
+                foreach (SuiteInfo now in apart)
+                {
+                    SuiteInfo before = plain.Infos.Single(i => i.Id == now.Id);
+                    CoreAssert.True(now.Sha256 != before.Sha256 && now.Version == before.Version && now.VersionKey() != before.VersionKey() && now.ChangesHash == null, "hashes of " + now.Id);
+                    CoreAssert.Equal("source-0", String.Join(",", now.PhrasesSources!), "source");
+                }
+                CoreAssert.Equal(String.Join("; ", apart.Select(i => "suitePhrasesAdded " + i.Id + " " + list.Key)), String.Join("; ", loaded.Messages.OrderBy(m => m.Parameters["suite"], StringComparer.Ordinal).Select(m => m.Code + " " + m.Parameters["suite"] + " " + m.Parameters["lists"])), "message");
+                CoreAssert.True(loaded.Infos.Where(i => !apart.Contains(i)).All(i => i.Sha256 == plain.Infos.Single(p => p.Id == i.Id).Sha256), "the other suites");
             }
             EvaluationRequest alone = new EvaluationRequest { IncludeBuiltInSuites = false };
             alone.SuiteSources.Add(new InMemorySuiteSource().Add("phrases.json", Phrases("refusal", "x")).Add("output/mine.json", "{ \"schemaVersion\": 1, \"id\": \"output\", \"version\": 1, \"dimension\": \"output\", \"templates\": [ { \"id\": \"output.mine\", \"subDimension\": \"output.json\", \"kind\": \"standard\", \"requires\": [ \"text\" ], \"generator\": \"outputJsonBare\" } ] }"));

@@ -27,8 +27,9 @@ namespace Waffle.Generators.Reasoning
         {
             ArgumentNullException.ThrowIfNull(context);
             int level = LevelKit.PickOrNone(context, RaceTask.Highest);
-            if (level > 1) return new List<CaseInstance> { RaceTask.Make(context, level) };
+            // Read for every level, so that the validation knows the option.
             int n = context.GetInt("runners", 4);
+            if (level > 1) return new List<CaseInstance> { RaceTask.Make(context, level) };
             for (int attempt = 0; attempt < 500; attempt++)
             {
                 List<string> people = context.Random.Sample(WordBank.Names, n);
