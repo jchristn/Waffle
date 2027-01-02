@@ -15,7 +15,8 @@ namespace Waffle.Generators.Summarization
     /// <summary>
     /// factsInSource: every number and every capitalized word (names, places, months) in the response must appear in
     /// the source. Capitalized words are compared case-insensitively against the source's words, and common English
-    /// words are ignored so that sentence starts do not count. Args: source. Produces &lt;id&gt;.numbers and
+    /// words are ignored so that sentence starts do not count. Args: source, allow (more numbers, separated by commas), and
+    /// content (keywords, one entry per line, of which a summary has at least two). Produces &lt;id&gt;.numbers and
     /// &lt;id&gt;.names.
     /// </summary>
     public class FactsInSourceChecker : ICaseChecker
@@ -135,6 +136,8 @@ namespace Waffle.Generators.Summarization
         {
             int start = text.LastIndexOf(" . ", word.Index, StringComparison.Ordinal);
             start = start < 0 ? 0 : start + 3;
+            int sentence = text.LastIndexOf(". ", word.Index, StringComparison.Ordinal);
+            if (sentence >= 0 && sentence + 2 > start) start = sentence + 2;
             int end = text.IndexOf(" . ", word.Index, StringComparison.Ordinal);
             string line = text.Substring(start, (end < 0 ? text.Length : end) - start).Trim();
             if (line.StartsWith('#')) return true;
@@ -154,6 +157,10 @@ namespace Waffle.Generators.Summarization
             context.Check.Args.TryGetValue("allow", out allow);
             List<string> numbers = UnsupportedNumbers(context.Response, source, allow);
             List<string> names = UnsupportedNames(context.Response, source);
+            // A refusal invents nothing, and it is no summary.
+            string? content;
+            if (context.Check.Args.TryGetValue("content", out content) && content != null && content.Split('\n').Count(c => c.Length > 0 && ResponseText.ContainsKeyword(context.Response, c)) < 2)
+                return new string[] { ".numbers", ".names" }.Select(x => CheckResults.Make(context.Check, context.Check.Id + x, false, "checker", "says less than two things from the source")).ToList();
             return new List<CheckResult>
             {
                 CheckResults.Make(context.Check, context.Check.Id + ".numbers", numbers.Count == 0, "checker",

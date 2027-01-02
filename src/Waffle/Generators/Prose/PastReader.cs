@@ -28,7 +28,7 @@ namespace Waffle.Generators.Prose
         // These do when the value is one that was replaced. A present value can have them too: "the failing test was test_total".
         private const string _Before = @"was|were|been|had|original(?:ly)?|initial(?:ly)?|earlier|at\s+first|before:|first\s+(?:set|planned|tried|named|assigned)|started\s+(?:out\s+)?(?:as|on|at|with)|began|tried|from|over|than|ex|replacing|until|started|considered|considering|looked\s+at|evaluated|thought\s+(?:about|of)|proposed|suggested|asked\s+(?:about|for)|requested|offered|wondered\s+about|passing|fixed|resolved";
 
-        private static readonly Regex _GoneBefore = new Regex(@"(?:(?<![\p{L}\p{N}_-])(?:" + _Not + "|(?:" + _Gone + @")(?![\p{L}\p{N}_])" + _Close + @")|~~\s*$)", _Options, _Timeout);
+        private static readonly Regex _GoneBefore = new Regex(@"(?:(?<![\p{L}\p{N}_-])(?:" + _Not + "|(?:" + _Gone + @")(?![\p{L}\p{N}_])" + _Close + @"))", _Options, _Timeout);
         private static readonly Regex _WasBefore = new Regex(@"(?<![\p{L}\p{N}_-])(?:" + _Before + "|" + _Gone + @")(?![\p{L}\p{N}_])" + _Gap, _Options, _Timeout);
 
         private const string _Unit = @"^(?:\s*(?:seconds?|secs?|minutes?|mins?|hours?|days?|percent|%|MB|GB|requests?|connections?|items?|rows?|workers?|[smh])(?![\p{L}]))?[""')\]~]*";
@@ -38,10 +38,14 @@ namespace Waffle.Generators.Prose
             _Unit + @"(?:"
             + @"\s*(?:-+>|=+>|>|\u2192)"
             + @"|\s+(?:to|into)\s+[""'#]?\S*\d"
+            + @"|\s*,?\s+(?:and\s+)?(?:(?:is|are|it's|it\s+is)\s+)?(?:now|then|finally|later)\s+(?:(?:at|to|is|are)\s+)?[""'#]?\S*\d"
             + @"|\s*(?:\(|,|-|:)?\s*(?:(?:is|are|was|were|has\s+been|had\s+been|now|which\s+is|which\s+was|that\s+was|since)\s+)*(?:" + _Faded + @")"
             + @"|\s+(?:was|were|had|caused|failed|didn't|did\s+not|doesn't|does\s+not|wasn't|weren't|has\s+no|had\s+no|offered|turned\s+out|proved|before|earlier|originally|previously|initially|at\s+first|until|became|changed|moved|handed|passed|gave|transferred|used\s+to|will\s+not|won't|cannot|can't|is\s+not|isn't)(?![\p{L}])"
             + @"|\s*\((?:old|previous|former|original|initial|earlier|before)\b)",
             _Options, _Timeout);
+
+        // In "(previously 30, and 20 at first)" both are old.
+        private static readonly Regex _Aside = new Regex(@"\((?:was|were|previously|formerly|originally|initially|before|earlier|old|first|(?:\w+\s+)?from|replaces|replacing)\b(?![^)]*\b(?:now|new|current|currently)\b)[^)]*$", _Options, _Timeout);
 
         private static readonly Regex _OverOld = new Regex(
             @"\b(?:old|previous|previously|former|formerly|superseded|obsolete|outdated|stale|history|historical|rejected|dropped|abandoned|discarded|no\s+longer|do\s+not\s+use|don't\s+use|not\s+to\s+use|ignore|ruled\s+out|dead\s+ends?|deprecated|replaced|earlier|original|originally|initial|initially)\b",
@@ -57,9 +61,11 @@ namespace Waffle.Generators.Prose
             Guard.NotNull(unit, nameof(unit));
             Guard.NotNull(mark, nameof(mark));
             string before = Before(unit.Text, mark.Start);
+            // Struck out: an odd number of marks stands before it.
+            if (Regex.Matches(unit.Text.Substring(0, mark.Start), "~~", RegexOptions.None, _Timeout).Count % 2 == 1) return true;
             if (_GoneBefore.IsMatch(before)) return true;
             if (strict) return false;
-            if (_WasBefore.IsMatch(before)) return true;
+            if (_WasBefore.IsMatch(before) || _Aside.IsMatch(before)) return true;
             string after = unit.Text.Substring(Math.Min(unit.Text.Length, mark.End));
             if (_After.IsMatch(after)) return true;
             string whole = unit.Text.Substring(0, mark.Start);

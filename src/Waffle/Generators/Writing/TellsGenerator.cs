@@ -102,9 +102,9 @@ namespace Waffle.Generators.Writing
             CheckSpec stock = MixedCase.Rule("stockPhrases", "maxStockPhrases");
             stock.Phrase = "stock-phrases";
             stock.Number = 0;
-            List<CheckSpec> checks = new List<CheckSpec> { MixedCase.Rule("emDash", "noEmDash"), stock, three, length };
-            if (habits) checks.AddRange(Prose.ProseTells.Checks());
-            CaseInstance c = MixedCase.Single(context, null, null, user, a[2], new List<GraderSpec> { MixedCase.Grader("constraints", checks.ToArray()) });
+            List<GraderSpec> graders = new List<GraderSpec> { MixedCase.Grader("constraints", MixedCase.Rule("emDash", "noEmDash"), stock, three, length) };
+            if (habits) graders.Add(MixedCase.Grader("checker", Prose.ProseTells.Checks().ToArray()));
+            CaseInstance c = MixedCase.Single(context, null, null, user, a[2], graders);
             MixedCase.Flaw(c, Prose.ProseKit.FluffWriter, "Certainly! Here's an announcement for you:\n\n**Big news:** In today's fast-paced world, " + product + " is not just a product, but a game-changer \u2014 seamless, robust and powerful.\n\n"
                 + "**What it means:** This could potentially unlock the power of fast, simple and reliable work for everyone. " + Prose.ProseKit.Fluff(140));
             c.Parameters["audience"] = a[0];

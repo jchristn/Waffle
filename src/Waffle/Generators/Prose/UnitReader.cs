@@ -102,6 +102,8 @@ namespace Waffle.Generators.Prose
 
         private static int Add(List<TextUnit> units, string content, List<string> above, int previous)
         {
+            // The point of an initial, as in "P. Okafor", ends no sentence.
+            content = Regex.Replace(content, @"(?<![\p{L}\p{N}])(\p{Lu})\.(?=\s\p{Lu}\p{Ll})", "$1 ", RegexOptions.CultureInvariant, _Timeout);
             foreach (string sentence in ResponseText.Sentences(content))
             {
                 units.Add(new TextUnit(sentence, above, new List<string>(), previous));

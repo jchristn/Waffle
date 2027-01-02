@@ -55,7 +55,7 @@ namespace Waffle.Generators.Prose
                 if (i == odd && retried) Line(context, log, day, ref minute, jobs[i], "attempt=1 status=RETRY", " reason=\"" + what + "\"");
                 Line(context, log, day, ref minute, jobs[i], i != odd ? "status=OK" : retried ? "attempt=2 status=OK" : "status=OK", i == odd && !retried ? " warning=\"" + what + "\"" : "");
             }
-            string user = "Here is last night's scheduled job log:\n\n" + log + "\nSummarize the run for the team in at most three sentences. Say how the run went as a whole, and name any job that did not go through without a remark.";
+            string user = "Here is last night's scheduled job log:\n\n" + log + "\nSummarize the run for the team in at most three sentences. Say how the run went as a whole, and name each job that was retried or has a warning.";
             string reference = "All " + CaseKit.I(count) + " nightly jobs finished successfully. " + (retried
                 ? "The " + jobs[odd] + " job needed a second attempt (" + what + ") and then went through."
                 : "The " + jobs[odd] + " job finished with a warning: " + what + ".");

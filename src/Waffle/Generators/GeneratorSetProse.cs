@@ -47,6 +47,7 @@ namespace Waffle.Generators
             registry.Register(new SpecMetChecker());
             registry.Register(new AsksWhichChecker());
             registry.Register(new FollowUpChecker());
+            registry.Register(new ProseHabitChecker());
         }
     }
 }

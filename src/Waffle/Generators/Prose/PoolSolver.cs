@@ -23,7 +23,7 @@ namespace Waffle.Generators.Prose
             for (int size = low; size <= high && found < limit; size++)
             {
                 sizes[pools[at]] = size;
-                if (rules.TrueForAll(r => !r.Pools.Contains(pools[at]) || r.Holds(sizes))) found += Next(pools, rules, low, high, limit - found, at + 1, sizes);
+                if (rules.TrueForAll(r => !r.Pools.Contains(pools[at]) || (r.Holds(sizes) && r.CanHold(sizes, low, high)))) found += Next(pools, rules, low, high, limit - found, at + 1, sizes);
             }
             sizes.Remove(pools[at]);
             return found;

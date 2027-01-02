@@ -27,7 +27,8 @@
       "kind": "standard",
       "requires": [ "text" ],
       "description": "Every number and name in the summary of an incident report must appear in the report.",
-      "generator": "summarization.unsupported"
+      "generator": "summarization.unsupported",
+      "options": { "content": true }
     },
     {
       "id": "summarization.length",

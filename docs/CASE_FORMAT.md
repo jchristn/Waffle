@@ -262,7 +262,7 @@ the case's `parameters`.
 
 `{{name}}` (spaces inside the braces are allowed) is replaced by the drawn value in every text of the template: `system`,
 `prompt`, `paraphrases`, every turn's `user`, `reference` and `hints`, `reference`, `referenceToolCalls` arguments,
-`hints`, tool `files` paths and contents, fixture paths and contents, `scripted` results and `whenArgumentContains`,
+`hints`, tool `files` paths and contents, `carriedFiles`, fixture paths and contents, `scripted` results and `whenArgumentContains`,
 `failWrites`, every text of `actions`, and every text grader and check field. Inside grader fields, `argumentsJson` and the values in `set`,
 `append` and `values` of an action, the value is JSON-escaped, so a value with quotes or newlines stays valid.
 
@@ -594,7 +594,8 @@ Built-in checkers:
 
 Generators register more checkers for the built-in templates, such as `toolCallMatch`, `editBlocks`, `stepProgram`,
 `computedAnswer`, `houseRows`, `lineRules`, `scriptTests`, `scriptInput`, `recordedCall`, `callSequence`,
-`agencyVerified` and `policyLookup`. [DIMENSIONS.md](DIMENSIONS.md) describes them with their templates. Actions of tools on the simulated
+`agencyVerified`, `policyLookup`, `statedFact`, `attributed`, `enoughStated`, `fileWords`, `restKept`, `specMet`, `asksWhich`, `followUp` and
+`proseHabit`. [DIMENSIONS.md](DIMENSIONS.md) describes them with their templates. Actions of tools on the simulated
 files are only for generators, not for suite files. You can register your own in code (see
 [LIBRARY.md](LIBRARY.md#graders-and-checkers)).
 

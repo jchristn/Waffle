@@ -50,7 +50,7 @@ namespace Waffle.Generators.Prose
                 HandoffFact f = facts[i];
                 string spare = f.Values[3];
                 f.Values.RemoveRange(times[i] + 1, f.Values.Count - times[i] - 1);
-                if (proposals > 0 && f.Proposal("a", "b").Length > 0)
+                if (proposals > 0 && f.CanPropose)
                 {
                     f.Rejected = spare;
                     proposals--;

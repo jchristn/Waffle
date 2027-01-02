@@ -31,8 +31,8 @@ namespace Waffle.Generators.Prose
                     "{1} offered to review the pull request, but {0} has started already and keeps it"),
                 Names("library", "the library for retries", @"re:\bretr(?:y|ies)\b|\blibrar", random.Shuffle(new List<string> { "tenacity", "backoff", "stamina", "retryhttp", "opnieuw", "riprova" }).Take(_Most).ToList(),
                     "decided to use {0} for the retries", "{0} does not work with our async code, so we use {1} for the retries", "looked at {1} for the retries, but it is no better than {0}, so we keep {0}"),
-                Number("batch", "the batch size of the import", @"re:\bbatch", random.Sample(Enumerable.Range(4, 40).Select(i => i * 50).ToList(), _Most), "rows",
-                    "set the batch size of the import to {0} rows", "{0} rows per batch used too much memory, set the batch size to {1} rows", "considered a batch size of {1} rows, but the import is fast enough with {0}, so no change"),
+                Number("batch", "the batch size of the import", @"re:\bbatch", random.Sample(Enumerable.Range(4, 40).Select(i => i * 50).ToList(), _Most).OrderByDescending(n => n).ToList(), "rows",
+                    "set the batch size of the import to {0} rows", "{0} rows per batch used too much memory, set the batch size to {1} rows", "tried a batch size of {1} rows as well, it changes nothing, so the setting stays at {0}"),
                 Names("variable", "the environment variable that the tests need", @"re:\bvariable|\benv", random.Shuffle(new List<string> { "STAGING_DB_URL", "FEATURE_FLAGS_PATH", "REPORTS_BUCKET", "QUEUE_ENDPOINT", "CACHE_HOST", "TOKEN_FILE" }).Take(_Most).ToList(),
                     "the tests only run with the environment variable {0} set", "the test setup was rewritten: it no longer reads {0} and needs the environment variable {1} now", "a colleague suggested reading {1} in the tests as well, we decided to stay with {0} alone"),
                 Names("host", "the host of the test database", @"re:\bhost|\bdatabase|\bdb\b", random.Shuffle(new List<string> { "db-amber", "db-cobalt", "db-falcon", "db-juniper", "db-kestrel", "db-garnet" }).Take(_Most).ToList(),
@@ -70,7 +70,7 @@ namespace Waffle.Generators.Prose
 
         private static HandoffFact Seconds(SeededRandom random)
         {
-            List<string> values = random.Sample(new List<int> { 20, 25, 35, 40, 45, 50, 75, 80, 90, 100, 105, 120, 150 }, _Most).Select(v => CaseKit.I(v)).ToList();
+            List<string> values = random.Sample(new List<int> { 20, 25, 35, 40, 45, 50, 75, 80, 90, 100, 105, 120, 150 }, _Most).OrderBy(v => v).Select(v => CaseKit.I(v)).ToList();
             HandoffFact ret = Names("timeout", "the request timeout", @"re:\btime-?\s?out", values, "set the request timeout to {0} seconds", "{0} seconds did not survive the load test, the request timeout is {1} seconds now",
                 "tried to get the request timeout changed to {1} seconds, the operations team wants to keep {0} seconds");
             ret.Shown = v => v + " seconds";
@@ -122,7 +122,7 @@ namespace Waffle.Generators.Prose
             ret.Starts = v => starts.Replace("{0}", v, StringComparison.Ordinal);
             ret.Changes = (a, b) => changes.Replace("{0}", a, StringComparison.Ordinal).Replace("{1}", b, StringComparison.Ordinal);
             if (proposal.Length > 0) ret.Proposal = (a, b) => proposal.Replace("{0}", a, StringComparison.Ordinal).Replace("{1}", b, StringComparison.Ordinal);
-            else ret.Proposal = (a, b) => "";
+            else ret.CanPropose = id == "release";
             return ret;
         }
     }

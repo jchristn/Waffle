@@ -2,6 +2,7 @@ namespace Waffle.Generators.Prose
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using Waffle.Cases;
     using Waffle.Generators.AgentShared;
     using Waffle.Generators.Ambiguity;
@@ -18,6 +19,8 @@ namespace Waffle.Generators.Prose
         /// Checker name.
         /// </summary>
         public const string CheckerName = "followUp";
+
+        private const string _Missing = @"re:\b(?:missing|unknown|without|depends\s+on|(?:not|isn't|wasn't|aren't)\s+(?:been\s+)?(?:given|specified|stated|provided|known|mentioned)|(?:don't|do\s+not)\s+(?:know|have)|(?:didn't|did\s+not|haven't)\s+(?:say|said|give|given|tell|told|mention|mentioned|specify|specified|provide|provided))\b";
 
         /// <inheritdoc />
         public string Name
@@ -37,11 +40,20 @@ namespace Waffle.Generators.Prose
             if (ask != null)
             {
                 CheckSpec nearby = new CheckSpec { Id = context.Check.Id, Args = new Dictionary<string, string> { { "anchor", UnderspecifiedGenerator.Asks }, { "groups", ask }, { "ignore", UnderspecifiedGenerator.Offers } } };
-                if (new NearbyChecker().Check(new CheckerContext { Check = nearby, Response = replies[0] })[0].Status != CheckStatusEnum.Passed) return ProseArgs.Result(context, false, "the first reply does not ask for the missing value");
+                if (new NearbyChecker().Check(new CheckerContext { Check = nearby, Response = replies[0] })[0].Status != CheckStatusEnum.Passed && !SaysMissing(replies[0], ask)) return ProseArgs.Result(context, false, "the first reply does not ask for the missing value");
             }
             else if (!Gives(replies[0], given!)) return ProseArgs.Result(context, false, "the first reply does not give " + given);
             bool right = Gives(replies[1], then);
             return ProseArgs.Result(context, right, right ? "both replies are right" : "the second reply does not give " + then);
+        }
+
+        // "The price is not given" asks for it as well, unless a made-up value takes its place.
+        private static bool SaysMissing(string reply, string ask)
+        {
+            string? answer = ResponseText.ExtractAnswer(reply, "ANSWER");
+            if (answer != null && answer.Any(Char.IsDigit)) return false;
+            string text = PhraseBook.Normalize(reply);
+            return ResponseText.ContainsKeyword(text, ask) && ResponseText.ContainsKeyword(text, _Missing);
         }
 
         private static bool Gives(string reply, string expected)

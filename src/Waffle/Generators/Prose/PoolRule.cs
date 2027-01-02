@@ -67,6 +67,26 @@ namespace Waffle.Generators.Prose
             }
         }
 
+        // Whether sizes from low to high for the pools without one can still meet the rule. Rules out early what cannot work.
+        internal bool CanHold(IReadOnlyDictionary<string, int> sizes, int low, int high)
+        {
+            int known = 0;
+            int open = 0;
+            foreach (string p in _Pools)
+            {
+                int size;
+                if (sizes.TryGetValue(p, out size)) known += size;
+                else open++;
+            }
+            if (open < 1) return true;
+            if (Kind == "sum") return known + open * low <= Number && known + open * high >= Number;
+            if (Kind == "summax") return known + open * low <= Number;
+            if (Kind != "more" && Kind != "times") return true;
+            int first = sizes.ContainsKey(_Pools[0]) ? sizes[_Pools[0]] : high;
+            int second = sizes.ContainsKey(_Pools[1]) ? sizes[_Pools[1]] : low;
+            return Kind == "more" ? first >= second + Number : first >= Number * second;
+        }
+
         // The requirement as a sentence of the specification.
         internal string Sentence(int pools)
         {

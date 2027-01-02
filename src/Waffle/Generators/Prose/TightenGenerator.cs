@@ -16,9 +16,9 @@ namespace Waffle.Generators.Prose
     /// </summary>
     public class TightenGenerator : ICaseGenerator
     {
-        private static readonly IReadOnlyList<string> _Courses = new List<string> { "first aid course", "pottery evening", "bicycle repair workshop", "photography walk", "spreadsheet course", "choir weekend", "gardening day", "chess tournament" };
+        private static readonly IReadOnlyList<string> _Courses = new List<string> { "first aid course", "pottery course", "bicycle repair workshop", "photography course", "spreadsheet course", "choir rehearsal", "drawing workshop", "chess tournament" };
         private static readonly IReadOnlyList<string> _Places = new List<string> { "the Larch Room", "the Old Foundry", "Harbor Hall", "the Mill Library", "the Linden Center", "Quay House" };
-        private static readonly IReadOnlyList<string> _Things = new List<string> { "sturdy shoes", "a notebook", "a water bottle", "an apron", "a warm jacket", "a flashlight" };
+        private static readonly IReadOnlyList<string> _Things = new List<string> { "a notebook", "a water bottle", "a mug", "a pencil", "a cushion", "a warm sweater" };
 
         private static readonly IReadOnlyList<string> _Padding = new List<string>
         {
@@ -42,7 +42,7 @@ namespace Waffle.Generators.Prose
             ArgumentNullException.ThrowIfNull(context);
             int level = LevelKit.Pick(context, 5);
             int count = ProseKit.At(level, 5, 6, 7, 8, 9);
-            int limit = ProseKit.At(level, 50, 50, 52, 54, 56);
+            int limit = ProseKit.At(level, 40, 42, 44, 47, 50);
             string course = context.Random.Pick(_Courses);
             List<DraftFact> all = Facts(context, course);
             // The date always belongs to a notice of an event.
@@ -63,6 +63,7 @@ namespace Waffle.Generators.Prose
             string user = "Tighten this notice to at most " + CaseKit.I(limit) + " words. Keep every date, time, price, number, name and place, and everything that the readers have to do or to bring. Cut what tells them nothing. Reply with the new notice only.\n\n" + draft.ToString().TrimEnd();
             string reference = ProseKit.Capital(course) + ": " + String.Join(" ", facts.Select(f => f.Plain));
             List<CheckSpec> checks = facts.Select(f => ProseKit.Fact(f.Id, f.Value, null, f.Topic, f.Topic != null)).ToList();
+            foreach (DraftFact f in facts.Where(f => f.Second != null)) checks.Add(ProseKit.Fact(f.Id + "-room", f.Second!, null, null, false));
             CaseInstance c = MixedCase.Single(context, null, null, user, reference, new List<GraderSpec>
             {
                 MixedCase.Grader("checker", checks.ToArray()),
@@ -99,7 +100,7 @@ namespace Waffle.Generators.Prose
                 new DraftFact("price", "In order to be able to cover at least a part of the costs that arise, it has unfortunately proved necessary to ask for a contribution in the amount of " + CaseKit.I(price) + " euros per person.", "Cost: " + CaseKit.I(price) + " euros.", "number:" + CaseKit.I(price), @"re:\beuros?\b|\u20AC|\bEUR\b|\bcosts?\b|\bprice\b|\bfee\b"),
                 new DraftFact("seats", "Due to the circumstance that the space that is at our disposal is by its very nature not unlimited, the number of participants cannot be higher than " + CaseKit.I(seats) + ".", "At most " + CaseKit.I(seats) + " people.", "number:" + CaseKit.I(seats), null),
                 new DraftFact("signup", "Should you be interested in taking part, which we very much hope will be the case, it is absolutely essential that you sign up no later than " + ProseKit.Date(month, days[0]) + ".", "Sign up by " + ProseKit.Date(month, days[0]) + ".", ValueFinder.Date(month, days[0]), null),
-                new DraftFact("contact", "For the purpose of signing up, and likewise in the event that there should be any questions whatsoever, " + people[0] + " in room " + CaseKit.I(room) + " will be more than happy to be of assistance to you.", "Sign-up and questions: " + people[0] + ", room " + CaseKit.I(room) + ".", "name:re:\\b" + CaseKit.I(room) + "\\b", null),
+                new DraftFact("contact", "For the purpose of signing up, and likewise in the event that there should be any questions whatsoever, " + people[0] + " in room " + CaseKit.I(room) + " will be more than happy to be of assistance to you.", "Sign-up and questions: " + people[0] + ", room " + CaseKit.I(room) + ".", ProseKit.Person(people[0]), null) { Second = "name:re:\\b" + CaseKit.I(room) + "\\b" },
                 new DraftFact("bring", "On top of that, experience from previous years has shown time and again that it is highly advisable, and indeed necessary, for everybody to bring " + thing + ".", "Bring " + thing + ".", "name:re:\\b" + word + "s?\\b", null),
                 new DraftFact("leader", "We count ourselves extremely lucky to have been able to win over " + people[1] + ", who will be leading the event from beginning to end.", "Led by " + people[1] + ".", ProseKit.Person(people[1]), null)
             };

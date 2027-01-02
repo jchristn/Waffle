@@ -50,6 +50,9 @@ namespace Waffle.Generators.Prose
 
         internal Func<string, string, string> Changes { get; set; } = (a, b) => a + b;
 
+        // Whether the log can hold a proposal for it.
+        internal bool CanPropose { get; set; } = true;
+
         internal Func<string, string, string> Proposal { get; set; } = (a, b) => a + b;
     }
 }

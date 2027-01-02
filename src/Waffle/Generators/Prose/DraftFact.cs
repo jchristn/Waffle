@@ -23,6 +23,9 @@ namespace Waffle.Generators.Prose
         // As the statedFact checker reads it.
         internal string Value { get; }
 
+        // Another value that belongs to it, or null.
+        internal string? Second { get; set; }
+
         // Keywords that stand near a bare number, or null.
         internal string? Topic { get; }
     }

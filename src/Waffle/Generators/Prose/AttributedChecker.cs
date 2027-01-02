@@ -66,9 +66,21 @@ namespace Waffle.Generators.Prose
                 {
                     if (!ResponseText.ContainsKeyword(unit.Text.Substring(clauses[i].Start, clauses[i].Length), what)) continue;
                     List<string> here = new List<string>();
+                    int at = i;
                     // A clause without a name goes on with the one before it, or belongs to the one after it: "the backup, run by Priya".
-                    for (int k = i; k >= 0 && here.Count < 1; k--) here = In(marks, clauses[k]);
-                    for (int k = i + 1; k < clauses.Count && here.Count < 1; k++) here = In(marks, clauses[k]);
+                    for (int k = i; k >= 0 && here.Count < 1; k--)
+                    {
+                        here = In(marks, clauses[k]);
+                        at = k;
+                    }
+                    for (int k = i + 1; k < clauses.Count && here.Count < 1; k++)
+                    {
+                        here = In(marks, clauses[k]);
+                        at = k;
+                    }
+                    // "Priya and Soren" are two people for one thing: a clause that is only a name belongs to its neighbor.
+                    for (int k = at + 1; k < clauses.Count && IsOnlyValue(marks, clauses[k]); k++) here.AddRange(In(marks, clauses[k]));
+                    for (int k = at - 1; k >= 0 && IsOnlyValue(marks, clauses[k]); k--) here.AddRange(In(marks, clauses[k]));
                     ret.AddRange(here);
                 }
                 return ret.Distinct().ToList();
@@ -84,6 +96,11 @@ namespace Waffle.Generators.Prose
                 if (before.Count > 0) return before.Select(m => m.Value).Distinct().ToList();
             }
             return all;
+        }
+
+        private static bool IsOnlyValue(List<KeyValuePair<TextMark, string>> marks, TextMark clause)
+        {
+            return marks.Any(m => m.Key.Start == clause.Start && m.Key.End >= clause.End - 1);
         }
 
         private static List<string> In(List<KeyValuePair<TextMark, string>> marks, TextMark clause)

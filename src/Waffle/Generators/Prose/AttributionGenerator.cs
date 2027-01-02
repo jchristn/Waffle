@@ -73,7 +73,7 @@ namespace Waffle.Generators.Prose
                 string before = Rate(tenths[rated + i]);
                 string now = Rate(tenths[i]);
                 threads.Add(level > 1 && i % 2 == 0
-                    ? new List<string> { "The " + services[i] + " service had an error rate of " + before + " percent on Monday.", "After a restart on Wednesday the error rate of the " + services[i] + " service is " + now + " percent." }
+                    ? new List<string> { "The " + services[i] + " service had an error rate of " + before + " percent on Monday.", "By Friday the error rate of the " + services[i] + " service was " + now + " percent." }
                     : new List<string> { "The error rate of the " + services[i] + " service is " + now + " percent." });
             }
 

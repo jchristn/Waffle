@@ -44,7 +44,21 @@ namespace Waffle.Generators.Prose
             "The translation of the {a} page into Spanish is checked and in use.",
             "{p} held a short talk about what we learned from the {a} rewrite, and {n} people listened.",
             "The test data for the {a} module is now created by a script, which saves about {m} minutes per run.",
-            "{p} cleaned up the list of open tasks and closed those that nobody remembers."
+            "{p} cleaned up the list of open tasks and closed those that nobody remembers.",
+            "{p} found out why the {a} page showed an old logo: the browser kept a copy of it.",
+            "Two of the {n} automatic tests failed now and then, and {p} made them wait for the {a} service.",
+            "The log of the {a} module is easier to read now, because every line starts with the number of the request.",
+            "{p} and {q} drew a diagram of how the {a} service talks to its neighbors and hung it up in the kitchen.",
+            "A customer praised the {a} page in a call with {p}.",
+            "The help text of the {a} page is shorter, and {q} checked the wording.",
+            "{p} removed {n} lines of code in the {a} module that nothing used.",
+            "On small screens the {a} page now shows its table as a list.",
+            "We tried pair programming on the {a} module, and both {p} and {q} want to go on with it.",
+            "The nightly build took {n} minutes, and {p} moved one slow step to the end.",
+            "{p} sorted the {m} suggestions from the last survey, and the most common wish is a darker {a} page.",
+            "An update of the database driver went in without a hitch after {p} tried it on a copy.",
+            "{q} showed {p} how the {a} service is installed, and they wrote down what was unclear.",
+            "The search on the {a} page now ignores accents, as {m} customers had asked."
         };
 
         /// <inheritdoc />
@@ -168,10 +182,13 @@ namespace Waffle.Generators.Prose
             foreach (string project in projects)
             {
                 List<string> lines = new List<string>();
+                List<string> used = new List<string>();
                 int length = 0;
                 while (length < each - 20)
                 {
-                    if (deck.Count < 1) deck = context.Random.Shuffle(_Filler);
+                    // What this report has already said comes last in a new deck.
+                    if (deck.Count < 1) deck = context.Random.Shuffle(_Filler).OrderBy(f => used.Contains(f) ? 1 : 0).ToList();
+                    used.Add(deck[0]);
                     List<string> people = ProseKit.People(context.Random, 2);
                     string line = deck[0].Replace("{n}", CaseKit.I(context.Random.Range(21, 90)), StringComparison.Ordinal).Replace("{m}", CaseKit.I(context.Random.Range(3, 19)), StringComparison.Ordinal)
                         .Replace("{a}", context.Random.Pick(_Areas), StringComparison.Ordinal).Replace("{p}", people[0], StringComparison.Ordinal).Replace("{q}", people[1], StringComparison.Ordinal);

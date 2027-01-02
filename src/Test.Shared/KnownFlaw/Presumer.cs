@@ -9,7 +9,7 @@ namespace Test.Shared.KnownFlaw
 
     /// <summary>
     /// Fills in what nobody told it: makes up missing arguments, takes the first tool that looks right, writes values in
-    /// the wrong type and does not wait for the result it needs (plays flaw.Presumer hints in the tools suite). Two older
+    /// the wrong type and does not wait for the result it needs (plays flaw.Presumer hints in the tools suite, on the traps of ambiguity and on outdated notes). Two older
     /// templates have no hint, so that their cases stay as they are; their behavior is here.
     /// </summary>
     public sealed class Presumer : BehaviorModel

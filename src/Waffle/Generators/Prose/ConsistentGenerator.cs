@@ -77,11 +77,18 @@ namespace Waffle.Generators.Prose
             rules.Add(new PoolRule("sum", pools, sizes.Values.Sum()));
             foreach (PoolRule next in context.Random.Shuffle(candidates))
             {
-                if (PoolSolver.Count(pools, rules, Lowest, high, solutions + 1) <= solutions) return rules;
+                if (PoolSolver.Count(pools, rules, Lowest, high, solutions + 1) <= solutions) break;
                 rules.Add(next);
             }
             // The sizes themselves as sums of two pools leave one solution where the candidates were not enough.
             for (int i = 1; i < pools.Count && PoolSolver.Count(pools, rules, Lowest, high, solutions + 1) > solutions; i++) rules.Add(new PoolRule(pools.Count == 2 ? "more" : "sum", Pair(pools[0], pools[i], sizes), pools.Count == 2 ? Math.Abs(sizes[pools[0]] - sizes[pools[i]]) : sizes[pools[0]] + sizes[pools[i]]));
+            // Rules that the others make superfluous go, so that the specification is as short as it can be. The two limits for every pool stay.
+            for (int i = rules.Count - 1; i > 1; i--)
+            {
+                PoolRule rule = rules[i];
+                rules.RemoveAt(i);
+                if (PoolSolver.Count(pools, rules, Lowest, high, solutions + 1) > solutions) rules.Insert(i, rule);
+            }
             return rules;
         }
 

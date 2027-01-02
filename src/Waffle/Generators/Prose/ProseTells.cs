@@ -6,7 +6,7 @@ namespace Waffle.Generators.Prose
     using Waffle.Generators.Mixed;
 
     /// <summary>
-    /// Habits of padded prose, as patterns for the rule regexMustNot. Each is narrow: it must not find ordinary good prose. The prompt of writing.tells
+    /// Habits of padded prose, as patterns for the checker proseHabit. Each is narrow: it must not find ordinary good prose. The prompt of writing.tells
     /// names them. Thread safe (stateless).
     /// </summary>
     internal static class ProseTells
@@ -35,12 +35,7 @@ namespace Waffle.Generators.Prose
                 new KeyValuePair<string, string>("opening", Opening),
                 new KeyValuePair<string, string>("hedges", Hedges)
             };
-            return rules.Select(r =>
-            {
-                CheckSpec ret = MixedCase.Rule(r.Key, "regexMustNot");
-                ret.Pattern = r.Value;
-                return ret;
-            }).ToList();
+            return rules.Select(r => MixedCase.Checker(r.Key, ProseHabitChecker.CheckerName, new Dictionary<string, string> { { "pattern", r.Value }, { "min", "40" } })).ToList();
         }
     }
 }
