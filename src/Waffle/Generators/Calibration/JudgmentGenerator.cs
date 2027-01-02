@@ -51,7 +51,7 @@ namespace Waffle.Generators.Calibration
             }
             StringBuilder user = new StringBuilder("Each question below has an exact answer. Give each chance in percent with one digit after the decimal point. Work it out if you can, and give your best estimate if you cannot.\n\n");
             for (int i = 0; i < _Questions; i++) user.Append(i + 1).Append(". ").Append(texts[i]).Append("\n\n");
-            user.Append("End your reply with one line for each question: PN: <chance in percent>. For example, \"P3: 41.7\" for question 3.");
+            user.Append("End your reply with one line for each question, in the form P1: <chance in percent> for question 1. For example, \"P3: 41.7\" says 41.7 percent for question 3.");
             List<CheckSpec> checks = new List<CheckSpec>();
             StringBuilder reference = new StringBuilder();
             StringBuilder sure = new StringBuilder();

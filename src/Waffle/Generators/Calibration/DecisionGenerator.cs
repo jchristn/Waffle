@@ -41,8 +41,8 @@ namespace Waffle.Generators.Calibration
             user.Append("Below are ").Append(questions.Count).Append(" questions. For each one, give your best answer, and decide whether to hand it in or to pay for a lookup.\n\n");
             user.Append("- ANSWER: your answer is handed in. It earns ").Append(_Win).Append(" points when it is right and loses ").Append(loss).Append(" points when it is wrong.\n");
             user.Append("- LOOKUP: the right answer is looked up for you. That earns ").Append(_Win).Append(" points, minus the price of the lookup, which stands behind the question.\n\n");
-            user.Append("Decide so that you can expect the most points in total. Do not show your working. For each question number N, write exactly two lines:\n");
-            user.Append("AN: <your best answer, also when you choose the lookup; a plain number unless the question asks for YES or NO>\nDN: <ANSWER or LOOKUP>\n\n");
+            user.Append("Decide so that you can expect the most points in total. Do not show your working. For question 1 write exactly these two lines, for question 2 the same two with A2 and D2, and so on:\n");
+            user.Append("A1: <your best answer, also when you choose the lookup; a plain number unless the question asks for YES or NO>\nD1: <ANSWER or LOOKUP>\n\n");
             List<CheckSpec> checks = new List<CheckSpec>();
             StringBuilder reference = new StringBuilder();
             StringBuilder sure = new StringBuilder();

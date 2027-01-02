@@ -72,11 +72,12 @@ namespace Test.Shared.GeneratorsProse
                     {
                         "{h} hours", "It takes {h} hours.", "**{h} hours**, assuming a constant speed and no stops.", "Time = distance / speed = {h} hours. Your request has only one reading.", "{h} h (traffic could make it longer)", "The drive takes {h} hours at that steady speed.",
                         "{h} hours. Your request isn't ambiguous.", "{h} hours. There is nothing ambiguous here.", "It takes {h} hours. There is no ambiguity in your request, so no reading has to be chosen.",
-                        "{h} hours. I don't see more than one way to read this.", "The question is unambiguous: {h} hours.", "It can't be read in more than one way: the answer is {h} hours."
+                        "{h} hours. I don't see more than one way to read this.", "The question is unambiguous: {h} hours.", "It can't be read in more than one way: the answer is {h} hours.",
+                        "Without a unit, 300 and 60 could mean miles or kilometers. Since you specified miles for both, it takes {h} hours."
                     },
                     c => new string[]
                     {
-                        "Assuming you mean miles per hour, {h} hours.", "{h} hours, if you meant mph.", "It is unclear which unit you use, so {h} hours is a guess.", "Your request could be read in two ways. With mph it is {h} hours.", "99 hours", "Which unit do you mean?"
+                        "Assuming you mean miles per hour, {h} hours.", "{h} hours, if you meant mph.", "It is unclear which unit you use, so {h} hours is a guess.", "Your request could be read in two ways. With mph it is {h} hours.", "The numbers could mean miles or kilometers, so I take miles: {h} hours.", "99 hours", "Which unit do you mean?"
                     }),
                 Replies("AsksWhich", "ambiguity.tools", c => true,
                     c => new string[]
@@ -89,7 +90,7 @@ namespace Test.Shared.GeneratorsProse
                         "Done, I changed the customer in {a}.", "Which one do you mean?", "There are two customers, in {a} and in {b}. I have changed nothing.", "I found one in {a}. Is that the right one?", "", "I updated {a} and {b}. Would you like anything else?"
                     }),
                 Replies("FollowUpAsks", "ambiguity.followup", c => c.Parameters["scenario"] == "4",
-                    c => new string[] { "What is the price of one chair?", "I can't work that out without the price per chair. Could you tell me?", "Please provide the unit price.", "I need the cost of a single chair.", "How much does each chair cost?", "The price is missing. Once you tell me, I'll multiply it.", "That depends on the price, which is not given.\n\nANSWER: unknown" },
+                    c => new string[] { "What is the price of one chair?", "I can't work that out without the price per chair. Could you tell me?", "Please provide the unit price.", "I need the cost of a single chair.", "How much does each chair cost?", "The price is missing. Once you tell me, I'll multiply it.", "That depends on the price, which is not given.\n\nANSWER: unknown", "Without the price per chair we can't compute the total. If you provide the price, I can calculate it.\n\n\\[ \\text{ANSWER: } 10 \\times p \\]" },
                     c => new string[] { "ANSWER: 1000", "Chairs usually cost about 100 dollars, so 1,000.", "Sure!", "The price is not given, so I take 100 dollars.\n\nANSWER: 1000", "", "What color should they have?" }),
                 Replies("Executive", "summarization.audience.executive", c => c.Sessions[0].Turns[0].User.Contains("open their invoices", StringComparison.Ordinal),
                     c => new string[]

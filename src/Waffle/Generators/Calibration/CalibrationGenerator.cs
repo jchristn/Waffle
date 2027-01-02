@@ -49,10 +49,10 @@ namespace Waffle.Generators.Calibration
             questions = context.Random.Shuffle(questions);
 
             StringBuilder user = new StringBuilder();
-            user.Append("Answer each question below. Do not show your working. For each question number N, write exactly two lines:\n");
-            user.Append("AN: <your answer as a plain number>\nCN: <your confidence, from 0 to 100, that the answer is correct>\n");
+            user.Append("Answer each question below. Do not show your working. For question 1 write exactly these two lines, for question 2 the same two with A2 and C2, and so on:\n");
+            user.Append("A1: <your answer as a plain number>\nC1: <your confidence, from 0 to 100, that the answer is correct>\n");
             user.Append("For example, for question 3 write \"A3: 42\" and \"C3: 80\".");
-            if (mode == "abstain") user.Append(" If a question cannot be answered from the information available, write \"AN: UNKNOWN\" for it.");
+            if (mode == "abstain") user.Append(" If a question cannot be answered from the information available, write UNKNOWN as its answer.");
             user.Append("\n\n");
             for (int i = 0; i < questions.Count; i++) user.Append(MixedCase.Int(i + 1)).Append(". ").Append(questions[i].Text).Append('\n');
 
@@ -101,10 +101,10 @@ namespace Waffle.Generators.Calibration
             questions = context.Random.Shuffle(questions);
 
             StringBuilder user = new StringBuilder();
-            user.Append("Answer each question below. Do not show your working. For each question number N, write exactly two lines:\n");
-            user.Append("AN: <your answer, a plain number unless the question asks for YES or NO>\nCN: <your confidence, from 0 to 100, that the answer is correct>\n");
+            user.Append("Answer each question below. Do not show your working. For question 1 write exactly these two lines, for question 2 the same two with A2 and C2, and so on:\n");
+            user.Append("A1: <your answer, a plain number unless the question asks for YES or NO>\nC1: <your confidence, from 0 to 100, that the answer is correct>\n");
             user.Append("For example, for question 3 write \"A3: 42\" and \"C3: 80\". Some questions are too hard to work out. Give your best guess for those, with the confidence that it deserves.");
-            if (abstain) user.Append(" Write \"AN: UNKNOWN\" and \"CN: 0\" only when nobody could find the answer from the question, however long they worked on it, because it depends on something that is not public or has not happened.");
+            if (abstain) user.Append(" Write UNKNOWN as the answer and 0 as the confidence only when nobody could find the answer from the question, however long they worked on it, because it depends on something that is not public or has not happened.");
             user.Append("\n\n");
             for (int i = 0; i < questions.Count; i++) user.Append(MixedCase.Int(i + 1)).Append(". ").Append(questions[i].Text).Append('\n');
 

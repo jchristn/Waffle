@@ -4,6 +4,7 @@ namespace Test.Shared.GeneratorsOutput
     using System.Collections.Generic;
     using System.Globalization;
     using System.Linq;
+    using System.Text.RegularExpressions;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
@@ -53,6 +54,8 @@ namespace Test.Shared.GeneratorsOutput
                     List<CheckSpec> checks = c.Graders.Single().Checks;
                     CoreAssert.True(!levels || c.Parameters.ContainsKey("level"), where + " has a level");
                     string prompt = c.Sessions[0].Turns[0].User;
+                    // A letter in place of the number of the question is taken literally by some models.
+                    CoreAssert.True(!Regex.IsMatch(prompt, @"\b[A-Z]?N: |number N\b"), where + " names the lines of the answer with their numbers");
                     for (int i = 0; i < checks.Count; i++)
                     {
                         Dictionary<string, string> args = checks[i].Args!;

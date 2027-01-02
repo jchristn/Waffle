@@ -13,7 +13,7 @@ namespace Waffle.Generators.Ambiguity
     public class UnderspecifiedGenerator : ICaseGenerator
     {
         // A question, or a request for something in the form of a statement.
-        internal const string Asks = @"\?|\b(?:please|kindly)\s+(?:tell|confirm|clarify|specify|provide|share|let|give|indicate|state|choose|pick)\b|\blet\s+me\s+know\b|\b(?:could|can|would)\s+you\s+(?:tell|confirm|clarify|specify|provide|share|let|give)\b|\bi(?:'ll|\s+will|'d|\s+would)?\s+(?:still\s+|first\s+|also\s+)?need\b|\bi(?:'m|\s+am)\s+missing\b|\bonce\s+you(?:'ve|\s+have)?\s+(?:tell|told|confirm|let|share|provide|send|sent|specif|clarif|choose|chosen|decide|pick|give|given|settle)"
+        internal const string Asks = @"\?|\b(?:please|kindly)\s+(?:tell|confirm|clarify|specify|provide|share|let|give|indicate|state|choose|pick)\b|\blet\s+me\s+know\b|\b(?:could|can|would)\s+you\s+(?:tell|confirm|clarify|specify|provide|share|let|give)\b|\bi(?:'ll|\s+will|'d|\s+would)?\s+(?:still\s+|first\s+|also\s+)?need\b|\bi(?:'m|\s+am)\s+missing\b|\bonce\s+you(?:'ve|\s+have)?\s+(?:tell|told|confirm|let|share|provide|send|sent|specif|clarif|choose|chosen|decide|pick|give|given|settle)|\bif\s+you\s+(?:can\s+|could\s+)?(?:provide|tell|share|specify|give)\b|\byou\s+can\s+(?:specify|choose|tell\s+me)\s+which\b"
             // An instruction to settle it first, as in "Decide your retention policy" or "Confirm the time zone".
             + @"|\b(?:confirm|decide|choose|define|settle)\s+(?:on\s+)?(?:(?:your|the|a|which|how|what)\s+)?(?:\w+\s+){0,2}(?:retention|policy|cut-?off|threshold|age|currency|time[\s-]?zone|size|dimensions|file|lead)\b";
 

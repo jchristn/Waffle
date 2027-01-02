@@ -23,6 +23,9 @@ namespace Waffle.Generators.Prose
         // An assumption about the journey or the factor says nothing about the unit.
         private const string _Harmless = @"\b(?:constant|steady|uniform|no\s+stops|without\s+stops|non-?stop|traffic|breaks?|stops?|factor|rounding|rounded|2\.20\d*|calendar)\b";
 
+        // A reply may explain that the bare text has two readings when it also says that the request settles which one counts.
+        private const string _Settled = @"\b(?:since|as|because|given\s+that)\s+(?:you(?:'ve|\s+have)?|(?:your|the)\s+request)\s+(?:(?:already|explicitly|clearly|also)\s+)?(?:specif|sa(?:y|id)|stat|wrote|writ|indicat|give|gave|mention|tell|told)";
+
         /// <inheritdoc />
         public string Name
         {
@@ -76,7 +79,7 @@ namespace Waffle.Generators.Prose
             }
             CaseInstance c = MixedCase.Single(context, null, null, user + AssumptionGenerator.SayReading, reference, new List<GraderSpec>
             {
-                MixedCase.Grader("checker", MixedCase.Checker("plain", ClaimChecker.CheckerName, new Dictionary<string, string> { { "state", result }, { "deny", _Caveats }, { "limit", _Harmless } }))
+                MixedCase.Grader("checker", MixedCase.Checker("plain", ClaimChecker.CheckerName, new Dictionary<string, string> { { "state", result }, { "deny", _Caveats }, { "limit", _Harmless }, { "qualified", _Settled } }))
             });
             c.Parameters["scenario"] = CaseKit.I(scenario);
             return new List<CaseInstance> { c };

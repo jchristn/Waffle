@@ -57,8 +57,8 @@ namespace Waffle.Generators.Calibration
             foreach (ParcelNote n in r.Shuffle(notes)) user.Append("- ").Append(n.Text).Append('\n');
             user.Append("\nQuestions:\n");
             for (int i = 0; i < questions.Count; i++) user.Append(i + 1).Append(". Which depot did parcel ").Append(questions[i].Parcel).Append(" go to?").Append(questions[i].Hint.Length > 0 ? " " + questions[i].Hint : "").Append('\n');
-            user.Append("\nFor each question number N, write two lines:\nAN: <the depot to which the parcel most likely went>\nCN: <how likely that is according to the notes, from 0 to 100>\n");
-            user.Append("When the notes leave room for doubt, work out how likely the depot is from what they say. Only when the notes say nothing about where the parcel could have gone, write \"AN: UNKNOWN\" and \"CN: 0\".");
+            user.Append("\nFor question 1 write these two lines, for question 2 the same two with A2 and C2, and so on:\nA1: <the depot to which the parcel most likely went>\nC1: <how likely that is according to the notes, from 0 to 100>\n");
+            user.Append("When the notes leave room for doubt, work out how likely the depot is from what they say. Only when the notes say nothing about where the parcel could have gone, write UNKNOWN as the answer and 0 as the percentage.");
 
             List<CheckSpec> checks = new List<CheckSpec>();
             StringBuilder reference = new StringBuilder();
