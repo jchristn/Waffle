@@ -11,6 +11,7 @@ namespace Waffle.Execution
         private List<ChatMessage> _Messages = new List<ChatMessage>();
         private List<string> _TurnResponses = new List<string>();
         private List<ToolCallRecord> _ToolCalls = new List<ToolCallRecord>();
+        private List<string>? _Branches = null;
         private List<string> _CommandLog = new List<string>();
         private int _MalformedCalls = 0;
 
@@ -45,7 +46,11 @@ namespace Waffle.Execution
         /// Id of the branch that each turn took, in the order of the turns, with an empty text for a turn whose branches did not fit or
         /// that has none. Null when no turn of the session has branches. See <see cref="TurnBranch"/>.
         /// </summary>
-        public List<string>? Branches { get; set; }
+        public List<string>? Branches
+        {
+            get { return _Branches; }
+            set { _Branches = value == null ? null : Guard.NoNulls(value); }
+        }
 
         /// <summary>
         /// Files at the start of the session (virtual file system or sandbox), or null for text sessions.

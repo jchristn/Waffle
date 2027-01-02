@@ -185,8 +185,17 @@ namespace Test.Shared.Server
                 string fixedEnd = path.EndsWith("request-history", StringComparison.Ordinal) || path.EndsWith("audit-events", StringComparison.Ordinal) ? before : "";
                 JsonElement all = (await client.GetAsync(path + "?maxResults=1000" + fixedEnd, ct).ConfigureAwait(false)).Expect(200).Json;
                 List<string> expected = all.GetProperty("objects").EnumerateArray().Select(o => o.GetRawText()).ToList();
-                CoreAssert.Equal((long)expected.Count, all.GetProperty("totalRecords").GetInt64(), path + " total");
-                CoreAssert.True(all.GetProperty("endOfResults").GetBoolean() && all.GetProperty("recordsRemaining").GetInt64() == 0, path + " end");
+                long total = all.GetProperty("totalRecords").GetInt64();
+                // A list that is longer than the largest page is read in such pages first.
+                bool single = total <= 1000;
+                while (!all.GetProperty("endOfResults").GetBoolean())
+                {
+                    CoreAssert.True(!single && all.GetProperty("recordsRemaining").GetInt64() == total - expected.Count && expected.Count < total, path + " rest after " + expected.Count);
+                    all = (await client.GetAsync(path + "?maxResults=1000" + fixedEnd + "&continuationToken=" + Uri.EscapeDataString(all.GetProperty("continuationToken").GetString()!), ct).ConfigureAwait(false)).Expect(200).Json;
+                    expected.AddRange(all.GetProperty("objects").EnumerateArray().Select(o => o.GetRawText()));
+                }
+                CoreAssert.Equal((long)expected.Count, total, path + " total");
+                CoreAssert.True(all.GetProperty("recordsRemaining").GetInt64() == 0, path + " end");
                 CoreAssert.True(expected.Count > 0, path + " has no sample");
                 lists++;
 
@@ -204,7 +213,7 @@ namespace Test.Shared.Server
                 while (token != null && walked.Count <= expected.Count);
                 CoreAssert.Equal(String.Join("\n", expected), String.Join("\n", walked), path + " page by page");
                 if (expected.Count > 1) CoreAssert.Equal(expected[1], (await client.GetAsync(path + "?skip=1&maxResults=1" + fixedEnd, ct).ConfigureAwait(false)).Expect(200).Json.GetProperty("objects")[0].GetRawText(), path + " with skip");
-                if (fixedEnd.Length < 1) CoreAssert.Equal(String.Join("\n", expected), String.Join("\n", (await client.PostAsync(path + "/enumerate", new { maxResults = 1000 }, ct).ConfigureAwait(false)).Expect(200).Json.GetProperty("objects").EnumerateArray().Select(o => o.GetRawText())), path + " through POST");
+                if (fixedEnd.Length < 1) CoreAssert.Equal(String.Join("\n", expected.Take(1000)), String.Join("\n", (await client.PostAsync(path + "/enumerate", new { maxResults = 1000 }, ct).ConfigureAwait(false)).Expect(200).Json.GetProperty("objects").EnumerateArray().Select(o => o.GetRawText())), path + " through POST");
                 (await client.GetAsync(path + "?nonsense=1", ct).ConfigureAwait(false)).Fails(400, "validationFailed", "nonsense");
                 (await client.GetAsync(path + "?continuationToken=nonsense", ct).ConfigureAwait(false)).Fails(400, "invalidContinuationToken");
             }

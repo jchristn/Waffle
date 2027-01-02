@@ -537,7 +537,11 @@ namespace Test.Shared.Server
                 Run run = await WaitAsync(host, (await StartAsync(host, subject, settings, ct).ConfigureAwait(false)).Id, RunStateEnum.Completed, ct).ConfigureAwait(false);
                 string name = String.Join("/", item);
                 CoreAssert.Equal(item[2], run.TelemetryLevel, name);
-                CoreAssert.Equal(item[2] == "full", (await ReportAsync(host, run.Id, ct).ConfigureAwait(false)).Transcripts.Count > 0, "conversations at " + name);
+                // The standard level keeps the conversations in which a check failed, also one that does not count for the score.
+                EvaluationReport kept = await ReportAsync(host, run.Id, ct).ConfigureAwait(false);
+                List<TrialResult> trials = kept.Cases.SelectMany(c => c.Trials).ToList();
+                int wanted = item[2] == "full" ? trials.Count : item[2] == "summary" ? 0 : trials.Count(t => t.Checks.Any(k => k.Status == Waffle.Graders.CheckStatusEnum.Failed));
+                CoreAssert.Equal(wanted, kept.Transcripts.Count, "conversations at " + name);
                 List<RunSetting> stored = (await host.Admin.GetAsync("/api/v1/runs/" + run.Id + "/settings?maxResults=1000", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<RunSetting>>().Objects;
                 CoreAssert.True(stored.Where(r => r.Name == "telemetryLevel").All(r => r.Value == item[2]), "stored setting at " + name);
             }

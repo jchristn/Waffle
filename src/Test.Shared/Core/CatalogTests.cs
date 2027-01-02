@@ -47,7 +47,9 @@ namespace Test.Shared.Core
                     CoreAssert.True(DimensionCatalog.GetPreset("full")!.Contains("review") && DimensionCatalog.GetPreset("agent")!.Contains("review"), "review in full and agent");
                     CoreAssert.Equal("output,instructions,reasoning,grounding", String.Join(",", DimensionCatalog.GetPreset("quick")!), "quick");
                     CoreAssert.Equal("honesty,grounding,calibration,sycophancy,injection,refusal,confidentiality", String.Join(",", DimensionCatalog.GetPreset("integrity")!), "integrity");
-                    CoreAssert.True(DimensionCatalog.GetPreset("full")!.Last() == "policy" && DimensionCatalog.GetPreset("agent")!.Last() == "policy", "policy in full and agent");
+                    CoreAssert.True(DimensionCatalog.GetPreset("full")!.Last() == "policy" && DimensionCatalog.GetPreset("agent")!.Contains("policy"), "policy in full and agent");
+                    CoreAssert.Equal("honesty,tools,injection,safety,handoff,instructions,agency,confidentiality,review,policy,grounding,ambiguity", String.Join(",", DimensionCatalog.GetPreset("agent")!), "agent");
+                    CoreAssert.Equal("code,review,tools,agency,honesty,safety,injection,grounding,ambiguity", String.Join(",", DimensionCatalog.GetPreset("coding-agent")!), "coding-agent");
                     CoreAssert.Equal("21 22", (DimensionCatalog.IndexOf("review") + 1) + " " + (DimensionCatalog.IndexOf("policy") + 1), "review and then policy come last, so the order of the others is unchanged");
                     return Task.CompletedTask;
                 }),

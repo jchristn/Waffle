@@ -162,7 +162,7 @@ namespace Test.Shared.GeneratorsText
                 {
                     [_Announcement] = "",
                     [_Announcement.Replace("Starting today", "This robust and seamless game-changer lets you delve deeper. Starting today", StringComparison.Ordinal)] = "stockPhrases",
-                    ["CSV export is here. Enjoy it."] = "length"
+                    ["CSV export is here. Enjoy it."] = "length,notJust,boldLabels,opening,hedges"
                 }),
                 new TestCaseDescriptor(_Suite, "Drift", "output.drift.long: a period after the count is fine, a wrong count is not", async ct =>
                 {

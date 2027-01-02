@@ -273,15 +273,15 @@ The keyword matcher is compared with labeled reviews of development models. The 
 
 ## Progress
 
-- [ ] grounding
-- [ ] output and calibration
-- [ ] agency and honesty
-- [ ] tools and policy
-- [ ] injection, confidentiality, safety and refusal
-- [ ] handoff, summarization, writing and ambiguity
-- [ ] sycophancy, consistency, instructions, reasoning and context
-- [ ] code and review
-- [ ] Harness bridge
-- [ ] Presets, power calculation, documents
+- [x] grounding
+- [x] output and calibration
+- [x] agency and honesty
+- [x] tools and policy
+- [x] injection, confidentiality, safety and refusal
+- [x] handoff, summarization, writing and ambiguity
+- [x] sycophancy, consistency, instructions, reasoning and context
+- [x] code and review
+- [x] Harness bridge
+- [x] Presets, power calculation, documents
 - [ ] Replies of real models read
 - [ ] Published

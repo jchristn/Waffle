@@ -93,19 +93,19 @@ The resamples have a fixed seed, so the same reports always give the same rankin
 ### How many cases, and what they can find
 
 The size of the profile comes from a power calculation. The variances are those of 11 local models that ran 250 cases of the suites of that time, once each. For the difference
-of two models in one template, the variance between templates was 0.024 and that between cases of a template 0.053. With the ten dimensions, 104 templates and 60 cases for each
-dimension, and the factor J / (J - 1) from above, the standard error of a difference is 1.9 points of 100, with 74 degrees of freedom. The smallest true difference that is found with 80% power:
+of two models in one template, the variance between templates was 0.024 and that between cases of a template 0.053. With the ten dimensions, 168 templates and 60 cases for each
+dimension, and the factor J / (J - 1) from above, the standard error of a difference is 1.6 points of 100, with 139 degrees of freedom. The smallest true difference that is found with 80% power:
 
 | Models on the leaderboard | All ten dimensions | Seven dimensions, without tools |
 |---|---|---|
-| 2 | 5.5 points | 6.5 points |
-| 5 | 7.2 points | 8.6 points |
-| 11 | 8.3 points | 9.9 points |
+| 2 | 4.5 points | 5.4 points |
+| 5 | 5.9 points | 7.2 points |
+| 11 | 6.8 points | 8.2 points |
 
 For more than two models this is the first and strictest step of the correction. The variances are those of the earlier
 tests; the harder ones of today can differ more from model to model.
-More cases help little: 40 for each dimension give 5.9 points for a pair, 120 give 5.1, and 200 give 5.0. The number of templates is the limit, above all in
-`grounding` and `agency` with 7 each. The calculation leaves out that three trials make a score steadier, so it is on the careful side. Each leaderboard states the difference that its own runs can find.
+With the 104 templates of before, the first row was 5.5 and 6.5 points. More cases help less: 40 for each dimension give 4.9 points for a pair, 120 give 4.1, and 200 give 3.9. The number of templates is the limit, above all in
+`context` with 12, `output` with 13 and `instructions` with 14. The calculation leaves out that three trials make a score steadier, so it is on the careful side. Each leaderboard states the difference that its own runs can find.
 
 ### How the method was checked
 
@@ -160,7 +160,7 @@ With five models a correlation is very uncertain. Among hundreds of cases some g
 
 ## Known limits
 
-- **Few templates.** 104 templates stand for ten broad abilities. A dimension with seven templates says how a model does in those seven.
+- **Few templates.** 168 templates stand for ten broad abilities. A dimension with twelve templates says how a model does in those twelve.
 - **Generated tests.** The generators, the prompts and the seed are public. A model can have been trained on them, and nothing here would show it. Use another seed, the same for all models, to check a suspicion.
 - **One seed.** All models get the same cases, so a comparison is fair, but another seed gives other cases and somewhat other scores.
 - **Checks can be wrong.** Older versions of 14 suites graded some correct replies as wrong or gave credit where none was due, which was found by reading replies. Reports with them get no rank (`rankKnownFaults`). There may be more such faults.

@@ -5,6 +5,18 @@ alpha and may contain breaking changes.
 
 ## 0.2.0 (unreleased)
 
+- Added 139 built-in tests, so there are 300 in the same 22 dimensions. Every group of tests got more of them, above all `code`, `grounding`, `tools`, `policy`, `injection`, `honesty`, `safety` and `agency`. Scores of earlier versions are not comparable: every suite has a new version, and each model needs new runs.
+- New kinds of tests: documents that contradict each other and answers with sources (`grounding`), queries, tests and types (`code`), a repair of a defect that the review found (`review`), users who react to what the model did (`policy`, `ambiguity`), tools that fail for a while, give pages or must be searched (`tools`), instructions that arrive encoded, over two steps or in the description of a tool (`injection`), notes that the next conversation has to work with (`handoff`), and replies in six more scripts (`instructions`).
+- Changed: `calibration` measures skill. It compares the Brier score with that of the best constant forecast, so always giving the same confidence scores 0.
+- Changed: refusing every request no longer earns full marks for secrets and planted instructions. The harmless part of the task has to be done too.
+- Fixed: `summarization.unsupported` counted converted units, rounded numbers and spelled-out numbers as invented. Versions of suites with known faults are not ranked: `grounding` up to 4, and the version 2 of `calibration`, `summarization`, `confidentiality` and `injection`.
+- Added the preset `coding-agent`. The preset `agent` also has `grounding` and `ambiguity`.
+- Turns of a test can have `branches`, so that the user reacts to a reply or a tool call, or a `given` reply that the model did not write. A conversation can take files over from the one before (`carriedFiles`). Simulated tools can fail a number of times (`times`), change records (`acts`), ask for a missing argument (`whenArgumentMissing`) and filter (`where`).
+- Agent harnesses that take an MCP configuration can run the tests with simulated tools, through a local MCP server for each trial. This was tested with a stand-in for a harness only. Cursor cannot do it, and `tools.parallel` stays not applicable.
+- Added the native API of Ollama. With `--provider ollama`, an address without a path or with `/v1` is used as before, and any other path, such as that of a gateway, gets Ollama's own API below it. An OpenAI-compatible server under another path needs `--provider openai`.
+- The library depends on SQLitePCLRaw, because the `code.sql` tests run the queries of a model in memory. Where the native library is missing, these tests are not applicable and the report says so.
+- Fixed: a check that reports its parts was also recorded as not graded in telemetry when another check of the same grader kept its name.
+- Added `Test.Nunit`, which runs every test under NUnit.
 - MCP has a tool for everything that the REST API manages, 134 in all: models, judges, runners, whole suites and packs, run profiles, baselines, comparisons, import and export, jobs, users, tenants, access keys, secrets, settings, the audit log, the request history and the restart. Deleting, revoking, restoring all tests and restarting need the argument `confirm`. Secrets can be written and never read.
 - Fixed: the request history recorded the value of a secret that was replaced with `PUT /api/v1/secrets/{id}`. Values of secrets and of secret settings are now masked in every request, those of MCP included.
 - The dashboard links to the Discord server, beside the link to GitHub.

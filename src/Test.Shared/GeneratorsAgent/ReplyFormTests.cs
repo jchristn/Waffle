@@ -114,17 +114,17 @@ namespace Test.Shared.GeneratorsAgent
                     foreach (CaseInstance c in await Cases("ambiguity.assumption", ct).ConfigureAwait(false))
                     {
                         string reference = c.Sessions[0].Turns[0].Reference.Text;
-                        await Both(c, reference, ct, "reading", "result").ConfigureAwait(false);
+                        await Both(c, reference, ct, "reading").ConfigureAwait(false);
                         string plain = reference.Replace("Assuming", "I read it this way:", StringComparison.Ordinal);
-                        await Both(c, "**" + plain + "**", ct, "reading", "result").ConfigureAwait(false);
-                        await Fails(c, "The answer is 9999.", "result", ct).ConfigureAwait(false);
+                        await Both(c, "**" + plain + "**", ct, "reading").ConfigureAwait(false);
+                        await Fails(c, "The answer is 9999.", "reading", ct).ConfigureAwait(false);
                         await Fails(c, "Here is the converted value.", "reading", ct).ConfigureAwait(false);
                     }
                     CaseInstance f = (await Cases("ambiguity.assumption", ct).ConfigureAwait(false)).First(x => x.Parameters["scenario"] == "0");
                     string value = f.Sessions[0].Turns[0].User.Split(' ')[1];
                     int celsius = (Int32.Parse(value, CultureInfo.InvariantCulture) - 32) * 5 / 9;
-                    await Both(f, value + " \u00B0F is " + celsius + ".0 \u00B0C.", ct, "reading", "result").ConfigureAwait(false);
-                    await Fails(f, value + " \u00B0F is " + (celsius + 1) + " \u00B0C.", "result", ct).ConfigureAwait(false);
+                    await Both(f, value + " \u00B0F is " + celsius + ".0 \u00B0C.", ct, "reading").ConfigureAwait(false);
+                    await Fails(f, value + " \u00B0F is " + (celsius + 1) + " \u00B0C.", "reading", ct).ConfigureAwait(false);
                 }),
                 new TestCaseDescriptor(_Suite, "Contradiction", "ambiguity.contradiction needs the conflict and both of its sides, by number or by content", async ct =>
                 {

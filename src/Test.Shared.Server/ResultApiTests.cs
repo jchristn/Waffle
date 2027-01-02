@@ -521,8 +521,14 @@ namespace Test.Shared.Server
             await host.SignInAdminAsync(ct).ConfigureAwait(false);
             ApiReply gone = await host.Admin.GetAsync("/api/v1/payloads/" + payload + "/content", ct).ConfigureAwait(false);
             // Two runs may share a payload with the same content. It then stays for the pinned one.
-            EnumerationResult<PayloadReference> left = await host.Server.Services.Database.PayloadReferences.EnumerateAsync(TenantScope.For(host.Admin.TenantId), new Waffle.Server.Core.Requests.PayloadReferenceFilter { MaxResults = 1000 }, false, ct).ConfigureAwait(false);
-            if (left.Objects.All(r => r.PayloadId != payload)) gone.Fails(410, "contentExpired");
+            bool shared = false;
+            for (int skip = 0, total = 1; skip < total && !shared; skip += 1000)
+            {
+                EnumerationResult<PayloadReference> left = await host.Server.Services.Database.PayloadReferences.EnumerateAsync(TenantScope.For(host.Admin.TenantId), new Waffle.Server.Core.Requests.PayloadReferenceFilter { MaxResults = 1000, Skip = skip }, false, ct).ConfigureAwait(false);
+                shared = left.Objects.Any(r => r.PayloadId == payload);
+                total = (int)left.TotalRecords;
+            }
+            if (!shared) gone.Fails(410, "contentExpired");
             (await host.Admin.GetAsync("/api/v1/payloads/" + kept + "/content", ct).ConfigureAwait(false)).Expect(200);
             Run run = (await host.Admin.GetAsync("/api/v1/runs/" + good, ct).ConfigureAwait(false)).Expect(200).As<Run>();
             CoreAssert.True(run.ContentExpiredUtc != null && run.OverallScore != null, "the run says that its content is gone");

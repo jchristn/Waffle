@@ -1110,6 +1110,16 @@
             "type": "string"
           }
         },
+        "branches": {
+          "description": "Id of the branch that each turn took, with an empty text for a turn without one, or null when no turn has branches.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
         "toolCalls": {
           "type": "array",
           "items": {

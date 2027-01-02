@@ -330,6 +330,16 @@ namespace Test.Shared.Telemetry
             CoreAssert.Equal(TelemetryStatusEnum.NotGraded, checks.First(c => c.CheckId == "polite").Status, "check without a result");
             CoreAssert.Equal(TelemetryStatusEnum.Failed, checks.Single(c => c.CheckId == "extra").Status, "result without a check");
             CoreAssert.Equal(2, checks.Count(c => c.Status == TelemetryStatusEnum.Canceled), "checks of a grader that threw");
+
+            // A check that reports its parts is not recorded beside them, also when another check of the grader keeps its name.
+            sink = new MemoryTelemetrySink();
+            await using (TelemetryRecorder recorder = new TelemetryRecorder("r", null, sink))
+            {
+                using (TelemetryGrading g = recorder.Run.BeginGrading(TelemetryScript.Grader()))
+                    g.Complete(new List<CheckResult> { new CheckResult { Id = "yes", Status = CheckStatusEnum.Passed }, new CheckResult { Id = "polite.start", Status = CheckStatusEnum.Passed }, new CheckResult { Id = "polite.end", Status = CheckStatusEnum.Failed } }, null);
+                recorder.Run.End();
+            }
+            CoreAssert.Equal("polite.end,polite.start,yes", String.Join(",", TelemetryAssert.Final<CheckTelemetry>(sink.Records()).Select(c => c.CheckId).OrderBy(c => c, StringComparer.Ordinal)), "checks with parts");
         }
 
         private static async Task MisplacedAsync(CancellationToken token)
