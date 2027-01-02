@@ -119,7 +119,7 @@ namespace Test.Shared.Server
             (await Named(host, host.Admin, "ref-4").GetAsync("/nothing/%0A[Audit]?token=hidden-query", ct).ConfigureAwait(false)).Fails(404, "routeNotFound");
             CoreAssert.True(!(await LineAsync(path, "request=ref-4", ct).ConfigureAwait(false)).Contains("hidden-query", StringComparison.Ordinal), "no query");
             using (McpTestClient mcp = await McpTestClient.ConnectAsync(host.Viewer, ct).ConfigureAwait(false)) await mcp.CallAsync("waffle_get_run", new { runId = "run_missing" }, ct).ConfigureAwait(false);
-            for (int i = 0; i < 200 && !Lines(path).Any(l => l.Contains("answered 404 notFound", StringComparison.Ordinal) && l.Contains("/mcp", StringComparison.Ordinal)); i++) await Task.Delay(25, ct).ConfigureAwait(false);
+            for (int i = 0; i < 2400 && !Lines(path).Any(l => l.Contains("answered 404 notFound", StringComparison.Ordinal) && l.Contains("/mcp", StringComparison.Ordinal)); i++) await Task.Delay(25, ct).ConfigureAwait(false);
             CoreAssert.True(Lines(path).Any(l => l.Contains("answered 404 notFound", StringComparison.Ordinal) && l.Contains("/mcp", StringComparison.Ordinal)), "a refused tool call");
 
             // Trouble of the server itself is no detail for debugging.

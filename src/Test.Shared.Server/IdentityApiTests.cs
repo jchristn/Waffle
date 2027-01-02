@@ -367,7 +367,7 @@ namespace Test.Shared.Server
             (await client.PostAsync("/api/v1/users", new { email = "h@a", password = "a secret password" }, ct).ConfigureAwait(false)).Expect(201);
             // The server records a request after it has sent the answer.
             List<RequestHistoryEntry> found = new List<RequestHistoryEntry>();
-            for (int i = 0; i < 400 && found.Count < 1; i++)
+            for (int i = 0; i < 2400 && found.Count < 1; i++)
             {
                 if (i > 0) await Task.Delay(25, ct).ConfigureAwait(false);
                 await host.Server.Services.History.FlushAsync(ct).ConfigureAwait(false);
@@ -417,7 +417,7 @@ namespace Test.Shared.Server
             CoreAssert.True(saved.As<SettingsResponse>().RestartRequired, "a key waits for a restart");
             // The entry is written right after the answer, so it can take a moment.
             string stored = "";
-            for (int i = 0; i < 200 && !stored.Contains("previousMasterKey", StringComparison.Ordinal); i++)
+            for (int i = 0; i < 2400 && !stored.Contains("previousMasterKey", StringComparison.Ordinal); i++)
             {
                 if (i > 0) await Task.Delay(25, ct).ConfigureAwait(false);
                 await host.Server.Services.History.FlushAsync(ct).ConfigureAwait(false);

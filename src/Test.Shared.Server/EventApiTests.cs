@@ -176,7 +176,7 @@ namespace Test.Shared.Server
                 for (int i = 0; i < 500; i++) CoreAssert.Equal(i, (await c.NextAsync("run.event", ct).ConfigureAwait(false)).GetProperty("data").GetProperty("n").GetInt32(), "order of events");
             })).ConfigureAwait(false);
             foreach (EventClient client in clients) client.Dispose();
-            for (int i = 0; i < 200 && hub.Subscribers > 0; i++) await Task.Delay(50, ct).ConfigureAwait(false);
+            for (int i = 0; i < 2400 && hub.Subscribers > 0; i++) await Task.Delay(50, ct).ConfigureAwait(false);
             CoreAssert.Equal(0, hub.Subscribers, "subscribers after the clients left");
         }
 

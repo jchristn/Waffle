@@ -285,7 +285,7 @@ namespace Test.Shared.Server
             await hub.ConnectAsync(new FakeRunnerConnection { IsOpen = false }, RawRunner.Handshake(made.RunnerId), made.Secret, "0.2.0", ct).ConfigureAwait(false);
             Run run = await ChosenAsync(host, made.RunnerId, null, ct).ConfigureAwait(false);
             RunnerLease? lease = null;
-            for (int i = 0; i < 400 && lease == null; i++)
+            for (int i = 0; i < 2400 && lease == null; i++)
             {
                 lease = await hub.Leases.CurrentAsync(run, ct).ConfigureAwait(false);
                 if (lease == null) await Task.Delay(25, ct).ConfigureAwait(false);

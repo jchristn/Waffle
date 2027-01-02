@@ -27,7 +27,10 @@ class Jump(selectors.SelectSelector):
         if timeout: Jump.now += timeout
         return super().select(0)
 class Loop(asyncio.SelectorEventLoop):
-    def __init__(self): super().__init__(Jump())
+    def __init__(self):
+        super().__init__(Jump())
+        # The clock of Windows is coarse, and asyncio then treats times that are close as equal. This clock is exact.
+        self._clock_resolution = 1e-9
     def time(self): return Jump.now
 def run(main):
     with asyncio.Runner(loop_factory=Loop) as runner: runner.run(main)

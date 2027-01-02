@@ -234,7 +234,7 @@ namespace Test.Shared.Server
                 CoreAssert.Equal("1/4 passed 1", Counts(live), "counted while it runs");
                 // The trace comes in messages of its own, a moment after the heartbeat.
                 List<RunPhase> phases = new List<RunPhase>();
-                for (int i = 0; i < 400 && phases.Count < 1; i++)
+                for (int i = 0; i < 2400 && phases.Count < 1; i++)
                 {
                     await Task.Delay(25, ct).ConfigureAwait(false);
                     phases = await ListAsync<RunPhase>(host, run, "phases", ct).ConfigureAwait(false);

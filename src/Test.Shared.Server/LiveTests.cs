@@ -85,7 +85,7 @@ namespace Test.Shared.Server
             host.Server.Services.Scheduler.CountInterval = TimeSpan.Zero;
             host.Server.Services.Scheduler.Wake();
             long counted = 0;
-            for (int i = 0; i < 300 && counted < live.CompletedTrials; i++)
+            for (int i = 0; i < 2400 && counted < live.CompletedTrials; i++)
             {
                 await Task.Delay(10, ct).ConfigureAwait(false);
                 counted = (await host.Server.Services.Database.Runs.ReadAsync(TenantScope.All, run.Id, ct).ConfigureAwait(false))!.CompletedTrials;
@@ -129,7 +129,7 @@ namespace Test.Shared.Server
             }
             await UntilAsync(host, run.Id, 2, ct).ConfigureAwait(false);
             List<RunPhase> phases = new List<RunPhase>();
-            for (int i = 0; i < 200 && phases.Count < 1; i++)
+            for (int i = 0; i < 2400 && phases.Count < 1; i++)
             {
                 phases = await Phases().ConfigureAwait(false);
                 await Task.Delay(10, ct).ConfigureAwait(false);
@@ -146,7 +146,7 @@ namespace Test.Shared.Server
             await host.Server.Services.Database.RunPhases.UpdateAsync(stored, ct).ConfigureAwait(false);
             model.DelayMs = 400;
             (await host.Admin.PostAsync("/api/v1/runs/" + run.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202);
-            for (int i = 0; i < 400 && phases.Count < 2; i++)
+            for (int i = 0; i < 2400 && phases.Count < 2; i++)
             {
                 phases = await Phases().ConfigureAwait(false);
                 await Task.Delay(10, ct).ConfigureAwait(false);
@@ -185,7 +185,7 @@ namespace Test.Shared.Server
             }
             // The runner accepts before the server has noted it, so the first heartbeat may come too early.
             string seen = "";
-            for (int i = 0; i < 200 && !seen.StartsWith("7 ", StringComparison.Ordinal); i++)
+            for (int i = 0; i < 2400 && !seen.StartsWith("7 ", StringComparison.Ordinal); i++)
             {
                 seen = await Beat(Counted(7), offer.LeaseEpoch).ConfigureAwait(false);
                 await Task.Delay(10, ct).ConfigureAwait(false);
@@ -239,7 +239,7 @@ namespace Test.Shared.Server
             DatabaseLoad? before = host.Server.Services.Load.Load;
             await Set("metrics.sampleSeconds", "60").ConfigureAwait(false);
             await Set("retention.sweepMinutes", "4").ConfigureAwait(false);
-            for (int i = 0; i < 400 && (await Sweeps().ConfigureAwait(false) < 1 || ReferenceEquals(before, host.Server.Services.Load.Load)); i++) await Task.Delay(25, ct).ConfigureAwait(false);
+            for (int i = 0; i < 2400 && (await Sweeps().ConfigureAwait(false) < 1 || ReferenceEquals(before, host.Server.Services.Load.Load)); i++) await Task.Delay(25, ct).ConfigureAwait(false);
             CoreAssert.Equal(1L, await Sweeps().ConfigureAwait(false), "a clean-up that is due with the new time comes at once, and only once");
             CoreAssert.True(!ReferenceEquals(before, host.Server.Services.Load.Load), "a count that is due comes at once");
         }

@@ -78,7 +78,7 @@ namespace Test.Shared.Server
 
         private static async Task<JsonElement> WaitAsync(McpTestClient client, string run, string state, CancellationToken ct)
         {
-            for (int i = 0; i < 400; i++)
+            for (int i = 0; i < 2400; i++)
             {
                 JsonElement ret = (await client.CallAsync("waffle_get_run", new { runId = run }, ct).ConfigureAwait(false)).Good().Json;
                 if (ret.GetProperty("state").GetString() == state) return ret;

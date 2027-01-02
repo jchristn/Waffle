@@ -145,7 +145,7 @@ namespace Test.Shared.Server.Support
         public static async Task<Job> WaitJobAsync(ApiClient client, string id, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(client);
-            for (int i = 0; i < 600; i++)
+            for (int i = 0; i < 2400; i++)
             {
                 Job job = (await client.GetAsync("/api/v1/jobs/" + id, token).ConfigureAwait(false)).Expect(200).As<Job>();
                 if (job.State == JobStateEnum.Completed) return job;

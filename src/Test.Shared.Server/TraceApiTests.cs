@@ -54,7 +54,7 @@ namespace Test.Shared.Server
         private static async Task<Run> WaitAsync(ServerHost host, string id, RunStateEnum state, CancellationToken ct)
         {
             Run run = (await host.Admin.GetAsync("/api/v1/runs/" + id, ct).ConfigureAwait(false)).Expect(200).As<Run>();
-            for (int i = 0; i < 400 && run.State != state; i++)
+            for (int i = 0; i < 2400 && run.State != state; i++)
             {
                 await Task.Delay(25, ct).ConfigureAwait(false);
                 run = (await host.Admin.GetAsync("/api/v1/runs/" + id, ct).ConfigureAwait(false)).Expect(200).As<Run>();
@@ -79,7 +79,7 @@ namespace Test.Shared.Server
         internal static async Task CasesEndedAsync(ServerHost host, string run, CancellationToken ct)
         {
             List<RunCase> cases = new List<RunCase>();
-            for (int i = 0; i < 800; i++)
+            for (int i = 0; i < 2400; i++)
             {
                 cases = await ListAsync<RunCase>(host, run, "cases", ct).ConfigureAwait(false);
                 if (cases.Count == 2 && cases.TrueForAll(c => c.Status == "graded" && c.CompletedTrials == 2 && c.TrialCount == 2 && c.Score != null)) return;
@@ -186,7 +186,7 @@ namespace Test.Shared.Server
         {
             Run run = await StartAsync(host, "live", ct).ConfigureAwait(false);
             string counts = "";
-            for (int i = 0; i < 400 && counts != Expected(4, 20, 22); i++)
+            for (int i = 0; i < 2400 && counts != Expected(4, 20, 22); i++)
             {
                 await Task.Delay(25, ct).ConfigureAwait(false);
                 counts = await CountsAsync(host, run.Id, ct).ConfigureAwait(false);

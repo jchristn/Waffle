@@ -26,6 +26,12 @@ namespace Waffle.Generators.Code.Script
 
         internal static List<ScriptNode> Parse(string source)
         {
+            ArgumentNullException.ThrowIfNull(source);
+            return ScriptHost.Roomy(() => Read(source));
+        }
+
+        private static List<ScriptNode> Read(string source)
+        {
             ScriptParser p = new ScriptParser(ScriptLexer.Read(source));
             List<ScriptNode> ret = new List<ScriptNode>();
             try

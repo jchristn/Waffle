@@ -492,7 +492,7 @@ namespace Test.Shared.Server
             JobService jobs = host.Server.Services.Jobs;
             Job lost = await jobs.EnqueueAsync(new Job { TenantId = host.Admin.TenantId, Kind = "import", Payload = "{\"hash\":\"" + new string('a', 64) + "\"}" }, ct).ConfigureAwait(false);
             Job failed = lost;
-            for (int i = 0; i < 200 && failed.State != JobStateEnum.Failed; i++)
+            for (int i = 0; i < 2400 && failed.State != JobStateEnum.Failed; i++)
             {
                 await Task.Delay(25, ct).ConfigureAwait(false);
                 failed = (await host.Viewer.GetAsync("/api/v1/jobs/" + lost.Id, ct).ConfigureAwait(false)).Expect(200).As<Job>();

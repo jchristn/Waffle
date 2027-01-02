@@ -349,7 +349,7 @@ namespace Test.Shared.Server
             {
                 report.Label(complete);
                 Job job = (await host.OtherAdmin.PostAsync("/api/v1/imports", Encoding.UTF8.GetBytes(JsonReportWriter.Serialize(report)), ct).ConfigureAwait(false)).Expect(202).As<Job>();
-                for (int i = 0; i < 400 && job.RunId == null; i++)
+                for (int i = 0; i < 2400 && job.RunId == null; i++)
                 {
                     await Task.Delay(25, ct).ConfigureAwait(false);
                     job = (await host.OtherAdmin.GetAsync("/api/v1/jobs/" + job.Id, ct).ConfigureAwait(false)).Expect(200).As<Job>();

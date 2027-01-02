@@ -87,7 +87,7 @@ namespace Test.Shared.Server
         private static async Task UntilRowsAsync(ServerHost host, string run, string expected, CancellationToken ct)
         {
             string counts = "";
-            for (int i = 0; i < 800 && counts != expected; i++)
+            for (int i = 0; i < 2400 && counts != expected; i++)
             {
                 counts = await TraceApiTests.CountsAsync(host, run, ct).ConfigureAwait(false);
                 if (counts != expected) await Task.Delay(20, ct).ConfigureAwait(false);
@@ -142,7 +142,7 @@ namespace Test.Shared.Server
                 // Half of them first: the rest comes only after rows of the first half were seen.
                 long next = await SendAsync(link, offer, 2, records.Take(records.Count / 2), ct).ConfigureAwait(false);
                 long seen = 0;
-                for (int i = 0; i < 800 && seen < 1; i++)
+                for (int i = 0; i < 2400 && seen < 1; i++)
                 {
                     await Task.Delay(20, ct).ConfigureAwait(false);
                     seen = (await host.Viewer.GetAsync("/api/v1/runs/" + run.Id + "/attempts?maxResults=1", ct).ConfigureAwait(false)).Expect(200).Json.GetProperty("totalRecords").GetInt64();

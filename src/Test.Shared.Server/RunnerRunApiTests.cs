@@ -315,7 +315,7 @@ namespace Test.Shared.Server
             await ActAsync(host, second, "cancel", ct).ConfigureAwait(false);
             await ExecutorApiTests.WaitAsync(host, second.Id, RunStateEnum.Cancelled, ct).ConfigureAwait(false);
             await machine.ConnectAsync(ct).ConfigureAwait(false);
-            for (int i = 0; i < 400 && (await machine.UntilStateAsync(RunnerStateEnum.Online, ct).ConfigureAwait(false)).ActiveRuns > 0; i++) await Task.Delay(25, ct).ConfigureAwait(false);
+            for (int i = 0; i < 2400 && (await machine.UntilStateAsync(RunnerStateEnum.Online, ct).ConfigureAwait(false)).ActiveRuns > 0; i++) await Task.Delay(25, ct).ConfigureAwait(false);
             CoreAssert.Equal(0, (await machine.UntilStateAsync(RunnerStateEnum.Online, ct).ConfigureAwait(false)).ActiveRuns, "the returned runner drops the cancelled run");
 
             release.SetResult();

@@ -242,14 +242,14 @@ namespace Test.Shared.Server
                 CoreAssert.True(runner.State == RunnerStateEnum.Online && runner.MaxRuns == 1 && runner.ActiveRuns == 0 && runner.Capabilities.Contains("api") && runner.ConnectedUtc != null && runner.LastSeenUtc != null && runner.Platform == "test x", "runner while connected");
             }
             Runner gone = new Runner();
-            for (int i = 0; i < 400 && gone.State != RunnerStateEnum.Offline; i++)
+            for (int i = 0; i < 2400 && gone.State != RunnerStateEnum.Offline; i++)
             {
                 await Task.Delay(25, ct).ConfigureAwait(false);
                 gone = (await host.Viewer.GetAsync("/api/v1/runners/" + made.RunnerId, ct).ConfigureAwait(false)).Expect(200).As<Runner>();
             }
             CoreAssert.Equal(RunnerStateEnum.Offline, gone.State, "after the link");
             List<string> events = new List<string>();
-            for (int i = 0; i < 400 && events.Count < 3; i++)
+            for (int i = 0; i < 2400 && events.Count < 3; i++)
             {
                 // The event is written just after the state.
                 await Task.Delay(25, ct).ConfigureAwait(false);

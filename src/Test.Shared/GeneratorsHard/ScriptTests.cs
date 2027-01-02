@@ -68,6 +68,12 @@ namespace Test.Shared.GeneratorsHard
                         ScriptHost.Run("def f(x):\n    y = " + most + "\n    return len([y])", "f", "[1]");
                         Fails("def f(x):\n    y = " + pair[0] + pair[0] + most + pair[1] + pair[1] + "\n    return 1", "[1]");
                     }
+                    // The thread that asks may have little room.
+                    string? small = null;
+                    System.Threading.Thread little = new System.Threading.Thread(() => small = ScriptHost.Run("def f(x):\n    return " + new string('(', 199) + "x" + new string(')', 199), "f", "[7]"), 256 * 1024);
+                    little.Start();
+                    little.Join();
+                    CoreAssert.Equal("7", small, "199 brackets on a small stack");
                     CoreAssert.Equal("4001", ScriptHost.Run("def f(x):\n    return 1" + String.Concat(Enumerable.Repeat("+1", 4000)), "f", "[1]"), "a long sum");
                     Fails("def f(x):\n    for " + new string('(', 15000) + "a in x: pass", "[1]");
                     Fails("def f(x):\n    " + new string('(', 6000) + "a" + new string(')', 6000) + " = 1\n    return a[0]", "[1]");

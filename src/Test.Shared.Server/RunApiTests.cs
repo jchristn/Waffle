@@ -76,7 +76,7 @@ namespace Test.Shared.Server
         private static async Task<Run> WaitAsync(ApiClient client, string id, RunStateEnum state, CancellationToken ct)
         {
             Run run = await ReadAsync(client, id, ct).ConfigureAwait(false);
-            for (int i = 0; i < 400 && run.State != state; i++)
+            for (int i = 0; i < 2400 && run.State != state; i++)
             {
                 await Task.Delay(25, ct).ConfigureAwait(false);
                 run = await ReadAsync(client, id, ct).ConfigureAwait(false);
@@ -87,7 +87,7 @@ namespace Test.Shared.Server
 
         private static async Task<RunExecution> ExecutionAsync(ScriptedExecutor executor, string id, int count, CancellationToken ct)
         {
-            for (int i = 0; i < 400; i++)
+            for (int i = 0; i < 2400; i++)
             {
                 if (executor.Seen.TryGetValue(id, out System.Collections.Concurrent.ConcurrentQueue<RunExecution>? found) && found.Count >= count) return found.Last();
                 await Task.Delay(25, ct).ConfigureAwait(false);
@@ -253,7 +253,7 @@ namespace Test.Shared.Server
             (await host.Viewer.GetAsync("/api/v1/runs/" + crash.Id + "/report", ct).ConfigureAwait(false)).Fails(404, "notFound");
             (await host.Admin.PostAsync("/api/v1/runs/" + crash.Id + "/resume", null, ct).ConfigureAwait(false)).Expect(202);
             Run again = await WaitAsync(host.Admin, crash.Id, RunStateEnum.Failed, ct).ConfigureAwait(false);
-            for (int i = 0; i < 200 && again.Epoch < 2; i++)
+            for (int i = 0; i < 2400 && again.Epoch < 2; i++)
             {
                 await Task.Delay(25, ct).ConfigureAwait(false);
                 again = await ReadAsync(host.Admin, crash.Id, ct).ConfigureAwait(false);

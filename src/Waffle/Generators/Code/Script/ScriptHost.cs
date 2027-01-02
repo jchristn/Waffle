@@ -38,14 +38,19 @@ namespace Waffle.Generators.Code.Script
 
         internal static object? Call(List<ScriptNode> program, string function, List<object?> arguments)
         {
-            // A thread of its own has the same room for nested calls everywhere.
-            object? ret = null;
+            return Roomy(() => new ScriptInterpreter(MaxWork).Run(program, function, arguments));
+        }
+
+        // A thread of its own has the same room for what is nested everywhere, and the thread of the caller may have little.
+        internal static T Roomy<T>(Func<T> work)
+        {
+            T? ret = default;
             ScriptException? problem = null;
             Thread thread = new Thread(() =>
             {
                 try
                 {
-                    ret = new ScriptInterpreter(MaxWork).Run(program, function, arguments);
+                    ret = work();
                 }
                 catch (ScriptException e)
                 {
@@ -55,7 +60,7 @@ namespace Waffle.Generators.Code.Script
             thread.IsBackground = true;
             thread.Start();
             thread.Join();
-            return problem == null ? ret : throw new ScriptException(problem.Message, problem);
+            return problem == null ? ret! : throw new ScriptException(problem.Message, problem);
         }
 
         internal static List<object?> Arguments(string json)

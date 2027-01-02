@@ -195,7 +195,7 @@ table.data .btn-link { min-width: 96px; justify-content: flex-start; }
 .data.cards td.cell-actions { inset-inline-end: 8px; }
 .data.cards td .clip { max-width: 100%; }
 .data.cards .badge { max-width: 100%; white-space: normal; }
-.data.cards .btn-link { min-width: 0; text-align: start; }
+.data.cards .btn-link { min-width: 0; min-height: 24px; text-align: start; }
 .data.cards .clickable:hover td, .data.cards tr[aria-selected='true'] td { background: none; }
 .data.cards tr[aria-selected='true'] { background: var(--surface-hover); }
 .sort { display: inline-flex; gap: 5px; align-items: center; font: inherit; color: inherit; }
