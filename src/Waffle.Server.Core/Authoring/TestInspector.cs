@@ -112,8 +112,35 @@ namespace Waffle.Server.Core.Authoring
                 string field = Root + ".sessions[" + Number(i) + "]";
                 if (session.Turns.Count < 1) Need(field + ".turns", "A user message");
                 Turns(session.Turns, field);
+                Carried(session, i, field + ".carriedFiles");
                 Tools(session.Tools, field + ".tools", Calls(session.Turns, field));
             }
+        }
+
+        // The library finds these too, but it cannot say where they are.
+        private void Carried(TestSession session, int at, string field)
+        {
+            List<string>? files = session.CarriedFiles;
+            if (files == null) return;
+            if (at < 1) Wrong(field, "The first conversation has none before it, so there are no files to take over.");
+            else if (session.Tools == null || _Test.Sessions![at - 1].Tools == null) Wrong(field, "Files can be taken over only when this conversation and the one before it have tools.");
+            if (files.Count < 1) Need(field, "The name of a file");
+            for (int i = 0; i < files.Count; i++) if (String.IsNullOrWhiteSpace(files[i])) Need(field + "[" + Number(i) + "]", "The name of the file");
+        }
+
+        private void Given(TestTurn turn, bool last, string root)
+        {
+            if (turn.Given == null) return;
+            string field = root + ".given";
+            if (String.IsNullOrWhiteSpace(turn.Given)) Need(field, "The fixed reply");
+            if (last) Wrong(field, "The last turn has a fixed reply, so there is nothing to ask the model.");
+            if (Any(turn.Reference) || (turn.ReferenceToolCalls != null && turn.ReferenceToolCalls.Count > 0)) Wrong(root + ".reference", "A turn with a fixed reply has no correct answer, because the model is not asked.");
+            if (turn.Branches != null && turn.Branches.Count > 0) Wrong(root + ".branches", "A turn with a fixed reply has no reactions, because the model is not asked.");
+        }
+
+        private void Wrong(string field, string error)
+        {
+            _Found.Problem(field, TestProblems.Other, error, "error", error);
         }
 
         private void Turns(List<TestTurn> turns, string root)
@@ -125,6 +152,7 @@ namespace Waffle.Server.Core.Authoring
                 if (!Any(turns[i].Reference) && !Any(turns[i].Given)) _Found.Warning(field + ".reference", TestWarnings.ReferenceEmpty, "There is no correct answer to turn " + (i + 1) + ".", "turn", Number(i));
                 foreach (KeyValuePair<string, TestToolCall> call in Calls(turns[i].ReferenceToolCalls, field)) Call(call.Value, call.Key);
                 Branches(turns[i], i, field);
+                Given(turns[i], i == turns.Count - 1, field);
             }
         }
 
@@ -542,6 +570,7 @@ namespace Waffle.Server.Core.Authoring
             {
                 string field = Root + ".sessions[" + i + "]";
                 Text(_Test.Sessions[i].System, field + ".system");
+                Text(_Test.Sessions[i].CarriedFiles, field + ".carriedFiles");
                 Texts(_Test.Sessions[i].Turns, field);
                 Texts(_Test.Sessions[i].Tools, field + ".tools");
             }

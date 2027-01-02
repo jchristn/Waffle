@@ -106,7 +106,8 @@ namespace Test.Shared.GeneratorsProse
                     {
                         { text.Replace("FIRST", "\"carriedFiles\":[\"x\"],", StringComparison.Ordinal).Replace("TOOLS", tools, StringComparison.Ordinal).Replace("SECOND", "\"x\"", StringComparison.Ordinal), "nothing to take over" },
                         { text.Replace("FIRST", "", StringComparison.Ordinal).Replace("TOOLS", "", StringComparison.Ordinal).Replace("SECOND", "\"x\"", StringComparison.Ordinal), "needs tools" },
-                        { text.Replace("FIRST", "", StringComparison.Ordinal).Replace("TOOLS", tools, StringComparison.Ordinal).Replace("SECOND", "", StringComparison.Ordinal), "must name files" }
+                        { text.Replace("FIRST", "", StringComparison.Ordinal).Replace("TOOLS", tools, StringComparison.Ordinal).Replace("SECOND", "", StringComparison.Ordinal), "must name files" },
+                        { text.Replace("FIRST", "", StringComparison.Ordinal).Replace("TOOLS", tools, StringComparison.Ordinal).Replace("SECOND", "\"{{gone}}.md\"", StringComparison.Ordinal), "{{gone}} is not a defined parameter" }
                     })
                     {
                         SuiteValidationResult refused = await ev.ValidateSuiteSourceAsync(new InMemorySuiteSource().Add("a.json", wrong.Key), ct).ConfigureAwait(false);

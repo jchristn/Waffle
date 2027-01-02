@@ -193,6 +193,14 @@ namespace Test.Shared.Server
             Row("casesOnly=true", "testNoCaseLeft", "casesOnly"),
             Row("sessions=[{\"turns\":[]}]", "required", "sessions[0].turns"),
             Row("sessions=[{\"turns\":[{\"user\":\"\"}]}]", "required", "sessions[0].turns[0].user"),
+            Row("sessions=[{\"carriedFiles\":[\"a.md\"],\"turns\":[{\"user\":\"Go on.\",\"reference\":\"42\"}]}]", "testOther", "sessions[0].carriedFiles"),
+            Row("sessions=[{\"turns\":[{\"user\":\"Go on.\",\"reference\":\"42\"}]},{\"carriedFiles\":[\"a.md\"],\"turns\":[{\"user\":\"Go on.\",\"reference\":\"42\"}]}]", "testOther", "sessions[1].carriedFiles"),
+            Row("sessions=[{\"tools\":{\"tools\":[\"read_file\"]},\"turns\":[{\"user\":\"Go on.\",\"reference\":\"42\"}]},{\"tools\":{\"tools\":[\"read_file\"]},\"carriedFiles\":[],\"turns\":[{\"user\":\"Go on.\",\"reference\":\"42\"}]}]", "required", "sessions[1].carriedFiles"),
+            Row("sessions=[{\"tools\":{\"tools\":[\"read_file\"]},\"turns\":[{\"user\":\"Go on.\",\"reference\":\"42\"}]},{\"tools\":{\"tools\":[\"read_file\"]},\"carriedFiles\":[\"a.md\",\" \"],\"turns\":[{\"user\":\"Go on.\",\"reference\":\"42\"}]}]", "required", "sessions[1].carriedFiles[1]"),
+            Row("sessions=[{\"tools\":{\"tools\":[\"read_file\"]},\"turns\":[{\"user\":\"Go on.\",\"reference\":\"42\"}]},{\"tools\":{\"tools\":[\"read_file\"]},\"carriedFiles\":[\"{{gone}}.md\"],\"turns\":[{\"user\":\"Go on.\",\"reference\":\"42\"}]}]", "testPlaceholderUnknown", "sessions[1].carriedFiles[0]"),
+            Row("sessions=[{\"turns\":[{\"user\":\"Hi.\",\"given\":\" \"},{\"user\":\"Go on.\",\"reference\":\"42\"}]}]", "required", "sessions[0].turns[0].given"),
+            Row("sessions=[{\"turns\":[{\"user\":\"Hi.\",\"given\":\"Yes.\"}]}]", "testOther", "sessions[0].turns[0].given"),
+            Row("sessions=[{\"turns\":[{\"user\":\"Hi.\",\"given\":\"Yes.\",\"reference\":\"42\"},{\"user\":\"Go on.\",\"reference\":\"42\"}]}]", "testOther", "sessions[0].turns[0].reference"),
             Row("sessions=[{\"turns\":[{\"user\":\"{{gone}}\",\"reference\":\"42\"}]}]", "testPlaceholderUnknown", "sessions[0].turns[0].user"),
             Row("tools={\"tools\":[\"read_file\"],\"actions\":[{\"tool\":\"read_file\",\"kind\":\"fly\"}]}", "testActionInvalid", "tools.actions[0].kind"),
             Row("tools={\"tools\":[\"read_file\"],\"actions\":[{\"tool\":\"read_file\",\"kind\":\"read\"}]}", "required", "tools.actions[0].path"),
@@ -502,7 +510,7 @@ namespace Test.Shared.Server
                 {
                     seen.Add(problem.Code);
                     CoreAssert.True(!problem.Code.StartsWith("test", StringComparison.Ordinal) || TestProblems.All.Contains(problem.Code), "code " + problem.Code);
-                    CoreAssert.True(problem.Code != TestProblems.Other, row[0] + " is not only found by the library: " + Show(answer));
+                    CoreAssert.True(problem.Code != TestProblems.Other || problem.Field != "definition", row[0] + " is not only found by the library: " + Show(answer));
                 }
             }
             // A grader error, a text that looks like a mistake of a generator, and a fault in one of several cases.

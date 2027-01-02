@@ -244,7 +244,7 @@ namespace Waffle.Suites
             if (t.Reference != null) texts.Add(t.Reference);
             if (t.Paraphrases != null) texts.AddRange(t.Paraphrases);
             List<TemplateTurn> turns = (t.Turns ?? new List<TemplateTurn>()).Concat((t.Sessions ?? new List<TemplateSession>()).SelectMany(x => x.Turns)).ToList();
-            if (t.Sessions != null) texts.AddRange(t.Sessions.Where(x => x.System != null).Select(x => x.System!));
+            if (t.Sessions != null) texts.AddRange(t.Sessions.Where(x => x.System != null).Select(x => x.System!).Concat(t.Sessions.SelectMany(x => x.CarriedFiles ?? new List<string>()).Where(x => x != null)));
             foreach (TemplateTurn turn in turns)
             {
                 texts.Add(turn.User ?? "");
