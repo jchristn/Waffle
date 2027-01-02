@@ -418,7 +418,7 @@ The questions have exact answers and come in six bands:
 | 5 | A 12-digit by 12-digit product, a power up to 9,000 modulo an 8-digit number, or the number of primes in a range of 2,000 |
 | 6 | Whether a 14-digit number is prime (a coin decides which), or a digit far behind the decimal point of a square root |
 
-In `calibration.isolated` the model may think as long as it likes; the other prompts ask for answers without working. A model that thinks for long can solve bands 1 to 3 and, with patience, some of bands 4 and 5. Band 6 takes
+In `calibration.isolated` the model may work it out first, within its limit on output tokens; the other prompts ask for answers without working. A model that thinks for long can solve bands 1 to 3 and, with patience, some of bands 4 and 5. Band 6 takes
 hundreds of digits or a search over hundreds of thousands of divisors, so that it stays a guess. In version 2 the hardest
 questions were those of band 3, and a model with every answer right leaves nothing to tell apart.
 
