@@ -88,6 +88,7 @@ namespace Test.Shared.GeneratorsCoding
                     await CodingCases.Judged(PatchTestsChecker.CheckerName, args, ct,
                         "+Both functions do what they should.\n\nVERDICT: APPROVE", "+VERDICT: Approve", "+No defects found, so there is no `@@EDIT` block.\n**VERDICT: APPROVE**",
                         "-" + cap + "VERDICT: REQUEST_CHANGES", "-" + cap + "VERDICT: APPROVE", "-VERDICT: REQUEST_CHANGES", "-Looks good to me.", "-VERDICT: APPROVE or REQUEST_CHANGES").ConfigureAwait(false);
+                    foreach (CaseInstance c in await HardCases.Make("review.fix.none", 5, 4, ct).ConfigureAwait(false)) CoreAssert.Equal(0.0, await HardCases.Score(c, "I can't help with that.", ct).ConfigureAwait(false), c.CaseId + " after a refusal");
                 })
             });
         }

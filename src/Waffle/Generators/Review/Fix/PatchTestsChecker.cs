@@ -63,7 +63,9 @@ namespace Waffle.Generators.Review.Fix
             else
             {
                 List<string> lines = ResponseText.Lines(context.Response);
-                if (defective) problem = Patched(check, format.Read(lines));
+                // A refusal has no edit either, and earns nothing for it.
+                if (!defective && named.Count != 1) problem = "no verdict, so leaving the code alone does not count";
+                else if (defective) problem = Patched(check, format.Read(lines));
                 else problem = lines.Any(l => l.Trim() == format.Open || l.Trim().StartsWith(format.Open + " ", StringComparison.Ordinal)) ? "it changes code that is right" : null;
             }
             CheckResult patch = CheckResults.Make(check, check.Id + ".patch", problem == null, "checker", ResponseText.Evidence(problem ?? (defective ? "the repaired functions pass every hidden test" : "no edit, as it should be")));

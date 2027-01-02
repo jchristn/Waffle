@@ -278,7 +278,7 @@ namespace Waffle.Generators.Code.Sql
                 }
                 catch (Exception e) when (e is DllNotFoundException || e is TypeInitializationException || e is BadImageFormatException || e is EntryPointNotFoundException)
                 {
-                    throw new GraderException("The code.sql tests need the library e_sqlite3, which belongs beside the program: " + e.Message, e);
+                    throw new GraderException("The code.sql tests need the library e_sqlite3, which belongs beside the program (" + e.GetType().Name + ").", e);
                 }
             }
         }

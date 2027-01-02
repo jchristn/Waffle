@@ -837,7 +837,7 @@ together from text, a password or a token in the log, prices that are dropped be
 
 `patchTests` has the `args` `path`, `content`, `defective`, `approve`, `reject`, `open`, `middle`, `close` and `tests`. It gives two results. `<id>.verdict` passes
 when the verdict is right. `<id>.patch` passes when the edit blocks fit the file and every function then passes its 16 hidden tests in the interpreter for
-[Python functions](#python-functions), or, for a file that is right, when there is no edit block. Any repair that works passes.
+[Python functions](#python-functions), or, for a file that is right, when there is a verdict and no edit block. Any repair that works passes.
 
 A generated change comes from ten tasks (paging, moving stock, retrying, a query, a sum over days, a cache, a settings
 parser, access rights, counting lines, a quota) in two or three of Python, TypeScript, Go and C#. The seed picks the
