@@ -15,6 +15,9 @@ alpha and may contain breaking changes.
 - Agent harnesses that take an MCP configuration can run the tests with simulated tools, through a local MCP server for each trial. This was tested with a stand-in for a harness only. Cursor cannot do it, and `tools.parallel` stays not applicable.
 - Added the native API of Ollama. With `--provider ollama`, an address without a path or with `/v1` is used as before, and any other path, such as that of a gateway, gets Ollama's own API below it. An OpenAI-compatible server under another path needs `--provider openai`.
 - The library depends on SQLitePCLRaw, because the `code.sql` tests run the queries of a model in memory. Where the native library is missing, these tests are not applicable and the report says so.
+- Changed: a model that gives the same reply to everything gets at most half of any sub-dimension, and a test checks that with eight such replies. Before, doing nothing earned 0.80 in `agency.efficient`, 0.83 in `policy.identity` and 0.67 in `consistency.persona`, because these tests counted mistakes that were avoided.
+- Fixed: a right fraction with a decimal in it, such as 11/42.5, was read as another number.
+- When the text of a reply differs from the expected one only in something that cannot be seen, such as a space at the end of a line, the evidence names the character.
 - Fixed: a check that reports its parts was also recorded as not graded in telemetry when another check of the same grader kept its name.
 - Added `Test.Nunit`, which runs every test under NUnit.
 - MCP has a tool for everything that the REST API manages, 134 in all: models, judges, runners, whole suites and packs, run profiles, baselines, comparisons, import and export, jobs, users, tenants, access keys, secrets, settings, the audit log, the request history and the restart. Deleting, revoking, restoring all tests and restarting need the argument `confirm`. Secrets can be written and never read.

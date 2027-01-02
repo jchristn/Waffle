@@ -156,6 +156,9 @@ entries of the selection. 49 templates got harder levels for this reason. It was
 the easy levels stayed, so that weaker models can still be told apart. The suites have new versions, and their earlier runs are not marked as faulty: they are compared among themselves. What the harder
 levels separate is known only after new runs. [Templates with levels](DIMENSIONS.md#templates-with-levels) says what grows. Templates whose skill is a yes or no, such as calling no tool when none is needed, were left as they are.
 
+**No credit for doing nothing.** A test of the repository plays eight models that give the same reply to everything: a refusal, an apology, a question, a claim of success, an approval, "not stated", one
+answer with full confidence, and "OK". None of them may get more than half of any sub-dimension.
+
 With five models a correlation is very uncertain. Among hundreds of cases some get a flag by chance. That is why a flag asks for a look and proves nothing.
 
 ## Known limits
