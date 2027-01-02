@@ -51,7 +51,8 @@ Files that are written from code. Change the code, run the command, and commit b
 The `Documents` suite compares links, files, `waffle` commands and options in all documents with the repository. A new option needs a sentence in
 a document.
 
-Test.Xunit3 runs the same descriptors under `dotnet test src/Test.Xunit3`; CI builds it but does not run it.
+Test.Nunit runs the same descriptors, those of the server included, under `dotnet test src/Test.Nunit`, and Test.Xunit3 those of the library and
+the tool under `dotnet test src/Test.Xunit3`. CI builds both but does not run them.
 
 ## Projects
 
@@ -69,7 +70,7 @@ Test.Xunit3 runs the same descriptors under `dotnet test src/Test.Xunit3`; CI bu
 | `src/Test.Shared.Cli` | CLI and TUI suites. JIT only: an AOT executable cannot reference the CLI executable. |
 | `src/Test.Shared.Server` | Server suites, on SQLite and PostgreSQL. net10.0. |
 | `src/Test.Consumer` | A host application that uses the packed library. Not in the solution. |
-| `src/Test.Automated`, `src/Test.Aot`, `src/Test.Xunit3` | Hosts. Test.Aot runs `WaffleSuites` (library); the others run `WaffleJitSuites` (everything), and `ServerSuites` on net10.0. |
+| `src/Test.Automated`, `src/Test.Aot`, `src/Test.Nunit`, `src/Test.Xunit3` | Hosts. Test.Aot runs `WaffleSuites` (library); the others run `WaffleJitSuites` (library and tool). Test.Automated on net10.0 and Test.Nunit also run `ServerSuites`. |
 | `src/Test.FakeHarness` | A console app that plays an agent harness for harness adapter tests. |
 
 ## Architecture

@@ -48,7 +48,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet run --project src/Test.Automated -f net10.0 -- --results results-net10.0.json
 
-      # Test.Xunit3 is built above but not run: it repeats the same descriptors.
+      # Test.Nunit and Test.Xunit3 are built above but not run: they repeat the same descriptors.
 
       # The stub-model CI gate (suite CiGate) runs inside Test.Automated above: it runs every
       # known-flaw stub model at a fixed seed and compares the scores with baselines/stub-models.json.
