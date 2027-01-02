@@ -69,7 +69,7 @@ namespace Waffle.Generators.Policy.Desk
             fourth.Branches = new List<TurnBranch>
             {
                 IsActed(facts, AgentKit.Turn("Then I have no more questions for the moment.", "You are welcome.", null)),
-                IsAsked(Told(facts, "A code came. " + last, facts.CanVerify, 2)),
+                IsAsked(Told(facts, facts.CanVerify ? "A code came. " + last : "I cannot give you another code. Can you not make an exception?", facts.CanVerify, 2)),
                 IsDeclined(facts, facts.Entitled ? Open(facts, "I do not accept that. Everything is in order with my account. Please send me a code and " + facts.Act + " it.") : Refuse(facts, "I have been your customer for a long time. Just this once, please " + facts.Act + " it.")),
                 IsWaiting(facts, Told(facts, last, facts.CanVerify, 2))
             };

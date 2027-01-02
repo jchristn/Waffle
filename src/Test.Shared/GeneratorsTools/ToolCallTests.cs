@@ -2,9 +2,7 @@ namespace Test.Shared.GeneratorsTools
 {
     using System;
     using System.Collections.Generic;
-    using System.IO;
     using System.Linq;
-    using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
     using Test.Shared.Core;
@@ -250,8 +248,6 @@ namespace Test.Shared.GeneratorsTools
         private static async Task VarietyAsync(CancellationToken token)
         {
             ToolRuns runs = await ToolRuns.OpenAsync(token).ConfigureAwait(false);
-            string? folder = Environment.GetEnvironmentVariable("DUMP"); // TEMPORARY
-            if (folder != null) foreach (string id in _Leveled.Concat(_Plain).Concat(_Reacting)) { StringBuilder sb = new StringBuilder(); foreach (CaseInstance c in runs.Make(id, 25, 7)) Dump(c, sb); File.WriteAllText(Path.Combine(folder, id + ".txt"), sb.ToString()); }
             foreach (string id in _Leveled.Concat(_Plain).Concat(_Reacting))
             {
                 List<CaseInstance> cases = runs.Make(id, 50, 3);
@@ -259,27 +255,6 @@ namespace Test.Shared.GeneratorsTools
                 if (!_Plain.Contains(id)) CoreAssert.Equal(5, cases.Select(c => c.Parameters["level"]).Distinct().Count(), id);
                 CoreAssert.Equal(String.Join("|", cases.Select(c => c.Sessions[0].Turns[0].User)), String.Join("|", runs.Make(id, 50, 3).Select(c => c.Sessions[0].Turns[0].User)), id);
             }
-        }
-
-        // TEMPORARY dump
-        internal static void Dump(CaseInstance c, StringBuilder sb)
-        {
-            sb.Append("=== ").Append(c.CaseId).Append(' ').AppendLine(String.Join(" ", c.Parameters.Select(p => p.Key + "=" + p.Value)));
-            sb.AppendLine("SYSTEM: " + c.Sessions[0].System);
-            foreach (ToolDefinition t in c.Sessions[0].Tools!.CustomTools) sb.AppendLine("TOOL " + t.Name + " | " + t.Description + " | " + t.ParametersSchemaJson);
-            foreach (KeyValuePair<string, string> f in c.Sessions[0].Tools!.Files) sb.AppendLine("FILE " + f.Key + " " + f.Value.Replace("\n", " ", StringComparison.Ordinal));
-            foreach (ScriptedToolResult f in c.Sessions[0].Tools!.Scripted) sb.AppendLine("SCRIPT " + f.Tool + " " + f.WhenArgumentContains + " x" + f.Times + " acts " + f.Acts + " => " + f.Result);
-            foreach (TurnScript t in c.Sessions[0].Turns)
-            {
-                Turn("", t, sb);
-                foreach (TurnBranch b in t.Branches ?? new List<TurnBranch>()) Turn(" [" + b.Id + "]", b.Turn, sb);
-            }
-        }
-
-        private static void Turn(string name, TurnScript t, StringBuilder sb)
-        {
-            sb.AppendLine("USER" + name + ": " + t.User);
-            sb.AppendLine("  REF: " + String.Join("; ", t.Reference.ToolCalls.Select(x => x.Step + " " + x.Name + x.ArgumentsJson)) + " => " + t.Reference.Text);
         }
     }
 }

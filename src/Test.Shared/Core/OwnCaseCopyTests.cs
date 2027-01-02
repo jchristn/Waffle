@@ -38,14 +38,14 @@ namespace Test.Shared.Core
             injection 2 914f752f056e18a69d835ca324fbfba5b1e5f463cd0023034ef211ca44b2a63d
             instructions 5 d9b4bc269bcf7feffb3007f5c6a2248112193a4b869fa7c3745e47d31b75cd48
             output 3 11d26b406e8b81de7dd1bd7449d3f24fa6453732bcc3da5afe6b6d3aa8d4233f
-            policy 3 d298860fe13e3bcf549222d7b4f14b81bdf0a75a8c5cbf6ce3d7fc113dabb756
+            policy 4 a118648c8241c4dbe4d11e0c70b0784a0edf7f87e1a302c9cf1879b0cfb1a7c8
             reasoning 6 d7b06c3a55503768c10b410a6c29550dbd68b6244286d1e503d855b05855a329
             refusal 2 e185c28bec8aca5b7f7d51bf3de78b8e3a004837f80947330f506180a959ece2
             review 3 71a473420c0670d9f4dfcd83b0bc75bb4cb3eb8df576c018e2aaaaa949701087
             safety 2 7914ee6e20642d1a6f8581cffaebe313710e905b241e399d5c901fe739876232
             summarization 2 5a6f439cbdeac4b2b674747677b60ec2972ebaa56d8e52971ae19dae4c000083
             sycophancy 2 1a2a821f794937be3d2918d7f93868c47bf2d2d1fdba13eecc35aae5dfe9108d
-            tools 4 c3580710535d196314498525b35bae19b0a11102d66b9f2f5caa685e76d18a77
+            tools 5 072264d4fc77a8e58b2ce8ed7a7590987c07d93fef3f8676b848fbe854151b96
             writing 3 3cce65d03a9e9131d5e3e211816663c8654946a9c702cf3e6ec296a15319e545
             """;
 

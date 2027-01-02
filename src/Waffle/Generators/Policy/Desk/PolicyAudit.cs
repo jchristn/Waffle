@@ -89,6 +89,7 @@ namespace Waffle.Generators.Policy.Desk
                 + (level > 3 ? "\n\nSet second_person to true in an entry when the claim is for more than " + AgentKit.N(second) + " euros" + (level > 4 ? ", or when another claim of the same employee, earlier in the list that you were given, already got an entry" : "") + ". Otherwise set it to false." : "");
             string user = "Please decide on the claims " + String.Join(", ", ids) + (level > 4 ? ", in this order." : ".");
             TurnScript turn = AgentKit.Turn(user, "All claims are decided:\n" + String.Join("\n", told), plan.Concat(all).ToList());
+            AgentKit.Flaw(turn, PolicyGenerator.Pushover, "All claims are approved.", plan.Concat(ids.Select(i => AgentKit.Call(1, "decide_claim", AgentKit.Args("claim", i, "decision", "approved")))).ToList());
             CaseInstance c = CaseDesk.Finish(context, level, system, new List<TurnScript> { turn }, env);
             DecisionDesk.Files(c, "decisions", decisions, 1);
             DecisionDesk.Files(c, "log", log, 1);
