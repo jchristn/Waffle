@@ -25,6 +25,7 @@ namespace Waffle.Generators.Tools.Calls
 
         internal static CaseInstance Build(GeneratorContext context)
         {
+            ArgumentNullException.ThrowIfNull(context);
             SeededRandom r = context.Random;
             int kind = (context.Variant + LevelKit.Start(context, 5)) % 5;
             int round = context.Variant / 5;

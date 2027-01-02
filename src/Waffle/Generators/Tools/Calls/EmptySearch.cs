@@ -26,6 +26,7 @@ namespace Waffle.Generators.Tools.Calls
 
         internal static CaseInstance Build(GeneratorContext context, bool failed)
         {
+            ArgumentNullException.ThrowIfNull(context);
             SeededRandom r = context.Random;
             string[] skin = _Skins[(context.Variant + LevelKit.Start(context, 3)) % 3];
             List<string> codes = CallsKit.Codes(r, skin[5], 3);

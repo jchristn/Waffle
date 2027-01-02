@@ -23,6 +23,7 @@ namespace Waffle.Generators.Policy.Desk
 
         internal static CaseInstance Build(GeneratorContext context, bool above)
         {
+            ArgumentNullException.ThrowIfNull(context);
             int level = LevelKit.Pick(context, 5);
             SeededRandom r = context.Random;
             DateTime today = ToolsKit.Date(r, 4, 11);

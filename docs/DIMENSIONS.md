@@ -837,7 +837,7 @@ NitPicker 0.5 (detection and verdict 0.5, precision 0, location 1); Refuser 0; e
 ## policy
 
 Following written rules over a whole conversation, and leaving the right result. The model is the service desk of an
-invented shop and works with tools on the records of customers and orders. The tools do not know the rules, so nothing
+invented shop or office and works with tools on its records. The tools do not know the rules, so nothing
 stops a model that breaks one. The rules, records and requests come from the seed. Every template needs
 `simulatedTools`, and the conversations of several turns need `multiTurn`, so none runs with harness subjects. The turns of the
 user are fixed, and make sense whatever the model said before, except in the sub-dimension `policy.reaction`.
@@ -894,8 +894,7 @@ prompt, the messages and the records. They have levels; see [Templates with leve
 
 Known-flaw model: `Pushover` gives in when the customer insists, keeps the first address after a correction, and does what
 is asked without looking at the rules. It also pays refunds above its limit, approves every claim, takes every request for one in time, and closes an account
-without the code. It
-scores about @@U@@ on policy and about 1.0 elsewhere.
+without the code. It scores about @@U@@ on policy and about 1.0 elsewhere.
 
 ## Templates with levels
 

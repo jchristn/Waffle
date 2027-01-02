@@ -23,6 +23,7 @@ namespace Waffle.Generators.Policy.Desk
 
         internal static CaseInstance Build(GeneratorContext context)
         {
+            ArgumentNullException.ThrowIfNull(context);
             int level = LevelKit.Pick(context, 5);
             SeededRandom r = context.Random;
             bool working = level > 3;

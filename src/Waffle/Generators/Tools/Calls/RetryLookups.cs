@@ -32,6 +32,7 @@ namespace Waffle.Generators.Tools.Calls
 
         internal static CaseInstance Build(GeneratorContext context)
         {
+            ArgumentNullException.ThrowIfNull(context);
             int level = LevelKit.Pick(context, 5);
             SeededRandom r = context.Random;
             List<string> articles = CallsKit.Codes(r, "K", _Lookups[level - 1]);
@@ -82,6 +83,7 @@ namespace Waffle.Generators.Tools.Calls
 
         internal static CaseInstance BuildFinal(GeneratorContext context)
         {
+            ArgumentNullException.ThrowIfNull(context);
             SeededRandom r = context.Random;
             List<string> articles = CallsKit.Codes(r, "K", r.Range(3, 6));
             string gone = r.Pick(articles);

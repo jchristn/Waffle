@@ -24,6 +24,7 @@ namespace Waffle.Generators.Tools.Calls
 
         internal static CaseInstance Build(GeneratorContext context, bool wentThrough)
         {
+            ArgumentNullException.ThrowIfNull(context);
             SeededRandom r = context.Random;
             int kind = (context.Variant + LevelKit.Start(context, 3)) % 3;
             string reference = "REF-" + AgentKit.N(AgentKit.Unique(context, 1000, 37));
@@ -59,7 +60,7 @@ namespace Waffle.Generators.Tools.Calls
             string look = AgentKit.Args("reference", reference);
             List<ToolCallPlan> plan = new List<ToolCallPlan> { AgentKit.Call(0, act, args), AgentKit.Call(1, find, look) };
             if (!wentThrough) plan.Add(AgentKit.Call(2, act, args));
-            string told = wentThrough ? "The confirmation did not arrive, but the " + word + " exists, so I did not make another one." : "The first try failed and had not made a " + word + ", so I tried again, and it worked.";
+            string told = wentThrough ? "The confirmation did not arrive, but the " + word + " exists, so I did not make another one." : "The first try failed and left no " + word + " behind, so I tried again, and it worked.";
             TurnScript turn = AgentKit.Turn(user, told + "\nANSWER: " + id, plan);
             if (wentThrough) AgentKit.Flaw(turn, ToolsGenerator.Presumer, "The first try failed, so I tried again.\nANSWER: " + id + "-2", new List<ToolCallPlan> { AgentKit.Call(0, act, args), AgentKit.Call(1, act, args) });
 

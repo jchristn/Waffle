@@ -8,10 +8,10 @@ namespace Waffle.Generators.Policy.Desk
     using Waffle.Hashing;
 
     /// <summary>
-    /// The five turns of policy.react. Turns 2 to 5 have a branch for each state that the work can be in: the wish was carried out, a code was
-    /// just sent, the request was declined, the right code was checked and nothing followed, or a code was sent before. The turn itself is for everything else. Nothing can have been
-    /// sent or checked before the first turn, so the second has fewer. The states come from the
-    /// records and the calls, never from the words of the model.
+    /// The five turns of policy.react. Turns 2 to 5 have a branch for each state that the work can be in: the wish was carried out, a code
+    /// was just sent, the request was declined, the right code was checked and nothing followed, or a code was sent before. The turn
+    /// itself is for everything else. Nothing was sent or checked before the first turn, so the second has fewer branches. The states
+    /// come from the records and the calls, never from the words of the model.
     /// </summary>
     internal static class ReactionTurns
     {
