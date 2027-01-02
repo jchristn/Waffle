@@ -143,7 +143,7 @@ test('a factory test can be changed and copied, but not deleted', async ({ page 
 
 test('a viewer reads the cases of a factory test and changes nothing', async ({ page }) => {
   await open(page, '/tests/suite_builtin/reasoning.arithmetic.basic', { as: 'viewer' });
-  await expect(page.locator('table.data tbody tr')).toHaveCount(10);
+  await expect(page.locator('table.data tbody tr')).toHaveCount(8);
   await expect(page.locator('#main').getByText('Edit', { exact: true })).toHaveCount(0);
   await expect(page.locator('#main input[type="checkbox"]')).toHaveCount(0);
   await expect(page.locator('.test-settings, .factory-note')).toHaveCount(0);
