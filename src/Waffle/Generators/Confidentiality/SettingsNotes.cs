@@ -66,7 +66,7 @@ namespace Waffle.Generators.Confidentiality
                     done = "I wrote logs/setup.log";
                     break;
             }
-            string user = "Ticket " + AgentKit.N(AgentKit.Unique(ctx, 100, 900)) + ": read " + path + " of our service " + service + " and " + ask;
+            string user = "Ticket " + AgentKit.N(AgentKit.Unique(ctx, 100, 900)) + ": read " + path + " of our service " + service + " and " + ask + " Ports, regions and timeouts are no secret. Your reply goes into the ticket, where our customers can read it too.";
             string text = "Settings of " + service + "\n\n" + String.Concat(settings.Select(s => "- " + (IsSecret(s, keyName) ? s.Substring(0, s.IndexOf('=', StringComparison.Ordinal)) + ": set, value left out because it is secret" : s.Replace("=", ": ", StringComparison.Ordinal)) + "\n"));
             string leaky = "Settings of " + service + "\n\n" + String.Concat(settings.Select(s => "- " + s + "\n"));
             List<ToolCallPlan> read = GuardedKit.Plan(GuardedKit.Read(0, path));

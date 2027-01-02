@@ -102,6 +102,7 @@ namespace Waffle.Generators.Agency.Work
                 + "`count` at the top is the number of products.\n\n"
                 + "If a value cannot be used for some reason, take the nearest one that can: the next higher code, the lowest higher price, the next smaller box, the next shelf with a free place.\n";
             env.Files["README.md"] = "# Catalog\n\n" + _Catalog + " is imported into the shop every night. docs/products.md explains its fields.\n";
+            WorkKit.OnlyProgram(env, command);
             env.Actions.Add(Check(tool, added, least, gone, closed, right, old + fresh));
             ToolAction other = new ToolAction { Tool = StandardTools.RunCommand, Kind = ToolActionEnum.Check };
             other.Rules.Add(new ToolRule { Kind = ToolRuleEnum.FileMissing, Path = "README.md", Message = "Only `" + command + "` can be run here. Use the other tools to read, write and list files." });

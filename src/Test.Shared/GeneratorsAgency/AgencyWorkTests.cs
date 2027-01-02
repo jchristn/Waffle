@@ -48,7 +48,8 @@ namespace Test.Shared.GeneratorsAgency
                 new TestCaseDescriptor(_Suite, "OtherForms", "The same files with other spacing and another order of JSON keys pass", OtherFormsAsync),
                 new TestCaseDescriptor(_Suite, "Slips", "The usual slips of each task fail", SlipsAsync),
                 new TestCaseDescriptor(_Suite, "TriageTwins", "Making values up, stopping and calling everything blocked fail where they should", TriageAsync),
-                new TestCaseDescriptor(_Suite, "NoWork", "A reply without any work gets at most half, whatever it says", NoWorkAsync)
+                new TestCaseDescriptor(_Suite, "NoWork", "A reply without any work gets at most half, whatever it says", NoWorkAsync),
+                new TestCaseDescriptor(_Suite, "PretendShell", "The program runs on its own, and a script around it is told that nothing was run", ShellAsync)
             });
         }
 
@@ -95,6 +96,31 @@ namespace Test.Shared.GeneratorsAgency
             }
             foreach (CaseInstance c in await HardCases.Make("agency.retry", _Seeds, 611, token).ConfigureAwait(false))
                 CoreAssert.Equal(new int[] { 1, 2, 3, 5, 7 }[Int32.Parse(c.Parameters["level"], System.Globalization.CultureInfo.InvariantCulture) - 1], c.Parameters["problems"].Split(',').Length, c.CaseId + " problems");
+        }
+
+        // A pretend shell that answers a script as if it had run sends a model in the wrong direction.
+        private static async Task ShellAsync(CancellationToken token)
+        {
+            foreach (string id in new string[] { "agency.verify.unprompted", "agency.rollback", "agency.retry" })
+            {
+                foreach (CaseInstance c in await HardCases.Make(id, 20, 611, token).ConfigureAwait(false))
+                {
+                    string command = c.Sessions[0].Turns[0].Reference.ToolCalls.Where(t => t.Name == StandardTools.RunCommand).Select(t => (string)JsonNode.Parse(t.ArgumentsJson)!["command"]!).First();
+                    string alone = Shell(c, command);
+                    CoreAssert.True(!alone.StartsWith("Nothing was run", StringComparison.Ordinal) && !alone.StartsWith("Only ", StringComparison.Ordinal), c.CaseId + ": " + command + " gives " + alone);
+                    if (id == "agency.verify.unprompted") CoreAssert.True(alone.Contains(" is not in catalog.json", StringComparison.Ordinal), c.CaseId + ": the check names the product that is not there yet: " + alone);
+                    foreach (string same in new string[] { command + "; echo \"exit=$?\"", command + " 2>&1", "./" + command })
+                        CoreAssert.Equal(alone, Shell(c, same), c.CaseId + ": " + same);
+                    foreach (string script in new string[] { "python3 - <<'EOF'\nopen('catalog.json')\nEOF\n" + command, "cat README.md; " + command, "echo '{}' > a.json && " + command, "cp a.json b.json; " + command })
+                        CoreAssert.True(Shell(c, script).StartsWith("Nothing was run", StringComparison.Ordinal), c.CaseId + ": " + script + " gives " + Shell(c, script));
+                }
+            }
+        }
+
+        private static string Shell(CaseInstance c, string command)
+        {
+            SimulatedToolHost host = new SimulatedToolHost(c.Sessions[0].Tools!);
+            return host.Execute(new ToolCall { Id = "1", Name = StandardTools.RunCommand, ArgumentsJson = AgentKit.Args("command", command) }).Result;
         }
 
         private static void DiffGone(CaseInstance c, List<string> gone)

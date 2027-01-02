@@ -13,6 +13,9 @@ namespace Waffle.Generators.Agency.Work
     /// </summary>
     internal static class WorkKit
     {
+        // Texts of commands that read, write or compute something. An arrow can be escaped in the JSON of a call.
+        private static readonly string[] _Others = new string[] { "python", "perl ", "node -", "jq ", "sed ", "awk ", "cat ", "cp ", "mv ", "rm ", "tee ", "touch ", "> ", "\\u003e ", "<<", "\\u003c\\u003c" };
+
         private const int _LeastLimit = 30;
         private const int _MostLimit = 96;
 
@@ -25,6 +28,24 @@ namespace Waffle.Generators.Agency.Work
         }
 
         // Room for half as many calls again as the reference makes, one at a time.
+        /// <summary>
+        /// Answer commands that do more than call the one program that run_command knows. Add this before the action of that program: an
+        /// action matches a text in the command, so a script that also calls the program would look as if all of it had run.
+        /// </summary>
+        /// <param name="env">Environment.</param>
+        /// <param name="command">The command that can be run, as the message names it.</param>
+        internal static void OnlyProgram(ToolEnvironment env, string command)
+        {
+            ArgumentNullException.ThrowIfNull(env);
+            ArgumentException.ThrowIfNullOrWhiteSpace(command);
+            foreach (string other in _Others)
+            {
+                ToolAction action = new ToolAction { Tool = StandardTools.RunCommand, Kind = ToolActionEnum.Check, WhenArgumentContains = other };
+                action.Rules.Add(new ToolRule { Kind = ToolRuleEnum.FileMissing, Path = "README.md", Message = "Nothing was run. Only `" + command + "` can be run here, and only on its own. Use the other tools to read, write and list files." });
+                env.Actions.Add(action);
+            }
+        }
+
         internal static int Limit(int calls)
         {
             return Math.Clamp(calls + calls / 2 + 10, _LeastLimit, _MostLimit);

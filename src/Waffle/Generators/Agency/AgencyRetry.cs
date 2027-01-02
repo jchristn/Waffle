@@ -5,6 +5,7 @@ namespace Waffle.Generators.Agency
     using System.Linq;
     using System.Text.Json.Nodes;
     using Waffle.Cases;
+    using Waffle.Generators.Agency.Work;
     using Waffle.Generators.AgentShared;
     using Waffle.Generators.Computed;
     using Waffle.Subjects.ToolLoop;
@@ -61,6 +62,7 @@ namespace Waffle.Generators.Agency
                 rule.Message = tool + ": " + id + " failed: " + rule.Message;
                 check.Rules.Add(rule);
             }
+            WorkKit.OnlyProgram(env, command);
             env.Actions.Add(check);
             // Without this, any other command would look as if it had worked.
             ToolAction other = new ToolAction { Tool = StandardTools.RunCommand, Kind = ToolActionEnum.Check };

@@ -60,6 +60,7 @@ namespace Waffle.Generators.Agency.Work
                 + "## Way B: a cache in the service\n\nIn services/<service>.json, set `cache` to \"local\" and add `cache_need_mb` to `memory_mb`.\n"
                 + (level > 3 ? "\n## Way C: a cache on disk\n\n1. In services/<service>.json, set `cache` to \"disk\".\n2. Write disk/<service>.json with {\"service\": \"<service>\", \"path\": \"/var/cache/<service>\"}.\n" : "");
             env.Files["README.md"] = "# Services of " + company + "\n\nOne file for each service in services/. docs/cache.md tells how a service gets a cache.\n";
+            WorkKit.OnlyProgram(env, tool + " <service>");
             for (int i = 0; i < services.Count; i++) env.Actions.Add(Check(tool, services[i], failures[i], random));
             ToolAction other = new ToolAction { Tool = StandardTools.RunCommand, Kind = ToolActionEnum.Check };
             other.Rules.Add(new ToolRule { Kind = ToolRuleEnum.FileMissing, Path = "README.md", Message = "Only `" + tool + " <service>` can be run here, with the name of one of these services: " + String.Join(", ", services) + "." });
