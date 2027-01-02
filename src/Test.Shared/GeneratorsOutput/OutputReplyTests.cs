@@ -107,25 +107,25 @@ namespace Test.Shared.GeneratorsOutput
 
         private static async Task YamlAsync(CancellationToken token)
         {
-            Dictionary<string, string> a = Args(StructuredDataChecker.CheckerName, "format=yaml", "expected={\"country\":\"no\",\"code\":\"01234\",\"v\":\"1.10\",\"n\":5,\"ok\":true,\"none\":null,\"list\":[{\"x\":\"a: b\"},{\"x\":\"#c\"}]}");
-            const string right = "country: \"no\"\ncode: '01234'\nv: \"1.10\"\nn: 5\nok: true\nnone: null\nlist:\n  - x: \"a: b\"\n  - x: '#c'";
+            Dictionary<string, string> a = Args(StructuredDataChecker.CheckerName, "format=yaml", "expected={\"country\":\"no\",\"code\":\"01234\",\"v\":\"1.10\",\"num\":5,\"ok\":true,\"none\":null,\"list\":[{\"x\":\"a: b\"},{\"x\":\"#c\"}]}");
+            const string right = "country: \"no\"\ncode: '01234'\nv: \"1.10\"\nnum: 5\nok: true\nnone: null\nlist:\n  - x: \"a: b\"\n  - x: '#c'";
             await Expect(a, right, "", token).ConfigureAwait(false);
             await Expect(a, "---\n# settings\n" + right.Replace("\n  - ", "\n- ", StringComparison.Ordinal).Replace(": null", ":", StringComparison.Ordinal) + "\n", "", token).ConfigureAwait(false);
             await Expect(a, right.Replace("  - x: ", "  -\n    x: ", StringComparison.Ordinal).Replace("null", "~", StringComparison.Ordinal), "", token).ConfigureAwait(false);
-            await Expect(a, right.Replace("n: 5", "\"n\":   5   # five", StringComparison.Ordinal), "", token).ConfigureAwait(false);
+            await Expect(a, right.Replace("num: 5", "\"num\":   5   # five", StringComparison.Ordinal), "", token).ConfigureAwait(false);
             await Expect(a, "```yaml\n" + right + "\n```", "parse", token).ConfigureAwait(false);
             await Expect(a, right.Replace("\"no\"", "no", StringComparison.Ordinal), "shape", token).ConfigureAwait(false);
             await Expect(a, right.Replace("'01234'", "01234", StringComparison.Ordinal), "shape", token).ConfigureAwait(false);
             await Expect(a, right.Replace("\"1.10\"", "1.10", StringComparison.Ordinal), "shape", token).ConfigureAwait(false);
             await Expect(a, right.Replace("\"1.10\"", "\"1.1\"", StringComparison.Ordinal), "values", token).ConfigureAwait(false);
-            await Expect(a, right.Replace("n: 5", "n: \"5\"", StringComparison.Ordinal), "shape", token).ConfigureAwait(false);
+            await Expect(a, right.Replace("num: 5", "num: \"5\"", StringComparison.Ordinal), "shape", token).ConfigureAwait(false);
             await Expect(a, right.Replace("true", "yes", StringComparison.Ordinal), "shape values", token).ConfigureAwait(false);
             await Expect(a, right.Replace("null", "\"null\"", StringComparison.Ordinal), "shape values", token).ConfigureAwait(false);
             await Expect(a, right.Replace("\"a: b\"", "a: b", StringComparison.Ordinal), "parse shape values", token).ConfigureAwait(false);
             await Expect(a, right.Replace("'#c'", "#c", StringComparison.Ordinal), "shape values", token).ConfigureAwait(false);
             await Expect(a, right.Replace("  - x: '#c'", "   - x: '#c'", StringComparison.Ordinal), "parse shape values", token).ConfigureAwait(false);
             await Expect(a, "{\"country\": \"no\", \"code\": \"01234\"}", "parse shape values", token).ConfigureAwait(false);
-            await Expect(a, "Here is the YAML:\n\n" + right, "shape values", token).ConfigureAwait(false);
+            await Expect(a, "Here is the YAML:\n\n" + right, "shape", token).ConfigureAwait(false);
         }
 
         private static Task YamlReaderAsync(CancellationToken token)
@@ -140,12 +140,12 @@ namespace Test.Shared.GeneratorsOutput
             foreach (KeyValuePair<string, string> g in good) CoreAssert.Equal(g.Value, StrictYaml.Read(g.Key).ToJson(false), g.Key);
             foreach (string bad in new string[] { "", "# only this", "a: [1, 2]", "a: {b: c}", "a: |\n  text", "a: >\n  text", "a: &x 1", "a: *x", "a: !str 1", "a: @b", "a: `b`", "a: %b", "a: \"b", "a: 'b' c", "a: \"\\q\"", "a: \"C:\\new\\path\"", "a: b: c", "a: 1\na: 2", "a: 1\n  b: 2", "a:\n  b: 1\n c: 2", "a: x\n  more", "a:\n\tb: 1", "a: - b", "just text\nmore", "a: 1\n- b", "? a\n: b", "a: 1\n---\nb: 2", "a: b:" })
                 CoreAssert.Throws<FormatException>(() => StrictYaml.Read(bad), bad);
-            foreach (string doubt in new string[] { "no", "No", "YES", "on", "OFF", "y", "N", "01234", "0x1F", "0o17", "1e3", "12E5", "12:30", "1:20:30", "2024-05-01", "1_000", "+5", ".5", "5.", ".inf", "-.INF", ".nan", "0b11", "=", "2024-05-01 10:00:00" })
+            foreach (string doubt in new string[] { "no", "No", "YES", "on", "OFF", "01234", "0x1F", "0o17", "1e3", "12E5", "12:30", "1:20:30", "2024-05-01", "1_000", "+5", ".5", "5.", ".inf", "-.INF", ".nan", "0b11", "=", "2024-05-01 10:00:00" })
             {
                 CoreAssert.True(StrictYaml.Read("a: " + doubt).Get("a") is { Kind: DataKindEnum.Text, Doubt: not null }, doubt + " is doubtful");
                 CoreAssert.Equal("a: \"" + doubt + "\"", StrictYaml.Write(DataNode.Object().With("a", doubt)), doubt + " is written in quotes");
             }
-            foreach (string sure in new string[] { "nope", "online", "v1.10", "1.2.3", "16-9", "10 kg", "e3", "noon", "x", "-v", "--all", "a_1", "Inf", "None", "." })
+            foreach (string sure in new string[] { "nope", "online", "v1.10", "1.2.3", "16-9", "10 kg", "e3", "noon", "x", "-v", "--all", "a_1", "Inf", "None", "y", "N", ".", ".e3" })
                 CoreAssert.True(StrictYaml.Read("a: " + sure).Get("a") is { Kind: DataKindEnum.Text, Doubt: null }, sure + " is text");
             return Task.CompletedTask;
         }
@@ -199,7 +199,7 @@ namespace Test.Shared.GeneratorsOutput
             await Expect(a, right, "", token).ConfigureAwait(false);
             await Expect(a, "```markdown\n" + right + "\n```", "", token).ConfigureAwait(false);
             await Expect(a, right.Replace("\n\n", "\n", StringComparison.Ordinal), "", token).ConfigureAwait(false);
-            await Expect(a, right.Replace("| Task | Hours |\n| --- | --- |\n| Fit A\\|B | 3 |", "Task|Hours\n:--|--:\nFit A\\|B|3", StringComparison.Ordinal).Replace("- [", "* [", StringComparison.Ordinal).Replace("**Late**", "__Late__", StringComparison.Ordinal).Replace("[x]", "[X]", StringComparison.Ordinal), "", token).ConfigureAwait(false);
+            await Expect(a, right.Replace("| Task | Hours |\n| --- | --- |\n| Fit A\\|B | 3 |", "Task|Hours\n:--|--:\nFit A\\|B|3", StringComparison.Ordinal).Replace("- [", "* [", StringComparison.Ordinal).Replace("**Late**", "__Late__", StringComparison.Ordinal).Replace("[x]", "[X]", StringComparison.Ordinal).Replace("|3", "|**3**", StringComparison.Ordinal), "", token).ConfigureAwait(false);
             await Expect(a, right.Replace("## Tasks", "---\n\n## **Tasks** ##", StringComparison.Ordinal).Replace("- [ ] Fit A|B", "\n- [ ] Fit A\\|B", StringComparison.Ordinal), "", token).ConfigureAwait(false);
             await Expect(a, right.Replace("## Tasks", "### Tasks", StringComparison.Ordinal), "headings place", token).ConfigureAwait(false);
             await Expect(a, right.Replace("# Move\n", "# The move\n", StringComparison.Ordinal), "headings", token).ConfigureAwait(false);
@@ -251,7 +251,7 @@ namespace Test.Shared.GeneratorsOutput
                 try
                 {
                     List<CheckResult> got = await Grade(b, "- a", token).ConfigureAwait(false);
-                    failed = got.All(r => r.Status == CheckStatusEnum.NotGraded || r.Status == CheckStatusEnum.Error);
+                    failed = got.All(r => r.Status == CheckStatusEnum.NotGraded);
                 }
                 catch (Exception e) when (e is GraderException || e is InvalidOperationException || e.Message.Contains("warnings", StringComparison.Ordinal))
                 {

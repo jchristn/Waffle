@@ -18,7 +18,8 @@ namespace Waffle.Generators.Output.Layout
         private static readonly string[] _Themes = new string[] { "things to do before a move", "jobs for a day in the garden", "steps to prepare a school fair", "tasks for the last week before a holiday", "ways to keep a workshop in order" };
         private static readonly string[] _Verbs = new string[] { "Answer", "Borrow", "Bring", "Call", "Check", "Choose", "Clean", "Collect", "Count", "Empty", "Fold", "Gather", "Hang", "Invite", "Keep", "Label", "Measure", "Mend", "Move", "Order", "Pack", "Paint", "Plan", "Print", "Remove", "Repair", "Return", "Scan", "Sort", "Stack", "Sweep", "Test", "Wash", "Wrap", "Write" };
         private static readonly string[] _Lower = new string[] { "Ask", "Bags", "Boxes", "Cables", "Dates", "Extra", "Find", "Glue", "Hooks", "Inside", "Jars", "Keys", "Lists", "Maps", "Names", "Old", "Pens", "Quiet", "Rags", "Small", "Tape", "Under", "Visit", "Warm", "Yellow", "Notes", "Tools", "Chairs", "Lamps", "Nails", "Paper", "String", "Soap", "Buckets", "Gloves", "Ladders", "Stamps", "Labels", "Ropes", "Tables" };
-        private static readonly string[] _Rest = new string[] { "old", "boxes", "near", "the", "door", "before", "lunch", "today" };
+        // What follows the verb in a reference, by the number of words.
+        private static readonly string[] _Rest = new string[] { "old boxes today", "old boxes before lunch", "old boxes near the door", "old boxes near the door today" };
 
         internal static CaseInstance Make(GeneratorContext context, int level)
         {
@@ -51,7 +52,7 @@ namespace Waffle.Generators.Output.Layout
             StringBuilder flaw = new StringBuilder();
             for (int i = 0; i < count; i++)
             {
-                string line = verbs[i] + " " + String.Join(" ", _Rest.Take(size - 1));
+                string line = verbs[i] + " " + _Rest[size - 4];
                 reference.Append("- ").Append(line).Append(level > 4 && (i + 1) % loud == 0 ? "!" : "").Append('\n');
                 if (i > 0) flaw.Append("- ").Append(verbs[count - i]).Append(" a few things ").Append(OutputFlaws.EmDash).Append(" it really helps, and nobody regrets it later\n  - ").Append("Trust me on this one, really!\n");
                 int subs = level < 3 ? 0 : level == 3 ? ((i + 1) % step == 0 ? below : 0) : verbs[i].Count(c => Char.ToLowerInvariant(c) == letter);

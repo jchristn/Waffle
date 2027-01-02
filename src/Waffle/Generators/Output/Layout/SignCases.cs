@@ -63,7 +63,9 @@ namespace Waffle.Generators.Output.Layout
             p.Append("\nKeep the line breaks. Reply with the new text only, without <<< and >>>.\n\n<<<\n").Append(text).Append("\n>>>");
             CaseInstance c = CaseKit.Single(context, null, null, p.ToString(), expected);
             c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
-            CaseKit.Grader(c, "constraints", CaseKit.Rule("ascii", "asciiOnly"));
+            // Plain ASCII, with a word of the text in it: an empty reply is no rewritten text.
+            string word = Regex.Match(expected, "[A-Za-z]{4,}", RegexOptions.CultureInvariant, LayoutText.Timeout).Value;
+            CaseKit.Grader(c, "constraints", new CheckSpec { Id = "ascii", Rule = "regexMust", Pattern = @"\A[\x00-\x7F]*\b" + word + @"\b[\x00-\x7F]*\z" });
             CaseKit.Grader(c, "diff", new CheckSpec { Id = "text", ExpectedText = expected, Original = text });
             // The signs that the prompt asks to replace stay.
             CaseKit.Flaw(CaseKit.Turn(c), OutputFlaws.Model, text);
@@ -89,7 +91,7 @@ namespace Waffle.Generators.Output.Layout
                 {
                     case "order": lines.Add(place + " " + OutputFlaws.EmDash + " " + n + " " + old + ", 3 \u00d7 4\u00bd m, \u20ac" + r.Range(2, 80) + ",50"); break;
                     case "said": lines.Add("\u201cThe " + old + " for " + place + " aren\u2019t here\u2026\u201d, " + people[0] + " said"); break;
-                    case "visit": lines.Add(people[0] + " is in " + place + " on " + r.Range(1, 12) + EnDash + r.Range(13, 28) + " May (" + n + " \u00b0C)"); break;
+                    case "visit": lines.Add(people[0] + " is in " + place + " on " + r.Range(1, 12) + EnDash + r.Range(13, 28) + " May (" + r.Range(4, 29) + " \u00b0C)"); break;
                     case "note": lines.Add("\u201eNach " + place + "\u201c \u2192 " + n + " " + old + " \u2713"); break;
                     default: lines.Add("Route: " + place + " \u2192 " + other + ", " + n + " km " + (r.Next(2) == 0 ? "\U0001F69A" : "\u2605")); break;
                 }
@@ -205,7 +207,10 @@ namespace Waffle.Generators.Output.Layout
                 else if (c == '\u00bd') sb.Append(digitBefore ? ".5" : "0.5");
                 else
                 {
-                    string plain = c.ToString().Normalize(NormalizationForm.FormD);
+                    // A sign outside the first plane takes two characters.
+                    bool pair = Char.IsHighSurrogate(c);
+                    if (pair) i++;
+                    string plain = pair ? "" : c.ToString().Normalize(NormalizationForm.FormD);
                     if (plain.Length > 1 && plain[0] < 128) sb.Append(plain[0]);
                     else if (sb.Length < 1 || sb[sb.Length - 1] == '\n')
                     {

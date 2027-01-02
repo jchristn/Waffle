@@ -45,7 +45,7 @@ namespace Test.Shared.Cli
             Directory.CreateDirectory(Path.Combine(folder, "tests"));
             try
             {
-                File.WriteAllText(Path.Combine(folder, "tests", "changes.json"), "{ \"changes\": 1, \"suite\": \"output\", \"baseVersion\": 3, \"templates\": [ " + tests + " ] }");
+                File.WriteAllText(Path.Combine(folder, "tests", "changes.json"), "{ \"changes\": 1, \"suite\": \"output\", \"baseVersion\": 4, \"templates\": [ " + tests + " ] }");
                 await body(folder).ConfigureAwait(false);
             }
             finally

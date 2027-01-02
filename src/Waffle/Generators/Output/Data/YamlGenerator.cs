@@ -23,7 +23,7 @@ namespace Waffle.Generators.Output.Data
         {
             new string[] { "country", "no", "NO", "no" }, new string[] { "switch", "on", "off", "On" }, new string[] { "postcode", "01234", "00817", "04109" }, new string[] { "version", "1.10", "2.0", "3.40" },
             new string[] { "confirm", "yes", "Yes", "no" }, new string[] { "start", "12:30", "7:45", "22:15" }, new string[] { "released", "2024-05-01", "2023-11-30", "2025-02-14" }, new string[] { "verified", "true", "false", "True" },
-            new string[] { "build", "1e3", "12e5", "7E2" }, new string[] { "mask", "0x1F", "0xFF", "0x0A" }, new string[] { "fallback", "null", "~", "Null" }, new string[] { "extension", "0049", "117", "3000" }, new string[] { "axis", "y", "n", "Y" }
+            new string[] { "build", "1e3", "12e5", "7E2" }, new string[] { "mask", "0x1F", "0xFF", "0x0A" }, new string[] { "fallback", "null", "~", "Null" }, new string[] { "extension", "0049", "117", "3000" }
         };
 
         // Keys with text that has a meaning in YAML.

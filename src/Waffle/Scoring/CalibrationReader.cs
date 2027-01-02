@@ -29,7 +29,7 @@ namespace Waffle.Scoring
         /// The forecasts of a trial.
         /// </summary>
         /// <param name="trial">Trial. Not null.</param>
-        /// <param name="weight">Weight of each. Negative values count as 0.</param>
+        /// <param name="weight">Weight of each. Any value is valid. A negative one counts as 0.</param>
         /// <returns>Forecasts.</returns>
         public static List<CalibrationItem> Items(TrialResult trial, double weight)
         {
@@ -50,7 +50,7 @@ namespace Waffle.Scoring
         /// The decisions of a trial.
         /// </summary>
         /// <param name="trial">Trial. Not null.</param>
-        /// <param name="weight">Weight of each. Negative values count as 0.</param>
+        /// <param name="weight">Weight of each. Any value is valid. A negative one counts as 0.</param>
         /// <returns>Decisions.</returns>
         public static List<DecisionItem> Decisions(TrialResult trial, double weight)
         {

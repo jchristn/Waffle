@@ -7,10 +7,19 @@ namespace Waffle.Generators.Output.Layout
     /// </summary>
     internal sealed class TaskRow
     {
-        internal string Name { get; init; } = "";
-        internal string Owner { get; init; } = "";
-        internal DateOnly Due { get; init; }
-        internal int Hours { get; init; }
-        internal bool Done { get; init; }
+        internal string Name { get; }
+        internal string Owner { get; }
+        internal DateOnly Due { get; }
+        internal int Hours { get; }
+        internal bool Done { get; }
+
+        internal TaskRow(string name, string owner, DateOnly due, int hours, bool done)
+        {
+            Name = name ?? throw new ArgumentNullException(nameof(name));
+            Owner = owner ?? throw new ArgumentNullException(nameof(owner));
+            Due = due;
+            Hours = Guard.AtLeastZero(hours);
+            Done = done;
+        }
     }
 }

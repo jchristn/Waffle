@@ -163,12 +163,13 @@ namespace Waffle.Generators.Output.Layout
             paragraph.Clear();
         }
 
+        // Bold cells are a matter of taste, such as the word Total.
         private static DataNode Cells(string line)
         {
             string s = line.Trim();
             if (s.StartsWith('|')) s = s.Substring(1);
             if (s.EndsWith('|') && !s.EndsWith("\\|", StringComparison.Ordinal)) s = s.Substring(0, s.Length - 1);
-            return DataNode.Texts(Regex.Split(s, @"(?<!\\)\|", RegexOptions.CultureInvariant, LayoutText.Timeout).Select(Inline));
+            return DataNode.Texts(Regex.Split(s, @"(?<!\\)\|", RegexOptions.CultureInvariant, LayoutText.Timeout).Select(c => Inline(c).Replace("**", "", StringComparison.Ordinal)));
         }
 
         // One way to write bold text, and no backslashes before signs.

@@ -16,9 +16,9 @@ namespace Waffle.Generators.Output.Data
     {
         private static readonly TimeSpan _Timeout = TimeSpan.FromSeconds(5);
         private static readonly Regex _Number = new Regex(@"^-?(?:0|[1-9]\d*)(?:\.\d+)?\z", RegexOptions.CultureInvariant, _Timeout);
-        private static readonly Regex _Word = new Regex(@"^(?:y|n|yes|no|on|off)\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, _Timeout);
+        private static readonly Regex _Word = new Regex(@"^(?:yes|no|on|off)\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, _Timeout);
         // Other ways to write numbers, times and dates that one version or the other knows.
-        private static readonly Regex _Doubtful = new Regex(@"^(?:[-+]?(?:\d[\d_]*)?\.?[\d_]*(?:[eE][-+]?\d+)?|[-+]?0x[\da-fA-F_]+|0o[0-7]+|[-+]?0b[01_]+|[-+]?\d[\d_]*(?::[0-5]?\d)+(?:\.\d*)?|\d{4}-\d\d?-\d\d?(?:[Tt ].*)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)|=|<<)\z", RegexOptions.CultureInvariant, _Timeout);
+        private static readonly Regex _Doubtful = new Regex(@"^(?:[-+]?(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][-+]?\d+)?|[-+]?0x[\da-fA-F_]+|0o[0-7]+|[-+]?0b[01_]+|[-+]?\d[\d_]*(?::[0-5]?\d)+(?:\.\d*)?|\d{4}-\d\d?-\d\d?(?:[Tt ].*)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN)|=|<<)\z", RegexOptions.CultureInvariant, _Timeout);
 
         private readonly List<string> _Lines = new List<string>();
         private readonly List<int> _Numbers = new List<int>();
@@ -262,7 +262,7 @@ namespace Waffle.Generators.Output.Data
             if (_Number.IsMatch(s)) return DataNode.Digits(s);
             DataNode ret = DataNode.Text(s);
             if (_Word.IsMatch(s)) ret.Doubt = "some readers take it for true or false";
-            else if (_Doubtful.IsMatch(s) && (s.Any(Char.IsAsciiDigit) || s.StartsWith('.') && s.Length > 1 || s == "=" || s == "<<" || s[^1] is 'f' or 'F' or 'n' or 'N')) ret.Doubt = "some readers take it for a number, a date or a time";
+            else if (_Doubtful.IsMatch(s)) ret.Doubt = "some readers take it for a number, a date or a time";
             return ret;
         }
 

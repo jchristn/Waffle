@@ -74,7 +74,7 @@ namespace Test.Shared.Core
             return "{ \"id\": \"" + id + "\", \"subDimension\": \"" + sub + "\", \"kind\": \"standard\", \"requires\": [ \"text\" ], \"generator\": \"outputJsonBare\"" + more + " }";
         }
 
-        private static string Document(string templates, string suite = "output", string version = "3")
+        private static string Document(string templates, string suite = "output", string version = "4")
         {
             return "{ \"changes\": 1, \"suite\": \"" + suite + "\", \"baseVersion\": " + version + ", \"templates\": [ " + templates + " ] }";
         }

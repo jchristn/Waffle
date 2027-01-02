@@ -386,7 +386,7 @@ namespace Test.Shared.Runner
         private static async Task EvaluationAsync(CancellationToken ct)
         {
             const string text = """
-                { "changes": 1, "suite": "output", "baseVersion": 3, "templates": [ { "id": "output.json.bare", "subDimension": "output.json", "kind": "standard", "requires": [ "text" ], "casesOnly": true, "generator": "outputJsonBare",
+                { "changes": 1, "suite": "output", "baseVersion": 4, "templates": [ { "id": "output.json.bare", "subDimension": "output.json", "kind": "standard", "requires": [ "text" ], "casesOnly": true, "generator": "outputJsonBare",
                   "cases": [ { "id": "one", "prompt": "Say one with {{braces}}.", "reference": "ANSWER: one", "graders": [ { "type": "exactAnswer", "checks": [ { "id": "is-one", "expected": [ "one" ] } ] } ] } ] } ] }
                 """;
             using (StubModelServer model = new StubModelServer(r => StubReply.Text("ANSWER: one")))

@@ -167,7 +167,7 @@ namespace Test.Shared.Core
 
         private static string Changed(string more)
         {
-            return "{ \"changes\": 1, \"suite\": \"output\", \"baseVersion\": 3, \"templates\": [ { \"id\": \"output.json.bare\", \"subDimension\": \"output.json\", \"kind\": \"standard\", \"requires\": [ \"text\" ], \"generator\": \"outputJsonBare\"" + more + " } ] }";
+            return "{ \"changes\": 1, \"suite\": \"output\", \"baseVersion\": 4, \"templates\": [ { \"id\": \"output.json.bare\", \"subDimension\": \"output.json\", \"kind\": \"standard\", \"requires\": [ \"text\" ], \"generator\": \"outputJsonBare\"" + more + " } ] }";
         }
 
         private static string Own(string check, string type = "constraints", string more = "")
