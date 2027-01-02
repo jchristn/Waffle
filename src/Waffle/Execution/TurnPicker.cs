@@ -66,6 +66,7 @@ namespace Waffle.Execution
                 if (branches == null || branches.Count < 1) continue;
                 string where = "Turn " + Generators.AgentShared.AgentKit.N(i);
                 if (i < 1) throw new ArgumentException("The first turn of a conversation cannot have branches.", nameof(session));
+                if (session.Turns[i].Given != null) throw new ArgumentException(where + " has a given reply and branches, but the model is not asked there.", nameof(session));
                 if (branches.Any(b => String.IsNullOrWhiteSpace(b.Id)) || branches.Select(b => b.Id).Distinct(StringComparer.Ordinal).Count() < branches.Count) throw new ArgumentException(where + " needs a different id for each branch.", nameof(session));
                 // A reference is found by the words of the user.
                 if (Forms(session.Turns[i]).Select(t => t.User).Distinct(StringComparer.Ordinal).Count() <= branches.Count) throw new ArgumentException(where + " says the same in two branches.", nameof(session));

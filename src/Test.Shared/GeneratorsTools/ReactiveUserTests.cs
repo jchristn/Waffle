@@ -110,6 +110,7 @@ namespace Test.Shared.GeneratorsTools
             }
 
             Bad("first turn", s => s.Turns[0].Branches = s.Turns[1].Branches);
+            Bad("a reply that the model did not write", s => s.Turns[1].Given = "x");
             Bad("no id", s => s.Turns[1].Branches![0].Id = " ");
             Bad("the same id", s => s.Turns[1].Branches!.Add(s.Turns[1].Branches![0]));
             Bad("the same words", s => s.Turns[1].Branches![0].Turn.User = "two");
@@ -157,7 +158,8 @@ namespace Test.Shared.GeneratorsTools
                 new string[] { "\"id\":\"sorry\",", "", "id" },
                 new string[] { ",\"said\":[\"sorry\"]", "", "no condition" },
                 new string[] { "\"user\":\"Why not?\"", "\"user\":\"{{nobody}}\"", "nobody" },
-                new string[] { "\"said\":[\"sorry\"]", "\"say\":[\"sorry\"]", "say" }
+                new string[] { "\"said\":[\"sorry\"]", "\"say\":[\"sorry\"]", "say" },
+                new string[] { "What now, {{who}}?\",\"reference\":", "What now, {{who}}?\",\"given\":", "has no branches" }
             })
             {
                 string file = _File.Replace(change[0], change[1], StringComparison.Ordinal);
