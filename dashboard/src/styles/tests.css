@@ -143,6 +143,7 @@
 .grid-edit { max-height: 480px; overflow: auto; }
 .grid-edit td { padding: 3px; min-width: 100px; vertical-align: top; }
 .grid-edit td:last-child { min-width: 0; }
+.grid-edit .cell-kind { min-height: 24px; }
 .grid-head tr:first-child .value-text > * { font-weight: 600; }
 .short-list { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
 .short-list .entry > .stack-xs { flex: 1; }

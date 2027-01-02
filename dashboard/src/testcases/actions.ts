@@ -40,7 +40,12 @@ export function actionSentences(a: DraftAction): Sentence[] {
   const tool = quote(a.tool), path = quote(a.path), said: Sentence[] = [];
   if (a.tool.trim() === '' || (a.kind !== 'check' && a.path.trim() === '')) return [];
   if (a.when !== '') said.push(tell('actionWhen', { text: quote(a.when) }));
-  if (a.kind === 'read') { const fields = (a.fields ?? []).filter((x) => x.text.trim() !== ''); said.push(fields.length === 0 ? tell('actionRead', { tool, path }) : tell('actionReadFields', { tool, path, fields: { and: fields.map((x) => quote(x.text)) } })); }
+  if (a.missing !== '') said.push(tell('actionMissing', { name: quote(a.missing) }));
+  const fields = (a.fields ?? []).filter((x) => x.text.trim() !== '');
+  if (a.kind === 'read' && (a.where ?? []).length > 0) {
+    said.push(tell('actionSearch', { tool, path }), ...written(a.where).map((x) => tell('actionWhere', { field: quote(x.name), value: valuePart(x.value) })));
+    if (fields.length > 0) said.push(tell('actionSearchFields', { fields: { and: fields.map((x) => quote(x.text)) } }));
+  } else if (a.kind === 'read') said.push(fields.length === 0 ? tell('actionRead', { tool, path }) : tell('actionReadFields', { tool, path, fields: { and: fields.map((x) => quote(x.text)) } }));
   if (a.kind === 'update') said.push(tell('actionUpdate', { tool, path }));
   if (a.kind === 'create') said.push(a.newId === '' ? tell('actionCreate', { tool, path }) : tell('actionCreateId', { tool, path, id: quote(a.newId) }));
   if (a.kind === 'update' || a.kind === 'create') {

@@ -9,9 +9,10 @@ import { newNode } from '../../../testcases/jsonValue.ts';
 import { newKey } from '../../../testcases/keys.ts';
 import { FIELD_RULES } from '../../../testcases/problems.ts';
 import { speak } from '../../../testcases/speak.ts';
+import { argumentsOf } from '../../../testcases/toolArgs.ts';
 import { useEditor } from './EditorContext.ts';
 import { AddButton, IconButton, MoveButtons, moved, NumberField, PlainField, ProblemText, replaced, SelectField, TextField, TextRows, without } from './inputs.tsx';
-import { argumentsOf, ToolField } from './ToolsSection.tsx';
+import { ToolField } from './ToolsSection.tsx';
 import { DataField } from './dataInputs.tsx';
 import Entries from './ValueBuilder.tsx';
 
@@ -42,7 +43,7 @@ function ActionCard({ action: x, index, count, onChange }: { action: DraftAction
   const at = `tools.actions[${index}]`, open = opened.has(x.key), title = x.tool === '' ? t('testEdit.actionNumber', { number: index + 1 }) : `${x.tool}: ${label('testToolAction', x.kind)}`;
   const set = (more: Partial<DraftAction>) => onChange((list) => replaced(list, x.key, more));
   // Fields that the new kind does not have go away. What two kinds share stays.
-  const setKind = (kind: string) => { const writes = kind === 'update' || kind === 'create'; set({ kind, path: kind === 'check' ? '' : x.path, fields: kind === 'read' ? x.fields : null, set: writes ? x.set ?? [newField()] : null, append: writes ? x.append : null, newId: kind === 'create' ? x.newId : '', rules: kind === 'check' ? x.rules ?? [newRule()] : null }); };
+  const setKind = (kind: string) => { const writes = kind === 'update' || kind === 'create'; set({ kind, path: kind === 'check' ? '' : x.path, where: kind === 'read' ? x.where : null, fields: kind === 'read' ? x.fields : null, set: writes ? x.set ?? [newField()] : null, append: writes ? x.append : null, newId: kind === 'create' ? x.newId : '', rules: kind === 'check' ? x.rules ?? [newRule()] : null }); };
   const said = actionSentences(x), rules = x.kind === 'check' ? (x.rules ?? []).map(ruleSentence) : [], known = argumentsOf(draft, x.tool).map((a) => a.name);
   return (
     <li className={open ? 'check-card check-open' : 'check-card'}>
@@ -65,8 +66,9 @@ function ActionCard({ action: x, index, count, onChange }: { action: DraftAction
             <ToolField path={`${at}.tool`} required label={t('testField.callTool')} about={t('testHint.actionTool')} value={x.tool} onChange={(tool) => set({ tool })} />
             <SelectField path={`${at}.kind`} required label={t('testField.actionKind')} about={t('testHint.actionKind')} choices={ACTION_KINDS.map((k) => ({ value: k, label: label('testToolAction', k) }))} value={x.kind} onChange={setKind} help={valueHelp('testToolAction', x.kind)} />
           </div>
-          {x.kind !== 'check' && <GivenText path={`${at}.path`} required names={x.kind === 'create' ? ['new', ...known] : known} label={t('testField.record')} about={t(x.kind === 'create' ? 'testHint.newRecord' : 'testHint.record')} placeholder={x.kind === 'create' ? 'orders/{new}.json' : 'orders/{order_id}.json'} value={x.path} onChange={(path) => set({ path })} />}
+          {x.kind !== 'check' && <GivenText path={`${at}.path`} required names={x.kind === 'create' ? ['new', ...known] : known} label={t(x.where ? 'testField.folder' : 'testField.record')} about={t(x.where ? 'testHint.folder' : x.kind === 'create' ? 'testHint.newRecord' : 'testHint.record')} placeholder={x.where ? 'orders' : x.kind === 'create' ? 'orders/{new}.json' : 'orders/{order_id}.json'} value={x.path} onChange={(path) => set({ path })} />}
           {x.kind === 'create' && <PlainField path={`${at}.newId`} code label={t('testField.newId')} about={t('testHint.newId')} help={t('testEdit.newIdHelp')} value={x.newId} onChange={(newId) => set({ newId })} />}
+          {(x.kind === 'read' || x.where) && <Fields path={`${at}.where`} title={t('testField.where')} about={t('testHint.where')} help={t('testHint.where')} add={t('testEdit.addWhere')} names={known} list={x.where ?? []} onChange={(list) => set({ where: list.length === 0 ? null : list })} />}
           {x.kind === 'read' && <TextRows path={`${at}.fields`} code values={false} label={t('testField.readFields')} about={t('testHint.readFields')} help={x.fields === null ? t('testEdit.readsAll') : undefined} add={t('testEdit.addField')} rows={x.fields ?? []} onChange={(fields) => set({ fields: fields.length === 0 ? null : fields })} />}
           {(x.kind === 'update' || x.kind === 'create') && (
             <>
@@ -85,6 +87,7 @@ function ActionCard({ action: x, index, count, onChange }: { action: DraftAction
           )}
           <GivenText path={`${at}.success`} data names={known} label={t('testField.success')} about={t('testHint.success')} help={t(x.kind === 'check' ? 'testEdit.successCheck' : 'testEdit.successRecord')} value={x.success} onChange={(success) => set({ success })} />
           <TextField path={`${at}.whenArgumentContains`} code label={t('testField.resultWhen')} about={t('testHint.actionWhen')} length={LIMITS.line} value={x.when} onChange={(when) => set({ when })} />
+          {known.length > 0 ? <SelectField path={`${at}.whenArgumentMissing`} label={t('testField.missing')} about={t('testHint.missing')} empty={t('testEdit.always')} choices={known.map((n) => ({ value: n, label: n }))} value={x.missing} onChange={(missing) => set({ missing })} /> : <PlainField path={`${at}.whenArgumentMissing`} code label={t('testField.missing')} about={t('testHint.missing')} value={x.missing} onChange={(missing) => set({ missing })} />}
         </div>
       )}
     </li>
@@ -111,19 +114,20 @@ function GivenText({ path, value, onChange, label, about, help, names, long = fa
 }
 
 /** A value that is either fixed or what the model gives. */
-function ValueOf({ path, value, onChange, names, name }: { path: string; value: FieldValue; onChange: (value: FieldValue) => void; names: readonly string[]; name: string }): ReactNode {
+function ValueOf({ path, value, onChange, names, name, fixed = false }: { /** No call belongs to it, so the model gives nothing. */ fixed?: boolean; path: string; value: FieldValue; onChange: (value: FieldValue) => void; names: readonly string[]; name: string }): ReactNode {
   const { t } = useText();
-  const from = <SelectField path={`${path}#from`} required label={t('testField.valueFrom')} about={t('testHint.valueFrom')} choices={[{ value: 'argument', label: t('testEdit.fromModel') }, { value: 'fixed', label: t('testEdit.fromFixed') }]} value={value.from} onChange={(next) => onChange(next === 'argument' ? { from: 'argument', name: names.includes(name) ? name : names[0] ?? '' } : fixedValue())} />;
+  const from = fixed && value.from === 'fixed' ? null : <SelectField path={`${path}#from`} required label={t('testField.valueFrom')} about={t('testHint.valueFrom')} choices={[{ value: 'argument', label: t('testEdit.fromModel') }, { value: 'fixed', label: t('testEdit.fromFixed') }]} value={value.from} onChange={(next) => onChange(next === 'argument' ? { from: 'argument', name: names.includes(name) ? name : names[0] ?? '' } : fixedValue())} />;
   if (value.from === 'argument') return <div className="pair-grid">{from}{names.length > 0 ? <SelectField path={path} required label={t('testField.givenName')} about={t('testHint.givenName')} choices={names.map((n) => ({ value: n, label: n }))} value={value.name} onChange={(next) => onChange({ from: 'argument', name: next })} /> : <PlainField path={path} code required label={t('testField.givenName')} about={t('testHint.givenName')} value={value.name} onChange={(next) => onChange({ from: 'argument', name: next })} />}</div>;
   // The builder draws the kind and the value of the entries of a list, so the value stands in one of its own.
   return <div className="stack-xs">{from}<Entries path={path} only label={name || t('testField.value')} node={{ ...newNode('list'), key: `${value.node.key} box`, children: [value.node] }} onChange={(box) => { const node = box.children[0]; if (node) onChange({ from: 'fixed', node, source: value.source, changed: true }); }} /></div>;
 }
 
-function Fields({ path, title, about, add, names, list, onChange }: { path: string; title: string; about: string; add: string; names: readonly string[]; list: readonly DraftField[]; onChange: (list: DraftField[]) => void }) {
+function Fields({ path, title, about, help, add, names, list, onChange }: { path: string; title: string; about: string; help?: string; add: string; names: readonly string[]; list: readonly DraftField[]; onChange: (list: DraftField[]) => void }) {
   const { t } = useText();
   return (
     <div className="field" role="group" aria-label={title}>
       <span className="field-title" {...hint(about, title)}>{title}</span>
+      {help && <p className="field-help">{help}</p>}
       {list.map((x, i) => {
         const name = x.name || t('testEdit.fieldNumber', { number: i + 1 });
         return (
@@ -142,7 +146,7 @@ function Fields({ path, title, about, add, names, list, onChange }: { path: stri
   );
 }
 
-function Rule({ rule: r, index, count, path, names, onChange, onMove, onRemove }: { rule: DraftRule; index: number; count: number; path: string; names: readonly string[]; onChange: (more: Partial<DraftRule>) => void; onMove: (to: number) => void; onRemove: () => void }) {
+export function Rule({ rule: r, index, count, path, names, alone = false, onChange, onMove, onRemove }: { /** It belongs to no call, as in the condition of a message. */ alone?: boolean; rule: DraftRule; index: number; count: number; path: string; names: readonly string[]; onChange: (more: Partial<DraftRule>) => void; onMove: (to: number) => void; onRemove: () => void }) {
   const { t, label } = useText();
   const name = t('testEdit.ruleNumber', { number: index + 1 }), sentence = ruleSentence(r), values = r.values ?? [], picks = r.kind === 'fieldIn' || r.kind === 'fieldNotIn';
   const setKind = (kind: string) => onChange({ kind, field: FIELD_RULES.includes(kind) ? r.field : '', values: kind === 'fieldIn' || kind === 'fieldNotIn' ? r.values ?? [{ key: newKey(), value: fixedValue() }] : null, min: kind === 'fieldRange' ? r.min : '', max: kind === 'fieldRange' ? r.max : '', text: kind.startsWith('text') ? r.text : '' });
@@ -151,19 +155,19 @@ function Rule({ rule: r, index, count, path, names, onChange, onMove, onRemove }
       <div className="row spread"><strong {...hint(t('testHint.rules'), name)}>{name}</strong><span className="row-tight"><MoveButtons index={index} count={count} name={name} onMove={onMove} /><IconButton icon="trash" danger label={t('testEdit.removeNamed', { name })} about={t('testHint.removeEntry')} onClick={onRemove} /></span></div>
       {sentence && <p className="check-sentence" dir="auto">{speak(sentence)}</p>}
       <SelectField path={`${path}.kind`} required label={t('testField.ruleKind')} about={t('testHint.ruleKind')} choices={RULE_KINDS.map((k) => ({ value: k, label: label('testToolRule', k) }))} value={r.kind} onChange={setKind} />
-      <GivenText path={`${path}.path`} required names={names} label={t('testField.fileName')} about={t('testHint.ruleFile')} placeholder={'orders/{order_id}.json'} value={r.path} onChange={(text) => onChange({ path: text })} />
+      <GivenText path={`${path}.path`} required names={names} label={t('testField.fileName')} about={t(alone ? 'testHint.branchFile' : 'testHint.ruleFile')} placeholder={alone ? 'orders/1042.json' : 'orders/{order_id}.json'} value={r.path} onChange={(text) => onChange({ path: text })} />
       {FIELD_RULES.includes(r.kind) && <PlainField path={`${path}.field`} code required label={t('testField.recordField')} about={t('testHint.ruleField')} help={t('testEdit.ruleFieldHelp')} length={LIMITS.line} value={r.field} onChange={(field) => onChange({ field })} />}
       {picks && (
         <div className="field" role="group" aria-label={t('testField.ruleValues')}>
           <span className="field-title" {...hint(t('testHint.ruleValues'), t('testField.ruleValues'))}>{t('testField.ruleValues')}</span>
-          {values.map((v, i) => <div key={v.key} className="value-row"><ValueOf path={`${path}.values[${i}]`} value={v.value} names={names} name="" onChange={(value) => onChange({ values: replaced(values, v.key, { value }) })} /><IconButton icon="close" danger label={t('testEdit.removeNamed', { name: t('testEdit.valueNumber', { number: i + 1 }) })} about={t('testHint.removeEntry')} onClick={() => onChange({ values: without(values, v.key) })} /></div>)}
+          {values.map((v, i) => <div key={v.key} className="value-row"><ValueOf path={`${path}.values[${i}]`} value={v.value} names={names} name="" fixed={alone} onChange={(value) => onChange({ values: replaced(values, v.key, { value }) })} /><IconButton icon="close" danger label={t('testEdit.removeNamed', { name: t('testEdit.valueNumber', { number: i + 1 }) })} about={t('testHint.removeEntry')} onClick={() => onChange({ values: without(values, v.key) })} /></div>)}
           <AddButton path={`${path}.values`} label={t('testEdit.addRuleValue')} about={t('testHint.ruleValues')} onClick={() => onChange({ values: [...values, { key: newKey(), value: fixedValue() }] })} />
           <ProblemText path={`${path}.values`} />
         </div>
       )}
       {r.kind === 'fieldRange' && <div className="pair-grid"><NumberField path={`${path}.min`} label={t('testField.min')} about={t('testHint.ruleMin')} value={r.min} onChange={(min) => onChange({ min })} /><NumberField path={`${path}.max`} label={t('testField.max')} about={t('testHint.ruleMax')} value={r.max} onChange={(max) => onChange({ max })} /></div>}
       {(r.kind === 'textContains' || r.kind === 'textMissing') && <TextField path={`${path}.text`} long code required label={t('testField.text')} about={t('testHint.ruleText')} value={r.text} onChange={(text) => onChange({ text })} />}
-      <GivenText path={`${path}.message`} long required names={['value', ...names]} label={t('testField.ruleMessage')} about={t('testHint.ruleMessage')} value={r.message} onChange={(message) => onChange({ message })} />
+      <GivenText path={`${path}.message`} long required names={alone && !FIELD_RULES.includes(r.kind) ? [] : ['value', ...names]} label={t('testField.ruleMessage')} about={t(alone ? 'testHint.branchMessage' : 'testHint.ruleMessage')} value={r.message} onChange={(message) => onChange({ message })} />
     </div>
   );
 }

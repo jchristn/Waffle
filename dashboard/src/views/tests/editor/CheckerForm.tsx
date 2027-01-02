@@ -1,8 +1,9 @@
 import { useText } from '../../../i18n/useText.ts';
 import { formatLanguage } from '../../../i18n/formatters.ts';
 import { hint } from '../../../i18n/hints.ts';
-import { COMPLEXITIES, complexityText, LANGUAGES, LINE_RULES, type CheckerArg, type CheckerSpec, type ReadArg } from '../../../testcases/checkers.ts';
-import { row } from '../../../testcases/draft.ts';
+import { FlagArg, KeywordArg, PartsArg, PerTalkArg, SentencesArg, TurnArg, type ArgProps } from './partInputs.tsx';
+import { COMPLEXITIES, complexityText, LANGUAGES, LINE_RULES, type CheckerSpec, type ReadArg } from '../../../testcases/checkers.ts';
+import { row, type PairRow } from '../../../testcases/draft.ts';
 import { LIMITS, PHRASE_LISTS } from '../../../testcases/fields.ts';
 import { readData, writeGrid } from '../../../testcases/jsonValue.ts';
 import { StoredData, useRows } from './dataInputs.tsx';
@@ -10,8 +11,6 @@ import Grid from './GridEdit.tsx';
 import { AddButton, BareText, IconButton, NumberField, ProblemText, replaced, SelectField, TextField, TextRows, without } from './inputs.tsx';
 import { KeywordRows, PatternField } from './patternInputs.tsx';
 import { ToolField } from './ToolsSection.tsx';
-
-interface ArgProps { path: string; arg: CheckerArg; value: string; read: ReadArg; onChange: (text: string) => void }
 
 /** Entries that the check stores as one text. */
 function ListArg({ path, arg, value, onChange }: ArgProps) {
@@ -58,7 +57,8 @@ function LinesArg({ path, arg, value, onChange }: ArgProps) {
   return <Grid path={path} plain label={t(`checkArg.${arg.label}`)} about={t(`checkArgHelp.${arg.label}`)} value={value === '' ? '' : writeGrid(value.split('\n').map((r) => r.split(',').map((c) => c.trim())))} onChange={(text) => onChange((readData(text)?.children ?? []).map((r) => r.children.map((c) => c.text.replace(/[,\n]/g, ' ')).join(',')).filter((r) => /[^,\s]/.test(r)).join('\n'))} />;
 }
 
-function Arg({ path, arg, value, read, onChange }: ArgProps) {
+function Arg(props: ArgProps) {
+  const { path, arg, value, read, onChange } = props;
   const { t } = useText();
   const label = t(`checkArg.${arg.label}`), about = t(`checkArgHelp.${arg.label}`), same = { path, label, about, required: arg.required, value, onChange };
   switch (arg.shape) {
@@ -66,18 +66,39 @@ function Arg({ path, arg, value, read, onChange }: ArgProps) {
     case 'long': case 'code': return <TextField {...same} long code={arg.shape === 'code'} help={about} />;
     case 'phrase': return <SelectField {...same} help={about} empty={t('testEdit.notChecked')} choices={PHRASE_LISTS.map((p) => ({ value: p, label: t(`phraseList.${p}`) }))} />;
     case 'tool': return <ToolField {...same} empty={arg.required ? undefined : t('testEdit.noTool')} />;
-    case 'language': return <SelectField {...same} help={about} choices={LANGUAGES.map((x) => ({ value: x, label: formatLanguage(x) }))} />;
+    case 'language': return <SelectField {...same} help={about} choices={(arg.choices.length > 0 ? arg.choices : LANGUAGES).map((x) => ({ value: x, label: formatLanguage(x) }))} />;
     case 'choice': return <SelectField {...same} help={about} empty={arg.placeholder ? t(`checkChoice.${arg.placeholder}`) : undefined} choices={arg.choices.filter((x) => x !== arg.placeholder || value === x).map((x) => ({ value: x, label: arg.choices === COMPLEXITIES ? complexityText(x) : t(`checkChoice.${x}`) }))} />;
-    case 'pattern': return <PatternField {...same} mark="re:" />;
-    case 'names': case 'keywords': case 'patterns': case 'lineRules': case 'links': return <ListArg path={path} arg={arg} value={value} read={read} onChange={onChange} />;
-    case 'rows': return <LinesArg path={path} arg={arg} value={value} read={read} onChange={onChange} />;
-    case 'grid': return <Grid path={path} label={label} about={about} value={value} onChange={onChange} />;
-    case 'value': case 'files': case 'calls': case 'functionTests': case 'programCases': return <StoredData {...same} shape={arg.shape} name={read('function') || t('checkArg.function')} />;
+    case 'pattern': return <PatternField {...same} mark={arg.exact ? '' : 're:'} />;
+    case 'parts': return <PartsArg {...props} />;
+    case 'flag': return <FlagArg {...props} />;
+    case 'keyword': return <KeywordArg {...props} />;
+    case 'turn': return <TurnArg {...props} />;
+    case 'sentences': return <SentencesArg {...props} />;
+    case 'perTalk': return <PerTalkArg {...props} />;
+    case 'names': case 'keywords': case 'patterns': case 'lineRules': case 'links': return <ListArg {...props} />;
+    case 'rows': return <LinesArg {...props} />;
+    case 'grid': return <Grid path={path} nothing={arg.name === 'expected' && read('quotes') !== ''} label={label} about={about} value={value} onChange={onChange} />;
+    case 'value': case 'files': case 'calls': case 'functionTests': case 'programCases': case 'records': case 'codes': case 'matrix': case 'rowSets': case 'testSets': case 'ways': case 'blocks': return <StoredData {...same} shape={arg.shape} name={read('function') || t('checkArg.function')} />;
     default: return <TextField {...same} help={about} placeholder={arg.placeholder} length={LIMITS.line} />;
   }
 }
 
 /** The settings of a check that Waffle knows, each in the form that fits it. */
-export default function CheckerForm({ path, spec, read, write }: { path: string; spec: CheckerSpec; read: ReadArg; write: (name: string, text: string) => void }) {
-  return <>{spec.args(read).map((a) => <Arg key={a.name} path={`${path}.args.${a.name}`} arg={a} value={read(a.name)} read={read} onChange={(text) => write(a.name, text)} />)}</>;
+export default function CheckerForm({ path, spec, args, read, write }: { path: string; spec: CheckerSpec; /** Every stored setting. */ args: readonly PairRow[]; read: ReadArg; write: (name: string, text: string) => void }) {
+  const { t } = useText();
+  const known = spec.args(read), others = args.filter((x) => !known.some((a) => a.name === x.name));
+  return (
+    <>
+      {known.filter((a) => !a.within).map((a) => <Arg key={a.name} path={`${path}.args.${a.name}`} arg={a} value={read(a.name)} read={read} onChange={(text) => write(a.name, text)} write={write} />)}
+      {/* Settings of a newer server, or of another choice, are kept and can be taken away. */}
+      {others.length > 0 && (
+        <div className="field" role="group" aria-label={t('testEdit.otherSettings')}>
+          <span className="field-title" {...hint(t('testHint.otherSettings'), t('testEdit.otherSettings'))}>{t('testEdit.otherSettings')}</span>
+          <p className="field-help">{t('testHint.otherSettings')}</p>
+          {others.map((x) => <div key={x.key} className="with-remove"><TextField path={`${path}.args[${args.indexOf(x)}].text`} long compact label={x.name} about={t('testHint.settingValue')} value={x.text} onChange={(text) => write(x.name, text)} /><IconButton icon="close" danger label={t('testEdit.removeNamed', { name: x.name })} about={t('testHint.removeEntry')} onClick={() => write(x.name, '')} /></div>)}
+        </div>
+      )}
+      <ProblemText path={`${path}.args`} />
+    </>
+  );
 }

@@ -100,7 +100,7 @@ export function PatternField({ path, value, onChange, label, about, required, ma
 }
 
 /** One keyword: a text, one of several texts, or a pattern. */
-function Keyword({ path, value, onChange, label, about, bare }: { path: string; value: string; onChange: (text: string) => void; label: string; about: string; bare: boolean }) {
+export function Keyword({ path, value, onChange, label, about, bare }: { path: string; value: string; onChange: (text: string) => void; label: string; about: string; bare: boolean }) {
   const { t } = useText();
   const forms = useForms();
   const [kept, setKept] = useState<{ of: string; read: ReadPattern; fresh: boolean } | null>(null);

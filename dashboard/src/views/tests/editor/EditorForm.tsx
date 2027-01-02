@@ -10,7 +10,7 @@ import { useUnsaved } from '../../../hooks/useUnsaved.ts';
 import { hint } from '../../../i18n/hints.ts';
 import { useText } from '../../../i18n/useText.ts';
 import { cardsOf } from '../../../testcases/catalog.ts';
-import { addParameter, fromCaseDraft, fromDraft, talksOf, type Draft } from '../../../testcases/draft.ts';
+import { addParameter, fromCaseDraft, fromDraft, talksOf, viewOf, type Draft } from '../../../testcases/draft.ts';
 import { patternsOf } from '../../../testcases/patterns.ts';
 import { withoutPatterns } from '../../../testcases/speak.ts';
 import { placeOf, problemsOf, SECTIONS, sectionOf, type Problem, type SectionName } from '../../../testcases/problems.ts';
@@ -115,7 +115,7 @@ export default function EditorForm({ title, lead, crumbs, first, stored, begun =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request, blocked, check]);
 
-  const patterns = useMemo(() => patternsOf(draft.graders, talksOf(draft).flatMap((s) => s.tools?.custom.map((c) => c.schema) ?? [])), [draft]);
+  const patterns = useMemo(() => patternsOf(draft.graders, talksOf(draft).flatMap((s) => s.tools?.custom.map((c) => c.schema) ?? []), talksOf(draft).flatMap((s) => s.turns.flatMap((x) => x.branches ?? []))), [draft]);
   const book = useExplained(patterns, answer?.value.examples[example.at]?.patterns ?? NONE);
   const fromServer = useMemo<Shown[]>(() => {
     if (answer?.of !== text) return [];
@@ -211,7 +211,9 @@ function placeName(t: ReturnType<typeof useText>['t'], path: string, draft: Draf
   const section = t(`testSection.${sectionOf(path)}`), part = session && draft.others.length > 0 ? `${section}, ${t('tests.session', { number: number(session[1]) })}` : section;
   const parameter = /^parameters\[(\d+)\]/.exec(inner), turn = /^turns\[(\d+)\]/.exec(inner), check = /^graders\[(\d+)\](?:\.checks\[(\d+)\])?/.exec(inner), action = /^tools\.actions\[(\d+)\]/.exec(inner);
   if (parameter) return `${part}, ${draft.parameters[Number(parameter[1])]?.name || t('testEdit.valueNumber', { number: number(parameter[1]) })}`;
-  if (turn) return `${part}, ${t('tests.userTurn', { turn: number(turn[1]) })}`;
+  const branch = /^turns\[\d+\]\.branches\[(\d+)\]/.exec(inner), talk = viewOf(draft, Number(session?.[1] ?? 0));
+  if (turn) return [part, t('tests.userTurn', { turn: number(turn[1]) }), ...(branch ? [talk.turns[Number(turn[1])]?.branches?.[Number(branch[1])]?.id || t('testEdit.branchNumber', { number: number(branch[1]) })] : [])].join(', ');
+  if (inner.startsWith('carriedFiles')) return `${part}, ${t('testField.carried')}`;
   if (action) return `${part}, ${t('testEdit.actionNumber', { number: number(action[1]) })}`;
   if (check) { const at = cardsOf(draft.graders).findIndex((c) => c.graderIndex === Number(check[1]) && (check[2] === undefined || c.checkIndex === Number(check[2]))); return at < 0 ? part : `${part}, ${t('testEdit.checkNumber', { number: at + 1 })}`; }
   const field = { name: 'caseName', dimension: 'ability', subDimension: 'subAbility', description: 'about', toolIterations: 'toolIterations' }[inner];

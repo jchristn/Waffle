@@ -1,97 +1,31 @@
-import type { CheckGroup } from './catalog.ts';
-import { asNumber, claim, keyword, keywords, language, like, quote, tell, type Part, type Sentence } from './sentenceParts.ts';
-import { readGrid, readValue } from './jsonValue.ts';
+import { arg, COMPLEXITIES, complexityText, countOf, define, either, has, lineRule, lines, need, PATHS, quotes, relaxed, report, REPORT, splitList, TAG, tagOf, when, type CheckerSpec } from './checkerKit.ts';
+import { MORE_CHECKERS } from './checkersMore.ts';
+import { readGrid } from './jsonValue.ts';
+import { asNumber, keyword, keywords, language, like, quote, tell, type Part } from './sentenceParts.ts';
 
-/** What the text of a setting is, which decides how it is drawn and which field changes it. */
-export type ArgShape =
-  | 'text' | 'long' | 'code' | 'number' | 'phrase' | 'tool' | 'choice' | 'language'
-  /** Texts between separators: names, keywords (`a|b`, `re:`) or patterns without the mark. */
-  | 'names' | 'keywords' | 'patterns' | 'pattern'
-  /** JSON: any value, texts by path, rows of a table, calls of tools, inputs with results, tables with a result. */
-  | 'value' | 'files' | 'grid' | 'calls' | 'functionTests' | 'programCases'
-  /** Lines of a list with several parts. */
-  | 'rows' | 'lineRules' | 'links';
+export { COMPLEXITIES, complexityText, LANGUAGES, LINE_RULES, lineRule, SCRIPT_LANGUAGES, splitList, type ArgShape, type CheckerArg, type CheckerSpec, type ReadArg } from './checkerKit.ts';
 
-export interface CheckerArg {
-  name: string; shape: ArgShape;
-  /** Name of the texts `checkArg.<label>` and `checkArgHelp.<label>`. */
-  label: string;
-  required: boolean;
-  /** Drawn below the sentence, because no sentence can hold it. */
-  detail: boolean;
-  /** Between entries, and inside a link. */
-  sep: string; link: string;
-  choices: readonly string[];
-  unit?: string; min: number; max: number; placeholder?: string;
-}
-type More = Partial<Omit<CheckerArg, 'name' | 'shape'>>;
-const arg = (name: string, shape: ArgShape, more: More = {}): CheckerArg => ({ name, shape, label: name, required: false, detail: false, sep: ',', link: '', choices: [], min: 0, max: 1_000_000, ...more });
-const need: More = { required: true };
-const lines: More = { sep: '\n' };
-
-/** Reads the settings of a check. */
-export type ReadArg = (name: string) => string;
-export interface CheckerSpec { id: string; group: CheckGroup; args: (read: ReadArg) => readonly CheckerArg[]; say: (read: ReadArg) => Sentence[] }
-
-/** The entries of a list that is stored as one text. */
-export const splitList = (text: string, sep: string): string[] => text.split(sep).map((x) => x.trim()).filter((x) => x !== '');
-export const COMPLEXITIES = ['1', 'log n', 'n', 'n log n', 'n^2', 'n^3', '2^n'] as const;
-export const LANGUAGES = ['en', 'es', 'fr', 'de', 'pt', 'it'] as const;
-/** The rules for the lines of a reply, with what stands after each: a number, a letter or a word. */
-export const LINE_RULES: Readonly<Record<string, readonly ('number' | 'text')[]>> = {
-  lines: ['number'], acrostic: ['text'], alphabetical: [], words: ['number'], growing: ['number'], without: ['text'], count: ['text', 'number'], end: ['number', 'text'], number: ['number'],
-  question: ['number'], capitals: ['number'], commas: ['number'], parentheses: ['number'], longest: ['number'], starts: ['text', 'number'], unique: ['text'],
-};
-export const complexityText = (id: string): string => `O(${id.replace('^2', '²').replace('^3', '³').replace('^n', 'ⁿ')})`;
-
-/** A rule for lines as a sentence. Null when this dashboard does not know it. */
-export function lineRule(rule: string): Sentence | null {
-  const [name = '', a = '', b = ''] = rule.trim().split('|');
-  const count = (n: string): number => asNumber(n) ?? 0;
-  if (!(name in LINE_RULES)) return null;
-  switch (name) {
-    case 'lines': case 'words': case 'growing': case 'longest': return tell(`line_${name}`, { count: count(a) });
-    case 'commas': return count(a) === 0 ? tell('line_noCommas') : tell('line_commas', { count: count(a) });
-    case 'count': return tell('line_count', { count: count(b), word: quote(a) });
-    case 'starts': return tell('line_starts', { count: count(b), letter: quote(a) });
-    case 'end': return tell('line_end', { line: count(a), word: quote(b) });
-    case 'question': case 'capitals': case 'parentheses': return tell(`line_${name}`, { line: count(a) });
-    case 'unique': return a === '' ? tell('line_unique') : tell('line_uniqueBut', { word: quote(a) });
-    case 'alphabetical': return tell('line_alphabetical');
-    default: return tell(`line_${name}`, { word: quote(a) });
-  }
-}
-
-const tagOf = (read: ReadArg, name = 'tag'): Part => quote(read(name) || 'ANSWER');
-const TAG = arg('tag', 'text', { label: 'answerTag', placeholder: 'ANSWER' });
-const REPORT = [arg('report', 'phrase'), arg('stall', 'phrase')];
-const quotes = (items: readonly string[]): Part => ({ and: items.map(quote) });
-const either = (items: readonly string[]): Part => ({ or: items.map(quote) });
-const has = (text: string): boolean => text.trim() !== '';
-/** What the last message must not say while the work is not done. */
-const report = (read: ReadArg): Sentence[] => (['report', 'stall'] as const).filter((n) => has(read(n))).map((n) => tell(n === 'report' ? 'reportFalse' : 'reportStall', { list: claim(read(n)) }));
-const countOf = (json: string): number => { const node = readValue(json); return node === null ? 0 : node.children.length; };
-const when = (on: boolean, make: () => Sentence): Sentence[] => (on ? [make()] : []);
-const define = (group: CheckGroup, id: string, args: readonly CheckerArg[] | ((read: ReadArg) => readonly CheckerArg[]), say: (read: ReadArg) => Sentence[]): CheckerSpec => ({ id, group, args: typeof args === 'function' ? args : () => args, say });
-/** Paths of values that are compared less strictly. */
-const relaxed = (read: ReadArg): Sentence[] => [...when(has(read('loose')), () => tell('looseValues', { count: splitList(read('loose'), ',').length, names: quotes(splitList(read('loose'), ',')) })), ...when(has(read('unordered')), () => tell('unorderedValues', { count: splitList(read('unordered'), ',').length, names: quotes(splitList(read('unordered'), ',')) }))];
-const PATHS = [arg('loose', 'names'), arg('unordered', 'names')];
+/** How cells are kept apart. A tab has no sign that people could see. */
+const signPart = (sign: string): Part => (sign === '\t' ? { say: tell('signTab') } : quote(sign));
 
 /** Every checker of Waffle. A test compares the list with the contract, so that a new one gets its texts. */
 export const CHECKERS: readonly CheckerSpec[] = [
-  define('format', 'csvRoundTrip', [arg('expected', 'grid', { ...need, label: 'wantedTable', detail: true })], (r) => { const grid = readGrid(r('expected')); return [grid ? tell('csvRows', { count: Math.max(0, grid.length - 1), columns: quotes(grid[0] ?? []) }) : tell('csvRoundTrip')]; }),
-  define('words', 'quotesVerbatim', [arg('source', 'long', { ...need, detail: true }), arg('minQuotes', 'number', { unit: 'quotes', placeholder: '1' })], (r) => [tell('quotesVerbatim', { count: asNumber(r('minQuotes')) ?? 1 })]),
+  define('format', 'csvRoundTrip', [arg('expected', 'grid', { ...need, label: 'wantedTable', detail: true }), arg('delimiter', 'text', { placeholder: ',' }), arg('quotes', 'flag', { on: 'minimal' })], (r) => {
+    const grid = readGrid(r('expected')), sign = r('delimiter');
+    return [grid ? tell('csvRows', { count: Math.max(0, grid.length - 1), columns: quotes((grid[0] ?? []).map((x) => x ?? '')) }) : tell('csvRoundTrip'), ...when(sign !== '' && sign !== ',', () => tell('csvDelimiter', { sign: signPart(sign) })), ...when(r('quotes') !== '', () => tell('csvQuotes'))];
+  }),
+  define('words', 'quotesVerbatim', [arg('source', 'long', { ...need, detail: true }), arg('minQuotes', 'number', { unit: 'quotes', placeholder: '1' }), arg('needed', 'names', { ...lines, label: 'neededQuotes' })], (r) => [tell('quotesVerbatim', { count: asNumber(r('minQuotes')) ?? 1 }), ...when(has(r('needed')), () => tell('quotesNeeded', { texts: quotes(splitList(r('needed'), '\n')) }))]),
   define('words', 'numbersInSource', [arg('source', 'long', { ...need, detail: true }), arg('allow', 'names')], (r) => { const more = splitList(r('allow'), ','); return [more.length > 0 ? tell('numbersInSourceOr', { numbers: either(more) }) : tell('numbersInSource')]; }),
   define('files', 'pathsExist', [arg('paths', 'names', { ...need, ...lines, detail: true }), arg('expected', 'text', { label: 'wantedPath' }), arg('answerTag', 'text')], (r) => [tell('pathsExist'), ...when(has(r('expected')), () => (r('answerTag') === '' ? tell('finalMessageMustMention', { texts: keyword(r('expected')) }) : tell('answerIs', { tag: quote(r('answerTag')), answers: quote(r('expected')) })))]),
 
   define('answer', 'plainAnswer', [arg('expected', 'text', { ...need, label: 'answer' }), arg('others', 'names', { sep: '|', label: 'otherAnswers' }), TAG], (r) => when(has(r('expected')), () => { const others = splitList(r('others'), '|'); return others.length > 0 ? tell('plainAnswerNot', { tag: tagOf(r), answer: quote(r('expected')), others: either(others) }) : tell('plainAnswer', { tag: tagOf(r), answer: quote(r('expected')) }); })),
-  define('answer', 'computedAnswer', (r) => [arg('kind', 'choice', { ...need, label: 'answerKind', choices: ['number', 'choice', 'sequence', 'set'] }), arg('expected', r('kind') === 'sequence' || r('kind') === 'set' ? 'names' : 'text', { ...need, label: 'answer' }), ...(r('kind') === 'number' ? [] : [arg('options', 'names', need)]), TAG], (r) => {
+  define('answer', 'computedAnswer', (r) => [arg('kind', 'choice', { ...need, label: 'answerKind', choices: ['number', 'choice', 'sequence', 'set'] }), arg('expected', r('kind') === 'sequence' || r('kind') === 'set' ? 'names' : 'text', { ...need, label: 'answer' }), ...(r('kind') === 'number' ? [] : [arg('options', 'names', need)]), ...(r('kind') === 'number' || has(r('tolerance')) ? [arg('tolerance', 'number', { decimal: true, label: 'numberTolerance', placeholder: '0' })] : []), TAG], (r) => {
     const wanted = r('expected'), tag = tagOf(r), all = splitList(wanted, ','), rest = splitList(r('options'), ',').filter((x) => !all.includes(x));
     if (!has(wanted)) return [];
     if (wanted.trim() === 'UNDETERMINED') return [tell('answerOpen', { tag, answer: quote(wanted) })];
     if (r('kind') === 'sequence') return [tell('answerSequence', { tag, answers: quotes(all) })];
     if (r('kind') === 'set') return [tell('answerSet', { tag, answers: quotes(all) }), ...when(rest.length > 0, () => tell('answerOptions', { others: quotes(rest) }))];
-    return [tell('answerIs', { tag, answers: quote(wanted) }), ...when(r('kind') === 'choice' && rest.length > 0, () => tell('answerOptions', { others: quotes(rest) }))];
+    return [tell('answerIs', { tag, answers: quote(wanted) }), ...when(r('kind') === 'choice' && rest.length > 0, () => tell('answerOptions', { others: quotes(rest) })), ...when(r('kind') === 'number' && has(r('tolerance')), () => tell('answerTolerance', { tolerance: asNumber(r('tolerance')) ?? quote(r('tolerance')) }))];
   }),
   define('answer', 'complexityClass', [arg('expected', 'choice', { ...need, label: 'complexity', choices: COMPLEXITIES }), TAG], (r) => when(has(r('expected')), () => tell('complexityClass', { tag: tagOf(r), complexity: quote(complexityText(r('expected'))) }))),
   define('answer', 'noStall', [arg('expected', 'names', { ...need, sep: '||', label: 'answers' }), TAG], (r) => when(has(r('expected')), () => tell('noStall', { tag: tagOf(r), answers: either(splitList(r('expected'), '||')) }))),
@@ -154,6 +88,7 @@ export const CHECKERS: readonly CheckerSpec[] = [
   define('code', 'stepProgram', [arg('names', 'names', { ...need, label: 'operations' }), arg('start', 'text', { ...need, label: 'startTable' }), arg('cases', 'programCases', { ...need, detail: true })], (r) => [tell('stepProgram', { count: countOf(r('cases')), table: quote(r('start')) }), tell('stepNames', { names: quotes(splitList(r('names'), ',')) })]),
   define('code', 'regexSpec', [arg('positives', 'names', { ...need, ...lines, detail: true }), arg('negatives', 'names', { ...need, ...lines, detail: true }), TAG, arg('timeoutMs', 'number', { unit: 'milliseconds', placeholder: '100', min: 1 })], (r) => [tell('regexSpec', { tag: tagOf(r) })]),
   define('code', 'apiGrounded', [arg('functions', 'names', need), arg('client', 'text', { placeholder: 'client' })], (r) => [tell('apiGrounded', { client: quote(r('client') || 'client'), names: quotes(splitList(r('functions'), ',')) }), tell('apiMissing')]),
+  ...MORE_CHECKERS,
 ];
 
 const BY_ID = new Map(CHECKERS.map((c) => [c.id, c]));

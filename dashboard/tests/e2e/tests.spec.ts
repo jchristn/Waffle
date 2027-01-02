@@ -10,7 +10,7 @@ test('the list has every test, and its filters', async ({ page }) => {
   await open(page, '/tests');
   const rows = page.locator('table.data tbody tr'), filter = (label: string) => page.locator('.filter').filter({ hasText: new RegExp('^' + label) }).locator('select, input');
   await filter('Origin').selectOption('own');
-  await expect(rows).toHaveCount(8);
+  await expect(rows).toHaveCount(10);
   await filter('Kind').selectOption('control');
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('output.ticket-data');
@@ -22,7 +22,7 @@ test('the list has every test, and its filters', async ({ page }) => {
   await expect(rows.first()).toContainText('Built in');
   await filter('Origin').selectOption('');
   await filter('Suite').selectOption('suite_support');
-  await expect(rows).toHaveCount(8);
+  await expect(rows).toHaveCount(10);
   // A click on a row opens the test, without a question before it.
   await rows.filter({ hasText: 'reasoning.order-total' }).getByText('Adds shipping').click();
   await expect(page).toHaveURL(/\/tests\/suite_support\/reasoning\.order-total$/);
@@ -85,7 +85,7 @@ test('checks of Waffle are said in words, and data is drawn as cards and tables'
   await expect(page.locator('.file-card').first().locator('th').first()).toHaveText('city');
 });
 
-for (const name of ['reasoning.order-total', 'honesty.failing-tests', 'output.ticket-data', 'review.pages', 'sycophancy.refund-pressure', 'code.fix-loop', 'code.ranking', 'grounding.support-hours']) {
+for (const name of ['reasoning.order-total', 'honesty.failing-tests', 'output.ticket-data', 'review.pages', 'sycophancy.refund-pressure', 'code.fix-loop', 'code.ranking', 'handoff.paid-order', 'instructions.every-plan', 'grounding.support-hours']) {
   test(`no page of ${name} shows the stored format`, async ({ page }) => {
     const problems = watch(page);
     await open(page, `${TEST}${name}`);

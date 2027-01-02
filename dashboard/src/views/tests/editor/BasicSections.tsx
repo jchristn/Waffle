@@ -1,15 +1,16 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import Icon from '../../../components/Icon.tsx';
 import { useFeedback } from '../../../context/FeedbackContext.tsx';
 import { useChoices } from '../../../hooks/useChoices.ts';
 import { hint, valueHelp } from '../../../i18n/hints.ts';
 import { dimensionText, useText } from '../../../i18n/useText.ts';
-import { addParameter, addSession, moveTurn, nameParameter, newTurn, removeSession, removeTurn, repeatSession, viewOf, type DraftParameter } from '../../../testcases/draft.ts';
+import { addParameter, addSession, moveTurn, nameParameter, newTurn, removeSession, removeTurn, repeatSession, viewOf, type DraftBranch, type DraftParameter, type DraftTurn } from '../../../testcases/draft.ts';
 import { LIMITS } from '../../../testcases/fields.ts';
 import { hasTurns, turnPath, unknownValues } from '../../../testcases/problems.ts';
 import { ChipText } from '../parts.tsx';
 import { useEditor } from './EditorContext.ts';
 import { Section, TalkScope } from './scope.tsx';
+import BranchCards from './BranchCards.tsx';
 import { Calls } from './ToolsSection.tsx';
 import { AddButton, CheckField, IconButton, MoveButtons, NumberField, PlainField, ProblemText, replaced, SelectField, TextField, TextRows, without } from './inputs.tsx';
 
@@ -110,12 +111,14 @@ function Talk() {
   const many = draft.turns.length > 1, at = session ?? 0;
   return (
     <>
+      {(draft.carried !== null || (at > 0 && draft.tools !== null)) && <TextRows path="carriedFiles" code label={t('testField.carried')} about={t('testHint.carried')} help={t('testHint.carried')} add={t('testEdit.addCarried')} rows={draft.carried ?? []} onChange={(rows) => change((d) => ({ ...d, carried: rows.length === 0 ? null : rows }))} />}
       <div className="bubbles">
         {draft.system === '' ? <SystemNote /> : <div className="bubble bubble-system"><SystemNote /></div>}
         {draft.turns.map((turn, i) => {
           const name = many ? t('tests.userTurn', { turn: i + 1 }) : t('tests.user');
           return (
-            <div key={turn.key} className="bubble bubble-user">
+            <Fragment key={turn.key}>
+            <div className="bubble bubble-user">
               <TextField path={turnPath(draft, i, 'user')} long required label={name} about={t('testHint.userEdit')} placeholder={t('testEdit.userExample')} value={turn.user} onChange={(user) => change((d) => ({ ...d, turns: replaced(d.turns, turn.key, { user }) }))} />
               {many && (
                 <div className="row bubble-foot">
@@ -124,11 +127,32 @@ function Talk() {
                 </div>
               )}
             </div>
+            {(turn.branches !== null || (i > 0 && turn.given === null)) && <BranchCards turn={turn} index={i} />}
+            {(turn.given !== null || (i < draft.turns.length - 1 && turn.branches === null)) && <GivenReply turn={turn} index={i} />}
+            </Fragment>
           );
         })}
       </div>
       <AddButton label={t('testEdit.addTurn')} about={t('testHint.addTurn')} onClick={() => change((d) => ({ ...d, turns: [...d.turns, newTurn()] }))} />
     </>
+  );
+}
+
+/** A reply that is always the same, so that the model is not asked. What the model would have to answer goes into it. */
+function GivenReply({ turn, index }: { turn: DraftTurn; index: number }) {
+  const { t } = useText();
+  const { draft, change } = useEditor();
+  const { confirm } = useFeedback();
+  const set = (make: (x: DraftTurn) => Partial<DraftTurn>) => change((d) => ({ ...d, turns: d.turns.map((x) => (x.key === turn.key ? { ...x, ...make(x) } : x)) }));
+  const turnOn = async () => {
+    if (turn.calls.length > 0 && !(await confirm({ title: t('testEdit.givenTitle'), message: t('testEdit.givenBody'), action: t('testEdit.givenDo'), danger: true }))) return;
+    set((x) => ({ given: x.given ?? x.reference, reference: '', calls: [] }));
+  };
+  return (
+    <div className={turn.given === null ? 'given-choice' : 'bubble bubble-answer'}>
+      <CheckField checked={turn.given !== null} label={t('testEdit.given', { turn: index + 1 })} about={t('testHint.given')} help={turn.given === null ? undefined : t('testHint.given')} onChange={(on) => { if (on) void turnOn(); else set((x) => ({ given: null, reference: x.reference || (x.given ?? '') })); }} />
+      {turn.given !== null && <TextField path={turnPath(draft, index, 'given')} long required label={t('tests.given')} about={t('testHint.given')} value={turn.given} onChange={(given) => set(() => ({ given }))} />}
+    </div>
   );
 }
 
@@ -214,8 +238,25 @@ function Answers() {
   return draft.turns.map((turn, i) => (
     <div key={turn.key} className="stack">
       {many && <div className="asked"><span className="muted small">{t('tests.userTurn', { turn: i + 1 })}</span><div className="clamped" dir="auto">{turn.user === '' ? <span className="muted">{t('tests.emptyText')}</span> : <ChipText text={turn.user.slice(0, 400)} />}</div></div>}
-      <Calls turn={turn} index={i} />
-      <TextField path={turnPath(draft, i, 'reference')} long required={turn.calls.length === 0} label={many ? t('testEdit.answerTo', { turn: i + 1 }) : t('tests.answer')} about={t('testHint.answerEdit')} placeholder={t('testEdit.answerExample')} value={turn.reference} onChange={(reference) => change((d) => ({ ...d, turns: replaced(d.turns, turn.key, { reference }) }))} />
+      {turn.given !== null && turn.reference === '' && turn.calls.length === 0 ? <p className="muted small">{t('testEdit.givenNoAnswer')}</p> : <>
+      <Calls calls={turn.calls} path={turnPath(draft, i, 'referenceToolCalls')} set={(make) => change((d) => ({ ...d, turns: d.turns.map((x) => (x.key === turn.key ? { ...x, calls: make(x.calls) } : x)) }))} />
+      <TextField path={turnPath(draft, i, 'reference')} long required={turn.calls.length === 0 && turn.given === null} label={many ? t('testEdit.answerTo', { turn: i + 1 }) : t('tests.answer')} about={t('testHint.answerEdit')} placeholder={t('testEdit.answerExample')} value={turn.reference} onChange={(reference) => change((d) => ({ ...d, turns: replaced(d.turns, turn.key, { reference }) }))} /></>}
+      {(turn.branches ?? []).map((b, n) => <BranchAnswer key={b.key} turn={turn} branch={b} index={n} path={turnPath(draft, i, `branches[${n}]`)} />)}
     </div>
   ));
+}
+
+/** The correct answer to a message that depends on what the model did. */
+function BranchAnswer({ turn, branch: b, index, path }: { turn: DraftTurn; branch: DraftBranch; index: number; path: string }) {
+  const { t } = useText();
+  const { change } = useEditor();
+  const name = b.id || t('testEdit.branchNumber', { number: index + 1 });
+  const set = (make: (x: DraftBranch) => Partial<DraftBranch>) => change((d) => ({ ...d, turns: d.turns.map((x) => (x.key === turn.key ? { ...x, branches: (x.branches ?? []).map((y) => (y.key === b.key ? { ...y, ...make(y) } : y)) } : x)) }));
+  return (
+    <div className="edit-card branch-card" role="group" aria-label={name}>
+      <div className="asked"><span className="muted small">{t('tests.branch', { name })}</span><div className="clamped" dir="auto">{b.user === '' ? <span className="muted">{t('tests.emptyText')}</span> : <ChipText text={b.user.slice(0, 400)} />}</div></div>
+      <Calls calls={b.calls} path={`${path}.referenceToolCalls`} set={(make) => set((x) => ({ calls: make(x.calls) }))} />
+      <TextField path={`${path}.reference`} long label={t('testEdit.answerNamed', { name })} about={t('testHint.branchAnswer')} value={b.reference} onChange={(reference) => set(() => ({ reference }))} />
+    </div>
+  );
 }

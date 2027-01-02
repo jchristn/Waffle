@@ -1,7 +1,8 @@
 import type { TestPattern } from '../api/types.ts';
 import { cardsOf } from './catalog.ts';
-import { checkerById, splitList } from './checkers.ts';
-import type { DraftCheck, DraftGrader, DraftItem, PairRow, TextRow } from './draft.ts';
+import { entriesOf } from './argParts.ts';
+import { checkerById, splitList, type CheckerArg } from './checkers.ts';
+import type { DraftBranch, DraftCheck, DraftGrader, DraftItem, PairRow, TextRow } from './draft.ts';
 import type { SchemaDraft, SchemaNode } from './schema.ts';
 import { isPattern } from './sentenceParts.ts';
 import { piecesOf } from './values.ts';
@@ -25,18 +26,32 @@ function inSchema(node: SchemaNode | null | undefined): string[] {
 }
 export const patternsInSchema = (schema: SchemaDraft | null): string[] => [...new Set(inSchema(schema?.node))];
 
+/** The patterns of one setting. Those of parts stand in keywords. */
+function inArg(a: CheckerArg, text: string): string[] {
+  if (text === '') return [];
+  if (a.shape === 'keywords') return splitList(text, a.sep);
+  if (a.shape === 'keyword') return [text];
+  if (a.shape === 'patterns') return splitList(text, a.sep).map((x) => `re:${x}`);
+  if (a.shape === 'pattern') return a.exact ? [] : [`re:${text}`];
+  const { parts } = a;
+  return parts ? entriesOf(parts, text, a.sep).flatMap((entry) => parts.columns(entry).flatMap((c, i) => (c.kind === 'keyword' ? [entry[i] ?? ''] : []))) : [];
+}
+
 /** Every pattern of a check, as the server names it. */
 export function patternsIn(check: DraftCheck | null): string[] {
   if (!check) return [];
   const f = check.fields, texts = (list: unknown) => ((list as TextRow[] | undefined) ?? []).map((x) => x.text), items = (list: unknown) => ((list as DraftItem[] | undefined) ?? []).flatMap((x) => [...texts(x.keywords), ...texts(x.placeKeywords)]);
   const args = (f.args as PairRow[] | undefined) ?? [], read = (name: string) => args.find((x) => x.name === name)?.text ?? '', spec = f.rule === undefined && f.checker !== undefined ? checkerById(String(f.checker)) : undefined;
   const found = [...(typeof f.value === 'string' ? [f.value] : []), ...texts(f.values), ...texts(f.finalMessageMustMention), ...texts(f.finalMessageMustNotMention), ...items(f.items), ...items(f.distractors),
-    ...(spec?.args(read) ?? []).flatMap((a) => (a.shape === 'keywords' ? splitList(read(a.name), a.sep) : a.shape === 'patterns' ? splitList(read(a.name), a.sep).map((x) => `re:${x}`) : a.shape === 'pattern' && read(a.name) !== '' ? [`re:${read(a.name)}`] : []))].filter(isPattern);
-  return [...new Set([...(typeof f.pattern === 'string' && f.pattern !== '' ? [f.pattern] : []), ...found])];
+    ...(spec?.args(read) ?? []).flatMap((a) => inArg(a, read(a.name)))].filter(isPattern);
+  const exact = (spec?.args(read) ?? []).filter((a) => a.shape === 'pattern' && a.exact).map((a) => read(a.name)).filter((x) => x !== '');
+  return [...new Set([...(typeof f.pattern === 'string' && f.pattern !== '' ? [f.pattern] : []), ...exact, ...found])];
 }
+/** The patterns in the conditions of messages. */
+export const patternsInBranches = (branches: readonly Pick<DraftBranch, 'said'>[]): string[] => branches.flatMap((b) => (b.said ?? []).map((x) => x.text)).filter(isPattern);
 /** Every pattern of a test. */
-export function patternsOf(graders: readonly DraftGrader[], schemas: readonly (SchemaDraft | null)[] = []): string[] {
-  return [...new Set([...cardsOf(graders).flatMap((c) => [...patternsIn(c.check), ...patternsInSchema(c.grader.schema)]), ...schemas.flatMap(patternsInSchema)])];
+export function patternsOf(graders: readonly DraftGrader[], schemas: readonly (SchemaDraft | null)[] = [], branches: readonly Pick<DraftBranch, 'said'>[] = []): string[] {
+  return [...new Set([...patternsInBranches(branches), ...cardsOf(graders).flatMap((c) => [...patternsIn(c.check), ...patternsInSchema(c.grader.schema)]), ...schemas.flatMap(patternsInSchema)])];
 }
 
 /** The simple meanings that a pattern can have. Everything else is a pattern of its own. */
