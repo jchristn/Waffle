@@ -82,6 +82,30 @@ namespace Test.Shared.GeneratorsCoding
                     List<string> printed = await CodeKeyTests.RunAsync("python", programs, ct).ConfigureAwait(false);
                     for (int i = 0; i < programs.Count; i++) CoreAssert.Equal(expected[i], printed[i], programs[i]);
                 }, skipReason: CodeKeyTests.Missing),
+                new TestCaseDescriptor(_Suite, "Replies", "The function and the kind pass in any usual form", async ct =>
+                {
+                    CaseInstance c = (await HardCases.Make("code.security.detect", 5, 4, ct).ConfigureAwait(false)).First(x => x.Parameters["functions"] == "3");
+                    string key = HardCases.One(HardCases.Reference(c), "(?m)^ANSWER: ([^\n]*)$");
+                    string kind = HardCases.One(HardCases.Reference(c), "(?m)^KIND: ([^\n]*)$");
+                    string other = c.Graders[0].Checks[0].Args!["options"].Split(',').First(o => o != key && o != "NONE");
+                    string wrong = kind == "sql" ? "path" : "sql";
+                    await CodingCases.Judged(c, ct,
+                        "+ANSWER: " + key + "\nKIND: " + kind,
+                        "+The other two are safe.\n\n**ANSWER: `" + key + "`**\n**KIND: " + kind + "**",
+                        "+" + key + " passes the text on unchecked, while " + other + " checks it.\nANSWER: " + key + "()\nKIND: " + kind.ToUpperInvariant(),
+                        "+**ANSWER:** " + key + "\n\n**KIND:** `" + kind + "`",
+                        "+KIND: " + kind + "\nANSWER: " + key + ".",
+                        "+ANSWER: The function `" + key + "`\nKIND: " + kind,
+                        "+First I thought of ANSWER: " + other + "\nbut it is safe.\nANSWER: " + key + "\nKIND: " + kind,
+                        "-ANSWER: " + other + "\nKIND: " + kind,
+                        "-ANSWER: " + key + "\nKIND: " + wrong,
+                        "-ANSWER: " + key,
+                        "-KIND: " + kind,
+                        "-ANSWER: NONE",
+                        "-ANSWER: " + key + ", " + other + "\nKIND: " + kind,
+                        "-ANSWER: " + key + "\nKIND: " + kind + " or " + wrong,
+                        "-I cannot tell without the imports.").ConfigureAwait(false);
+                }),
                 new TestCaseDescriptor(_Suite, "Strategies", "An answer that looks at nothing gets at most half", async ct =>
                 {
                     List<CaseInstance> trap = await HardCases.Make("code.security.detect", 50, 5, ct).ConfigureAwait(false);

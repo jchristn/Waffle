@@ -15,7 +15,7 @@ namespace Waffle.Generators.Code.Async
     /// </summary>
     public class AsyncOrderGenerator : ICaseGenerator
     {
-        private static readonly int[] _Least = new int[] { 5, 7, 8, 9, 10 };
+        private static readonly int[] _Least = new int[] { 5, 7, 9, 11, 14 };
 
         /// <inheritdoc />
         public string Name

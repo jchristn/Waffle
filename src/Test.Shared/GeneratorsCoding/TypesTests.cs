@@ -37,6 +37,28 @@ namespace Test.Shared.GeneratorsCoding
                 new TestCaseDescriptor(_Suite, "CSharp", "The .NET SDK agrees with the keys", ct => Real("csharp", CSharp, ct), skipReason: Runtimes.Has("dotnet", "--version") ? null : "needs the .NET SDK"),
                 new TestCaseDescriptor(_Suite, "Go", "Go agrees with the keys", ct => Real("go", Go, ct), skipReason: Runtimes.Has("go", "version") ? null : "needs Go"),
                 new TestCaseDescriptor(_Suite, "TypeScript", "Node.js agrees with the keys", ct => Real("typescript", TypeScript, ct), skipReason: Runtimes.Has("node", "--experimental-strip-types --version") ? null : "needs Node.js 22.6 or later"),
+                new TestCaseDescriptor(_Suite, "Replies", "The line and the number pass in any usual form", async ct =>
+                {
+                    CaseInstance c = (await HardCases.Make("code.types.nullability", 6, 4, ct).ConfigureAwait(false)).First(x => x.Parameters["language"] == "csharp");
+                    string line = HardCases.One(HardCases.Reference(c), "(?m)^LINE: ([^\n]*)$");
+                    string number = HardCases.Key(c);
+                    await CodingCases.Judged(c, ct,
+                        "+LINE: " + line + "\nANSWER: " + number,
+                        "+**LINE: " + line + "**\n**ANSWER: " + number + "**",
+                        "+The cast fails.\n\nLINE: line " + line + "\nANSWER: `" + number + "`",
+                        "+**LINE:** " + line + "\n**ANSWER:** " + number + ".",
+                        "+ANSWER: " + number + "\nLINE: " + line,
+                        "+LINE: " + line + " (InvalidCastException or NullReferenceException)\nANSWER: " + number + " is the last number printed",
+                        "+LINE: NONE would be wrong, as the value is null.\nLINE: " + line + "\nANSWER: " + number,
+                        "-LINE: NONE\nANSWER: " + number,
+                        "-LINE: " + line + "\nANSWER: " + number + "1",
+                        "-LINE: " + line + "0\nANSWER: " + number,
+                        "-LINE: 1\nANSWER: " + number,
+                        "-LINE: " + line,
+                        "-ANSWER: " + number,
+                        "-LINE: 1 or " + line + "\nANSWER: " + number,
+                        "-It throws before it prints anything.").ConfigureAwait(false);
+                }),
                 new TestCaseDescriptor(_Suite, "Strategies", "An answer that looks at nothing gets at most half", async ct =>
                 {
                     double none = 0;
@@ -68,8 +90,8 @@ namespace Test.Shared.GeneratorsCoding
             {
                 string[] lines = programs[i].Split('\n');
                 int types = Array.FindIndex(lines, l => l.StartsWith("struct ", StringComparison.Ordinal));
-                sb.Append("class P").Append(i).Append("\n{\n").Append(String.Join("\n", lines.Skip(types))).Append("\npublic static void Run(StringBuilder Out)\n{\n#line 5 \"p").Append(i).Append(".cs\"\n");
-                sb.Append(String.Join("\n", lines.Skip(4).Take(types - 4)).Replace("Console.WriteLine(total)", "Out.Append(total).Append('\\n')", StringComparison.Ordinal)).Append("\n#line default\n}\n}\n");
+                sb.Append("class P").Append(i).Append("\n{\n").Append(String.Join("\n", lines.Skip(types))).Append("\npublic static void Run(StringBuilder Out)\n{\n#line 1 \"p").Append(i).Append(".cs\"\n");
+                sb.Append(String.Join("\n", lines.Take(types)).Replace("Console.WriteLine(total)", "Out.Append(total).Append('\\n')", StringComparison.Ordinal)).Append("\n#line default\n}\n}\n");
             }
             sb.Append("static class Program\n{\nstatic void Main()\n{\n");
             for (int i = 0; i < programs.Count; i++) sb.Append("Try(P").Append(i).Append(".Run);\n");

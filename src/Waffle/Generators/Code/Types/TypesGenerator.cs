@@ -50,7 +50,7 @@ namespace Waffle.Generators.Code.Types
             List<string> lines = Head(language);
             string indent = language == 1 ? "\t" : "";
             string end = language == 1 ? "" : ";";
-            string print = language == 0 ? "Console.WriteLine(total)" : language == 1 ? "fmt.Println(total)" : "console.log(total)";
+            string print = language == 0 ? nameof(Console) + ".WriteLine(total)" : language == 1 ? "fmt.Println(total)" : "console.log(total)";
             List<string> names = random.Sample(_Names, 2 * blocks.Count);
             int total = 0;
             int last = 0;
@@ -74,7 +74,7 @@ namespace Waffle.Generators.Code.Types
 
             StringBuilder sb = new StringBuilder("What does this ").Append(_Languages[language]).Append(" program do when it runs?\n\n```").Append(_Tags[language]).Append('\n');
             for (int i = 0; i < lines.Count; i++) sb.Append((CaseKit.I(i + 1).PadLeft(2) + " | " + lines[i]).TrimEnd()).Append('\n');
-            sb.Append("```\n\n").Append(language == 0 ? "It compiles; nullable reference types are turned off." : language == 1 ? "It compiles with Go 1.22 or later." : "Node.js runs it after the types are removed, and nothing checks the types.");
+            sb.Append("```\n\n").Append(language == 0 ? "It compiles with .NET 8 or later and implicit usings; nullable reference types are turned off." : language == 1 ? "It compiles with Go 1.22 or later." : "Node.js runs it after the types are removed, and nothing checks the types.");
             sb.Append(" The numbers at the left are not part of the program. Either one line stops the program with an ").Append(language == 1 ? "error (a panic)" : "exception").Append(", or it runs to its end.\n\n");
             sb.Append("End with two lines:\nLINE: <number of the line that stops the program, or NONE>\nANSWER: <the last number that is printed>");
 
@@ -94,7 +94,7 @@ namespace Waffle.Generators.Code.Types
         {
             switch (language)
             {
-                case 0: return new List<string> { "using System;", "using System.Collections.Generic;", "using System.Linq;", "", "int total = 0;" };
+                case 0: return new List<string> { "int total = 0;" };
                 case 1: return new List<string> { "package main", "", "import \"fmt\"", "", "type Box struct {", "\tWidth int", "}", "", "type Crate struct {", "\tCount int", "\tInner *Box", "}", "", "func main() {", "\ttotal := 0" };
                 default: return new List<string> { "type Box = { width: number };", "type Crate = { count: number; inner?: Box };", "", "let total = 0;" };
             }
