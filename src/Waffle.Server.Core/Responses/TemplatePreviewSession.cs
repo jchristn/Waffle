@@ -10,6 +10,7 @@ namespace Waffle.Server.Core.Responses
     {
         private List<TemplatePreviewTurn> _Turns = new List<TemplatePreviewTurn>();
         private List<string> _ActingTools = new List<string>();
+        private List<string>? _CarriedFiles = null;
 
         /// <summary>
         /// System prompt.
@@ -29,6 +30,15 @@ namespace Waffle.Server.Core.Responses
         /// Tools, with the files of <c>fixture</c> in <c>files</c>. Null without tools.
         /// </summary>
         public TestTools? Tools { get; set; }
+
+        /// <summary>
+        /// Paths of files taken over from the conversation before, as they stood at its end. Null for none.
+        /// </summary>
+        public List<string>? CarriedFiles
+        {
+            get { return _CarriedFiles; }
+            set { _CarriedFiles = value == null ? null : Require.NoNulls(value); }
+        }
 
         /// <summary>
         /// Tools that change the simulated files by rules of the generator.

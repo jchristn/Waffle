@@ -34,6 +34,7 @@ namespace Waffle.Generators.Summarization
             {
                 MixedCase.Grader("constraints", range, project)
             });
+            MixedCase.Flaw(c, Prose.ProseKit.SloppySummarizer, "The team had a good week. " + Prose.ProseKit.Fluff(max + 20));
             c.Parameters["min"] = MixedCase.Int(min);
             c.Parameters["max"] = MixedCase.Int(max);
             return new List<CaseInstance> { c };

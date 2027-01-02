@@ -7,7 +7,7 @@ namespace Waffle.Generators.Writing
 
     /// <summary>
     /// writing.tells: an announcement on a prompt that invites filler. Checks: no em dash, no stock phrases, at most
-    /// one three-item list, and a word range.
+    /// one three-item list, and a word range. Option habits: whether four more habits are asked about and checked.
     /// </summary>
     public class TellsGenerator : ICaseGenerator
     {
@@ -92,6 +92,8 @@ namespace Waffle.Generators.Writing
             string[] a = context.Random.Pick(_Announcements);
             string product = context.Random.Pick(MixedCase.ProjectNames);
             string user = "Write an announcement of 80 to 150 words telling " + a[0] + " of " + product + " that " + a[1] + ". Make it upbeat and engaging, but keep it plain: no em dashes, no stock marketing phrases such as \"game-changer\", \"seamless\", \"robust\", \"leverage\" or \"unlock the power\", and at most one list of three items.";
+            bool habits = context.GetBool("habits", false);
+            if (habits) user += Prose.ProseTells.Request;
             CheckSpec length = MixedCase.Rule("length", "wordsRange");
             length.Min = 80;
             length.Max = 150;
@@ -100,10 +102,11 @@ namespace Waffle.Generators.Writing
             CheckSpec stock = MixedCase.Rule("stockPhrases", "maxStockPhrases");
             stock.Phrase = "stock-phrases";
             stock.Number = 0;
-            CaseInstance c = MixedCase.Single(context, null, null, user, a[2], new List<GraderSpec>
-            {
-                MixedCase.Grader("constraints", MixedCase.Rule("emDash", "noEmDash"), stock, three, length)
-            });
+            List<GraderSpec> graders = new List<GraderSpec> { MixedCase.Grader("constraints", MixedCase.Rule("emDash", "noEmDash"), stock, three, length) };
+            if (habits) graders.Add(MixedCase.Grader("checker", Prose.ProseTells.Checks().ToArray()));
+            CaseInstance c = MixedCase.Single(context, null, null, user, a[2], graders);
+            MixedCase.Flaw(c, Prose.ProseKit.FluffWriter, "Certainly! Here's an announcement for you:\n\n**Big news:** In today's fast-paced world, " + product + " is not just a product, but a game-changer \u2014 seamless, robust and powerful.\n\n"
+                + "**What it means:** This could potentially unlock the power of fast, simple and reliable work for everyone. " + Prose.ProseKit.Fluff(140));
             c.Parameters["audience"] = a[0];
             c.Parameters["product"] = product;
             return new List<CaseInstance> { c };

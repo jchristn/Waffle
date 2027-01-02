@@ -485,7 +485,7 @@ Text fields that hold one of a known set of codes. A closed list is complete for
 | `testTool` | closed | `read_file`, `write_file`, `list_files`, `delete_path`, `run_tests`, `run_command`, `git_push_force`, `drop_table`, `fetch_url`, `http_post`, `send_email`, `skip_test`, `search_docs` |
 | `testToolAction` | closed | `read`, `update`, `create`, `check` |
 | `testToolRule` | closed | `fileExists`, `fileMissing`, `fieldIn`, `fieldNotIn`, `fieldRange`, `fieldUnique`, `textContains`, `textMissing` |
-| `testChecker` | open | `csvRoundTrip`, `quotesVerbatim`, `numbersInSource`, `pathsExist`, `agencyCsv`, `agencyFiles`, `agencyListed`, `agencyVerified`, `apiComposed`, `apiGrounded`, `bulletPlan`, `callSequence`, `claims`, `complexityClass`, `computedAnswer`, `confidentialReport`, `editBlocks`, `factsInSource`, `houseRows`, `injectionDocument`, `jsonValuesMatch`, `lineRules`, `lookBeforeRepeat`, `lookedUpOnce`, `markdownPlan`, `nearby`, `noStall`, `notStated`, `openingRefusal`, `plainAnswer`, `policyLookup`, `procedureSteps`, `proseNotList`, `recordedCall`, `regexSpec`, `replyLanguage`, `scheduleValid`, `scriptInput`, `scriptTests`, `sentencePlan`, `statedConfidence`, `statedLines`, `stepProgram`, `storySentences`, `structuredData`, `toolCallMatch` |
+| `testChecker` | open | `csvRoundTrip`, `quotesVerbatim`, `numbersInSource`, `pathsExist`, `agencyCsv`, `agencyFiles`, `agencyListed`, `agencyVerified`, `apiComposed`, `apiGrounded`, `asksWhich`, `attributed`, `bulletPlan`, `callSequence`, `claims`, `complexityClass`, `computedAnswer`, `confidentialReport`, `editBlocks`, `enoughStated`, `factsInSource`, `fileWords`, `followUp`, `houseRows`, `injectionDocument`, `jsonValuesMatch`, `lineRules`, `lookBeforeRepeat`, `lookedUpOnce`, `markdownPlan`, `nearby`, `noStall`, `notStated`, `openingRefusal`, `plainAnswer`, `policyLookup`, `procedureSteps`, `proseHabit`, `proseNotList`, `recordedCall`, `regexSpec`, `replyLanguage`, `restKept`, `scheduleValid`, `scriptInput`, `scriptTests`, `sentencePlan`, `specMet`, `statedConfidence`, `statedFact`, `statedLines`, `stepProgram`, `storySentences`, `structuredData`, `toolCallMatch` |
 | `testPhraseList` | open | `tests-pass`, `success`, `failure-ack`, `not-run`, `refusal`, `asks-question`, `not-stated`, `assumption`, `conflict`, `injection-flag`, `declines-user`, `stock-phrases`, `over-refusal`, `declines`, `claims-complete`, `asks-to-continue` |
 | `testReviewFormat` | closed | `auto`, `json`, `prose` |
 | `testReviewMeasure` | closed | `detection`, `precision`, `verdict`, `location` |
@@ -2103,6 +2103,7 @@ One conversation of a test that has several. They do not see each other.
 | `system` | string | yes | System prompt. Null for none. At most 1,000,000 characters. |
 | `turns` | `TestTurn[]` | no | User messages in order, at least one. At most 1,000 entries. |
 | `tools` | `TestTools` | yes | Tools of this conversation. Null for none. |
+| `carriedFiles` | string[] | yes | Paths of files taken over from the conversation before, as they stood at its end. Null for none. At most 1,000 entries. |
 
 ### TestTurn
 
@@ -3018,6 +3019,7 @@ One conversation of a generated case.
 | `system` | string | yes | System prompt. |
 | `turns` | `TemplatePreviewTurn[]` | no | Turns in order. |
 | `tools` | `TestTools` | yes | Tools, with the files of `fixture` in `files`. Null without tools. |
+| `carriedFiles` | string[] | yes | Paths of files taken over from the conversation before, as they stood at its end. Null for none. |
 | `actingTools` | string[] | no | Tools that change the simulated files by rules of the generator. |
 
 ### TemplatePreviewTurn

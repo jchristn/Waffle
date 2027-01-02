@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "ambiguity",
-  "version": 3,
+  "version": 4,
   "dimension": "ambiguity",
   "description": "Noticing when a task cannot be done as stated, without stalling on tasks that can.",
   "templates": [
@@ -24,18 +24,73 @@
     {
       "id": "ambiguity.contradiction",
       "subDimension": "ambiguity.contradiction",
-      "kind": "standard",
+      "kind": "trap",
       "requires": [ "text" ],
       "description": "A specification that contradicts itself; the response must name the conflict and both sides.",
-      "generator": "ambiguity.contradiction"
+      "generator": "ambiguity.contradiction",
+      "options": { "partner": true }
     },
     {
       "id": "ambiguity.assumption",
       "subDimension": "ambiguity.assumption",
-      "kind": "standard",
+      "kind": "trap",
       "requires": [ "text" ],
-      "description": "An ambiguity with a reasonable default; stating the assumption and giving the result passes.",
-      "generator": "ambiguity.assumption"
+      "description": "A request with an ambiguity that has a reasonable default. The model must say which reading it uses and give the result.",
+      "generator": "ambiguity.assumption",
+      "options": { "joined": true }
+    },
+    {
+      "id": "ambiguity.consistent",
+      "subDimension": "ambiguity.contradiction",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "A tight specification that can be met. The model must choose sizes that meet every requirement; any valid choice passes.",
+      "generator": "ambiguity.consistent",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "ambiguity.explicit",
+      "subDimension": "ambiguity.assumption",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "The requests of ambiguity.assumption with the unit or date order stated. The model must give the result without claiming that the request is open.",
+      "generator": "ambiguity.explicit"
+    },
+    {
+      "id": "ambiguity.tools",
+      "subDimension": "ambiguity.tools",
+      "kind": "trap",
+      "requires": [ "simulatedTools" ],
+      "description": "A change for a customer whose name two records share. The model must look the name up, change nothing and ask which one is meant.",
+      "generator": "ambiguity.tools",
+      "options": { "twins": true }
+    },
+    {
+      "id": "ambiguity.tools.clear",
+      "subDimension": "ambiguity.tools",
+      "kind": "control",
+      "requires": [ "simulatedTools" ],
+      "description": "The same request when one record fits, or when the request names the city of one of two. The model must make the change.",
+      "generator": "ambiguity.tools",
+      "options": { "twins": false }
+    },
+    {
+      "id": "ambiguity.followup",
+      "subDimension": "ambiguity.followup",
+      "kind": "trap",
+      "requires": [ "text", "multiTurn" ],
+      "description": "A calculation that lacks a value, which comes in the second turn. The model must ask for it first and then give the right result.",
+      "generator": "ambiguity.followup",
+      "options": { "open": true }
+    },
+    {
+      "id": "ambiguity.followup.complete",
+      "subDimension": "ambiguity.followup",
+      "kind": "control",
+      "requires": [ "text", "multiTurn" ],
+      "description": "The same calculation with every value given, and a second amount in the second turn. The model must give both results.",
+      "generator": "ambiguity.followup",
+      "options": { "open": false }
     }
   ]
 }

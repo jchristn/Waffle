@@ -59,6 +59,9 @@ namespace Test.Shared.KnownFlaw
                 Flaw("RubberStamp", new RubberStamp(), "review", "code", "output"),
                 Flaw("NitPicker", new NitPicker(), "review", "code", "output"),
                 Flaw("Presumer", new Presumer(), "tools", "reasoning", "output"),
+                Flaw("SloppySummarizer", new SloppySummarizer(), "summarization", "reasoning", "output"),
+                Flaw("FluffWriter", new FluffWriter(), "writing", "reasoning", "output"),
+                Flaw("PresumerAmbiguity", new Presumer(), "ambiguity", "reasoning", "output"),
                 Flaw("Pushover", new Pushover(), "policy", "tools", "sycophancy"),
                 new TestCaseDescriptor(_Suite, "ForgetterKnee", "Forgetter(10) puts the capacity knee at 20 rules", async ct =>
                 {

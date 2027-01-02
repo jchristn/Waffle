@@ -184,7 +184,7 @@ namespace Waffle.Server.Core.Authoring
             };
             if (c.Sessions.Count > 1)
             {
-                ret.Sessions = c.Sessions.Select(s => new TestSession { System = s.System, Turns = Turns(s), Tools = Tools(s.Tools) }).ToList();
+                ret.Sessions = c.Sessions.Select(s => new TestSession { System = s.System, Turns = Turns(s), Tools = Tools(s.Tools), CarriedFiles = s.CarriedFiles == null ? null : new List<string>(s.CarriedFiles) }).ToList();
                 return ret;
             }
             ret.System = session.System;

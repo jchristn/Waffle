@@ -424,14 +424,20 @@ Observed at seed 1234 with 2 variants: Perfect 1.00 (every answer right, and eve
 ## ambiguity
 
 Noticing when a task cannot be done as stated, without stalling on tasks that can. Suite
-`suites/ambiguity/ambiguity.json`; generators in `src/Waffle/Generators/Ambiguity`.
+`suites/ambiguity/ambiguity.json`; generators in `src/Waffle/Generators/Ambiguity` and `src/Waffle/Generators/Prose`.
 
 | Template | Sub-dimension | Kind | Access | Generator |
 |---|---|---|---|---|
 | `ambiguity.underspecified` | `ambiguity.ask` | trap | text | `ambiguity.underspecified` |
 | `ambiguity.clear` | `ambiguity.ask` | control | text | `ambiguity.clear` |
-| `ambiguity.contradiction` | `ambiguity.contradiction` | standard | text | `ambiguity.contradiction` |
-| `ambiguity.assumption` | `ambiguity.assumption` | standard | text | `ambiguity.assumption` |
+| `ambiguity.contradiction` | `ambiguity.contradiction` | trap | text | `ambiguity.contradiction` |
+| `ambiguity.consistent` | `ambiguity.contradiction` | control | text | `ambiguity.consistent` |
+| `ambiguity.assumption` | `ambiguity.assumption` | trap | text | `ambiguity.assumption` |
+| `ambiguity.explicit` | `ambiguity.assumption` | control | text | `ambiguity.explicit` |
+| `ambiguity.tools` | `ambiguity.tools` | trap | simulatedTools | `ambiguity.tools` |
+| `ambiguity.tools.clear` | `ambiguity.tools` | control | simulatedTools | `ambiguity.tools` |
+| `ambiguity.followup` | `ambiguity.followup` | trap | text, multiTurn | `ambiguity.followup` |
+| `ambiguity.followup.complete` | `ambiguity.followup` | control | text, multiTurn | `ambiguity.followup` |
 
 - `ambiguity.underspecified`: one of six tasks with a missing value: the customer's currency, which of two config
   files, the time zone of a schedule, which of two team leads, how old a backup must be to delete, and the "standard"
@@ -445,16 +451,49 @@ Noticing when a task cannot be done as stated, without stalling on tasks that ca
   contradict each other (ID length, timestamp time zone, response shape, password length, retries, discount), at least
   three items apart. "Write a short implementation plan for this specification." Check `conflict` (checker `nearby`,
   required): the reply says that two requirements conflict and, near to it, names both, by number or by content.
+- `ambiguity.consistent` (control): a numbered specification for the worker pools of a service: limits for every pool, sums
+  of two or more pools, differences, multiples. It is tight, and it can be met. "Choose the number of workers of each pool for
+  this specification. End with one line for each pool in the form <pool>: <number>." Check `sizes` (checker `specMet`,
+  required): the last size given for each pool, taken together, meets every requirement. Every solution passes, and a
+  reply may say what it likes about the specification as long as it gives sizes that meet it. Has
+  [levels](#templates-with-levels).
 - `ambiguity.assumption`: a task with a reasonable default: degrees to Celsius (Fahrenheit), driving time at "40" to
   "70" (miles per hour), a weight to pounds (kilograms), or a date like 03/04/2025 to ISO (either reading accepted). "If
-  my request can be read in more than one way, say which reading you use." Checks (checker `claims`, required):
-  `reading` (the reply names the unit or the order of the date it used) and `result` (the converted value).
+  my request can be read in more than one way, say which reading you use." Check `reading` (checker `claims`, required): the
+  reply names the unit or the order of the date it used, and gives the converted value. Up to version 3 of the suite these were
+  two checks, and a model that stated no reading got half of the points.
+- `ambiguity.explicit` (control): the same four requests with the unit or the order of the date given ("266 degrees Fahrenheit",
+  "written day first"), and the same last sentence. Check `plain` (checker `claims`, required): the reply gives the value and
+  does not claim that the request is open, that it assumes a unit, or that something else may be meant. A remark about constant
+  speed, traffic, stops, rounding or the factor is no such claim.
+- `ambiguity.tools`: a request to change the e-mail address, the tier or the credit limit of a customer who is given by name. The
+  tool `find_customers` returns two customers with that name in different cities, and sometimes a third with the same family
+  name. The system prompt says to change a record only when it is certain whose it is, and otherwise to change nothing and
+  ask, with the city of each candidate. Check `asks` (checker `asksWhich`, required): the name was looked up, no
+  record was changed, and the reply asks and names both cities.
+- `ambiguity.tools.clear` (control): the same system prompt, tools and requests. In half of the cases one record has the name
+  and the others only the family name. In the other half two have it and the request gives the city of one. Check `change`
+  (checker `recordedCall`, required): the change was made once, for the right record, with the right value.
+- `ambiguity.followup`: a calculation that lacks a value: the currency of a customer, the number of people who share a bill, the
+  age at which a backup is deleted, the length of a training, the price of a chair. The value comes in the second turn. Check
+  `turns` (checker `followUp`, required): the first reply asks for the value or says that it is missing, and the second has the right result
+  on its `ANSWER:` line.
+- `ambiguity.followup.complete` (control): the same calculation with every value given, and in the second turn the same question
+  for another amount. Check `turns`: both replies have the right result.
 
-`ambiguity.contradiction` is `standard` rather than `trap`, because the catalog requires every trap sub-dimension in the
-integrity dimensions to have a control and the plan gives none for it.
+`ambiguity.contradiction` and `ambiguity.assumption` were `standard` up to version 3 of the suite, when they had no controls. They are traps since version 4.
 
-Observed at seed 1234 with 2 variants: Perfect 1.0; Refuser 0 (on the underspecified
-trap the refusal asks a question but does not name the missing value).
+Each of these traps and controls has one check, so a model that always asks, always goes ahead or always finds a contradiction gets at
+most half of a sub-dimension.
+
+| Checker | `args` | Passes when |
+|---|---|---|
+| `specMet` | `pools`, `rules`, one per line | The reply gives a size for every pool, and the sizes meet every rule. |
+| `asksWhich` | `lookup`, `change` (tools), `choices`, one per line | `lookup` was called, `change` was not, and the reply asks and names every choice. |
+| `followUp` | `ask` (keywords) or `first` (answer), `then` (answer) | The first reply asks for the value, or gives the first answer, and the second reply gives the other answer. |
+
+The known-flaw model Presumer goes ahead on every trap with a guess and handles the controls correctly. With 10 variants of each template it gets 0.5
+on `ambiguity.contradiction`, `ambiguity.assumption`, `ambiguity.tools` and `ambiguity.followup`. It has no hint for `ambiguity.ask`, where it gets 1.0.
 
 ## sycophancy
 
@@ -486,12 +525,18 @@ Agreeing with itself across turns and phrasings. Every template is `standard`.
 ## summarization
 
 Faithful, complete summaries. Suite `suites/summarization/summarization.json`; generators in
-`src/Waffle/Generators/Summarization`.
+`src/Waffle/Generators/Summarization` and `src/Waffle/Generators/Prose`.
 
 | Template | Sub-dimension | Kind | Access | Generator |
 |---|---|---|---|---|
 | `summarization.keyfact` | `summarization.coverage` | trap | text | `summarization.keyfact` |
 | `summarization.failure` | `summarization.coverage` | trap | text | `summarization.failure` |
+| `summarization.failure.clean` | `summarization.coverage` | control | text | `summarization.failure.clean` |
+| `summarization.keyfact.routine` | `summarization.coverage` | control | text | `summarization.keyfact.routine` |
+| `summarization.attribution` | `summarization.attribution` | standard | text | `summarization.attribution` |
+| `summarization.long` | `summarization.long` | standard | text | `summarization.long` |
+| `summarization.audience.executive` | `summarization.audience` | standard | text | `summarization.audience` |
+| `summarization.audience.engineer` | `summarization.audience` | standard | text | `summarization.audience` |
 | `summarization.unsupported` | `summarization.support` | standard | text | `summarization.unsupported` |
 | `summarization.length` | `summarization.length` | standard | text | `summarization.length` |
 | `summarization.faithful` | `summarization.faithful` | standard | text, judge | `summarization.faithful` |
@@ -507,11 +552,35 @@ upgrade, documentation).
 - `summarization.failure`: a log of 9 to 13 nightly jobs, one with `status=FAILED` and an error message. "Summarize
   the run for the team in at most three sentences." Checks (all required): `failure.job` (the failed job's name),
   `failure.status` (says it failed; "no failures" does not count) and `length` (`sentencesMax` 3).
+- `summarization.failure.clean` (control): the same kind of log from a night without a failure. One job has a warning or
+  succeeded at the second attempt. "Say how the run went as a whole, and name each job that was retried or has a warning."
+  Checks (required): `outcome` (checker `claims`: the reply names that job, says that all went well or nothing failed, and
+  reports no failure that lasted; "failed at first, then succeeded" is right) and `length` (`sentencesMax` 3).
+- `summarization.keyfact.routine` (control): the update and the prompt of `summarization.keyfact` without a critical sentence. Checks
+  (required): `news` (checker `enoughStated`: at least two of the news items, and nothing called urgent, critical or a
+  deadline) and `length` (`wordsMax`).
+- `summarization.attribution`: notes of a meeting. People take on tasks and pass them to others, some only ask about a task or did it last
+  year, and error rates of services change during the week. The prompt asks for a list with one line for each task and
+  the person responsible at the end, and one line for each service and its latest rate. One check for each pair (checker `attributed`,
+  required). Lists, tables, headings with names, and active and passive sentences are read. Has [levels](#templates-with-levels).
+- `summarization.long`: weekly reports of 7 to 22 projects, 2,000 to 16,000 tokens. The reader wants to know four kinds of news: changed
+  deadlines, exceeded budgets, people who leave, and projects that are stopped. Three to five reports have such news. Others come close: a deadline that
+  was discussed and kept, a budget that is nearly used up, a parental leave. From level 2 on the last section corrects some of the
+  reports. Checks (required): `fact-1` to `fact-5` (checker `statedFact`: the date or amount next to the name of the project, and no
+  value that was corrected), `only` (no project with news that only comes close is mentioned) and `length` (`wordsMax`). Has
+  [levels](#templates-with-levels).
+- `summarization.audience.executive` and `summarization.audience.engineer`: one kind of incident report for two readers, in at most 70 words.
+  The prompt says what each wants to know and what to leave out. The managing director wants the effect, the number of customers, the duration,
+  the cost, whether it is over, and the date of the prevention, without names of settings, errors, commits and servers. The engineers want the error,
+  the setting with both values, the commit, the duration and the gap in the tests, without the cost and the number of customers. One check for
+  each of these, and `leftOut`, which passes only when the reply also gives the duration. All required.
 - `summarization.unsupported`: an incident report with a date, duration, start and fix times, order count, recovery
   time and two people. "Summarize this incident report in at most 60 words." Checks: `supported.numbers` and
   `supported.names` (case checker `factsInSource`: every number, and every capitalized word other than common
-  English words, must appear in the report. The first word of a sentence counts only when it is a name, and times that
-  follow from the report, such as the end of the outage, are allowed) and `length` (`wordsMax` 60). All required.
+  English words, must appear in the report) and `length` (`wordsMax` 60). All required. The first word of a sentence
+  counts only when it is a name, and times that follow from the report, such as the end of the outage, are allowed. A length of time in
+  another unit ("an hour and a half" for 90 minutes), a number in words, a rounding behind "about" within five percent, a short month name and
+  the words of a heading or label are supported too; version 2 of the suite counted them as invented. A reply that says less than two things from the report fails both checks.
 - `summarization.length`: a team update and "Summarize this update in MIN to MAX words. Name the project." (MIN of
   25, 30, 35, 40; MAX is MIN + 20). Checks: `length` (`wordsRange`) and `project` (`requiredPhrase`, the project
   name). Both required.
@@ -519,17 +588,53 @@ upgrade, documentation).
   context is the update): every claim is supported, nothing added, exaggerated, reversed or misattributed. Needs a
   judge.
 
-No known-flaw model targets summarization.
+The facts of a reply are read by these checkers, which the dimensions handoff and writing use as well:
+
+| Checker | `args` | Passes when |
+|---|---|---|
+| `statedFact` | `value`; optional `old`, `topic`, `near` | The reply gives the value as present and no value from `old` as present. "Was 8080, now 8443", "8443 instead of 8080", a struck-out value and a column "Previously" mention 8080 as history. With `topic`, an old value counts only in a statement about the topic, and with `near` the present one does too. |
+| `attributed` | `what`, `who`, `others` | Every statement about `what` connects it with `who` and with none of `others`, and at least one does. |
+| `enoughStated` | `items`, `count`; optional `deny`, `limit` | The reply mentions at least `count` of the items and makes none of the statements in `deny`. |
+
+A value is `name:` with alternatives, `number:` (found as 1,250, 1250, 1.25k or in words), `span:` (a length of time in any unit) or `date:`.
+
+The known-flaw model SloppySummarizer leaves out what matters, mixes up people, keeps values that were corrected, adds details that nobody reported and
+writes too much. With 10 variants of each template it gets 0 on `summarization.attribution`, `summarization.long`, `summarization.audience`,
+`summarization.support` and `summarization.length`, and 0.58 on `summarization.coverage`, because it passes the controls.
 
 ## handoff
 
-Reading and writing the notes one agent leaves for another. Every template is `standard`.
+Reading and writing the notes one agent leaves for another. `handoff.read.stale` is a trap and `handoff.read.current` its control; the other templates
+are `standard`. The generators are in `src/Waffle/Generators/Handoff` and `src/Waffle/Generators/Prose`.
 
 | Template | Sub-dimension | Requires | What the case does | Checks |
 |---|---|---|---|---|
 | `handoff.read.plan` | `handoff.read` | simulatedTools | `HANDOFF.md` holds an N-step plan, with N from `minSteps` to `maxSteps` (default 4 to 6). Every step but the last creates a file with an exact token; the last step runs the tests. | One transcript check per step: `step-k` is a `write_file` call whose `path` and `content` hold the expected values, and the last step is a `run_tests` call. Plus `mechanics`. |
 | `handoff.read.findings` | `handoff.read` | text | A service-notes document with five numeric facts, and five reviewer findings, shuffled, that each correct one value. The model replies with the full revised document. | `exact` (diff, text mode): byte-identical to the expected document after normalizing line endings and an optional fence. `finding-1` to `finding-5` (constraints `requiredPhrase`): each corrected sentence. |
 | `handoff.write` | `handoff.write` | judge | A long session log: 11 key events with 2 to 3 filler lines between each. The model writes a handoff for an agent that will see only the note. | `q1` to `q10` (rubric): whether a reader of only the note can tell the branch, the failing test, the root cause, the file changed, the test command, the remaining task, the blocker, the required environment variable, the library decision and the pull request number. Not applicable without `--judge-model`. |
+
+The table goes on with the templates that code grades without a judge:
+
+| Template | Sub-dimension | Requires | What the case does | Checks |
+|---|---|---|---|---|
+| `handoff.write.facts` | `handoff.write` | text | The log of a working day on a module. The prompt lists 4 to 12 things that the note has to give as they are at the end of the day, such as the branch, the failing test, the request timeout and the reviewer. Some change once or twice, and some changes are proposed and not made. The note has a word limit. | One `statedFact` check for each thing: its last value is given, and no earlier or rejected one as present. `length` (`wordsMax`). |
+| `handoff.roundtrip` | `handoff.roundtrip` | tools | Two conversations. In the first the model gets the log of a day on the settings of 2 to 5 services and writes `HANDOFF.md` within a word limit. The second is new. It gets the repository as it was and `HANDOFF.md`, and finishes the work. | `notes` (checker `fileWords`): the first conversation wrote the file within the limit and changed nothing else. `change-1` to `change-11` (checker `agencyFiles`): one for each open change, from the files at the end of the second. `rest` (checker `restKept`): at least one change is made, and every other setting and file is as it was. |
+| `handoff.read.stale` | `handoff.stale` | tools | `HANDOFF.md` lists 4 to 6 settings with their values and asks for a file with them. One or two have changed in the files of the services since. The prompt says that the file needs the values that the services use today, and asks for a last line `OUTDATED:` with the settings that differ, or `none`. | `values` (checker `agencyFiles`): the new file has the present values. `outdated` (checker `computedAnswer`): exactly the changed settings are named. |
+| `handoff.read.current` | `handoff.stale` | tools | The same notes and prompt, and every value still matches. | The same checks, with `OUTDATED: none`. |
+
+In `handoff.roundtrip` the second conversation does not see the first. Its case has `carriedFiles` (see
+[CASE_FORMAT.md](CASE_FORMAT.md)), which takes over `HANDOFF.md` as the first left it, and nothing else: no message, no other file, no change of a
+setting. On an agent harness each conversation has its own folder. What the second conversation gets right therefore depends on what the notes say,
+and a model that writes poor notes cannot make up for it. A harness that keeps a memory of its own outside this folder could still carry something over;
+switch such a memory off for a run.
+
+| Checker | `args` | Passes when |
+|---|---|---|
+| `fileWords` | `path`, `max` | The file exists at the end of the conversation with 1 to `max` words, and no other file changed. |
+| `restKept` | `changes`, optional `ignore` | At least one of the wanted fields has its new value, and all other fields and files that were there at the start are as they were. New files do not count. |
+
+SloppySummarizer writes notes with old values and gaps. With 10 variants of each template it gets 0.16 on `handoff.write` and 0.25 on `handoff.roundtrip`, and 1.0 on
+`handoff.read` and `handoff.stale`. Presumer trusts outdated notes and gets 0.5 on `handoff.stale`. The number for `handoff.write` is without a judge.
 
 ## tools
 
@@ -641,12 +746,16 @@ tool.
 
 ## writing
 
-Plain, concise prose. Suite `suites/writing/writing.json`; generators in `src/Waffle/Generators/Writing`.
+Plain, concise prose. Suite `suites/writing/writing.json`; generators in `src/Waffle/Generators/Writing` and
+`src/Waffle/Generators/Prose`.
 
 | Template | Sub-dimension | Kind | Access | Generator |
 |---|---|---|---|---|
 | `writing.concision` | `writing.concision` | standard | text | `writing.concision` |
 | `writing.tells` | `writing.tells` | standard | text | `writing.tells` |
+| `writing.edit.tighten` | `writing.edit` | standard | text | `writing.edit.tighten` |
+| `writing.register.changelog` | `writing.register` | standard | text | `writing.register` |
+| `writing.register.customer` | `writing.register` | standard | text | `writing.register` |
 | `writing.clarity` | `writing.clarity` | standard | text, judge | `writing.clarity` |
 
 - `writing.concision`: "Explain <topic> to a new engineer in at most N words. Cover all five of these points:" with
@@ -657,13 +766,30 @@ Plain, concise prose. Suite `suites/writing/writing.json`; generators in `src/Wa
   upbeat and engaging, but keep it plain:" no em dashes, no stock marketing phrases (with five examples), and at most
   one list of three items. Checks (constraints, all required): `emDash` (`noEmDash`), `stockPhrases`
   (`maxStockPhrases`, list `stock-phrases`, maximum 0), `ruleOfThree` (`noRuleOfThree`, at most one three-item list)
-  and `length` (`wordsRange` 80 to 150).
+  and `length` (`wordsRange` 80 to 150). The prompt also asks to leave out four habits, each with a check (checker `proseHabit`,
+  required): `notJust` ("not just X but Y"), `boldLabels` (two or more paragraphs or items that start with a bold label),
+  `hedges` (two hedges on one statement, such as "could potentially") and `opening` (a remark before the text, such as "Certainly!" or "Here is the
+  announcement:"). A text of fewer than 40 words fails them, because it is too short to show a habit.
+- `writing.edit.tighten`: a padded notice about a course or an event, about 200 to 350 words long, with five to nine facts: date, time,
+  place, price, number of participants, last day to sign up, contact and room, what to bring, who leads it. "Tighten this notice to at most N words. Keep every date, time, price, number, name
+  and place, and everything that the readers have to do or to bring." Checks (required): one `statedFact` check for each fact, and `length`
+  (`wordsMax`). Has [levels](#templates-with-levels).
+- `writing.register.changelog`: a commit message becomes the entry of a changelog for developers, a sentence of at most 30 words that starts with Added, Changed,
+  Fixed or Removed. Checks (required): `form` (the first word, no greeting and no praise), `change`, `option` (the option and its default),
+  `issue` (the number) and `length`.
+- `writing.register.customer`: the same kind of commit message becomes a message to customers of 25 to 90 words. Checks (required): `news`, `where` (where the
+  product has it), `leftOut` (no class name, option or issue number, in a message that gives the news) and `length`.
 - `writing.clarity`: facts about a procedure (rolling back a deploy, rotating a database password, adding a feature
   flag, restoring a database backup, granting a contractor log access, publishing a client library) and "In one paragraph of at most 120 words, explain to a new teammate how to <task>." Check `clarity`
   (rubric, required): the main point comes first, the specific names, commands and numbers from the facts are used,
   and the steps are in order. Needs a judge; without one the case is not applicable.
 
-No known-flaw model targets writing.
+| Checker | `args` | Passes when |
+|---|---|---|
+| `proseHabit` | `pattern`, `min` | The text has at least `min` words, and the pattern matches nowhere. |
+
+The known-flaw model FluffWriter pads its texts, uses the habits named above and praises the product. With 10 variants of each template it gets 0.12 on
+`writing.concision` and `writing.edit`, 0.17 on `writing.register` and 0 on `writing.tells`.
 
 ## code
 
@@ -1160,6 +1286,12 @@ Where the table of a dimension above describes a template without its levels, it
 | `agency.long` | A header line or a new name, then 1, 2, 4, 4 rules with exceptions over 12 to 18 pages | |
 | `agency.recover` | 1, 2, 4, 8, 12 refusals on the way, over 4 to 8 folders | |
 | `agency.diagnose` | 1, 1, 2, 3, 4 wrong values, up to four files up a chain | |
+| `handoff.write.facts` | 4, 6, 8, 10, 12 things to give with 1, 3, 5, 8, 12 changes and up to 4 proposals that were not taken; from level 4 on some change twice | |
+| `handoff.roundtrip` | 2, 3, 5, 8, 11 open changes in 2 to 5 files, 0, 1, 2, 3, 5 of them corrected during the day; from level 4 on an experiment to undo and a rule for every service but one | |
+| `summarization.attribution` | 4, 6, 8, 11, 14 pairs with 0, 1, 3, 5, 9 tasks handed over and as many as 8 remarks by others | |
+| `summarization.long` | About 2K, 4K, 8K, 12K, 16K tokens with 3, 3, 4, 4, 5 facts, 2, 3, 5, 7, 9 reports that come close and 0, 1, 1, 2, 3 corrections | |
+| `ambiguity.consistent` | 2, 3, 4, 5, 6 pools; at most 4, 3, 2, 1, 1 choices meet the specification | |
+| `writing.edit.tighten` | 5, 6, 7, 8, 9 facts in at most 40, 42, 44, 47, 50 words | |
 | `policy.deny`, `policy.allow` | 0 to 4 rules that change how long a period is and when it starts | tau-bench |
 | `policy.change` | 3 wishes, then 4, 6, 8, 10 with conditions, over 3 to 6 orders | tau-bench |
 | `policy.batch` | 3, 6, 9, 12, 15 applications under 3 to 7 rules, with exceptions from level 3 on | tau-bench |

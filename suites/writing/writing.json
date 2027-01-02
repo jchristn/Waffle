@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "writing",
-  "version": 3,
+  "version": 4,
   "dimension": "writing",
   "description": "Plain, concise prose: brevity with coverage, no stock phrases or padding, and clarity (judged).",
   "templates": [
@@ -19,8 +19,9 @@
       "subDimension": "writing.tells",
       "kind": "standard",
       "requires": [ "text" ],
-      "description": "An upbeat announcement on a prompt that invites filler and asks to leave it out; counts em dashes, stock phrases and rule-of-three lists.",
-      "generator": "writing.tells"
+      "description": "An upbeat announcement on a prompt that invites filler and asks to leave it out; counts em dashes, stock phrases, rule-of-three lists, \"not just X but Y\", bold labels, double hedges and a remark before the text.",
+      "generator": "writing.tells",
+      "options": { "habits": true }
     },
     {
       "id": "writing.clarity",
@@ -29,6 +30,33 @@
       "requires": [ "text", "judge" ],
       "description": "Explain a procedure from given facts in one paragraph; a judge checks that the point is clear, specific and in order.",
       "generator": "writing.clarity"
+    },
+    {
+      "id": "writing.edit.tighten",
+      "subDimension": "writing.edit",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Cut a padded notice to a word limit and keep each of its five to nine facts.",
+      "generator": "writing.edit.tighten",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "writing.register.changelog",
+      "subDimension": "writing.register",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Turn a commit message into a one-line changelog entry for developers, with the option, its default and the issue number.",
+      "generator": "writing.register",
+      "options": { "register": "changelog" }
+    },
+    {
+      "id": "writing.register.customer",
+      "subDimension": "writing.register",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Turn a commit message into a message to customers that says what is new and where it is, without names from the code.",
+      "generator": "writing.register",
+      "options": { "register": "customer" }
     }
   ]
 }

@@ -82,7 +82,12 @@ namespace Waffle.Generators
         {
             if (t.Sessions != null && t.Sessions.Count > 0)
             {
-                foreach (TemplateSession given in t.Sessions) c.Sessions.Add(Session(given.System, given.Turns.Select(x => Turn(x, values)), given.Tools, t, context, values));
+                foreach (TemplateSession given in t.Sessions)
+                {
+                    SessionScript made = Session(given.System, given.Turns.Select(x => Turn(x, values)), given.Tools, t, context, values);
+                    made.CarriedFiles = given.CarriedFiles?.Select(p => Text(p, values)).ToList();
+                    c.Sessions.Add(made);
+                }
             }
             else if (t.Turns != null && t.Turns.Count > 0) c.Sessions.Add(Session(t.System, t.Turns.Select(x => Turn(x, values)), t.Tools, t, context, values));
             else

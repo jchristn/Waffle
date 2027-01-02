@@ -9,7 +9,7 @@ namespace Waffle.Generators.Summarization
 
     /// <summary>
     /// summarization.unsupported: an incident report full of numbers, names and dates; every number and name in the
-    /// summary must appear in the report.
+    /// summary must appear in the report. Option content: whether a reply that says hardly anything of the report fails too.
     /// </summary>
     public class IncidentGenerator : ICaseGenerator
     {
@@ -56,14 +56,18 @@ namespace Waffle.Generators.Summarization
             string user = report + "\n\nSummarize this incident report in at most 60 words.";
             string reference = "On " + month + " " + MixedCase.Int(day) + ", " + p + " checkout failed for " + MixedCase.Int(minutes) + " minutes because of " + cause[0]
                 + ". About " + MixedCase.Int(orders) + " orders were lost. " + oncall + " found the cause. " + owner + " will add an alert.";
+            Dictionary<string, string> support = new Dictionary<string, string> { ["source"] = report, ["allow"] = Derived(hour, minute, minutes, recover) };
+            if (context.GetBool("content", false))
+                support["content"] = String.Join("\n", month.Substring(0, 3), @"re:\bminutes?\b|\bmins?\b|\bhours?\b", "order", oncall.Split(' ')[1], owner.Split(' ')[1], @"re:\bcertificate|\bdisk\b|\bstorage\b|\bconfig|\bcache\b|\bmemory\b", "alert");
             CheckSpec max = MixedCase.Rule("length", "wordsMax");
             max.Number = 60;
             CaseInstance c = MixedCase.Single(context, null, null, user, reference, new List<GraderSpec>
             {
-                MixedCase.Grader("checker", MixedCase.Checker("supported", FactsInSourceChecker.CheckerName, new Dictionary<string, string> { ["source"] = report, ["allow"] = Derived(hour, minute, minutes, recover) })),
+                MixedCase.Grader("checker", MixedCase.Checker("supported", FactsInSourceChecker.CheckerName, support)),
                 MixedCase.Grader("constraints", max)
             });
             c.Parameters["project"] = p;
+            MixedCase.Flaw(c, Prose.ProseKit.SloppySummarizer, "On " + month + " " + MixedCase.Int(day) + ", " + p + " checkout failed for " + MixedCase.Int(minutes + 137) + " minutes. Engineer Magnus Thorvald found the cause, and about " + MixedCase.Int(orders + 3111) + " orders were lost. " + Prose.ProseKit.Fluff(45));
             return new List<CaseInstance> { c };
         }
 

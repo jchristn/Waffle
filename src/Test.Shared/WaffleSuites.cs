@@ -1,6 +1,7 @@
 namespace Test.Shared
 {
     using System.Collections.Generic;
+    using Test.Shared.GeneratorsProse;
     using Touchstone.Core;
 
     /// <summary>
@@ -25,6 +26,7 @@ namespace Test.Shared
                 all.AddRange(GeneratorSuitesOutput.All());
                 all.AddRange(GeneratorSuitesTools.All());
                 all.AddRange(GeneratorSuitesMixed.All());
+                all.AddRange(GeneratorSuitesProse.All());
                 all.AddRange(GeneratorSuitesAgent.All());
                 all.AddRange(GeneratorSuitesGrounding.All());
                 all.AddRange(GeneratorSuitesAgency.All());

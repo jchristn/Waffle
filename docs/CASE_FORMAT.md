@@ -262,7 +262,7 @@ the case's `parameters`.
 
 `{{name}}` (spaces inside the braces are allowed) is replaced by the drawn value in every text of the template: `system`,
 `prompt`, `paraphrases`, every turn's `user`, `reference` and `hints`, `reference`, `referenceToolCalls` arguments,
-`hints`, tool `files` paths and contents, fixture paths and contents, `scripted` results and `whenArgumentContains`,
+`hints`, tool `files` paths and contents, `carriedFiles`, fixture paths and contents, `scripted` results and `whenArgumentContains`,
 `failWrites`, every text of `actions`, and every text grader and check field. Inside grader fields, `argumentsJson` and the values in `set`,
 `append` and `values` of an action, the value is JSON-escaped, so a value with quotes or newlines stays valid.
 
@@ -348,6 +348,10 @@ to ask the same question in three fresh conversations and compare the answers. E
 | `system` | no | System prompt of the conversation. |
 | `turns` | yes | Its [turns](#turns), at least one. |
 | `tools` | no | Its [tool environment](#tool-environment). |
+| `carriedFiles` | no | Paths of files that the conversation takes over from the one before it, as they stood at its end. They join the files of `tools` and replace one with the same path. A file that the earlier conversation did not leave is missing here too. Both conversations need `tools`. At most 1,000. |
+
+Conversations do not see each other. With `carriedFiles` exactly the files that it names pass from one to the next, for example the notes that an
+agent leaves, and no message, tool call or other file does. This works with simulated tools and in the sandbox of a harness.
 
 A check selects the conversation with `session` (zero-based).
 
@@ -658,9 +662,10 @@ The kinds of `statedLines`:
 is still a value, so "probably 12, but it is not stated" is wrong where `NOT STATED` is expected.
 
 Generators register more checkers for the built-in templates, such as `toolCallMatch`, `editBlocks`, `stepProgram`,
-`computedAnswer`, `houseRows`, `lineRules`, `scriptTests`, `scriptInput`, `recordedCall`, `callSequence`, `statedConfidence`,
-`agencyVerified`, `policyLookup`, `lookedUpOnce` and `lookBeforeRepeat`. [DIMENSIONS.md](DIMENSIONS.md) describes them with their
-templates. You can register your own in code (see
+`computedAnswer`, `houseRows`, `lineRules`, `scriptTests`, `scriptInput`, `recordedCall`, `callSequence`,
+`statedConfidence`, `agencyVerified`, `policyLookup`, `lookedUpOnce`, `lookBeforeRepeat`, `statedFact`, `attributed`,
+`enoughStated`, `fileWords`, `restKept`, `specMet`, `asksWhich`, `followUp` and `proseHabit`.
+[DIMENSIONS.md](DIMENSIONS.md) describes them with their templates. You can register your own in code (see
 [LIBRARY.md](LIBRARY.md#graders-and-checkers)).
 
 #### Checkers for documents and layouts

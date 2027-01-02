@@ -1,5 +1,6 @@
 namespace Waffle.Cases
 {
+    using System;
     using System.Collections.Generic;
 
     /// <summary>
@@ -8,6 +9,7 @@ namespace Waffle.Cases
     public class SessionScript
     {
         private List<TurnScript> _Turns = new List<TurnScript>();
+        private List<string>? _CarriedFiles = null;
 
         /// <summary>
         /// System prompt, or null.
@@ -27,5 +29,17 @@ namespace Waffle.Cases
         /// Tools and files for an agent session, or null for a text session.
         /// </summary>
         public ToolEnvironment? Tools { get; set; }
+
+        /// <summary>
+        /// Paths of files that this session takes over from the session before it, as they stood at its end. They join the files of Tools
+        /// and replace one with the same path. A file that does not exist then is left out. Nothing else of the earlier session is visible here.
+        /// Null (default) takes over nothing.
+        /// </summary>
+        /// <exception cref="ArgumentException">A path is null.</exception>
+        public List<string>? CarriedFiles
+        {
+            get { return _CarriedFiles; }
+            set { _CarriedFiles = value == null ? null : Guard.NoNulls(value); }
+        }
     }
 }

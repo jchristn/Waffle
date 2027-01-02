@@ -210,6 +210,14 @@ namespace Waffle.Suites
             {
                 if (hasPrompt || hasTurns || t.System != null || t.Tools != null || t.Paraphrases != null) errors.Add(tw + ": sessions stand alone; system, prompt, turns and tools belong into each of them.");
                 if (t.Sessions!.Any(x => x.Turns.Count < 1)) errors.Add(tw + ": a session has no turns.");
+                for (int i = 0; i < t.Sessions!.Count; i++)
+                {
+                    List<string>? carried = t.Sessions[i].CarriedFiles;
+                    if (carried == null) continue;
+                    if (i == 0) errors.Add(tw + ": the first session has nothing to take over with carriedFiles.");
+                    else if (t.Sessions[i].Tools == null || t.Sessions[i - 1].Tools == null) errors.Add(tw + ": carriedFiles needs tools in its session and in the one before it.");
+                    if (carried.Count < 1 || carried.Any(p => String.IsNullOrWhiteSpace(p))) errors.Add(tw + ": carriedFiles must name files.");
+                }
             }
             else if (t.Sessions != null) errors.Add(tw + ": sessions is empty.");
             else if (!hasPrompt && !hasTurns) errors.Add(tw + (placeholders ? ": needs a prompt, turns or a generator." : ": needs a prompt, turns or sessions."));

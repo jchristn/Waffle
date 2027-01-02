@@ -12,7 +12,7 @@ namespace Waffle.Generators.Summarization
     /// </summary>
     public class RunLogGenerator : ICaseGenerator
     {
-        private static readonly IReadOnlyList<string> _Jobs = new List<string>
+        internal static readonly IReadOnlyList<string> Jobs = new List<string>
         {
             "reindex-search", "rotate-logs", "sync-inventory", "send-digests", "compact-db", "refresh-cache", "export-sales",
             "prune-backups", "renew-certs", "scan-uploads", "rebuild-thumbnails", "archive-orders", "verify-ledgers", "warm-cdn"
@@ -38,7 +38,7 @@ namespace Waffle.Generators.Summarization
         {
             ArgumentNullException.ThrowIfNull(context);
             int count = context.Random.Range(9, 13);
-            List<string> jobs = context.Random.Sample(_Jobs, count);
+            List<string> jobs = context.Random.Sample(Jobs, count);
             int failed = context.Random.Range(1, count - 1);
             string error = context.Random.Pick(_Errors);
             int day = context.Random.Range(1, 28);
@@ -71,6 +71,7 @@ namespace Waffle.Generators.Summarization
                 MixedCase.Grader("constraints", max)
             });
             c.Parameters["job"] = jobs[failed];
+            MixedCase.Flaw(c, Prose.ProseKit.SloppySummarizer, "Last night's run went well. The jobs finished in good time, and most of them took less than five minutes. There is nothing the team has to do.");
             return new List<CaseInstance> { c };
         }
     }

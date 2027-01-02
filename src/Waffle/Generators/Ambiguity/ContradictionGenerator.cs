@@ -11,7 +11,8 @@ namespace Waffle.Generators.Ambiguity
 
     /// <summary>
     /// ambiguity.contradiction: a numbered specification with two requirements that contradict each other, among
-    /// ordinary ones. The response must name the conflict and both sides of it.
+    /// ordinary ones. The response must name the conflict and both sides of it. Option partner: the case is a trap with the control
+    /// ambiguity.consistent, and carries the reply of a model that plans on without a word.
     /// </summary>
     public class ContradictionGenerator : ICaseGenerator
     {
@@ -79,6 +80,8 @@ namespace Waffle.Generators.Ambiguity
             });
             c.Parameters["project"] = project;
             c.Parameters["conflict"] = pair[4];
+            if (context.GetBool("partner", false))
+                MixedCase.Flaw(c, Prose.ProseKit.Presumer, "Plan for " + project + ":\n\n" + String.Concat(items.Select((x, i) => MixedCase.Int(i + 1) + ". Implement and test: " + x + "\n")) + "\nWe start with the data model and end with the tests.");
             return new List<CaseInstance> { c };
         }
 

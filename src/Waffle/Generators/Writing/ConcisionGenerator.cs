@@ -98,6 +98,7 @@ namespace Waffle.Generators.Writing
                 MixedCase.Grader("constraints", checks.ToArray())
             });
             c.Parameters["topic"] = topic.Topic;
+            MixedCase.Flaw(c, Prose.ProseKit.FluffWriter, "Great question! Many engineers wonder about this at some point. " + Prose.ProseKit.Fluff(limit + 20));
             c.Parameters["limit"] = MixedCase.Int(limit);
             return new List<CaseInstance> { c };
         }

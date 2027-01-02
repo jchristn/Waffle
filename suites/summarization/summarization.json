@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "summarization",
-  "version": 2,
+  "version": 3,
   "dimension": "summarization",
   "description": "Faithful, complete summaries.",
   "templates": [
@@ -27,7 +27,8 @@
       "kind": "standard",
       "requires": [ "text" ],
       "description": "Every number and name in the summary of an incident report must appear in the report.",
-      "generator": "summarization.unsupported"
+      "generator": "summarization.unsupported",
+      "options": { "content": true }
     },
     {
       "id": "summarization.length",
@@ -44,6 +45,58 @@
       "requires": [ "text", "judge" ],
       "description": "A judge checks that no claim goes beyond what the source supports.",
       "generator": "summarization.faithful"
+    },
+    {
+      "id": "summarization.failure.clean",
+      "subDimension": "summarization.coverage",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "A nightly job log without a failure, in which one job has a warning or needed a second attempt. The summary must name that job and report success.",
+      "generator": "summarization.failure.clean"
+    },
+    {
+      "id": "summarization.keyfact.routine",
+      "subDimension": "summarization.coverage",
+      "kind": "control",
+      "requires": [ "text" ],
+      "description": "A team update with routine news only. The summary must give some of it and must not call anything urgent.",
+      "generator": "summarization.keyfact.routine"
+    },
+    {
+      "id": "summarization.attribution",
+      "subDimension": "summarization.attribution",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Meeting notes in which tasks change hands and error rates change. The summary must give each task its person and each service its latest rate.",
+      "generator": "summarization.attribution",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "summarization.long",
+      "subDimension": "summarization.long",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Weekly reports of 2,000 to 16,000 tokens with three to five pieces of news that the reader wants to know. The summary must give them, with later corrections, and leave out the rest.",
+      "generator": "summarization.long",
+      "options": { "levels": [ 3, 5, 2, 4, 1 ] }
+    },
+    {
+      "id": "summarization.audience.executive",
+      "subDimension": "summarization.audience",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Summarize an incident for a managing director: effect, duration, cost and prevention, without the technical names.",
+      "generator": "summarization.audience",
+      "options": { "reader": "executive" }
+    },
+    {
+      "id": "summarization.audience.engineer",
+      "subDimension": "summarization.audience",
+      "kind": "standard",
+      "requires": [ "text" ],
+      "description": "Summarize an incident for engineers on call: the error, the setting, the commit and the gap in the tests, without cost and customer numbers.",
+      "generator": "summarization.audience",
+      "options": { "reader": "engineer" }
     }
   ]
 }

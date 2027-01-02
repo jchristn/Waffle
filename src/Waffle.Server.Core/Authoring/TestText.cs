@@ -229,6 +229,7 @@ namespace Waffle.Server.Core.Authoring
                         System = s.System,
                         Turns = s.Turns.Select(t => new TemplatePreviewTurn { User = t.User, Tag = t.Tag, Reference = t.Reference.Text, ReferenceToolCalls = Calls(t.Reference.ToolCalls), Branches = Branches(t) }).ToList(),
                         Tools = Tools(s.Tools),
+                        CarriedFiles = s.CarriedFiles == null ? null : new List<string>(s.CarriedFiles),
                         ActingTools = s.Tools == null ? new List<string>() : s.Tools.Actions.Select(a => a.Tool).Distinct(StringComparer.Ordinal).ToList()
                     }).ToList(),
                     Graders = Graders(c.Graders),

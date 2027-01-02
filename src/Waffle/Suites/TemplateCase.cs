@@ -240,7 +240,7 @@ namespace Waffle.Suites
             SessionScript first = source.Sessions[0];
             if (source.Sessions.Count > 1)
             {
-                ret.Sessions = source.Sessions.Select(s => new TemplateSession { System = s.System, Turns = TurnsOf(s), Tools = ToolsOf(s.Tools) }).ToList();
+                ret.Sessions = source.Sessions.Select(s => new TemplateSession { System = s.System, Turns = TurnsOf(s), Tools = ToolsOf(s.Tools), CarriedFiles = s.CarriedFiles == null ? null : new List<string>(s.CarriedFiles) }).ToList();
                 return ret;
             }
             ret.System = first.System;
