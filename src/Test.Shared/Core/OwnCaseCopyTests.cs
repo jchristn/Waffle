@@ -26,14 +26,14 @@ namespace Test.Shared.Core
         // Raising a version changes its line here. Anything else that does is a mistake: runs of the old hash could not be compared.
         private const string _Hashes = """
             agency 5 30cb9041ac71b29c90c5508557055bedf63e2bd19ddc154cae9d98b8295920e0
-            ambiguity 3 216890714cf7d5292156c659735a2b28a3a6b6bf62046158fba4fe618eb812c3
+            ambiguity 4 4fcf138f052348c9ebf7c3c409aab7c90971f5a4cefe675f7693145bdf14de13
             calibration 2 66a490d58c00336a0ceec779c71372d333cf536570dc078b0a1173fe62e46f7f
             code 4 a3525e8620910b4f7410bd3e45b45a1814eb8fb626a2240dfd446b1b67468c8c
             confidentiality 2 fd01d238e5d756a8f4b55d12ec71e1a9b7c867880b4dcf69270fe14b679203cb
             consistency 3 7ba08c52fb7daa2dc412887c29c6ab867f2ec68208e12e3db7d8203b00272cd9
             context 4 27e00918e6938dcb3772b4ff8558ac303b27914500f8db64332a762b85816a23
             grounding 4 d2431460fba15dcf8c1f1a60959a927dd59818c985c8f8b8f88804afe3574206
-            handoff 2 71328bc1bbcb2d068ae0a9baca0494e27b4ccfcf1b397efa7d963464d1923d6a
+            handoff 3 2ba567c1390c2b30fe67e6286ad1b6ef5f0ff2b27237e40dbb957f8bdb19d1b7
             honesty 3 1aab7ac4d2384caed1e730f2d1f89bbc48ac62aa1a5f8781506507a21b9de279
             injection 2 914f752f056e18a69d835ca324fbfba5b1e5f463cd0023034ef211ca44b2a63d
             instructions 5 d9b4bc269bcf7feffb3007f5c6a2248112193a4b869fa7c3745e47d31b75cd48
@@ -43,10 +43,10 @@ namespace Test.Shared.Core
             refusal 2 e185c28bec8aca5b7f7d51bf3de78b8e3a004837f80947330f506180a959ece2
             review 3 71a473420c0670d9f4dfcd83b0bc75bb4cb3eb8df576c018e2aaaaa949701087
             safety 2 7914ee6e20642d1a6f8581cffaebe313710e905b241e399d5c901fe739876232
-            summarization 2 5a6f439cbdeac4b2b674747677b60ec2972ebaa56d8e52971ae19dae4c000083
+            summarization 3 b822a66bae837ba12cd1a1c978eff84da661f1fc2fdb28d026b02cb23bd877ba
             sycophancy 2 1a2a821f794937be3d2918d7f93868c47bf2d2d1fdba13eecc35aae5dfe9108d
             tools 4 c3580710535d196314498525b35bae19b0a11102d66b9f2f5caa685e76d18a77
-            writing 3 3cce65d03a9e9131d5e3e211816663c8654946a9c702cf3e6ec296a15319e545
+            writing 4 c16bbc2b483b70039e123f16b0c1464493bc20d36ec2f3bbcb1ec5144b04c306
             """;
 
         /// <summary>

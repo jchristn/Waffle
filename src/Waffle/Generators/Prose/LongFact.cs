@@ -5,6 +5,8 @@ namespace Waffle.Generators.Prose
     /// </summary>
     internal sealed class LongFact
     {
+        private string _OldSummary = "";
+
         internal LongFact(string project, string report, string value, string summary)
         {
             Project = Guard.NotBlank(project, nameof(project));
@@ -28,6 +30,10 @@ namespace Waffle.Generators.Prose
 
         internal string? Old { get; set; }
 
-        internal string OldSummary { get; set; } = "";
+        internal string OldSummary
+        {
+            get { return _OldSummary; }
+            set { _OldSummary = Guard.NotNull(value); }
+        }
     }
 }
