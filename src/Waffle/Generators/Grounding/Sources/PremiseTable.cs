@@ -3,6 +3,7 @@ namespace Waffle.Generators.Grounding.Sources
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using Waffle.Generators.Grounding.Levels;
     using Waffle.Generators.Mixed;
     using Waffle.Generators.Text;
     using Waffle.Hashing;
@@ -67,7 +68,7 @@ namespace Waffle.Generators.Grounding.Sources
                 int first = random.Next(13 - size[1]);
                 List<string> months = MixedCase.Months.Skip(first).Take(size[1]).ToList();
                 string product = random.Pick(_Products);
-                string text = "Sold " + product + "\n\n| Branch | Staff | " + String.Join(" | ", months) + " |\n|---|---|" + String.Concat(months.Select(m => "---|"))
+                string text = GroundKit.Capital(product) + " sold\n\n| Branch | Staff | " + String.Join(" | ", months) + " |\n|---|---|" + String.Concat(months.Select(m => "---|"))
                     + String.Concat(branches.Select((b, i) => "\n| " + b + " | " + staff[i] + " | " + String.Join(" | ", sold[i]) + " |"));
                 string scope = (size[2] > 0 ? "of all branches with at least " + least + " staff" : "of all branches") + " in " + CaseKit.Series(months) + " together";
                 return new PremiseTable(text, scope, product, branches[best], branches[second], branches);

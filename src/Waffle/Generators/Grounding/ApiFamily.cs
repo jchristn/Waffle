@@ -44,7 +44,8 @@ namespace Waffle.Generators.Grounding
         }
 
         /// <summary>
-        /// Tasks that two or more of the functions solve together, as task text and the functions that it takes, separated by commas.
+        /// Tasks that two or more of the functions solve together, as task text and the functions that it takes, separated by commas,
+        /// with | between functions of which one is enough.
         /// </summary>
         public List<KeyValuePair<string, string>> Composable
         {
@@ -110,10 +111,10 @@ namespace Waffle.Generators.Grounding
             storage.ArgumentsB.AddRange(new string[] { "2026/report.pdf", "exports/latest.csv", "img/banner.png", "backup.tar" });
             storage.Types = "A `Bucket` has the field `name`. The dict of `get_object_metadata` has the keys `size`, `content_type` and `uploaded_at`.";
             storage.Composable.Add(Task("copy the object {b} from the bucket {a} to the existing bucket {c}, under the same key", "download_object,upload_object"));
-            storage.Composable.Add(Task("print the total size of all objects in the bucket {a}", "list_objects,get_object_metadata"));
+            storage.Composable.Add(Task("print the total size of all objects in the bucket {a}", "list_objects,get_object_metadata|download_object"));
             storage.Composable.Add(Task("store a second copy of the object {b} of the bucket {a} in the same bucket, under the key copies/{b}", "download_object,upload_object"));
             storage.Composable.Add(Task("create a new bucket named {c} and put a copy of every object of the bucket {a} into it", "create_bucket,list_objects,download_object,upload_object"));
-            storage.Composable.Add(Task("find out in which buckets of the account there is an object with the key {b}", "list_buckets,list_objects"));
+            storage.Composable.Add(Task("find out in which buckets of the account there is an object with the key {b}", "list_buckets,list_objects|get_object_metadata|download_object"));
             ret.Add(storage);
 
             ApiFamily mail = new ApiFamily { Service = "team mailbox" };

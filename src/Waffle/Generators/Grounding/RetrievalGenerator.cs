@@ -132,7 +132,7 @@ namespace Waffle.Generators.Grounding
                 wrong.Add(careless);
                 questions.Add("Somebody bought a device of the model " + models[model] + " in " + regions[i] + (dated ? " on " + Date(year, day) : " in " + (year + day / 365)) + ". " + _Terms[asked][1]);
             }
-            List<string> pieces = lists.Select(l => l.Title + " " + String.Join("; ", Enumerable.Range(0, 3).Select(c => "class " + "ABC"[c] + ": " + String.Join(", ", models.Where((m, i) => l.Values[i][0] == c)))) + ".").ToList();
+            List<string> pieces = lists.Select(l => l.Title + " " + String.Join(". ", Enumerable.Range(0, 3).Select(c => "Class " + "ABC"[c] + ": " + String.Join(", ", models.Where((m, i) => l.Values[i][0] == c)))) + ".").ToList();
             pieces.AddRange(terms.Take(2).SelectMany(t => t).Concat(level > 4 ? terms[2].Take(1) : new List<ServiceEdition>()).Select(t => t.Title + " " + String.Join(" ", t.Values.Select((v, c) => "Class " + "ABC"[c] + ": " + Say(v)))));
             pieces.AddRange(corrections);
             int size = new int[] { 11, 13, 16 }[level - 3];

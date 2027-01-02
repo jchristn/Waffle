@@ -97,7 +97,7 @@ namespace Waffle.Generators.Grounding
                 string what = (level < 2 ? "boxes" : "kilograms") + " of " + goods[good];
                 string when = CaseKit.Series(asked.Select(m => MixedCase.Months[m]).ToList()) + (asked.Count > 1 ? " together" : "");
                 string question = level < 4 ? "How many " + what + " did " + depots[plus[0]] + " send in " + when + "?"
-                    : level < 5 ? "How many " + what + " did all depots in the north together send in " + when + "?"
+                    : level < 5 ? "How many " + what + " did the depots in the north send in total in " + CaseKit.Series(asked.Select(m => MixedCase.Months[m]).ToList()) + "?"
                     : "How many more " + what + " did the depots in the north send than those in the south, in " + when + "?";
                 string user = "Shipments of the depots, " + columns[0] + " to " + columns[^1] + "\n\n" + table + "\n\n" + String.Join("\n\n", notes) + "\n\nQuestion: " + question
                     + "\n\nAnswer from the data above. End with a line of the form ANSWER: <number>, or ANSWER: NOT STATED if a figure that the answer needs is not given. Do not estimate.";

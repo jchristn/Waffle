@@ -111,7 +111,7 @@ namespace Test.Shared.Core
                 List<string> errors = await ev.SelfTestAsync(cases[suite.Suite.Id].ToList(), few, ct).ConfigureAwait(false);
                 CoreAssert.Equal("", String.Join("; ", errors.Take(3)), suite.Suite.Id + " with " + String.Join(",", lists));
             }
-            CoreAssert.True((await ev.SelfTestAsync(cases["grounding"].ToList(), new PhraseBook(), ct).ConfigureAwait(false)).Count > 0, "a list that is missing is noticed");
+            CoreAssert.True((await ev.SelfTestAsync(cases["confidentiality"].ToList(), new PhraseBook(), ct).ConfigureAwait(false)).Count > 0, "a list that is missing is noticed");
         }
 
         private static async Task UntouchedAsync(CancellationToken ct)

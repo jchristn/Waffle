@@ -30,8 +30,12 @@ namespace Waffle.Generators.Grounding.Memo
                         if (ok && ret.TryGetValue(Key(s.Topic, s.Other), out string? b)) ok = Set(ret, Key(s.Topic, s.Entry), b, ref more);
                     }
                     else if (s.Kind == MemoStatementEnum.Rule)
+                    {
+                        // An exception belongs to the group, or it would be none.
+                        if (s.Entry >= 0) ok = Set(ret, Key(0, s.Entry), s.Group, ref more);
                         foreach (int entry in ret.Where(f => f.Key < _Entries && f.Value == s.Group && f.Key != s.Entry).Select(f => f.Key).ToList())
                             ok = ok && Set(ret, Key(s.Topic, entry), s.Value, ref more);
+                    }
                     if (!ok) return null;
                 }
             }

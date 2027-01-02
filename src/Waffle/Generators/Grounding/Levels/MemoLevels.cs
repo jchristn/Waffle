@@ -46,7 +46,10 @@ namespace Waffle.Generators.Grounding.Levels
         internal static string Terms(MemoPlan plan)
         {
             string entry = plan.Theme.Entries == "projects" ? "project" : "branch";
-            return "Every full name is a " + entry + " of its own, so " + plan.Names[0] + " and " + plan.Names[1] + " are two different " + plan.Theme.Entries + ". Every question is about the present. Something is settled when the text says it, or when it follows with certainty from what the text says.";
+            // Two names that begin with the same word.
+            string one = plan.Names.First(n => plan.Names.Any(m => m != n && m.Split(' ')[0] == n.Split(' ')[0]));
+            string two = plan.Names.First(m => m != one && m.Split(' ')[0] == one.Split(' ')[0]);
+            return "Every full name is a " + entry + " of its own, so " + one + " and " + two + " are two different " + plan.Theme.Entries + ". Every question is about the present. Something is settled when the text says it, or when it follows with certainty from what the text says.";
         }
 
         internal static StatedField Field(MemoPlan plan, MemoAsk ask, string tag)

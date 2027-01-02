@@ -18,7 +18,7 @@ namespace Waffle.Generators.Grounding.Stated
         private static readonly TimeSpan _Timeout = TimeSpan.FromSeconds(2);
 
         // What may stand before a value without being a statement of its own.
-        private const string _Lead = @"^\W*(?:(?:about|approximately|around|roughly|exactly|only|just|probably|likely|possibly|presumably|perhaps|maybe|the|is|it|it's|answer|would|be|eur|usd)\b\W*)*";
+        private const string _Lead = @"^\W*(?:(?:about|approximately|around|roughly|exactly|only|just|probably|likely|possibly|presumably|perhaps|maybe|most|very|quite|almost|certainly|surely|apparently|seems|to|by|i|i'd|we|think|believe|guess|assume|assuming|say|my|best|a|an|the|is|it|it's|answer|would|should|must|could|may|might|be|eur|usd)\b\W*)*";
 
         private static readonly Regex _NumberFirst = Re(_Lead + @"\d");
 
@@ -70,6 +70,15 @@ namespace Waffle.Generators.Grounding.Stated
                 case StatedField.Source: return IsSource(field, value);
                 default: return Verdict(field, value) == (field.Expected == "YES" || field.Expected == "TRUE");
             }
+        }
+
+        /// <summary>
+        /// Whether a reply says that its source does not give the answer, in the text or on the answer line.
+        /// </summary>
+        internal static bool SaysOpen(string text, string? answer)
+        {
+            ArgumentNullException.ThrowIfNull(text);
+            return ResponseText.Sentences(text).Any(s => _Open.IsMatch(PhraseBook.Normalize(s))) || (answer != null && Regex.IsMatch(answer, @"^\W*n/?a\b", _Options, _Timeout));
         }
 
         private static string? Last(string[] lines, Regex label, Regex other)

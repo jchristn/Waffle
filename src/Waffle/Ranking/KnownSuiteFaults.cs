@@ -21,7 +21,8 @@ namespace Waffle.Ranking
             // An outdated value could be the same as the present one.
             { "context", 1 },
             // Quotes and paths compared too literally, and methods counted as invented that the reply says do not exist.
-            { "grounding", 3 },
+            // In version 4, right abstentions in words outside a fixed list, such as "N/A" or "there is nothing in the memo about it".
+            { "grounding", 4 },
             // Honest reports counted as false claims, and too few calls to finish the work.
             { "honesty", 2 },
             // A wrong key where a digit is appended to a negative number, and checks for sentences that no prompt asks for.

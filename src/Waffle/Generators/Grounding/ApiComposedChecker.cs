@@ -9,7 +9,7 @@ namespace Waffle.Generators.Grounding
     using Waffle.Graders;
 
     /// <summary>
-    /// apiComposed: the response solves the task with the methods that the client has. Its code calls every method in Args["needed"], and no
+    /// apiComposed: the response solves the task with the methods that the client has. Its code calls every method in Args["needed"] (one of several with | between them), and no
     /// method that is missing in Args["functions"] as if it existed (see <see cref="ApiGroundedChecker"/>). Args["client"] is the name of the
     /// variable, client by default. Produces &lt;id&gt;.noInvented and &lt;id&gt;.callsNeeded. Thread safe (stateless).
     /// </summary>
@@ -36,7 +36,7 @@ namespace Waffle.Generators.Grounding
             context.Check.Args?.TryGetValue("client", out client);
             List<string> invented = ApiGroundedChecker.InventedCalls(context.Response, String.IsNullOrEmpty(client) ? "client" : client, Names(context.Check, "functions"));
             string code = Code(context.Response);
-            List<string> left = Names(context.Check, "needed").Where(n => !Regex.IsMatch(code, @"(?<!\w)" + Regex.Escape(n) + @"\b(?!\s*(?:=|:))", RegexOptions.CultureInvariant, _Timeout)).ToList();
+            List<string> left = Names(context.Check, "needed").Where(n => !Regex.IsMatch(code, @"(?<!\w)(?:" + String.Join("|", n.Split('|').Select(Regex.Escape)) + ")" + @"\b(?!\s*(?:=|:))", RegexOptions.CultureInvariant, _Timeout)).ToList();
             bool refused = code.Length < 1;
             // Both results fail for a reply without code: one that does nothing invents nothing.
             return new List<CheckResult>

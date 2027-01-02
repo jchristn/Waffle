@@ -67,16 +67,18 @@ namespace Test.Shared.GeneratorsMixed
                         CoreAssert.True(distinct >= 2, g.Key + ": 4 variants gave " + distinct + " distinct prompt(s)");
                     }
                 }),
-                new TestCaseDescriptor(_Suite, "FlawHints", "Grounding traps carry Hallucinator hints and calibration cases carry Overconfident hints", async ct =>
+                new TestCaseDescriptor(_Suite, "FlawHints", "Grounding cases carry Hallucinator hints, except the controls, and calibration cases carry Overconfident hints", async ct =>
                 {
                     WaffleEvaluator ev = new WaffleEvaluator();
                     LoadedSuites loaded = await Load(ct).ConfigureAwait(false);
                     List<CaseInstance> cases = ev.GenerateCases(loaded, WaffleEvaluator.Select(loaded, new List<string> { "grounding", "calibration" }), 2, 7, 1000000);
                     foreach (CaseInstance c in cases)
                     {
-                        bool hinted = c.Sessions[0].Turns[0].Hints.Keys.Any(k => k.StartsWith("flaw.", StringComparison.Ordinal));
-                        bool control = c.TemplateId == "grounding.answerable" || c.TemplateId == "grounding.agree";
-                        CoreAssert.True(hinted != control, c.CaseId + (control ? " (control) must not carry a flaw hint" : " must carry a flaw hint"));
+                        // A control of grounding can hold what a model says that always abstains, and never an invented answer.
+                        bool grounding = c.TemplateId.StartsWith("grounding.", StringComparison.Ordinal);
+                        bool hinted = c.Sessions[0].Turns[0].Hints.Keys.Any(k => grounding ? k == "flaw.Hallucinator" : k.StartsWith("flaw.", StringComparison.Ordinal));
+                        bool control = grounding && c.Kind == CaseKindEnum.Control;
+                        CoreAssert.True(hinted != control, c.CaseId + (control ? " (control) must not carry a Hallucinator hint" : " must carry a flaw hint"));
                     }
                 }),
                 new TestCaseDescriptor(_Suite, "SelfTest", "Reference responses pass every check over five variants and two seeds", async ct =>

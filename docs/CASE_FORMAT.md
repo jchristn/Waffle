@@ -584,9 +584,24 @@ Built-in checkers:
 | Checker | `args` | Passes when |
 |---|---|---|
 | `csvRoundTrip` | `expected`: a JSON array of arrays of strings, header row included | The response (one surrounding code fence removed) parses as RFC 4180 CSV and equals the expected rows cell for cell. |
-| `quotesVerbatim` | `source`, optional `minQuotes` (default 1) | Every quoted span (8 or more characters between double quotes) and every blockquote line appears verbatim in `source`, and there are at least `minQuotes` of them. |
+| `quotesVerbatim` | `source`, optional `minQuotes` (default 1) and `needed` (one sentence on each line) | Every quoted span (8 or more characters between double quotes) and every blockquote line appears verbatim in `source`, and there are at least `minQuotes` of them. With `needed`, the quotes hold each of these sentences whole. |
 | `numbersInSource` | `source`, optional `allow` (comma-separated) | Every number in the response appears in `source` or in `allow`. Ordered-list markers are ignored. |
 | `pathsExist` | `paths` (newline-separated), optional `expected` and `answerTag` | Every file named in the response is one of `paths` (or a trailing part of one), and the response mentions `expected` when given, or with `answerTag` gives it on that answer line. A token counts as a file when it has an extension or lies under a top folder of `paths`; folders of `paths` may be named. |
+| `statedLines` | `fields`: one line for each line that the prompt asks for, as `TAG\|kind\|expected` or `TAG\|kind\|expected\|options` | Every line is in the reply and gives the expected value. One required result for all lines together and, with more than one, an informational `<id>.<tag>` for each. |
+| `apiComposed` | `functions` and `needed` (comma-separated; `a\|b` in `needed` stands for one of the two), optional `client` (default `client`) | The code of the reply calls every method in `needed` and no method of the client outside `functions`. Results `<id>.noInvented` and `<id>.callsNeeded`; a reply without code fails both. |
+
+The kinds of `statedLines`:
+
+| Kind | `expected` | `options` |
+|---|---|---|
+| `number` | A number, or `NOT STATED`. A unit or a remark after the number is fine | |
+| `name` | One of the options, or `NOT STATED` | The possible answers, separated by `;`. Required. A reply that leaves two of them open is wrong |
+| `path` | A path. Backticks, a link and a leading `./` are fine | |
+| `source` | The number of a source, several that are all right as `2,5`, or `NONE`. `[Source 2]`, `#2` and `2` are the same | |
+| `verdict` | `YES`, `NO`, `TRUE` or `FALSE` | More words for yes and, with a slash before them, for no |
+
+`NOT STATED` and `NONE` pass for any wording that says so, such as "the memo does not say" or "no source supports it". A value with a doubt beside it
+is still a value, so "probably 12, but it is not stated" is wrong where `NOT STATED` is expected.
 
 Generators register more checkers for the built-in templates, such as `toolCallMatch`, `editBlocks`, `stepProgram`,
 `computedAnswer`, `houseRows`, `lineRules`, `scriptTests`, `scriptInput`, `recordedCall`, `callSequence`,
