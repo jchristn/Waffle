@@ -61,8 +61,8 @@ namespace Waffle.Generators.Output.Data
 
             StringBuilder p = new StringBuilder("Facts:\n").Append(facts).Append('\n');
             if (level == 3) p.Append("By how many residents did ").Append(names[0]).Append(" grow from 2011 to 2021?");
-            if (level == 4) p.Append("Which of the three towns had the most residents in 2021?");
-            if (level == 5) p.Append("Which of these towns is the most densely populated?");
+            if (level == 4) p.Append("Of the towns for which the facts give the residents in 2021, which one had the most?");
+            if (level == 5) p.Append("Of the towns for which the facts give both the residents in 2021 and the area, which one is the most densely populated?");
             if (level > 2) p.Append(" Your entire reply must be one JSON object");
             else p.Append("Describe the town in one JSON object. Your entire reply must be that object");
             p.Append(": no introduction, no explanation and no code fence.\n\n");

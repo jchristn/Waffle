@@ -18,7 +18,7 @@ namespace Waffle.Generators.Output.Data
         private static readonly string[] _Devices = new string[] { "label printer", "sorting machine", "cold store", "forklift charger", "document scanner", "air dryer", "badge reader", "floor scale" };
         private static readonly string[] _Programs = new string[] { "drawing program", "route planner", "photo archive", "payroll program", "stock list", "backup service" };
         private static readonly string[] _Things = new string[] { "projector", "whiteboard", "fridge", "sofa", "camera", "flip chart", "coffee machine" };
-        private static readonly string[] _Firms = new string[] { "Norwood Repairs", "Halden Service", "Brightline", "the house team" };
+        private static readonly string[] _Firms = new string[] { "Norwood Repairs", "Halden Service", "Brightline", "Alder Workshop" };
 
         internal static CaseInstance Make(GeneratorContext context, int level)
         {

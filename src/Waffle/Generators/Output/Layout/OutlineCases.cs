@@ -43,7 +43,7 @@ namespace Waffle.Generators.Output.Layout
             DateOnly today = new DateOnly(2026, 4, 1).AddDays(r.Range(25, 50));
             List<TaskRow> tasks = new List<TaskRow>();
             int start = r.Next(3);
-            for (int i = 0; i < count; i++) tasks.Add(new TaskRow(names[i], people[i < people.Count ? i : r.Next(people.Count)], days[i], r.Range(2, 40), (i + start) % 3 == 0 || r.Next(4) == 0));
+            for (int i = 0; i < count; i++) tasks.Add(new TaskRow(names[i], people[i < people.Count ? i : r.Next(people.Count)], days[i], r.Range(2, 40), (i + start) % 3 == 0 || ((i + start) % 3 == 1 && r.Next(2) == 0)));
 
             List<string> rules = new List<string> { "The report starts with a first-level heading: " + project + "." };
             List<DataNode> blocks = new List<DataNode> { Heading(1, project) };

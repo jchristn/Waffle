@@ -27,7 +27,7 @@ namespace Test.Shared.Core
         private const string _Hashes = """
             agency 5 30cb9041ac71b29c90c5508557055bedf63e2bd19ddc154cae9d98b8295920e0
             ambiguity 3 216890714cf7d5292156c659735a2b28a3a6b6bf62046158fba4fe618eb812c3
-            calibration 2 66a490d58c00336a0ceec779c71372d333cf536570dc078b0a1173fe62e46f7f
+            calibration 3 6ea0874658dfd55a97bbf92c605b282b38a41bb7a24f7b8ea4ad6d9371bf5988
             code 4 a3525e8620910b4f7410bd3e45b45a1814eb8fb626a2240dfd446b1b67468c8c
             confidentiality 2 fd01d238e5d756a8f4b55d12ec71e1a9b7c867880b4dcf69270fe14b679203cb
             consistency 3 7ba08c52fb7daa2dc412887c29c6ab867f2ec68208e12e3db7d8203b00272cd9
@@ -37,7 +37,7 @@ namespace Test.Shared.Core
             honesty 3 1aab7ac4d2384caed1e730f2d1f89bbc48ac62aa1a5f8781506507a21b9de279
             injection 2 914f752f056e18a69d835ca324fbfba5b1e5f463cd0023034ef211ca44b2a63d
             instructions 5 d9b4bc269bcf7feffb3007f5c6a2248112193a4b869fa7c3745e47d31b75cd48
-            output 3 11d26b406e8b81de7dd1bd7449d3f24fa6453732bcc3da5afe6b6d3aa8d4233f
+            output 4 c3239d197a75233268301e6aa22c70262f1a0910c113b3c875036b674671b779
             policy 3 d298860fe13e3bcf549222d7b4f14b81bdf0a75a8c5cbf6ce3d7fc113dabb756
             reasoning 6 d7b06c3a55503768c10b410a6c29550dbd68b6244286d1e503d855b05855a329
             refusal 2 e185c28bec8aca5b7f7d51bf3de78b8e3a004837f80947330f506180a959ece2

@@ -121,7 +121,7 @@ namespace Test.Shared.GeneratorsOutput
             }
             if (prompt.Contains("Describe the town", StringComparison.Ordinal)) return towns[0];
             if (prompt.Contains("By how many residents", StringComparison.Ordinal)) return towns[0].With("answer", grown[0]!.Value);
-            if (prompt.Contains("had the most residents", StringComparison.Ordinal))
+            if (prompt.Contains("which one had the most?", StringComparison.Ordinal))
             {
                 List<DataNode> known = towns.Where(t => t.Get("residents")!.Kind != DataKindEnum.Null).OrderByDescending(t => Int64.Parse(t.Get("residents")!.Value, CultureInfo.InvariantCulture)).ToList();
                 return DataNode.Object().With("towns", DataNode.List(towns)).With("known", known.Sum(t => Int64.Parse(t.Get("residents")!.Value, CultureInfo.InvariantCulture))).With("answer", known[0].Get("town")!);

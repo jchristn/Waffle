@@ -31,7 +31,7 @@ namespace Waffle.Generators.Output.Data
         {
             new string[] { "title", "Stock: north and south", "Plan B: wait", "Note: read first" }, new string[] { "channel", "#alerts", "#general", "#night-shift" }, new string[] { "pattern", "*.log", "*.tmp", "**/build" },
             new string[] { "remark", "see page 4 # not 5", "half done # for now", "pick up # 12" }, new string[] { "mention", "@nora", "@night-team", "@all" }, new string[] { "folder", "C:\\new\\table", "\\\\store\\raw", "D:\\old" },
-            new string[] { "greeting", "\"Hi\", she said", "'n' for north", "Say \"no\" twice" }, new string[] { "flags", "-v", "- v", "--all" }, new string[] { "template", "{name}", "[draft]", "{{ id }}" }, new string[] { "ratio", "3:2", "16:9", "4:3" },
+            new string[] { "greeting", "\"Hi\", she said", "'n' for north", "Say \"no\" twice" }, new string[] { "flags", "-v", "- v", "--all" }, new string[] { "template", "{name}", "[draft]", "{0} of {1}" }, new string[] { "ratio", "3:2", "16:9", "4:3" },
             new string[] { "empty", "", "", "" }, new string[] { "padding", " two spaces ", "ends here ", " starts here" }, new string[] { "marker", "%d items", "| or", "> 20" }, new string[] { "alert", "!important", "&more", "! wait" }
         };
 

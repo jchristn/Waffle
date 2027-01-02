@@ -157,7 +157,7 @@ namespace Waffle.Generators.Output.Layout
             switch (kind)
             {
                 case "speech": return person + " said: \u201cThe " + r.Pick(WordBank.Places) + " gate isn\u2019t open\u2026 try again at " + n + ".\u201d";
-                case "hours": return "Open Monday" + EnDash + "Friday " + OutputFlaws.EmDash + " closed on the " + n + "th";
+                case "hours": return "Open Monday" + EnDash + "Friday " + OutputFlaws.EmDash + " closed on the " + (n + 1) + "th";
                 case "own": return person + "\u2019s \u2018spare\u2019 key " + OutputFlaws.EmDash + " ask at room " + m + "\u2026";
                 case "aside": return "The " + r.Pick(_Goods) + " " + OutputFlaws.EmDash + " all " + m + " of them " + OutputFlaws.EmDash + " are in the north" + EnDash + "south hall";
                 case "letters": return person + " brings cr\u00e8me br\u00fbl\u00e9e to the caf\u00e9 at " + n;
