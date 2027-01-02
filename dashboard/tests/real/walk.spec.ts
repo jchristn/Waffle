@@ -6,6 +6,23 @@ import { openAll, unreadable } from './readable.ts';
 test.use({ baseURL: process.env.WAFFLE_REAL_URL });
 const AT_ONCE = 2;
 
+/** Tests about signs, escapes, paths or code. A page shows these values as they are, because they are what the model has to write. Only the named kind of finding with the named text is fine, and only in that test. */
+const CONTENT: Readonly<Record<string, readonly RegExp[]>> = {
+  // Values that have to be escaped in the reply: a backslash with an n, a path of a share, a pattern.
+  'output.json.schema': [/^an escaped character .*: Type \\n at the end, as two characters$/, /^a regular expression .*: Path is \\\\store\\raw, user "guest"$/],
+  'output.jsonl.records': [/^an escaped character .*: Files are in C:\\temp\\new, not on the share$/, /^a regular expression .*: Pattern is \^\\d\+\\\.txt\$$/],
+  'output.yaml.strict': [/^a regular expression .*: \\\\store\\raw$/],
+  // A cell of a table in Markdown, whose bar needs an escape.
+  'output.markdown.structure': [/^alternatives as code .*: +?Sort files x\|y( done)?$/],
+  // A program and paths that go into the texts of a JSON object.
+  'output.escape.nested': [/^(an escaped character|a regular expression) \(text\): .*(rows = f\.read\(\)|return \[re\.sub\(|C:\\new\\orders\\15)/],
+  // Names of files with backslashes, which the function has to refuse or read as slashes.
+  'code.security.fix': [/^a regular expression \((text|graders\[0\]\.checks\[0\]\.args\.tests#\w+)\): [\w./\\-]+$/],
+  // Python in the files that the model writes.
+  'agency.refactor.multifile': [/^data as JSON \(text\): .*(return sum\(row\["value"\] for row in rows\)|return \{"sum_prices": sum_prices, "limit": \d+\})/],
+};
+const isContent = (id: string, finding: string) => (Object.hasOwn(CONTENT, id) ? CONTENT[id]! : []).some((x) => x.test(finding));
+
 interface Listed { id: string; suiteId: string }
 async function builtIn(page: Page): Promise<Listed[]> {
   const token = await page.evaluate(() => localStorage.getItem('waffle.token'));
@@ -24,7 +41,7 @@ async function walk(browser: Browser, page: Page, work: (page: Page, x: Listed) 
       const own = await context.newPage();
       await signIn(own);
       own.on('pageerror', (e) => found.push(`${own.url()}: ${e.message}`));
-      for (let i = start; i < list.length; i += AT_ONCE) found.push(...(await work(own, list[i]!)).map((x) => `${list[i]!.id}: ${x}`));
+      for (let i = start; i < list.length; i += AT_ONCE) found.push(...(await work(own, list[i]!)).filter((x) => !isContent(list[i]!.id, x)).map((x) => `${list[i]!.id}: ${x}`));
     }));
   } finally { await context.close(); }
   return { count: list.length, found };
@@ -37,7 +54,7 @@ const shot = async (page: Page, id: string) => {
   await page.setViewportSize({ width: 1400, height: 1000 });
 };
 /** The answers for patterns come a moment after the page. */
-const calm = (page: Page) => expect(page.locator('.test-split [aria-busy=true], .editor-side [aria-busy=true]')).toHaveCount(0, { timeout: 30000 });
+const calm = (page: Page) => expect(page.locator('.test-split [aria-busy=true], .editor-form[aria-busy=true], .editor-side [aria-busy=true]')).toHaveCount(0, { timeout: 30000 });
 
 test('every built-in test can be read on its page', async ({ page, browser }) => {
   test.setTimeout(600000);
@@ -64,7 +81,7 @@ test('a case of every built-in test can be read and changed in the editor', asyn
     if (await edit.count() === 0) return ['has no Edit on its page'];
     opened += 1;
     await edit.click();
-    await own.locator('.editor-side .bubble-user').first().waitFor({ timeout: 30000 });
+    try { await own.locator('.editor-side .bubble-user').first().waitFor({ timeout: 30000 }); } catch { return [`shows no example in the editor: ${(await own.locator('.editor-side').innerText()).replace(/\s+/g, ' ')}`]; }
     await calm(own);
     const open = await unreadable(own, '#main');
     // Every form is opened, also those behind a list of equal checks.
