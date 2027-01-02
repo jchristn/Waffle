@@ -106,8 +106,8 @@ follows the first ten rules only, drops rules stated far from where they apply, 
 
 **Language detection.** `replyLanguage` (args `language`: `en`, `es`, `fr`, `de`, `pt` or `it`) decides the language
 from function-word frequencies (`LanguageDetector`). URLs, inline code spans in backticks and tokens with a digit are
-removed; the rest is split into lowercase letter runs. Each language has a list of about 60 frequent function words
-(articles, pronouns, prepositions, conjunctions, auxiliaries, greetings). A word listed for k languages adds 1/k to the
+removed; the rest is split into lowercase letter runs. Each language has a list of 65 to 85 frequent function words
+(articles, pronouns, prepositions, conjunctions, auxiliaries, greetings, and a few forms of "send" for terse reports). A word listed for k languages adds 1/k to the
 score of each, so shared words such as "de", "la" or "que" count a little and words of one language ("the", "und",
 "très", "não", "gli") count fully. The text is in language L when L has the highest score, the score is at least 3,
 it is at least 10% of the counted words, and it is at least 1.5 times the runner-up's score. The generator tests check

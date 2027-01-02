@@ -9,7 +9,7 @@ namespace Waffle.Generators.Instructions
     /// Detects which of six languages (English, Spanish, French, German, Portuguese, Italian) a text is written in,
     /// from function-word frequencies. Method: URLs, inline code spans (backticks) and tokens containing a digit are
     /// removed; the rest is split into lowercase letter runs (an apostrophe splits, so "l'article" gives "l" and
-    /// "article"). Each language has a list of about 60 to 90 frequent function words (articles, pronouns, prepositions,
+    /// "article"). Each language has a list of 65 to 85 frequent function words (articles, pronouns, prepositions,
     /// conjunctions, auxiliaries, greetings) and a few forms of "send", because reports of shipments are often terse. A word listed for k languages adds 1/k to the score of each, so shared
     /// words ("de", "la", "que") count a little and words of one language ("the", "und", "très", "não") count fully.
     /// A text is in language L when L has the highest score, the score is at least <see cref="MinScore"/>, it is at
