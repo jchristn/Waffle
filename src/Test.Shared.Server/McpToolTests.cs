@@ -209,33 +209,32 @@ namespace Test.Shared.Server
         /// <returns>Suite.</returns>
         public static TestSuiteDescriptor Suite(TestDatabaseEnum kind)
         {
-            SampleWorld? world = null;
-            ApiSuite suite = new ApiSuite("ServerMcpTools", "MCP tools", kind) { Options = () => new ServerOptions { Executors = new List<Func<ServerServices, Waffle.Server.Core.Runs.IRunExecutor>> { services => new ScriptedExecutor() } } };
-            suite.Add("World", "One of everything can be created", async (host, ct) =>
+            SharedSampleWorld world = new SharedSampleWorld(async (host, created, ct) =>
             {
-                world = await SampleWorld.CreateAsync(host, ct).ConfigureAwait(false);
                 await RankedRuns.AddFiveAsync(host.Server.Services.Database, host.Admin.TenantId, new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc), ct).ConfigureAwait(false);
-                world.Ids["worse"] = (await host.Admin.GetAsync("/api/v1/comparisons/" + world.Ids["comparisons"], ct).ConfigureAwait(false)).Expect(200).Json.GetProperty("candidateRunId").GetString()!;
-                world.Ids["suiteFiles"] = world.FileIds["suites"];
+                created.Ids["worse"] = (await host.Admin.GetAsync("/api/v1/comparisons/" + created.Ids["comparisons"], ct).ConfigureAwait(false)).Expect(200).Json.GetProperty("candidateRunId").GetString()!;
+                created.Ids["suiteFiles"] = created.FileIds["suites"];
                 // Tools change these, so that the records of the other tests stay as they are.
                 ApiClient admin = host.Admin;
-                world.Ids["spareSubjects"] = await SampleWorld.IdAsync(admin, "subjects", new { name = "world spare", access = "api", provider = "openai", endpoint = "http://127.0.0.1:9/v1", model = "spare" }, ct).ConfigureAwait(false);
-                world.Ids["spareJudges"] = await SampleWorld.IdAsync(admin, "judges", new { name = "world spare", subjectId = world.Ids["spareSubjects"] }, ct).ConfigureAwait(false);
-                world.Ids["spareSuites"] = await SampleWorld.IdAsync(admin, "suites", new { name = "world spare", files = Array.Empty<object>() }, ct).ConfigureAwait(false);
-                world.Ids["spareProfiles"] = await SampleWorld.IdAsync(admin, "profiles", new { name = "world spare", document = new { schemaVersion = "1.0", name = "w" } }, ct).ConfigureAwait(false);
-                world.Ids["people"] = await SampleWorld.IdAsync(admin, "users", new { email = "world.spare@example", password = "long enough", role = "viewer" }, ct).ConfigureAwait(false);
-                world.Ids["spareTenants"] = await SampleWorld.IdAsync(host.System, "tenants", new { name = "world spare" }, ct).ConfigureAwait(false);
+                created.Ids["spareSubjects"] = await SampleWorld.IdAsync(admin, "subjects", new { name = "world spare", access = "api", provider = "openai", endpoint = "http://127.0.0.1:9/v1", model = "spare" }, ct).ConfigureAwait(false);
+                created.Ids["spareJudges"] = await SampleWorld.IdAsync(admin, "judges", new { name = "world spare", subjectId = created.Ids["spareSubjects"] }, ct).ConfigureAwait(false);
+                created.Ids["spareSuites"] = await SampleWorld.IdAsync(admin, "suites", new { name = "world spare", files = Array.Empty<object>() }, ct).ConfigureAwait(false);
+                created.Ids["spareProfiles"] = await SampleWorld.IdAsync(admin, "profiles", new { name = "world spare", document = new { schemaVersion = "1.0", name = "w" } }, ct).ConfigureAwait(false);
+                created.Ids["people"] = await SampleWorld.IdAsync(admin, "users", new { email = "world.spare@example", password = "long enough", role = "viewer" }, ct).ConfigureAwait(false);
+                created.Ids["spareTenants"] = await SampleWorld.IdAsync(host.System, "tenants", new { name = "world spare" }, ct).ConfigureAwait(false);
             });
+            ApiSuite suite = new ApiSuite("ServerMcpTools", "MCP tools", kind) { Options = () => new ServerOptions { Executors = new List<Func<ServerServices, Waffle.Server.Core.Runs.IRunExecutor>> { services => new ScriptedExecutor() } } };
+            suite.Add("World", "One of everything can be created", async (host, ct) => await world.GetAsync(host, ct).ConfigureAwait(false));
             suite.Add("Matrix", "The authorization matrix, the tool table and the plan name the same tools and roles", (host, ct) => MatrixAsync());
             suite.Add("Definitions", "Every listed tool has a description and a schema with limits", DefinitionsAsync);
-            suite.Add("Roles", "Every tool works from its role on and refuses the role below, in the audit log too", (host, ct) => RolesAsync(host, world!, ct));
-            suite.Add("OtherTenant", "No tool shows or changes anything of another tenant", (host, ct) => OtherTenantAsync(host, world!, ct));
+            suite.Add("Roles", "Every tool works from its role on and refuses the role below, in the audit log too", async (host, ct) => await RolesAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
+            suite.Add("OtherTenant", "No tool shows or changes anything of another tenant", async (host, ct) => await OtherTenantAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
             suite.Add("Missing", "Every tool with an id reports notFound for an id that does not exist", MissingAsync);
-            suite.Add("Invalid", "Every parameter refuses a wrong type and values beyond its limits, by name", (host, ct) => InvalidAsync(host, world!, ct));
-            suite.Add("Parameters", "Every optional parameter is read", (host, ct) => ParametersAsync(host, world!, ct));
+            suite.Add("Invalid", "Every parameter refuses a wrong type and values beyond its limits, by name", async (host, ct) => await InvalidAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
+            suite.Add("Parameters", "Every optional parameter is read", async (host, ct) => await ParametersAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
             suite.Add("Cases", "Cases and changes of tests can be made and taken back with tools alone", CasesAsync);
-            suite.Add("Paging", "Every list gives the same records in one page, in many pages and with skip", (host, ct) => PagingAsync(host, world!, ct));
-            suite.Add("Withheld", "Viewers get no captured content from any tool", (host, ct) => WithheldAsync(host, world!, ct));
+            suite.Add("Paging", "Every list gives the same records in one page, in many pages and with skip", async (host, ct) => await PagingAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
+            suite.Add("Withheld", "Viewers get no captured content from any tool", async (host, ct) => await WithheldAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
             return suite.Build();
         }
 

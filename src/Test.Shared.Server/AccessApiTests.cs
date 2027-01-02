@@ -29,20 +29,19 @@ namespace Test.Shared.Server
         /// <returns>Suite.</returns>
         public static TestSuiteDescriptor Suite(TestDatabaseEnum kind)
         {
-            SampleWorld? world = null;
-            ApiSuite suite = new ApiSuite("ServerAccessApi", "Access to every route", kind);
-            suite.Settings["WAFFLE_REQUEST_HISTORY_ENABLED"] = "true";
-            suite.Add("World", "One of everything can be created", async (host, ct) =>
+            SharedSampleWorld world = new SharedSampleWorld(async (host, created, ct) =>
             {
-                world = await SampleWorld.CreateAsync(host, ct).ConfigureAwait(false);
                 await RankedRuns.AddFiveAsync(host.Server.Services.Database, host.Admin.TenantId, new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc), ct).ConfigureAwait(false);
             });
+            ApiSuite suite = new ApiSuite("ServerAccessApi", "Access to every route", kind);
+            suite.Settings["WAFFLE_REQUEST_HISTORY_ENABLED"] = "true";
+            suite.Add("World", "One of everything can be created", async (host, ct) => await world.GetAsync(host, ct).ConfigureAwait(false));
             suite.Add("Contract", "The contract, the route table and OpenAPI name the same routes, roles and answers", ContractAsync);
-            suite.Add("Roles", "Every route refuses callers without sign-in or without the role", (host, ct) => RolesAsync(host, world!, ct));
-            suite.Add("Read", "Every record can be read by a viewer when its route allows it", (host, ct) => ReadAsync(host, world!, ct));
-            suite.Add("OtherTenant", "No route shows or changes anything of another tenant", (host, ct) => OtherTenantAsync(host, world!, ct));
-            suite.Add("TenantParameter", "Only system administrators can choose a tenant", (host, ct) => TenantParameterAsync(host, world!, ct));
-            suite.Add("Paging", "Every list gives the same records in one page, in many pages, with skip and through POST", (host, ct) => PagingAsync(host, world!, ct));
+            suite.Add("Roles", "Every route refuses callers without sign-in or without the role", async (host, ct) => await RolesAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
+            suite.Add("Read", "Every record can be read by a viewer when its route allows it", async (host, ct) => await ReadAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
+            suite.Add("OtherTenant", "No route shows or changes anything of another tenant", async (host, ct) => await OtherTenantAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
+            suite.Add("TenantParameter", "Only system administrators can choose a tenant", async (host, ct) => await TenantParameterAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
+            suite.Add("Paging", "Every list gives the same records in one page, in many pages, with skip and through POST", async (host, ct) => await PagingAsync(host, await world.GetAsync(host, ct).ConfigureAwait(false), ct).ConfigureAwait(false));
             suite.Add("Missing", "Every route with an id answers notFound for an id that does not exist", (host, ct) => MissingAsync(host, ct));
             return suite.Build();
         }
