@@ -2,6 +2,7 @@ namespace Test.Shared
 {
     using System.Collections.Generic;
     using Test.Shared.GeneratorsCoding;
+    using Test.Shared.Review;
     using Touchstone.Core;
 
     /// <summary>
@@ -18,7 +19,15 @@ namespace Test.Shared
         {
             return new List<TestSuiteDescriptor>
             {
-                SqlSandboxTests.Suite()
+                SqlSandboxTests.Suite(),
+                SqlTests.Suite(),
+                SecurityTests.Suite(),
+                CodeTestsTests.Suite(),
+                AsyncTests.Suite(),
+                TypesTests.Suite(),
+                LogsTests.Suite(),
+                ReviewFixTests.Suite(),
+                LabeledReviewTests.Suite()
             };
         }
     }

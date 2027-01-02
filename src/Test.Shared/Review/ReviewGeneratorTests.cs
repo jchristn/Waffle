@@ -9,6 +9,7 @@ namespace Test.Shared.Review
     using Waffle.Exceptions;
     using Waffle.Generators;
     using Waffle.Generators.Review;
+    using Waffle.Generators.Review.Security;
     using Waffle.Graders;
     using Waffle.Hashing;
     using Waffle.Suites;
@@ -96,9 +97,10 @@ namespace Test.Shared.Review
                 }),
                 ReviewKit.Sync(_Suite, "Scenarios", "Every scenario has several languages and defects; every language has scenarios enough for three tasks", () =>
                 {
+                    CoreAssert.Equal(5, ReviewSecurityScenarios.All.Count, "scenarios about security");
                     CoreAssert.Equal(10, ReviewScenarios.All.Count, "scenarios");
                     CoreAssert.Equal(10, ReviewScenarios.All.Select(s => s.Id).Distinct().Count(), "ids");
-                    foreach (ReviewScenario s in ReviewScenarios.All)
+                    foreach (ReviewScenario s in ReviewScenarios.All.Concat(ReviewSecurityScenarios.All))
                     {
                         CoreAssert.True(s.Snippets.Count >= 2 && s.Snippets.Select(x => x.Language).Distinct().Count() == s.Snippets.Count, s.Id + " languages");
                         foreach (ReviewSnippet x in s.Snippets)
@@ -120,7 +122,8 @@ namespace Test.Shared.Review
                     HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
                     for (int i = 0; i < 6000; i++)
                     {
-                        ReviewChange c = ReviewBuilder.Build(SeededRandom.From(3, "defects", i.ToString(System.Globalization.CultureInfo.InvariantCulture)), 1 + i % 3, 1 + i % 3);
+                        SeededRandom random = SeededRandom.From(3, "defects", i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                        ReviewChange c = i % 4 == 3 ? ReviewBuilder.Build(random, ReviewSecurityScenarios.All, 1 + i % 3, 1 + i % 3) : ReviewBuilder.Build(random, 1 + i % 3, 1 + i % 3);
                         CoreAssert.True(c.Seeds.Count >= 1 && c.Seeds.Count <= 1 + i % 3, "count of defects");
                         CoreAssert.Equal(c.Seeds.Count, c.Seeds.Select(s => s.Item.Id).Distinct().Count(), c.Id + " item ids");
                         CheckSpec spec = new CheckSpec { Id = "r", Items = c.Seeds.Select(s => s.Item).ToList(), Distractors = ReviewUnrelated.For(c), Review = new ReviewSpec { MaxUnrelated = 0 } };
@@ -133,13 +136,14 @@ namespace Test.Shared.Review
                             CoreAssert.True(others.Count == 0, c.Language + " " + s.Item.Id + " is also found as " + String.Join(", ", others));
                         }
                     }
-                    int all = ReviewScenarios.All.Sum(s => s.Snippets.Sum(x => x.Defects.Count));
+                    int all = ReviewScenarios.All.Concat(ReviewSecurityScenarios.All).Sum(s => s.Snippets.Sum(x => x.Defects.Count));
                     CoreAssert.True(seen.Count >= all, "all " + all + " defects appear, saw " + seen.Count);
                 }),
                 ReviewKit.Sync(_Suite, "LabeledFindings", "Findings worded by hand are credited at the right place, and vague remarks there are not", () =>
                 {
                     List<ReviewChange> changes = ReviewFixedChanges.All(true);
                     for (int i = 0; i < 4000; i++) changes.Add(ReviewBuilder.Build(SeededRandom.From(8, "labeled", i.ToString(System.Globalization.CultureInfo.InvariantCulture)), 1, 1));
+                    for (int i = 0; i < 1000; i++) changes.Add(ReviewBuilder.Build(SeededRandom.From(9, "labeled", i.ToString(System.Globalization.CultureInfo.InvariantCulture)), ReviewSecurityScenarios.All, 1, 1));
                     HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
                     foreach (ReviewChange c in changes)
                         foreach (ReviewSeed s in c.Seeds.Where(x => seen.Add(c.Language + c.Id + x.Item.Id)))
@@ -148,7 +152,7 @@ namespace Test.Shared.Review
                             foreach (string text in LabeledFindings.Right[s.Item.Id]) CoreAssert.Equal(1, FoundAtPlace(s.Item, text), c.Language + " " + s.Item.Id + ": " + text);
                             foreach (string text in LabeledFindings.Vague) CoreAssert.Equal(0, FoundAtPlace(s.Item, text), c.Language + " " + s.Item.Id + ": " + text);
                         }
-                    CoreAssert.True(seen.Count >= 60, "defects looked at: " + seen.Count);
+                    CoreAssert.True(seen.Count >= 90, "defects looked at: " + seen.Count);
                     CoreAssert.True(ReviewPlaceWords.For("no such defect") == null, "unknown defect");
                     CoreAssert.Throws<ArgumentNullException>(() => ReviewPlaceWords.For(null!), "null defect");
                 }),
@@ -178,6 +182,31 @@ namespace Test.Shared.Review
                         CoreAssert.True(!bad[i].Files[0].After().SequenceEqual(good[i].Files[0].After()), bad[i].Id + " differs");
                         foreach (ReviewSeed s in bad[i].Seeds) CoreAssert.True(s.Item.Locations!.Count > 0 && s.Item.Keywords.Any(k => ResponseText.ContainsKeyword(s.Description, k)), bad[i].Id + " " + s.Item.Id);
                     }
+                }),
+                ReviewKit.Sync(_Suite, "FixedNames", "The names of a ledger change vary together: defects are found by their descriptions, and no old name is left", () =>
+                {
+                    HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+                    List<ReviewChange> plain = ReviewFixedChanges.All(true);
+                    for (int i = 0; i < 500; i++)
+                    {
+                        List<ReviewChange> bad = ReviewFixedChanges.Varied(true, SeededRandom.From(5, "names", i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                        List<ReviewChange> good = ReviewFixedChanges.Varied(false, SeededRandom.From(5, "names", i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                        for (int k = 0; k < 8; k++)
+                        {
+                            ReviewChange c = bad[k];
+                            seen.Add(c.Request + String.Join("\n", c.Files[0].After()));
+                            CoreAssert.Equal(plain[k].Id + String.Join(",", plain[k].Seeds.Select(s => s.Item.Id)), c.Id + String.Join(",", c.Seeds.Select(s => s.Item.Id)), "the same defects");
+                            CoreAssert.Equal(c.Request, good[k].Request, "request");
+                            CoreAssert.True(c.Files[0].Before().SequenceEqual(good[k].Files[0].Before()), c.Id + " starts from the same file");
+                            string all = c.Request + String.Join("\n", c.Files[0].After()) + String.Join("\n", c.Seeds.Select(s => s.Description + String.Join("\n", s.Item.Keywords)));
+                            CoreAssert.True(!System.Text.RegularExpressions.Regex.IsMatch(all, @"\b(?:an|An) (?:wallet|purse|budget|fund)|\b(?:a|A) (?:account|auditor|inspector|observer|examiner|assessor)"), "articles: " + all);
+                            CoreAssert.True(c.Request.Contains(c.Files[0].Path, StringComparison.Ordinal), "the request names the file");
+                            CheckSpec spec = new CheckSpec { Id = "r", Items = c.Seeds.Select(s => s.Item).ToList(), Distractors = ReviewUnrelated.For(c), Review = new ReviewSpec { MaxUnrelated = 0 } };
+                            ReviewKit.Expect(spec, ReviewWriter.Reply(i % 2 == 0, "REQUEST_CHANGES", c.Seeds), String.Join(" ", c.Seeds.Select(s => s.Item.Id + "+ at." + s.Item.Id + "+")) + " precision+ verdict+", c.Id);
+                        }
+                    }
+                    CoreAssert.True(seen.Count > 2000, "different changes: " + seen.Count);
+                    CoreAssert.Throws<ArgumentNullException>(() => ReviewFixedChanges.Varied(true, null!), "null");
                 }),
                 ReviewKit.Sync(_Suite, "Unrelated", "Unrelated kinds never name what a change is about", () =>
                 {
@@ -222,7 +251,7 @@ namespace Test.Shared.Review
                 ReviewKit.Sync(_Suite, "Options", "Unknown options are errors", () =>
                 {
                     CoreAssert.Equal(1, Generate("{}").Count, "defaults work");
-                    foreach (string bad in new string[] { "{\"format\":\"xml\"}", "{\"score\":\"speed\"}", "{\"tasks\":4}", "{\"tasks\":-1}" })
+                    foreach (string bad in new string[] { "{\"format\":\"xml\"}", "{\"score\":\"speed\"}", "{\"tasks\":4}", "{\"tasks\":-1}", "{\"family\":\"other\"}" })
                         CoreAssert.Throws<SuiteValidationException>(() => Generate(bad), bad);
                     CoreAssert.Throws<ArgumentNullException>(() => new ReviewGenerator().Generate(null!), "null");
                 })
@@ -244,7 +273,7 @@ namespace Test.Shared.Review
         private static bool IsClean(ReviewFile file, ReviewLanguageEnum language)
         {
             List<string> changed = file.Lines.Where(l => l.Region.Length > 0).Select(l => l.Text).ToList();
-            foreach (ReviewSnippet x in ReviewScenarios.All.SelectMany(s => s.Snippets).Where(x => x.Language == language))
+            foreach (ReviewSnippet x in ReviewScenarios.All.Concat(ReviewSecurityScenarios.All).SelectMany(s => s.Snippets).Where(x => x.Language == language))
             {
                 List<string> expected = ReviewSource.Parse(x.Source, new List<string>()).Where(l => l.Region.Length > 0).Select(l => l.Text).ToList();
                 if (expected.Count == changed.Count && expected.Zip(changed).All(p => Fits(p.First, p.Second))) return true;

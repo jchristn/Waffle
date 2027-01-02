@@ -39,4 +39,15 @@
     <None Include="..\..\packs\**" Link="packs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- SQLite comes with libraries for many systems. The tool keeps those of the systems it is released for, and of Alpine. -->
+  <PropertyGroup>
+    <_SqliteSystems>;win-x64;win-arm64;osx-x64;osx-arm64;linux-x64;linux-arm64;linux-musl-x64;linux-musl-arm64;</_SqliteSystems>
+  </PropertyGroup>
+  <Target Name="TrimSqliteSystems" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <_SqliteUnused Include="@(RuntimeTargetsCopyLocalItems)" Condition="'%(RuntimeTargetsCopyLocalItems.NuGetPackageId)' == 'SQLitePCLRaw.lib.e_sqlite3' And !$(_SqliteSystems.Contains(';%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier);'))" />
+      <RuntimeTargetsCopyLocalItems Remove="@(_SqliteUnused)" />
+    </ItemGroup>
+  </Target>
+
 </Project>

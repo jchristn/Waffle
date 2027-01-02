@@ -27,6 +27,9 @@ namespace Waffle.Generators.Code.Functions
         /// </summary>
         public const int HiddenTests = 16;
 
+        // What the interpreter knows, as the prompts say it.
+        internal const string Language = "It knows functions (also nested and recursive), loops, conditions, comprehensions, lambda, numbers, strings, lists, tuples, dicts, sets and their usual built-in functions and methods. It has no import, class, try, raise, assert, yield and with, no *args parameters, no ** except as a power, and no f-strings or other text formatting.";
+
         /// <inheritdoc />
         public string Name
         {
@@ -81,7 +84,7 @@ namespace Waffle.Generators.Code.Functions
 
             StringBuilder sb = new StringBuilder("Write a Python function ").Append(task.Name).Append('(').Append(task.Parameters).Append(").\n\n").Append(task.Statement).Append("\n\nExamples:\n");
             foreach (KeyValuePair<string, string> t in examples) sb.Append("- ").Append(task.Name).Append('(').Append(t.Key.Substring(1, t.Key.Length - 2)).Append(") returns ").Append(t.Value).Append('\n');
-            sb.Append("\nThe function is tested on other inputs, including very small ones, in a small Python interpreter. It knows functions (also nested and recursive), loops, conditions, comprehensions, lambda, numbers, strings, lists, tuples, dicts, sets and their usual built-in functions and methods. It has no import, class, try, raise, assert, yield and with, no *args parameters, no ** except as a power, and no f-strings or other text formatting. End your reply with the complete function in one code block.");
+            sb.Append("\nThe function is tested on other inputs, including very small ones, in a small Python interpreter. " + Language + " End your reply with the complete function in one code block.");
             CaseInstance c = CaseKit.Single(context, null, null, sb.ToString(), "```python\n" + task.Solution + "\n```");
             CaseKit.Grader(c, "checker", CaseKit.Checker("function", ScriptTestsChecker.CheckerName, new Dictionary<string, string>(StringComparer.Ordinal)
             {
@@ -108,7 +111,7 @@ namespace Waffle.Generators.Code.Functions
             return ret;
         }
 
-        private static bool Right(List<ScriptNode> program, string function, KeyValuePair<string, string> test)
+        internal static bool Right(List<ScriptNode> program, string function, KeyValuePair<string, string> test)
         {
             try
             {
@@ -121,7 +124,7 @@ namespace Waffle.Generators.Code.Functions
         }
 
         // JSON with a space after commas, so that it reads like Python.
-        private static string Json(JsonNode value)
+        internal static string Json(JsonNode value)
         {
             if (value is JsonArray list) return "[" + String.Join(", ", list.Select(i => Json(i!))) + "]";
             using (MemoryStream ms = new MemoryStream())

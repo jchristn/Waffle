@@ -80,7 +80,7 @@ namespace Test.Shared.GeneratorsCoding
                         "SELECT COUNT(*) FROM " + many, "SELECT a.name FROM " + many + " ORDER BY b.name, c.name", "SELECT zeroblob(1000000000)", "SELECT printf('%1000000d', 1)", "SELECT replace(hex(zeroblob(900)), '0', hex(zeroblob(900)))",
                         "SELECT group_concat(a.name || b.name) FROM people a, people b, people c, people d, people e", "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) SELECT i FROM n",
                         "SELECT COUNT(*) FROM " + many + " WHERE instr(hex(zeroblob(900 + l.id)), hex(zeroblob(800 + k.id)) || '1') > 0", "SELECT COUNT(*) FROM " + many + " WHERE hex(zeroblob(900 + a.id + l.id + k.id + b.id)) LIKE '%0%0%0%0%0%0%0%0%0%0%0%0%0%0%0%0%0%0%0%0%0%0%0%0%1'",
-                        "SELECT " + String.Join(", ", Enumerable.Repeat("1", 60)), "SELECT " + new string('(', 400) + "1" + new string(')', 400), String.Join(" UNION ALL ", Enumerable.Repeat("SELECT 1", 100)), "SELECT 1 " + new string(' ', SqlSandbox.MaxQuery), "SELECT '\0'"
+                        "SELECT " + String.Join(", ", Enumerable.Repeat("1", 60)), "SELECT " + String.Concat(Enumerable.Repeat("(1 + ", 400)) + "1" + new string(')', 400), String.Join(" UNION ALL ", Enumerable.Repeat("SELECT 1", 100)), "SELECT 1 " + new string(' ', SqlSandbox.MaxQuery), "SELECT '\0'"
                     })
                     {
                         Stopwatch time = Stopwatch.StartNew();

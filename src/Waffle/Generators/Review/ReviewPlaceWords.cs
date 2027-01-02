@@ -13,6 +13,21 @@ namespace Waffle.Generators.Review
     {
         private static readonly Dictionary<string, string[]> _Words = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
+            ["changes-any-record"] = new string[] { "owner", "user", "somebody", "someone", "anyone", "authoriz", "idor", "belong" },
+            ["deletes-any-record"] = new string[] { "owner", "user", "somebody", "someone", "anyone", "authoriz", "idor", "belong", "delet" },
+            ["no-not-found"] = new string[] { "changed", "affected", "raise", "throw", "exist", "silent", "success", "row", "ignored", "result" },
+            ["text-in-sql"] = new string[] { "inject", "concat", "parameter", "placeholder", "escap", "bind", "quote", "interpolat" },
+            ["order-in-sql"] = new string[] { "inject", "sort", "order", "column", "default", "title", "concat", "arbitrary" },
+            ["other-shops"] = new string[] { "shop", "tenant", "leak" },
+            ["logs-password"] = new string[] { "password", "credential", "secret", "sensitive" },
+            ["logs-token"] = new string[] { "token", "credential", "secret", "sensitive", "session" },
+            ["unknown-name-passes"] = new string[] { "none", "null", "undefined", "exist", "missing", "crash", "inverted" },
+            ["prices-lost"] = new string[] { "copy", "copied", "lost", "lose", "price", "0", "update", "data" },
+            ["required-without-default"] = new string[] { "default", "null", "fail", "existing" },
+            ["cents-cut-off"] = new string[] { "round", "cent", "cast", "integer", "precision", "lose", "lost" },
+            ["known-key"] = new string[] { "key", "secret", "default", "start" },
+            ["certificates-unchecked"] = new string[] { "default", "off", "disabled", "insecure", "check", "verif" },
+            ["details-shown"] = new string[] { "default", "details", "enabled", "visitor", "leak", "expos" },
             ["accepts-zero"] = new string[] { "zero", "0", "positive", "below 1", "less than 1", "< 1", "<= 0", "at least 1", "no-op" },
             ["auditor-writes"] = new string[] { "auditor", "write", "permission", "right" },
             ["blank-lines"] = new string[] { "blank", "empty", "whitespace", "skip", "trim", "strip" },

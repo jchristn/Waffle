@@ -32,7 +32,8 @@ for package in "$library" "$tool"; do
     grep -qF "$text" "$package"/*.nuspec || fail "$(basename "$package") does not say $text."
   done
 done
-[ "$(grep -o '<dependency id="[^"]*"' "$library"/*.nuspec | sort -u)" = '<dependency id="PrettyId"' ] || fail "the library may depend on PrettyId only."
+[ "$(grep -o '<dependency id="[^"]*"' "$library"/*.nuspec | sort -u)" = '<dependency id="PrettyId"
+<dependency id="SQLitePCLRaw.bundle_e_sqlite3"' ] || fail "the library may depend on PrettyId and SQLite only."
 for tfm in net8.0 net10.0; do
   [ -f "$library/lib/$tfm/Waffle.dll" ] && [ -f "$library/lib/$tfm/Waffle.xml" ] && [ -f "$symbols/lib/$tfm/Waffle.pdb" ] || fail "$tfm lacks the library, its documentation or its symbols."
   # Exactly the packs that are in git: nothing that a build or a run left in the folder.
@@ -44,9 +45,14 @@ done
 
 # Everything else must be of a known kind, so that a report, a key or a settings file cannot slip in.
 strange="$(cd "$work" && find "$(basename "$library")" "$(basename "$symbols")" "$(basename "$tool")" -type f ! -path '*/any/packs/*' \
+  ! -path '*/any/runtimes/*/native/libe_sqlite3.so' ! -path '*/any/runtimes/*/native/libe_sqlite3.dylib' \
   ! -name '*.dll' ! -name '*.pdb' ! -name 'Waffle*.xml' ! -name '*.nuspec' ! -name '.rels' ! -name '*.psmdcp' ! -name '[[]Content_Types[]].xml' \
   ! -name README.md ! -name THIRD_PARTY_NOTICES.md ! -name logo-nuget.png ! -name DotnetToolSettings.xml ! -name Waffle.Cli.deps.json ! -name Waffle.Cli.runtimeconfig.json)"
 [ -z "$strange" ] || fail "unexpected files: $strange"
+systems="$(cd "$tool/tools/net10.0/any/runtimes" && printf '%s ' */native/*e_sqlite3.*)"
+for rid in win-x64 win-arm64 osx-x64 osx-arm64 linux-x64 linux-arm64 linux-musl-x64; do
+  case " $systems" in *" $rid/native/"*) ;; *) fail "the tool has no SQLite for $rid: $systems" ;; esac
+done
 # Neither the folder of the checkout nor the home folder may be named in our own files.
 for private in "$root" "$HOME"; do
   if found="$(grep -rlaF -- "$private" "$library" "$symbols" "$tool" | grep '/Waffle[^/]*$')"; then fail "files name $private: $found"; fi

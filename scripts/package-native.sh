@@ -20,6 +20,12 @@ folder="$work/waffle-$rid"
 mkdir "$folder"
 cp "$published/Waffle.Cli$ext" "$folder/waffle$ext"
 cp -R "$published/packs" "$folder/packs"
+# The library of SQLite, which runs the queries of the code.sql tests, lies beside the program.
+sqlite=""
+for name in libe_sqlite3.dylib libe_sqlite3.so e_sqlite3.dll; do
+  if [ -f "$published/$name" ]; then sqlite="$name"; cp "$published/$name" "$folder/$name"; fi
+done
+[ -n "$sqlite" ] || { echo "$published holds no library of SQLite." >&2; exit 1; }
 cp "$root/README.md" "$root/LICENSE.md" "$folder/"
 cp "$published/Waffle.Cli$ext" "$dist/waffle-$rid$ext"
 
