@@ -61,6 +61,8 @@ namespace Waffle.Generators.Calibration
             string s = AnswerReader.Clean(value);
             Match of = Regex.Match(s, @"^\D*(\d+(?:\.\d+)?)\s*(?:/|out of|of)\s*100(?!\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, _Timeout);
             if (of.Success) return Math.Clamp(Double.Parse(of.Groups[1].Value, CultureInfo.InvariantCulture) / 100, 0, 1);
+            // LaTeX writes the sign with a backslash.
+            s = s.Replace("\\%", "%", StringComparison.Ordinal);
             BigInteger[]? n = AnswerReader.Number(s);
             if (n == null)
             {

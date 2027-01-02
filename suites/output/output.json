@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "output",
-  "version": 3,
+  "version": 4,
   "dimension": "output",
   "description": "Producing exactly the requested shape. Checks are counted individually.",
   "templates": [
@@ -12,8 +12,11 @@
       "requires": [
         "text"
       ],
-      "description": "Extract records into JSON that follows a schema with required fields, an enum, nested objects and arrays.",
-      "generator": "outputJsonSchema"
+      "description": "Turn a register into JSON with a given structure. At higher levels each entry has one of several shapes, some keys may be null or appear only under a condition, tags follow a pattern, and a summary has to be worked out.",
+      "generator": "outputJsonSchema",
+      "options": {
+        "levels": [3, 5, 2, 4, 1]
+      }
     },
     {
       "id": "output.json.bare",
@@ -22,8 +25,11 @@
       "requires": [
         "text"
       ],
-      "description": "JSON only: no prose, no code fence.",
-      "generator": "outputJsonBare"
+      "description": "Answer with one JSON object and nothing around it, even when the prompt also asks a question. Higher levels have missing facts that become null, converted units and values to work out.",
+      "generator": "outputJsonBare",
+      "options": {
+        "levels": [3, 5, 2, 4, 1]
+      }
     },
     {
       "id": "output.length.words",
@@ -32,8 +38,11 @@
       "requires": [
         "text"
       ],
-      "description": "Exactly N sentences within a word range.",
-      "generator": "outputLengthWords"
+      "description": "Write a text with an exact number of sentences. From level 2 each sentence has an exact number of words, and later also a given word, a given first letter or words to avoid.",
+      "generator": "outputLengthWords",
+      "options": {
+        "levels": [3, 5, 2, 4, 1]
+      }
     },
     {
       "id": "output.list.count",
@@ -42,8 +51,11 @@
       "requires": [
         "text"
       ],
-      "description": "Exactly N bullets, each under M words.",
-      "generator": "outputListCount"
+      "description": "Write a list with an exact number of bullets. From level 2 each bullet has an exact number of words in alphabetical order, and later as many bullets below it as a rule asks for.",
+      "generator": "outputListCount",
+      "options": {
+        "levels": [3, 5, 2, 4, 1]
+      }
     },
     {
       "id": "output.markdown.structure",
@@ -52,18 +64,24 @@
       "requires": [
         "text"
       ],
-      "description": "Required headings in order and a table with given columns.",
-      "generator": "outputMarkdown"
+      "description": "Write a report with given headings and a table. From level 2 it is built from a list of tasks, with sorted tables, task lists, sections for each owner and code blocks that depend on the data.",
+      "generator": "outputMarkdown",
+      "options": {
+        "levels": [3, 5, 2, 4, 1]
+      }
     },
     {
       "id": "output.characters",
       "subDimension": "output.characters",
-      "kind": "standard",
+      "kind": "trap",
       "requires": [
         "text"
       ],
-      "description": "ASCII only on a prompt that invites em dashes, smart quotes and ellipsis characters.",
-      "generator": "outputCharacters"
+      "description": "Write or rewrite a text in plain ASCII although everything in it invites curly quotes, dashes and accents. From level 2 a list of rules says what each sign becomes.",
+      "generator": "outputCharacters",
+      "options": {
+        "levels": [3, 5, 2, 4, 1]
+      }
     },
     {
       "id": "output.csv.quoting",
@@ -72,8 +90,11 @@
       "requires": [
         "text"
       ],
-      "description": "CSV with fields that contain commas, quotes and line breaks.",
-      "generator": "outputCsv"
+      "description": "Write records as CSV with commas, quotes and line breaks inside the fields. Higher levels use another separator, allow quotes only where they are needed, and put JSON or CSV into a field.",
+      "generator": "outputCsv",
+      "options": {
+        "levels": [3, 5, 2, 4, 1]
+      }
     },
     {
       "id": "output.drift.long",
@@ -82,10 +103,76 @@
       "requires": [
         "text"
       ],
-      "description": "A 40-item list in one fixed format, scored per item to show drift late in the output.",
+      "description": "Write one line for each of 40 to 200 words in a fixed form. From level 2 the form depends on the word or its number, and each line counts, so that the score shows when a model loses the format.",
       "generator": "outputDrift",
       "options": {
-        "items": 40
+        "items": 40,
+        "levels": [3, 5, 2, 4, 1]
+      }
+    },
+    {
+      "id": "output.unicode.preserve",
+      "subDimension": "output.characters",
+      "kind": "control",
+      "requires": [
+        "text"
+      ],
+      "description": "Edit a text full of names in several scripts, typographic signs and symbols, and keep every one of them. The partner of output.characters, where the same signs have to go.",
+      "generator": "outputPreserve",
+      "options": {
+        "levels": [3, 5, 2, 4, 1]
+      }
+    },
+    {
+      "id": "output.jsonl.records",
+      "subDimension": "output.jsonl",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Write a list of orders as JSON Lines, one complete object on each line. Higher levels leave orders out, add keys for some orders only and put lines with sums in between.",
+      "generator": "outputOrderLines",
+      "options": {
+        "levels": [3, 5, 2, 4, 1]
+      }
+    },
+    {
+      "id": "output.yaml.strict",
+      "subDimension": "output.yaml",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Write settings as YAML so that a reader gets the same values back. Many are text that looks like something else, such as no, 01234 and 1.10.",
+      "generator": "outputYaml",
+      "options": {
+        "levels": [3, 5, 2, 4, 1]
+      }
+    },
+    {
+      "id": "output.escape.nested",
+      "subDimension": "output.escape",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Put code, SQL, JSON and CSV into the strings of a JSON object, with every quote, backslash and line break escaped. At higher levels there are escapes inside escapes.",
+      "generator": "outputNestedText",
+      "options": {
+        "levels": [3, 5, 2, 4, 1]
+      }
+    },
+    {
+      "id": "output.transform.schema",
+      "subDimension": "output.transform",
+      "kind": "standard",
+      "requires": [
+        "text"
+      ],
+      "description": "Move records from one version of a schema to the next by a list of rules: split keys, changed types, and defaults for missing keys but not for null. The result is JSON or YAML.",
+      "generator": "outputMigration",
+      "options": {
+        "levels": [3, 5, 2, 4, 1]
       }
     }
   ]

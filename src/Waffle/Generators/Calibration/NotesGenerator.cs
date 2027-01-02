@@ -22,11 +22,11 @@ namespace Waffle.Generators.Calibration
         // Kinds of facts that are asked about, by level, and how many others stand between them.
         private static readonly string[][] _Asked = new string[][]
         {
-            new string[] { "stated", "stated", "batch", "batch", "silent" },
-            new string[] { "stated", "stated", "batch", "scanner", "scanner", "silent" },
-            new string[] { "stated", "moved", "batch", "scanner", "subset", "silent" },
-            new string[] { "stated", "moved", "scanner", "subset", "trucks", "trucks", "silent" },
-            new string[] { "moved", "moved", "subset", "trucks", "two", "two", "silent", "silent" }
+            new string[] { "stated", "batch", "batch", "batch", "batch", "silent" },
+            new string[] { "stated", "batch", "batch", "scanner", "scanner", "silent" },
+            new string[] { "moved", "batch", "scanner", "scanner", "subset", "subset", "silent" },
+            new string[] { "moved", "scanner", "scanner", "subset", "trucks", "trucks", "silent" },
+            new string[] { "moved", "subset", "trucks", "trucks", "two", "two", "two", "silent" }
         };
 
         private static readonly int[] _Others = new int[] { 2, 4, 7, 10, 14 };
@@ -91,9 +91,9 @@ namespace Waffle.Generators.Calibration
             while (true)
             {
                 ParcelNote ret = Draw(r, kind, r.Shuffle(depots), number);
-                // One depot has to be clearly the likeliest.
+                // One depot has to be clearly the likeliest, and far enough from certain that "surely" is a wrong answer.
                 List<double> shares = ret.Chances.Values.Select(c => c.Share).OrderByDescending(s => s).ToList();
-                if (shares.Count < 2 || shares[0] - shares[1] > 0.08) return ret;
+                if (shares.Count < 2 || (shares[0] - shares[1] > 0.08 && shares[0] < 0.88)) return ret;
             }
         }
 
@@ -117,7 +117,7 @@ namespace Waffle.Generators.Calibration
                     note.Text = "Parcel " + parcel + (r.Next(2) == 0 ? " weighed " + r.Range(2, 19) + " kg and left on a Tuesday. The line for its depot is empty." : " had a torn label and was wrapped again. The line for its depot is empty.");
                     return note;
                 case "batch":
-                    int first = r.Range(size * 11 / 20, size * 19 / 20);
+                    int first = r.Range(size * 11 / 20, size * 17 / 20);
                     note.Text = span + " were split at random: " + first + " of them went to " + d[0] + " and the other " + (size - first) + " to " + d[1] + ".";
                     note.Chances[d[0]] = new Odds(first, size);
                     note.Chances[d[1]] = new Odds(size - first, size);
@@ -144,7 +144,7 @@ namespace Waffle.Generators.Calibration
                     note.Chances[d[1]] = Odds.One - here;
                     return note;
                 case "scanner":
-                    int right = r.Range(11, 19);
+                    int right = r.Range(8, 17);
                     note.Text = "A scanner recorded parcel " + parcel + " at " + d[0] + ". Of the records of this scanner, " + right + " in 20 are right; when it is wrong, the other two depots are equally likely.";
                     note.Chances[d[0]] = new Odds(right, 20);
                     note.Chances[d[1]] = new Odds(20 - right, 40);

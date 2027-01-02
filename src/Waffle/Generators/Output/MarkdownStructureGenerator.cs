@@ -5,6 +5,8 @@ namespace Waffle.Generators.Output
     using System.Linq;
     using System.Text;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Output.Layout;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -26,6 +28,8 @@ namespace Waffle.Generators.Output
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { OutlineCases.Make(context, level) };
             List<string> headings = context.Random.Sample(_Headings, context.Random.Range(3, 4));
             List<string> columns = context.Random.Sample(_Columns, 3);
             int tableUnder = context.Random.Next(headings.Count);
@@ -51,6 +55,7 @@ namespace Waffle.Generators.Output
                 new CheckSpec { Id = "order", Rule = "headingOrder", Values = headings },
                 new CheckSpec { Id = "table", Rule = "tableColumns", Values = columns });
             CaseKit.Flaw(CaseKit.Turn(c), OutputFlaws.Model, flawText);
+            if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             return new List<CaseInstance> { c };
         }
 

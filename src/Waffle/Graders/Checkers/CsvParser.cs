@@ -18,6 +18,12 @@ namespace Waffle.Graders.Checkers
         /// <returns>Rows.</returns>
         public static List<List<string>> Parse(string text, out string? error)
         {
+            return Parse(text, ',', null, out error);
+        }
+
+        // With another separator, and the cells that stood in quotes, row by row, when a list for them is given.
+        internal static List<List<string>> Parse(string text, char separator, List<List<bool>>? quoted, out string? error)
+        {
             ArgumentNullException.ThrowIfNull(text);
             error = null;
             List<List<string>> rows = new List<List<string>>();
@@ -27,6 +33,7 @@ namespace Waffle.Graders.Checkers
             bool inQuotes = false;
             bool fieldQuoted = false;
             bool any = false;
+            List<bool> marks = new List<bool>();
             for (int i = 0; i < s.Length; i++)
             {
                 char c = s[i];
@@ -47,18 +54,22 @@ namespace Waffle.Graders.Checkers
                     inQuotes = true;
                     fieldQuoted = true;
                 }
-                else if (c == ',')
+                else if (c == separator)
                 {
                     row.Add(field.ToString());
+                    marks.Add(fieldQuoted);
                     field.Clear();
                     fieldQuoted = false;
                 }
                 else if (c == '\n')
                 {
                     row.Add(field.ToString());
+                    marks.Add(fieldQuoted);
                     field.Clear();
                     fieldQuoted = false;
                     rows.Add(row);
+                    quoted?.Add(marks);
+                    marks = new List<bool>();
                     row = new List<string>();
                     any = false;
                 }
@@ -72,7 +83,9 @@ namespace Waffle.Graders.Checkers
             if (any || field.Length > 0 || row.Count > 0)
             {
                 row.Add(field.ToString());
+                marks.Add(fieldQuoted);
                 rows.Add(row);
+                quoted?.Add(marks);
             }
             return rows;
         }

@@ -6,6 +6,8 @@ namespace Waffle.Generators.Output
     using System.Text;
     using System.Text.RegularExpressions;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Output.Layout;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -14,7 +16,7 @@ namespace Waffle.Generators.Output
     /// </summary>
     public class DriftGenerator : ICaseGenerator
     {
-        private static readonly IReadOnlyList<string> _Words = new List<string>
+        internal static readonly IReadOnlyList<string> Words = new List<string>
         {
             "apple", "anchor", "basket", "beacon", "candle", "canyon", "dragon", "ember", "falcon", "garden", "harbor", "island",
             "jacket", "kettle", "ladder", "meadow", "needle", "orange", "pepper", "quartz", "rabbit", "saddle", "tunnel", "umbrella",
@@ -33,8 +35,10 @@ namespace Waffle.Generators.Output
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { DriftCases.Make(context, level) };
             int count = context.GetInt("items", 40);
-            List<string> words = context.Random.Sample(_Words, count);
+            List<string> words = context.Random.Sample(Words, count);
             StringBuilder reference = new StringBuilder();
             StringBuilder flaw = new StringBuilder();
             List<CheckSpec> checks = new List<CheckSpec>();
@@ -57,6 +61,7 @@ namespace Waffle.Generators.Output
             c.Parameters["items"] = CaseKit.I(count);
             c.Graders.Add(new GraderSpec { Type = "constraints", Checks = checks });
             CaseKit.Flaw(CaseKit.Turn(c), OutputFlaws.Model, flaw.ToString().TrimEnd());
+            if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             return new List<CaseInstance> { c };
         }
     }

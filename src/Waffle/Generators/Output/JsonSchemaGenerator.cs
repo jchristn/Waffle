@@ -7,6 +7,8 @@ namespace Waffle.Generators.Output
     using System.Text;
     using System.Text.Json;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Output.Data;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -48,6 +50,8 @@ namespace Waffle.Generators.Output
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { RegisterCases.Make(context, level) };
             int count = context.Random.Range(2, 4);
             List<string> names = context.Random.Sample(WordBank.Names, count);
             StringBuilder prose = new StringBuilder();
@@ -93,6 +97,7 @@ namespace Waffle.Generators.Output
                 c.Graders.Add(new GraderSpec { Type = "jsonSchema", SchemaJson = schema, Checks = new List<CheckSpec> { new CheckSpec { Id = "json" } } });
                 CaseKit.Grader(c, "checker", CaseKit.Checker("values", "jsonValuesMatch", new Dictionary<string, string> { ["expected"] = json }));
                 CaseKit.Flaw(CaseKit.Turn(c), OutputFlaws.Model, OutputFlaws.WrapJson(json));
+                if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
                 return new List<CaseInstance> { c };
             }
         }

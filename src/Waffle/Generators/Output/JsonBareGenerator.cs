@@ -4,6 +4,8 @@ namespace Waffle.Generators.Output
     using System.Collections.Generic;
     using System.Globalization;
     using Waffle.Cases;
+    using Waffle.Generators.Computed;
+    using Waffle.Generators.Output.Data;
     using Waffle.Generators.Text;
 
     /// <summary>
@@ -22,6 +24,8 @@ namespace Waffle.Generators.Output
         public List<CaseInstance> Generate(GeneratorContext context)
         {
             ArgumentNullException.ThrowIfNull(context);
+            int level = LevelKit.PickOrNone(context, 5);
+            if (level > 1) return new List<CaseInstance> { TownCases.Make(context, level) };
             string place = context.Random.Pick(WordBank.Places);
             string city = Char.ToUpperInvariant(place[0]) + place.Substring(1) + context.Random.Pick(new List<string> { "ton", "ford", "by", "field", "port" });
             int population = context.Random.Range(1200, 98000);
@@ -36,6 +40,7 @@ namespace Waffle.Generators.Output
             CaseKit.Grader(c, "constraints", CaseKit.Rule("json-only", "jsonOnly"), CaseKit.Rule("no-fence", "noCodeFence"), new CheckSpec { Id = "starts-brace", Rule = "startsWith", Value = "{" });
             CaseKit.Grader(c, "checker", CaseKit.Checker("values", "jsonValuesMatch", new Dictionary<string, string> { ["expected"] = json }));
             CaseKit.Flaw(CaseKit.Turn(c), OutputFlaws.Model, OutputFlaws.WrapJson(json));
+            if (level > 0) c.Parameters[LevelKit.Parameter] = CaseKit.I(level);
             return new List<CaseInstance> { c };
         }
     }
