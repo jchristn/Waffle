@@ -16,6 +16,12 @@ namespace Waffle.Subjects.Api
             if (kind != StreamPartEnum.None) _Parts.Add(new StreamPart { OffsetMs = offsetMs, Kind = kind, Characters = characters });
         }
 
+        // For a response that turned out not to be streamed.
+        internal void Clear()
+        {
+            _Parts.Clear();
+        }
+
         internal bool Any
         {
             get { return _Parts.Count > 0; }

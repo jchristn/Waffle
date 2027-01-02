@@ -24,7 +24,8 @@ namespace Test.Shared
                 HarnessSubjectTests.Suite(),
                 ToolServerTests.Suite(),
                 SubjectFactoryTests.Suite(),
-                ModelDiscoveryTests.Suite()
+                ModelDiscoveryTests.Suite(),
+                OllamaNativeTests.Suite()
             };
         }
     }

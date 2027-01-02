@@ -11,7 +11,7 @@ namespace Waffle.Subjects.Api.Streaming
     /// joined with a line feed. An event that the stream ends without finishing is still returned, because some servers
     /// omit the last blank line.
     /// </summary>
-    internal sealed class SseReader
+    internal sealed class SseReader : IStreamReader
     {
         private readonly StreamReader _Reader;
         private bool _Ended = false;
@@ -27,7 +27,7 @@ namespace Waffle.Subjects.Api.Streaming
         /// </summary>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Its data, or null at the end of the stream.</returns>
-        internal async Task<string?> ReadAsync(CancellationToken token)
+        public async Task<string?> ReadAsync(CancellationToken token)
         {
             StringBuilder? data = null;
             while (!_Ended)

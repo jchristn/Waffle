@@ -15,6 +15,11 @@ namespace Test.Shared.Stub
         public string Content { get; set; } = "";
 
         /// <summary>
+        /// Reasoning in front of the reply, or null. Only Ollama's own API sends it.
+        /// </summary>
+        public string? Thinking { get; set; } = null;
+
+        /// <summary>
         /// Tool calls.
         /// </summary>
         public List<ToolCall> ToolCalls { get; set; } = new List<ToolCall>();

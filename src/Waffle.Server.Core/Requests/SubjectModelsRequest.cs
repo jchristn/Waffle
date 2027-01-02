@@ -27,7 +27,8 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
-        /// Base URL, http or https. Required. Link-local and metadata addresses are refused.
+        /// Base URL, http or https. Required. With <c>ollama</c>, any path other than <c>/v1</c> means that Ollama's own API is below it.
+        /// Link-local and metadata addresses are refused.
         /// </summary>
         public string? Endpoint
         {

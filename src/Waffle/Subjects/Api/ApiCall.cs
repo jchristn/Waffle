@@ -37,6 +37,9 @@ namespace Waffle.Subjects.Api
 
         internal Func<IStreamAssembler>? Assembler { get; set; }
 
+        // Whether a streamed response has one JSON document on each line. Otherwise it has server-sent events.
+        internal bool Lines { get; set; } = false;
+
         internal int? AttemptTimeoutSeconds
         {
             get { return _AttemptTimeoutSeconds; }

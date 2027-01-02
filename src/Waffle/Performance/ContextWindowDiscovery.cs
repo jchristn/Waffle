@@ -26,6 +26,7 @@ namespace Waffle.Performance
         private readonly string _BaseUrl;
         private readonly string _Root;
         private readonly string _Model;
+        private readonly bool _Native;
         private readonly Func<Uri, string?, CancellationToken, Task<JsonDocument>> _Fetch;
 
         /// <summary>
@@ -42,6 +43,11 @@ namespace Waffle.Performance
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
         /// <exception cref="ArgumentException">The endpoint is not an absolute http or https URL, or the model is empty.</exception>
         public ContextWindowDiscovery(Uri endpoint, string model, Func<Uri, string?, CancellationToken, Task<JsonDocument>> fetch)
+            : this(endpoint, model, fetch, false)
+        {
+        }
+
+        private ContextWindowDiscovery(Uri endpoint, string model, Func<Uri, string?, CancellationToken, Task<JsonDocument>> fetch, bool native)
         {
             ArgumentNullException.ThrowIfNull(endpoint);
             ArgumentException.ThrowIfNullOrWhiteSpace(model);
@@ -49,9 +55,22 @@ namespace Waffle.Performance
             if (!endpoint.IsAbsoluteUri || (endpoint.Scheme != Uri.UriSchemeHttp && endpoint.Scheme != Uri.UriSchemeHttps))
                 throw new ArgumentException("The endpoint must be an absolute http or https URL.", nameof(endpoint));
             _BaseUrl = endpoint.GetLeftPart(UriPartial.Path).TrimEnd('/');
-            _Root = endpoint.GetLeftPart(UriPartial.Authority);
+            _Root = native ? _BaseUrl : endpoint.GetLeftPart(UriPartial.Authority);
             _Model = model;
             _Fetch = fetch;
+            _Native = native;
+        }
+
+        /// <summary>
+        /// A search in Ollama's own API only, because a gateway for it passes no other routes.
+        /// </summary>
+        /// <param name="endpoint">Address without /api at the end.</param>
+        /// <param name="model">Model name. Not empty.</param>
+        /// <param name="fetch">Fetches a URL, as for the constructor.</param>
+        /// <returns>Search.</returns>
+        internal static ContextWindowDiscovery ForOllama(Uri endpoint, string model, Func<Uri, string?, CancellationToken, Task<JsonDocument>> fetch)
+        {
+            return new ContextWindowDiscovery(endpoint, model, fetch, true);
         }
 
         /// <summary>
@@ -78,26 +97,28 @@ namespace Waffle.Performance
         {
             token.ThrowIfCancellationRequested();
             ContextWindowReport report = new ContextWindowReport();
-            await LookAsync(report, _BaseUrl + "/models", null, r => ContextWindowParser.Models(r, _Model, new Uri(_BaseUrl).AbsolutePath.TrimEnd('/') + "/models"), _LookupTimeoutSeconds, token).ConfigureAwait(false);
+            if (!_Native) await LookAsync(report, _BaseUrl + "/models", null, r => ContextWindowParser.Models(r, _Model, new Uri(_BaseUrl).AbsolutePath.TrimEnd('/') + "/models"), _LookupTimeoutSeconds, token).ConfigureAwait(false);
             if (!Done(report))
             {
                 JsonObject show = new JsonObject();
                 show["model"] = _Model;
                 bool ollama = await LookAsync(report, _Root + "/api/show", show.ToJsonString(), ContextWindowParser.OllamaShow, _LookupTimeoutSeconds, token).ConfigureAwait(false);
-                if (ollama) await LookAsync(report, _Root + "/api/ps", null, r => ContextWindowParser.OllamaLoaded(r, _Model), _LookupTimeoutSeconds, token).ConfigureAwait(false);
+                if (ollama || (_Native && !Done(report))) await LookAsync(report, _Root + "/api/ps", null, r => ContextWindowParser.OllamaLoaded(r, _Model), _LookupTimeoutSeconds, token).ConfigureAwait(false);
                 if (ollama && load && !Done(report))
                 {
                     // Without a prompt, this route loads the model and writes nothing. What goes wrong here will go wrong in the run too.
+                    // A gateway for Ollama's own API passes the route of a chat for certain; without messages it does the same.
                     JsonObject generate = new JsonObject();
                     generate["model"] = _Model;
+                    if (_Native) generate["messages"] = new JsonArray();
                     generate["stream"] = false;
                     ContextWindowReport loading = new ContextWindowReport();
-                    await LookAsync(loading, _Root + "/api/generate", generate.ToJsonString(), r => new List<ContextWindowFinding>(), _LoadTimeoutSeconds, token).ConfigureAwait(false);
+                    await LookAsync(loading, _Root + (_Native ? "/api/chat" : "/api/generate"), generate.ToJsonString(), r => new List<ContextWindowFinding>(), _LoadTimeoutSeconds, token).ConfigureAwait(false);
                     if (loading.Reason == null) await LookAsync(report, _Root + "/api/ps", null, r => ContextWindowParser.OllamaLoaded(r, _Model), _LookupTimeoutSeconds, token).ConfigureAwait(false);
                 }
-                if (!ollama && !Done(report)) await LookAsync(report, _Root + "/props", null, ContextWindowParser.LlamaProps, _LookupTimeoutSeconds, token).ConfigureAwait(false);
-                if (!ollama && !Done(report)) await LookAsync(report, _Root + "/api/v0/models/" + Uri.EscapeDataString(_Model), null, r => ContextWindowParser.Model(r, "/api/v0/models"), _LookupTimeoutSeconds, token).ConfigureAwait(false);
-                if (!ollama && !Done(report)) await LookAsync(report, _Root + "/info", null, ContextWindowParser.TextGenerationInfo, _LookupTimeoutSeconds, token).ConfigureAwait(false);
+                if (!_Native && !ollama && !Done(report)) await LookAsync(report, _Root + "/props", null, ContextWindowParser.LlamaProps, _LookupTimeoutSeconds, token).ConfigureAwait(false);
+                if (!_Native && !ollama && !Done(report)) await LookAsync(report, _Root + "/api/v0/models/" + Uri.EscapeDataString(_Model), null, r => ContextWindowParser.Model(r, "/api/v0/models"), _LookupTimeoutSeconds, token).ConfigureAwait(false);
+                if (!_Native && !ollama && !Done(report)) await LookAsync(report, _Root + "/info", null, ContextWindowParser.TextGenerationInfo, _LookupTimeoutSeconds, token).ConfigureAwait(false);
             }
             if (report.Findings.Count > 0) Explain(report, null);
             else if (report.Reason == null) Explain(report, PerformanceMessages.ContextNotReported(_Model));

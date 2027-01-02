@@ -34,12 +34,9 @@ waffle run --access api --provider openai --model qwen3:8b --endpoint http://127
 | `--provider` | Wire format | Default endpoint | Default authentication |
 |---|---|---|---|
 | `openai` (default) | Chat Completions (`POST <endpoint>/chat/completions`) | `https://api.openai.com/v1` | `Authorization: Bearer <key>` |
-| `ollama` | Chat Completions, as `openai` | `http://127.0.0.1:11434/v1` | No key. One that is given is sent as `Authorization: Bearer <key>` |
+| `ollama` | Chat Completions, as `openai`, or Ollama's own (`POST <endpoint>/api/chat`), see [below](#the-two-apis-of-ollama) | `http://127.0.0.1:11434/v1` | No key. One that is given is sent as `Authorization: Bearer <key>` |
 | `anthropic` | Messages (`POST <endpoint>/messages`, `anthropic-version: 2023-06-01`) | `https://api.anthropic.com/v1` | `x-api-key: <key>` |
 | `gemini` | generateContent (`POST <endpoint>/models/<model>:generateContent`) | `https://generativelanguage.googleapis.com/v1beta` | `x-goog-api-key: <key>` |
-
-With `ollama`, an address without a path gets `/v1`: `http://192.168.1.20:11434` works as well as
-`http://192.168.1.20:11434/v1`. An Ollama server that was set up with `openai` and its full address keeps working.
 
 The `openai` provider also covers vLLM, LM Studio, the llama.cpp server, OpenRouter, Azure and any other server
 that speaks Chat Completions. Point `--endpoint` at the base URL that ends before `/chat/completions`. For a local
@@ -59,13 +56,42 @@ Behavior common to the four providers:
 - Sampling options (`--temperature`, `--top-p`, `--max-tokens`, `--seed`) are sent only when given and are recorded in
   the report.
 
-Provider differences (`ollama` behaves like `openai`):
+Provider differences (`ollama` behaves like `openai`; its own API is described below):
 
 | Topic | `openai` | `anthropic` | `gemini` |
 |---|---|---|---|
 | `--reasoning-effort` | Sent as `reasoning_effort` as given. | Claude 4.6 and later: `low` to `max` are sent as `output_config.effort` with adaptive thinking. Older models: `low`, `medium` and `high` set a thinking budget of 1024, 4096 and 16000 tokens. Other values are not sent, and the model's own default applies. | Not sent. |
 | `max_tokens` when `--max-tokens` is not given | Not sent. | 4096 (Anthropic requires a value). | Not sent. |
 | Model name | Sent as given. | Sent as given. | A leading `models/` is removed before it goes into the URL. |
+
+### The two APIs of Ollama
+
+Ollama has an OpenAI-compatible API under `/v1` and its own under `/api`. Many gateways in front of Ollama pass only its own. With
+`--provider ollama`, the path of the endpoint chooses, and a slash at the end makes no difference:
+
+| Path of the endpoint | Example | API and addresses |
+|---|---|---|
+| none | `http://192.168.1.20:11434` | OpenAI-compatible: `/v1/chat/completions`, `/v1/models` |
+| ends in `/v1` | `http://192.168.1.20:11434/v1` | OpenAI-compatible: `<endpoint>/chat/completions`, `<endpoint>/models` |
+| ends in `/api` | `http://192.168.1.20:11434/api` | Ollama's own: `<endpoint>/chat`, `/tags`, `/show` and `/ps` |
+| any other | `http://gateway:8900/v1.0/api/some-name/` | Ollama's own: `<endpoint>/api/chat`, `/api/tags`, `/api/show` and `/api/ps` |
+
+Reports show the address in use, so one that ends in `/api` means Ollama's own API. Three addresses need a word more:
+
+- A gateway whose own path ends in `/v1` or `/api`: add `/api` to it, as in `http://gateway:8900/team/v1/api`.
+- A gateway that serves the OpenAI-compatible API under another path, such as `http://gateway:8900/ollama/openai`: use `--provider openai`.
+- An Ollama server that was set up with `openai` and its full address keeps working.
+
+Both APIs run the same model in the same way. With Ollama's own, Waffle sends the settings in the form that it asks for:
+
+- `--temperature`, `--top-p` and `--seed` go into `options`, and `--max-tokens` as `num_predict`. What is not given is not sent.
+- `--reasoning-effort` becomes `think`, with the same meaning as `reasoning_effort` in the other API: `none` turns thinking off, `minimal` is
+  `low`, and `xhigh` is `max`. Other values are sent as given.
+- Thinking before a tool call goes back with the result of the tool, and each result carries the name of its tool.
+- Token counts come from `prompt_eval_count` and `eval_count`, and the finish reason from `done_reason`, as `tool_calls` after a tool call.
+- A key is sent with every request, also with those for the list, the description and the context window.
+- A gateway may pass only the chat and the list. Then the context window stays unknown, so give `--max-context` when it is small. Quantization and
+  size come from the list.
 
 ## Harness subjects
 

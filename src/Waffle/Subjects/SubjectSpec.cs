@@ -45,7 +45,8 @@ namespace Waffle.Subjects
         }
 
         /// <summary>
-        /// Base URL, or null for the provider default.
+        /// Base URL, or null for the provider default. With ollama, an address without a path or with one that ends in /v1 is that of the
+        /// OpenAI-compatible API, and any other path has Ollama's own API below it.
         /// </summary>
         public string? Endpoint { get; set; }
 

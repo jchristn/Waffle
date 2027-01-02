@@ -17,14 +17,15 @@ namespace Test.Shared.Stub
 
     /// <summary>
     /// An in-process HTTP server on 127.0.0.1 that speaks the OpenAI (/v1/chat/completions), Anthropic
-    /// (/v1/messages) and Gemini (/v1beta/models/{model}:generateContent) wire formats. Each request is normalized
-    /// into a StubRequest, captured, and answered by the responder. Thread safe.
+    /// (/v1/messages) and Gemini (/v1beta/models/{model}:generateContent) wire formats, or with a NativePrefix only Ollama's own API below it.
+    /// Each request is normalized into a StubRequest, captured, and answered by the responder. Thread safe.
     /// </summary>
     public sealed class StubModelServer : IDisposable
     {
         private readonly HttpListener _Listener;
         private readonly CancellationTokenSource _Cts = new CancellationTokenSource();
         private readonly List<StubRequest> _Requests = new List<StubRequest>();
+        private readonly List<string> _Rejected = new List<string>();
         private readonly object _Lock = new object();
         private readonly Task _Loop;
         private Func<StubRequest, StubReply> _Responder = r => StubReply.Text("OK");
@@ -75,6 +76,20 @@ namespace Test.Shared.Stub
         /// Answers paths that are not those of a chat, by path. Null, or a reply of null, gives 404. Default null.
         /// </summary>
         public Func<string, StubReply?>? OtherRoutes { get; set; } = null;
+
+        /// <summary>
+        /// Path in front of Ollama's own API, such as /v1.0/api/some-name, as a gateway has. The server then answers {prefix}/api/chat,
+        /// {prefix}/api/tags and what OtherRoutes knows below {prefix}/api/, and 404 for everything else. Null for the other formats.
+        /// </summary>
+        public string? NativePrefix { get; set; } = null;
+
+        /// <summary>
+        /// Paths outside {prefix}/api/ that were asked while NativePrefix is set, in order (a copy).
+        /// </summary>
+        public List<string> Rejected
+        {
+            get { lock (_Lock) return new List<string>(_Rejected); }
+        }
 
         /// <summary>
         /// Model ids answered to GET .../models (OpenAI and Anthropic shape under /v1, Gemini shape under /v1beta).
@@ -204,6 +219,20 @@ namespace Test.Shared.Stub
                 foreach (string? key in ctx.Request.Headers.AllKeys)
                     if (key != null) req.Headers[key.ToLowerInvariant()] = ctx.Request.Headers[key] ?? "";
 
+                if (NativePrefix != null)
+                {
+                    string api = NativePrefix + "/api/";
+                    bool inside = path.StartsWith(api, StringComparison.Ordinal);
+                    lock (_Lock)
+                    {
+                        if (inside) _Requests.Add(req);
+                        else _Rejected.Add(path);
+                    }
+                    if (!inside) await WriteAsync(ctx, 404, "{\"error\":\"no such route\"}", null).ConfigureAwait(false);
+                    else await HandleNativeAsync(ctx, req, path.Substring(api.Length)).ConfigureAwait(false);
+                    return;
+                }
+
                 if (String.Equals(ctx.Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) && path.EndsWith("/models", StringComparison.Ordinal))
                 {
                     req.Provider = "models";
@@ -302,6 +331,61 @@ namespace Test.Shared.Stub
             }
         }
 
+        private async Task HandleNativeAsync(HttpListenerContext ctx, StubRequest req, string route)
+        {
+            bool get = String.Equals(ctx.Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase);
+            StubReply? reply = null;
+            bool stream = false;
+            if (route == "tags" && get)
+            {
+                req.Provider = "models";
+                JsonArray models = new JsonArray();
+                foreach (string id in Models) models.Add((JsonNode)new JsonObject { ["name"] = id, ["model"] = id, ["size"] = 1, ["details"] = new JsonObject { ["parameter_size"] = "8.0B", ["quantization_level"] = "Q4_K_M" } });
+                reply = ModelsReply ?? new StubReply { RawBody = new JsonObject { ["models"] = models }.ToJsonString() };
+            }
+            else if (route == "chat" && !get)
+            {
+                req.Provider = "ollama";
+                using (JsonDocument doc = JsonDocument.Parse(req.RawBody))
+                {
+                    ParseOllama(doc.RootElement, req);
+                    JsonElement said = Prop(doc.RootElement, "stream");
+                    stream = said.ValueKind != JsonValueKind.False;
+                }
+                reply = Responder(req);
+            }
+            else reply = OtherRoutes?.Invoke(req.Path);
+
+            if (reply == null)
+            {
+                await WriteAsync(ctx, 404, "{\"error\":\"not found\"}", null).ConfigureAwait(false);
+                return;
+            }
+            if (reply.DelayMs > 0) await Task.Delay(reply.DelayMs, _Cts.Token).ConfigureAwait(false);
+            int status = reply.StatusCode ?? 200;
+            if (status != 200 || reply.RawBody != null)
+            {
+                await WriteAsync(ctx, status, reply.RawBody ?? "{\"error\":\"stub error " + status.ToString(CultureInfo.InvariantCulture) + "\"}", reply.RetryAfterSeconds).ConfigureAwait(false);
+                return;
+            }
+            List<JsonObject> documents = BuildOllama(req, reply, stream);
+            if (!stream)
+            {
+                await WriteAsync(ctx, 200, documents[0].ToJsonString(), null).ConfigureAwait(false);
+                return;
+            }
+            ctx.Response.StatusCode = 200;
+            ctx.Response.ContentType = "application/x-ndjson";
+            ctx.Response.SendChunked = true;
+            foreach (JsonObject document in documents)
+            {
+                byte[] line = Encoding.UTF8.GetBytes(document.ToJsonString() + "\n");
+                await ctx.Response.OutputStream.WriteAsync(line, 0, line.Length).ConfigureAwait(false);
+                await ctx.Response.OutputStream.FlushAsync().ConfigureAwait(false);
+            }
+            ctx.Response.Close();
+        }
+
         private static async Task WriteAsync(HttpListenerContext ctx, int status, string body, int? retryAfter)
         {
             byte[] bytes = Encoding.UTF8.GetBytes(body);
@@ -376,6 +460,96 @@ namespace Test.Shared.Stub
                     req.Tools.Add(new ToolDefinition { Name = Str(fn, "name"), Description = Str(fn, "description"), ParametersSchemaJson = p.ValueKind == JsonValueKind.Undefined ? "{}" : p.GetRawText() });
                 }
             }
+        }
+
+        // Arguments must be an object and a tool result must name its tool, as the API documents. Anything else becomes a visible fault.
+        private static void ParseOllama(JsonElement root, StubRequest req)
+        {
+            req.Model = Str(root, "model");
+            JsonElement messages = Prop(root, "messages");
+            if (messages.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement m in messages.EnumerateArray())
+                {
+                    string role = Str(m, "role");
+                    string content = Str(m, "content");
+                    if (role == "system") req.System = req.System == null ? content : req.System + "\n\n" + content;
+                    else if (role == "user") req.Messages.Add(new ChatMessage { Role = MessageRoleEnum.User, Content = content });
+                    else if (role == "tool")
+                    {
+                        string name = Str(m, "tool_name");
+                        if (name.Length < 1) throw new InvalidOperationException("A tool result has no tool_name.");
+                        req.Messages.Add(new ChatMessage { Role = MessageRoleEnum.Tool, Content = content, Name = name, ToolCallId = Str(m, "tool_call_id") });
+                    }
+                    else
+                    {
+                        ChatMessage said = new ChatMessage { Role = MessageRoleEnum.Assistant, Content = content };
+                        JsonElement calls = Prop(m, "tool_calls");
+                        if (calls.ValueKind == JsonValueKind.Array)
+                        {
+                            said.ToolCalls = new List<ToolCall>();
+                            foreach (JsonElement c in calls.EnumerateArray())
+                            {
+                                JsonElement fn = Prop(c, "function");
+                                JsonElement arguments = Prop(fn, "arguments");
+                                if (arguments.ValueKind != JsonValueKind.Object) throw new InvalidOperationException("Arguments are not an object.");
+                                said.ToolCalls.Add(new ToolCall { Id = Str(c, "id"), Name = Str(fn, "name"), ArgumentsJson = arguments.GetRawText() });
+                            }
+                        }
+                        req.Messages.Add(said);
+                    }
+                }
+            }
+            JsonElement tools = Prop(root, "tools");
+            if (tools.ValueKind != JsonValueKind.Array) return;
+            foreach (JsonElement t in tools.EnumerateArray())
+            {
+                JsonElement fn = Prop(t, "function");
+                JsonElement p = Prop(fn, "parameters");
+                req.Tools.Add(new ToolDefinition { Name = Str(fn, "name"), Description = Str(fn, "description"), ParametersSchemaJson = p.ValueKind == JsonValueKind.Undefined ? "{}" : p.GetRawText() });
+            }
+        }
+
+        // One document, or the pieces of a stream: thinking, the text in two halves, each call alone, and the end with the counts.
+        private static List<JsonObject> BuildOllama(StubRequest req, StubReply reply, bool stream)
+        {
+            List<JsonObject> messages = new List<JsonObject>();
+            JsonObject whole = new JsonObject { ["role"] = "assistant", ["content"] = reply.Content };
+            if (reply.Thinking != null)
+            {
+                whole["thinking"] = reply.Thinking;
+                messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = "", ["thinking"] = reply.Thinking });
+            }
+            int half = reply.Content.Length / 2;
+            if (half > 0 && Char.IsLowSurrogate(reply.Content[half])) half++;
+            foreach (string part in new string[] { reply.Content.Substring(0, half), reply.Content.Substring(half) })
+                if (part.Length > 0) messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = part });
+            JsonArray calls = new JsonArray();
+            foreach (ToolCall tc in reply.ToolCalls)
+            {
+                JsonObject call = new JsonObject { ["function"] = new JsonObject { ["index"] = calls.Count, ["name"] = tc.Name, ["arguments"] = ArgsNode(tc.ArgumentsJson) } };
+                calls.Add((JsonNode)call);
+                messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = "", ["tool_calls"] = new JsonArray(call.DeepClone()) });
+            }
+            if (calls.Count > 0) whole["tool_calls"] = calls;
+            if (stream) messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = "" });
+            else messages = new List<JsonObject> { whole };
+            List<JsonObject> ret = new List<JsonObject>();
+            TokenUsage usage = UsageOf(reply);
+            for (int i = 0; i < messages.Count; i++)
+            {
+                JsonObject document = new JsonObject { ["model"] = reply.ServedModel ?? req.Model, ["created_at"] = "2026-12-31T10:00:00Z", ["message"] = messages[i], ["done"] = i == messages.Count - 1 };
+                if (i == messages.Count - 1)
+                {
+                    document["done_reason"] = "stop";
+                    document["total_duration"] = 9000000;
+                    document["prompt_eval_count"] = usage.InputTokens;
+                    document["eval_count"] = usage.OutputTokens;
+                    document["eval_duration"] = 5000000;
+                }
+                ret.Add(document);
+            }
+            return ret;
         }
 
         private static void ParseAnthropic(JsonElement root, StubRequest req)

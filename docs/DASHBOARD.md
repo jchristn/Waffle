@@ -297,6 +297,7 @@ typed instead, because some endpoints have no list. When only a runner can reach
 
 If nothing answers at `127.0.0.1` and the server runs in Docker, the address means the container. Use
 `http://host.docker.internal:11434` for Ollama on the same computer. Choosing **Ollama** fills in an empty address by itself.
+For a gateway in front of Ollama, enter its address with the path, such as `http://gateway:8900/v1.0/api/some-name/`.
 
 ## Structure
 

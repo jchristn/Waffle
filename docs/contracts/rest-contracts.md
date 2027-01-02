@@ -1879,7 +1879,7 @@ Subject to create or change.
 | `description` | string | yes | Description. At most 1024 characters. |
 | `access` | `SubjectAccess` | yes | How it is reached. Default `api`. |
 | `provider` | string | yes | `openai`, `ollama`, `anthropic` or `gemini`. Default `openai`. At most 32 characters. |
-| `endpoint` | string | yes | Base URL, http or https. Link-local and metadata addresses are refused. At most 2048 characters. |
+| `endpoint` | string | yes | Base URL, http or https. With `ollama`, any path other than `/v1` means that Ollama's own API is below it. Link-local and metadata addresses are refused. At most 2048 characters. |
 | `model` | string | yes | Model name. Required for `api` access. At most 256 characters. |
 | `auth` | string | yes | `default`, `bearer`, `header`, `query` or `none`. At most 16 characters. |
 | `authHeader` | string | yes | Header name when `auth` is `header`. At most 128 characters. |
@@ -1904,7 +1904,7 @@ Endpoint to list the models of, before a subject is saved for it. Nothing of it 
 | Field | Type | Null | Description |
 |---|---|---|---|
 | `provider` | string | yes | `openai`, `ollama`, `anthropic` or `gemini`. Default `openai`. At most 32 characters. |
-| `endpoint` | string | yes | Base URL, http or https. Required. Link-local and metadata addresses are refused. At most 2048 characters. |
+| `endpoint` | string | yes | Base URL, http or https. Required. With `ollama`, any path other than `/v1` means that Ollama's own API is below it. Link-local and metadata addresses are refused. At most 2048 characters. |
 | `auth` | string | yes | `default`, `bearer`, `header`, `query` or `none`. At most 16 characters. |
 | `authHeader` | string | yes | Header name when `auth` is `header`. At most 128 characters. |
 | `secretId` | string | yes | Stored secret of the same tenant that holds the key. At most 64 characters. |

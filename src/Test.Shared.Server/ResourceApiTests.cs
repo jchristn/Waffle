@@ -48,6 +48,7 @@ namespace Test.Shared.Server
             suite.Add("SubjectTest", "A subject test sends one request with the stored key and reports each kind of failure", SubjectTestAsync);
             suite.Add("Models", "Models of an endpoint are listed, searched and paged", ModelsAsync);
             suite.Add("UnsavedModels", "Models of an endpoint are listed before a subject is saved, for every style, and nothing of it is stored", UnsavedModelsAsync);
+            suite.Add("OllamaGateway", "A gateway that passes only Ollama's own API is listed, saved and tested", OllamaGatewayAsync);
             suite.Add("UnsavedModelRules", "A list for an unsaved endpoint follows the rules of a subject, and says why there is none", UnsavedModelRulesAsync);
             suite.Add("Endpoints", "Metadata and link-local addresses are refused, also behind names and redirects", EndpointsAsync);
             suite.Add("Judges", "Judges are created, changed and deleted with every rule checked", JudgesAsync);
@@ -328,6 +329,23 @@ namespace Test.Shared.Server
             CoreAssert.Equal("one", (await host.Admin.GetAsync("/api/v1/subjects/" + saved.Id + "/models", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<ModelInfo>>().Objects.Single().Id, "its models");
             CoreAssert.True((await host.Admin.PostAsync("/api/v1/subjects/" + saved.Id + "/test", null, ct).ConfigureAwait(false)).Expect(200).As<SubjectTestResponse>().Succeeded, "its test");
             CoreAssert.Equal("/v1/chat/completions", stub.Requests.Last().Path, "path of the test");
+        }
+
+        private static async Task OllamaGatewayAsync(ServerHost host, CancellationToken ct)
+        {
+            using StubModelServer stub = new StubModelServer(r => StubReply.Text("ready")) { NativePrefix = "/v1.0/api/some-name", Models = new List<string> { "zeta", "alpha" } };
+            string endpoint = stub.BaseUrl + stub.NativePrefix + "/";
+            CoreAssert.Equal("alpha,zeta", await ListAsync(host, new { provider = "ollama", endpoint, apiKey = _Key }, ct).ConfigureAwait(false), "models before the subject is saved");
+            string secret = await SampleWorld.IdAsync(host.Admin, "secrets", new { name = "gateway key", value = _Key }, ct).ConfigureAwait(false);
+            Dictionary<string, object> body = SubjectBody("gateway", endpoint);
+            body["provider"] = "ollama";
+            body["secretId"] = secret;
+            Subject saved = (await host.Admin.PostAsync("/api/v1/subjects", body, ct).ConfigureAwait(false)).Expect(201).As<Subject>();
+            CoreAssert.Equal(endpoint, saved.Endpoint, "stored as it was given");
+            CoreAssert.Equal(2, (await host.Admin.GetAsync("/api/v1/subjects/" + saved.Id + "/models", ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<ModelInfo>>().Objects.Count, "models of the subject");
+            SubjectTestResponse test = (await host.Admin.PostAsync("/api/v1/subjects/" + saved.Id + "/test", null, ct).ConfigureAwait(false)).Expect(200).As<SubjectTestResponse>();
+            CoreAssert.True(test.Succeeded && test.Reply == "ready", "test: " + test.Message);
+            CoreAssert.True(stub.Rejected.Count == 0 && stub.Requests.All(r => r.Headers["authorization"] == "Bearer " + _Key), "only its own API, always with the key: " + String.Join(",", stub.Rejected));
         }
 
         private static async Task UnsavedModelRulesAsync(ServerHost host, CancellationToken ct)
