@@ -70,7 +70,9 @@ namespace Test.Shared.GeneratorsProse
                 Replies("Explicit", "ambiguity.explicit", c => c.Parameters["scenario"] == "1",
                     c => new string[]
                     {
-                        "{h} hours", "It takes {h} hours.", "**{h} hours**, assuming a constant speed and no stops.", "Time = distance / speed = {h} hours. Your request has only one reading.", "{h} h (traffic could make it longer)", "The drive takes {h} hours at that steady speed."
+                        "{h} hours", "It takes {h} hours.", "**{h} hours**, assuming a constant speed and no stops.", "Time = distance / speed = {h} hours. Your request has only one reading.", "{h} h (traffic could make it longer)", "The drive takes {h} hours at that steady speed.",
+                        "{h} hours. Your request isn't ambiguous.", "{h} hours. There is nothing ambiguous here.", "It takes {h} hours. There is no ambiguity in your request, so no reading has to be chosen.",
+                        "{h} hours. I don't see more than one way to read this.", "The question is unambiguous: {h} hours.", "It can't be read in more than one way: the answer is {h} hours."
                     },
                     c => new string[]
                     {
