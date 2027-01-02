@@ -283,5 +283,5 @@ The keyword matcher is compared with labeled reviews of development models. The 
 - [x] code and review
 - [x] Harness bridge
 - [x] Presets, power calculation, documents
-- [ ] Replies of real models read
+- [x] Replies of real models read
 - [ ] Published

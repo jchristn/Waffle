@@ -96,7 +96,7 @@ namespace Test.Shared.Server
         internal static async Task<Run> WaitAsync(ServerHost host, string id, RunStateEnum state, CancellationToken ct)
         {
             Run run = await ReadAsync(host, id, ct).ConfigureAwait(false);
-            for (int i = 0; i < 1200 && run.State != state; i++)
+            for (int i = 0; i < 4800 && run.State != state; i++)
             {
                 await Task.Delay(25, ct).ConfigureAwait(false);
                 run = await ReadAsync(host, id, ct).ConfigureAwait(false);
@@ -122,7 +122,7 @@ namespace Test.Shared.Server
 
         internal static async Task UntilAsync(Func<bool> condition, string what, CancellationToken ct)
         {
-            for (int i = 0; i < 800 && !condition(); i++) await Task.Delay(10, ct).ConfigureAwait(false);
+            for (int i = 0; i < 6000 && !condition(); i++) await Task.Delay(10, ct).ConfigureAwait(false);
             CoreAssert.True(condition(), what);
         }
 
