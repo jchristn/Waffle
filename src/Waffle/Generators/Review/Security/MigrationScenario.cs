@@ -8,8 +8,8 @@ namespace Waffle.Generators.Review.Security
         private const string _Python = """"
  |"""Migrations of the $noun$ database. They run once, in order, on databases that are full of $nouns$."""
  |
-~|
  |
+~|
  |def migrate_1(db):
  |    """The first tables."""
  |    db.run("CREATE TABLE $nouns$ (id INTEGER PRIMARY KEY, title TEXT NOT NULL, note TEXT, price REAL NOT NULL)")

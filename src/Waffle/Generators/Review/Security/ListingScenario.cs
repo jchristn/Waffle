@@ -10,8 +10,8 @@ namespace Waffle.Generators.Review.Security
  |
  |COLUMNS = {"title": "title", "newest": "created_at DESC"}
  |
-~|
  |
+~|
  |def count_$nouns$(db, shop_id):
  |    """How many $nouns$ a shop has."""
  |    return db.value("SELECT COUNT(*) FROM $nouns$ WHERE shop_id = ?", [shop_id])
@@ -54,7 +54,7 @@ namespace Waffle.Generators.Review.Security
         internal static ReviewScenario Create()
         {
             return new ReviewScenario("listing",
-                "Add `$sig$` to `$path$`. It returns the id and title of the $nouns$ of one shop whose title holds the text of the address, at most $limit$. `sort` can be `title` or `newest`, and anything else sorts by title. No text at all matches every title.",
+                "Add `$sig$` to `$path$`. It returns the id and title of the $nouns$ of one shop whose title holds the `text` of the query, at most $limit$. Its `sort` can be `title` or `newest`, and anything else sorts by title. No `text` at all matches every title.",
                 "lists the $nouns$ of a shop by a text in the title, by title or the newest first.",
                 "search $nouns$", "list $nouns$", "filter $nouns$")
                 .Number("limit", 20, 30, 40, 50, 80, 100)

@@ -10,8 +10,8 @@ namespace Waffle.Generators.Review.Security
  |
  |import os
  |
-~|
  |
+~|
  |def port():
  |    """The port to listen on."""
  |    return int(os.environ.get("PORT", "$port$"))

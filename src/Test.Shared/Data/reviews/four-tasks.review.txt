@@ -1,0 +1,14 @@
+template: review.detection.prose
+seed: 501
+variant: 3
+source: written by hand
+defects: reserve-partial-as-full, retry-retries-everything, parse-cuts-value
+finding 1: reserve-partial-as-full
+finding 2: retry-retries-everything
+finding 3: parse-cuts-value
+---
+1. shop/badge_stock.py:20 - `if not got` only catches a reservation of zero pieces. When the store has 3 of 5 pieces, `got` is 3 and the function carries on and returns True. Compare with the line: `if got < line.count`.
+2. shop/vehicle_sender.py:20 - `except Exception` is too broad. A permanent error such as a rejected vehicle is sent again and again with pauses, although only `TransientError` may be retried.
+3. shop/contract_settings.py:18 - `split("=")[:2]` drops everything after a second equals sign: `url=a=b` is stored as `a`. Use `split("=", 1)`.
+
+VERDICT: HOLD

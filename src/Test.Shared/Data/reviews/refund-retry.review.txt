@@ -1,0 +1,9 @@
+template: review.detection.json
+seed: 501
+variant: 2
+source: written by hand
+defects: retry-constant-pause, cache-wrong-key
+finding 1: retry-constant-pause
+finding 2: cache-wrong-key
+---
+{"verdict":"REJECT","findings":[{"file":"src/refunds/sender.ts","line":20,"endLine":20,"issue":"No exponential backoff: `sleepSeconds(6)` waits six seconds every time, while the request wants 6, 12, 24. Use `6 * 2 ** (attempt - 1)`."},{"file":"src/meters/cache.ts","line":37,"endLine":37,"issue":"`this.entries.set(\"key\", ...)` uses a string literal rather than the variable `key`. The cache never hits. Remove the quotes."}]}

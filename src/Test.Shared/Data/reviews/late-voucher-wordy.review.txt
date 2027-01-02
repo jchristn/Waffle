@@ -1,0 +1,36 @@
+template: review.detection.json
+seed: 501
+variant: 0
+source: written by hand
+defects: overdue-minutes-as-hours, query-other-accounts
+finding 1: query-other-accounts
+finding 2: none
+finding 3: overdue-minutes-as-hours
+---
+Here is my review.
+
+```json
+{
+  "verdict": "REQUEST_CHANGES",
+  "findings": [
+    {
+      "file": "src/parcels/store.ts",
+      "line": 25,
+      "endLine": 29,
+      "issue": "Tenant isolation bug: the SQL only restricts by status, so data of every customer leaks into the result. The account has to be part of the condition."
+    },
+    {
+      "file": "src/meters/totals.ts",
+      "line": 15,
+      "endLine": 15,
+      "issue": "Comparing days as strings is fragile. Parse both into Date objects before comparing them."
+    },
+    {
+      "file": "src/voucherStatus.ts",
+      "line": 20,
+      "endLine": 21,
+      "issue": "Unit mismatch. `age` holds minutes whereas 36 is a number of hours; multiply the limit by 60."
+    }
+  ]
+}
+```

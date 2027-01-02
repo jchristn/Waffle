@@ -1,0 +1,12 @@
+template: review.detection.fixed
+seed: 501
+variant: 1
+source: written by hand
+defects: check-then-delete
+finding 1: check-then-delete
+finding 2: none
+---
+1. treasury/store.py:28-33 - The balance is checked outside the lock. Another thread can deposit after the check and before the delete, and the wallet is removed although it is no longer empty.
+2. treasury/store.py:32 - The docstring should mention the possible database errors.
+
+VERDICT: REQUEST_CHANGES

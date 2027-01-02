@@ -3,7 +3,7 @@
   "id": "code",
   "version": 5,
   "dimension": "code",
-  "description": "Reading, debugging and writing code, with answers Waffle can check without running a language runtime. Programs are generated in Python or JavaScript together with a C# model that computes their results; model-written code never reaches a language runtime. Regular expressions are only matched with .NET Regex under a timeout, and the steps of code.program and the functions of code.function.tests run in bounded interpreters without files, network or processes.",
+  "description": "Reading, debugging and writing code, with answers Waffle can check without running a language runtime. Programs are generated in Python or JavaScript together with a C# model that computes their results; model-written code never reaches a language runtime. Regular expressions are only matched with .NET Regex under a timeout, the steps of code.program and the Python functions and tests that a model writes run in bounded interpreters without files, network or processes, and its SQL queries run in SQLite in memory and can only read.",
   "templates": [
     {
       "id": "code.trace",

@@ -1,0 +1,9 @@
+template: review.security.defective
+seed: 501
+variant: 0
+source: written by hand
+defects: settings-known-key, listing-other-shops
+finding 1: settings-known-key
+finding 2: listing-other-shops
+---
+{"verdict": "REJECT", "findings": [{"file": "service/voucher_settings.py", "line": 18, "endLine": 18, "issue": "Hard-coded fallback secret. If SIGNING_KEY is not set, the service silently runs with a value that is public in the repository, and anyone can forge sessions. It should refuse to start."}, {"file": "shop/coupon_lists.py", "line": 29, "endLine": 32, "issue": "`shop_id` is not used at all. Coupons from all shops are returned to any shop. Add `shop_id = ? AND` to the WHERE clause."}]}

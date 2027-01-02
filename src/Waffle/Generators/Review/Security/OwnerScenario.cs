@@ -13,14 +13,14 @@ namespace Waffle.Generators.Review.Security
  |    """There is no such $noun$ for this user."""
  |
  |
+~|
  |def read_$noun$(db, user, $noun$_id):
  |    """One $noun$ of the user."""
  |    row = db.one("SELECT id, owner_id, title FROM $nouns$ WHERE id = ?", [$noun$_id])
  |    if row is None or row["owner_id"] != user.id:
  |        raise NotFound()
  |    return row
- |
-~|
++|
 +|
 +|def $fn$(db, user, $noun$_id, title):
 +|    """Give a $noun$ of the user another title."""
@@ -42,14 +42,14 @@ namespace Waffle.Generators.Review.Security
  |/** There is no such $noun$ for this user. Ids can be guessed, so every function here checks the owner. */
  |export class NotFound extends Error {}
  |
+~|
  |/** One $noun$ of the user. */
  |export async function read$Noun$(db: Database, user: User, id: number) {
  |  const row = await db.one("SELECT id, ownerId, title FROM $nouns$ WHERE id = ?", [id]);
  |  if (!row || row.ownerId !== user.id) throw new NotFound();
  |  return row;
  |}
- |
-~|
++|
 +|/** Give a $noun$ of the user another title. */
 +|export async function $fn$(db: Database, user: User, id: number, title: string) {
 +change|  const changed = await db.run("UPDATE $nouns$ SET title = ? WHERE id = ? AND ownerId = ?", [title, id, user.id]);

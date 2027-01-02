@@ -1,0 +1,16 @@
+template: review.security.defective
+seed: 501
+variant: 1
+source: written by hand
+defects: settings-known-key, migration-required-without-default, listing-order-in-sql
+finding 1: listing-order-in-sql
+finding 2: migration-required-without-default
+finding 3: settings-known-key
+finding 4: none
+---
+1. shop/recipe_lists.py:28 - SQL injection through `sort`. `COLUMNS.get(wanted, wanted)` falls back to the raw input, which is then concatenated into ORDER BY. The fallback must be `"title"`.
+2. shop/refund_migrations.py:27 - SQLite refuses `ADD COLUMN ... NOT NULL` without a DEFAULT, so this migration crashes. Add `DEFAULT 'active'`.
+3. service/permit_settings.py:13 - The default for `SIGNING_KEY` is in the source and passes the length check. A deployment that forgets the variable signs its sessions with a key everybody can look up.
+4. shop/refund_migrations.py:29 - `ROUND(price * 100)` may be imprecise for floats. Use a decimal type.
+
+VERDICT: FAIL

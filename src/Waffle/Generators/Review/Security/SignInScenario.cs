@@ -16,8 +16,8 @@ namespace Waffle.Generators.Review.Security
  |
  |log = logging.getLogger("desk")
  |
-~|
  |
+~|
  |def sign_out(sessions, token):
  |    """End a session."""
  |    sessions.remove(token)

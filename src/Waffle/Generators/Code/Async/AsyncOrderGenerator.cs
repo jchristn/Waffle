@@ -40,6 +40,7 @@ namespace Waffle.Generators.Code.Async
                 string prompt = "In which order does this " + (python ? "Python" : "Node.js") + " program print its words?\n\n```" + (python ? "python" : "javascript") + "\n" + program.Text() + "\n```\n\n" +
                     "Everything apart from waiting takes no noticeable time. " + (python ? "It runs with Python 3.12 or later. " : "It runs with Node.js 20 or later, as a CommonJS file. ") + "List the printed words in order; leave out words that are never printed. End with the line ANSWER: <words, separated by commas>.";
                 CaseInstance c = LevelKit.Answered(context, level, prompt, "The program prints one word after the other in this order.\nANSWER: " + answer, "sequence", String.Join(",", loop.Printed), String.Join(",", naive));
+                c.Parameters["words"] = CaseKit.I(loop.Printed.Count);
                 c.Parameters["language"] = python ? "python" : "javascript";
                 CaseKit.Flaw(CaseKit.Turn(c), CodeGuesserHint.Name, "ANSWER: " + String.Join(", ", naive));
                 return new List<CaseInstance> { c };

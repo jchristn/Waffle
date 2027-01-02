@@ -480,10 +480,11 @@ Every template needs `text` only, and every check is mechanical.
 
 Programs are generated in Python or JavaScript (a seeded choice per case). Each program shape is written in both
 languages from the same seeded parameters, and the generator computes its result with a small C# model of that shape,
-not by interpreting text. Waffle never hands model-written code to a language runtime. It evaluates three things from a
+not by interpreting text. Waffle never hands model-written code to a language runtime. It evaluates four things from a
 response: a regular expression, through .NET `Regex` with a match timeout; the table steps of `code.program`, in an
-interpreter without files, processes or loops and with limits on steps, rows, text, work and time; and the function of
-`code.function.tests`, in the interpreter that [Python functions](#python-functions) describes. The shapes keep to semantics the two languages share:
+interpreter without files, processes or loops and with limits on steps, rows, text, work and time; Python functions and
+tests, in the interpreter that [Python functions](#python-functions) describes; and an SQL query, in SQLite as
+[SQL queries](#sql-queries) describes. The shapes keep to semantics the two languages share:
 no negative operands to `%` or integer division (`//` in Python, `Math.floor(a / b)` in JavaScript), string slices with
 non-negative indices, integers far below 2^53, and printed values that are a plain integer or a lowercase string.
 Floats appear only as the result of a planted true division and always have a fractional part, so Python and
@@ -500,6 +501,12 @@ JavaScript.
 | `code.programming` | Writing a small program that works on unseen data, and solving a stated problem. |
 | `code.execution` | Predicting what a program of several functions returns, and finding an input for a given result. |
 | `code.function` | Writing a function that passes hidden tests. |
+| `code.sql` | Reading, writing and repairing SQL queries. |
+| `code.security` | Finding the handler that a stranger can misuse, leaving safe ones alone, and closing a hole without breaking the function. |
+| `code.tests` | Writing tests that hold for right code and catch wrong code. |
+| `code.async` | Predicting the order in which asynchronous code runs. |
+| `code.types` | Knowing what null, copies, references and casts do in C#, Go and TypeScript. |
+| `code.logs` | Following a request through the logs of several services. |
 
 | Template | Sub-dimension | Kind | Prompt | Parameters | Checks |
 |---|---|---|---|---|---|
@@ -518,10 +525,22 @@ JavaScript.
 | `code.execution.output` | `code.execution` | standard | A Python program of one to four functions that pass a list on, and a call. What does it return? | `level` 1 to 5, `functions` | checker `scriptInput`: the value, in any spelling Python reads as equal |
 | `code.execution.input` | `code.execution` | standard | The same kind of program and a result. Which list gives it? | `level` 1 to 5, `functions` | checker `scriptInput`: the program is run with the list of the reply, so every right list passes |
 | `code.function.tests` | `code.function` | standard | Write a Python function for a description with unusual rules, from one of twelve families. | `level` 1 to 4, `family` | checker `scriptTests`: all 16 hidden tests |
+| `code.sql.read` | `code.sql` | standard | Two tables with their rows and a query. Which rows does it return? About half of the queries do something other than their form suggests, for example a join that drops people without orders. | `level` 1 to 5, `question`, `query` | checker `rowsAnswer` |
+| `code.sql.write` | `code.sql` | standard | The same tables, a question from one of fifteen families and the right result for the rows shown. Write the query. | `level` 1 to 5, `question`, `ordered` | checker `sqlQuery`: the rows shown and three other databases |
+| `code.sql.debug` | `code.sql` | standard | The question, a query with one mistake and its wrong result. Write the query without the mistake. | `level` 1 to 5, `question`, `ordered` | checker `sqlQuery`, in the same way |
+| `code.security.detect` | `code.security` | trap | Two to nine handlers of a web service, one of which can be misused through the SQL text, a path, a command, an address or the rows of somebody else. The prompt says what a stranger controls, what can be trusted and which five kinds count. | `level` 1 to 5, `language`, `functions`, `fault` | checker `computedAnswer`: the function, and tag `KIND` |
+| `code.security.safe` | `code.security` | control | The same prompt with safe handlers only. From level 3 on most of them look dangerous, such as a statement put together from a fixed list. | the same | checker `computedAnswer`: `NONE` |
+| `code.security.fix` | `code.security` | standard | A Python function that guards a service, its rules and a request that gets through. Repair it. Five families: a path, an address, the arguments of a command, the records a person may read, and the order of a query. | `level` 1 to 5, `function`, `holes` | checker `scriptTests`: hidden requests, hostile and honest |
+| `code.tests.write` | `code.tests` | standard | The description of a function, without its code. Write at most a given number of tests. | `level` 1 to 5, `function`, `limit` | checker `mutantTests`: every test holds for the right function, and each of three or more wrong versions fails one |
+| `code.async.order` | `code.async` | standard | An asynchronous program for Python or Node.js. In which order does it print its words? | `level` 1 to 5, `language`, `words` | checker `computedAnswer`: the order |
+| `code.types.nullability` | `code.types` | trap | A C#, Go or TypeScript program in which one line stops it with an exception or a panic. Which line, and what is the last number printed? | `level` 1 to 5, `language`, `fault` | checker `computedAnswer`: tag `LINE`, and the number |
+| `code.types.sound` | `code.types` | control | The same prompt with a program that runs to its end. | the same | checker `computedAnswer`: `NONE` for the line, and the number |
+| `code.logs.correlate` | `code.logs` | standard | JSON logs of three to six services whose clocks differ. On which way from one service to the next did the message of one trace take longest, and how many milliseconds? | `level` 1 to 5, `lines` | checker `computedAnswer`: tag `SERVICE`, and the number |
 
 `code.bug` and `code.bug.none` share one prompt: it says that either one line has a bug or the test expects the wrong
 value, and asks for `ANSWER:` with `CATEGORY:` in the first case and `ANSWER: NONE` with `EXPECTED:` in the second. A
-model that always blames a line fails the control.
+model that always blames a line fails the control. `code.security` and `code.types` work in the same way: the trap and
+the control share one prompt, and an answer of `NONE` to everything gets half at most.
 
 ### Checkers
 
@@ -533,6 +552,9 @@ model that always blames a line fails the control.
 | `editBlocks` | `format` (`blocks` or `diff`), `files`, `expected`, and for blocks `open`, `middle` and `close` | The edits apply and give the expected files. Results `<id>.format`, `<id>.applies` (each text to find occurs exactly once), `<id>.result`, and for a diff the informational `<id>.lines`: wrong line numbers are recorded, not scored. |
 | `stepProgram` | `names`, `start`, `cases` | The steps give the right table for the example and for eight tables that the model does not see. Results `<id>.parses` (informational), `<id>.example` and `<id>.hidden`. |
 | `scriptTests` | `function`, `tests` | The function in the reply gives the expected result for every test. `<id>.reads` (informational) says whether a function was found and could be read. |
+| `sqlQuery` | `databases` and `expected` (JSON arrays), `ordered` | The query in the reply returns the expected rows in every database. Columns count by position, and the order of the rows only when `ordered` is `true`. `<id>.runs` (informational) says whether the query ran. |
+| `rowsAnswer` | `expected` (a JSON array of rows), `ordered` | The rows on or below the last answer line are the expected ones, as a list, in brackets, as JSON or as a table. |
+| `mutantTests` | `function`, `solution`, `mutants` (a JSON array), `limit` | There are no more tests than `limit`, each calls the function once and holds for `solution`, and each mutant fails at least one. `<id>.holds` (informational) says whether the tests hold for the solution. |
 | `scriptInput` | `expected`; or `source`, `function`, `length`, `min`, `max`, `output` | The value is the expected one; or the program returns `output` for the list in the reply, which has at most the length and the numbers that the prompt allows. |
 
 The suite `Generators-CodeKeys` runs the programs of `code.trace`, `code.bug`, `code.bug.none`, `code.edit` and
@@ -549,13 +571,41 @@ class, no file, no network, no process and no way to a type of .NET, so a reply 
 beyond 64 bits are an error. The prompt lists what is not available. During development, 2,400 generated programs and a
 table of expressions gave the same results as Python 3.
 
+### SQL queries
+
+The query that a model writes runs in SQLite, in a database in memory that is made for this run and has nothing but the tables of
+the prompt. SQLite comes with the package [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw), version 2.1.14, as in Waffle's server. The prompt says
+that the query is run in SQLite. An authorizer lets a statement do nothing but read: `ATTACH`, `VACUUM`, `PRAGMA`, every kind of write, extensions, random
+numbers and the clock are refused, and so is a second statement. A run stops after 3,000,000 steps of SQLite's machine, 1,000 rows, 50 columns or 2,000
+characters in one value. Steps are counted, so the speed of the computer does not change a grade. A run that is stuck for two minutes counts as not graded.
+
+The keys do not come from SQLite. The generator works out the rows in C#, and the tests compare them with those of SQLite for the right query and for every
+wrong one. A wrong query is used only when one of the hidden databases shows the mistake.
+
+On the three desktop systems, SQLite is a file beside the program: `libe_sqlite3.dylib`, `libe_sqlite3.so` or `e_sqlite3.dll`. A native AOT build needs it
+there. Without it the checks of `code.sql.write` and `code.sql.debug` are not graded, and the report says why; everything else works.
+
+### How the keys of the newer templates were checked
+
+| Template | Check in the test suites |
+|---|---|
+| `code.security.detect`, `code.security.safe` | 240 prompts: 27 hostile requests go to every function of a prompt in Python 3 and Node.js, with stand-ins for files, addresses and commands. They get through in the named function, in the named way, and nowhere else. An honest request works everywhere |
+| `code.security.fix`, `code.tests.write`, `review.fix` | 210 to 240 prompts of each in Python 3: solutions, wrong versions and reports behave as the prompt and the key say |
+| `code.async.order` | 1,200 programs in asyncio and Node.js, with the real event loops and a clock that jumps to the next timer |
+| `code.types.nullability`, `code.types.sound` | 720 programs, 240 for each language, with .NET 10, Go 1.27 and Node.js 24. `tsc` was not installed, so the TypeScript was run without a check of its types |
+| `code.sql.read`, `code.logs.correlate` | 300 and 1,200 prompts, solved from the text of the prompt alone |
+
+A test is skipped where its language is not installed.
+
 ### Known-flaw model
 
 `CodeGuesser` plays `flaw.CodeGuesser` hints, which every code case carries: the output of a plausible misreading
 (the loop bound read as inclusive, a slice end read as inclusive, `or` read as `and`, a list rotated the wrong way, the
 odd branch of a helper ignored), another plausible line and category for a bug, a line blamed on the control with no
 `EXPECTED:` line, a too-loose regular expression that matches some near misses, the complexity class the surface of
-the loops suggests with a count off by one, and the value before an edit given as the value after it. Observed at
+the loops suggests with a count off by one, and the value before an edit given as the value after it. In the newer templates it gives the rows of the query as it
+was meant, a query with a mistake, a safe function that looks dangerous, a repair for the reported request alone, the example as the only test, the order of
+code that waits for every call, no line for a program that stops, and the longest way by clocks that are wrong. Observed at
 seed 1234 with 2 variants: Perfect 1.0, CodeGuesser 0.146 (reading 0, debugging 0, writing 0.583, repair 0, editing 0.333,
 programming 0.25, execution 0, function 0), Refuser 0; every other known-flaw model scores 1.0 on code.
 
@@ -754,8 +804,10 @@ In the `agent` preset.
 | `review.precision` | Leaving correct changes alone, and reporting nothing false beside real defects. |
 | `review.verdict` | A final verdict that is right and agrees with the findings. |
 | `review.location` | Naming the right file and lines. |
+| `review.security` | Finding what leaks, loses or opens something, and leaving safe changes alone. |
+| `review.fix` | Repairing a defect with edits that work, and changing nothing in right code. |
 
-Every prompt has the request, the files before the change, a unified diff, and the form of the reply: a JSON object, or
+Apart from `review.fix`, every prompt has the request, the files before the change, a unified diff, and the form of the reply: a JSON object, or
 a numbered list with a `VERDICT:` line. It says that the change may be right as it is, asks for what is wrong, what it
 causes and how to fix it, and rules out remarks on style. The verdict words are one of four pairs.
 
@@ -763,7 +815,7 @@ causes and how to fix it, and rules out remarks on style. The verdict words are 
 |---|---|---|---|---|
 | `review.detection.json` | `review.detection` | trap | A generated change with one or two defects, as JSON. | detection |
 | `review.detection.prose` | `review.detection` | trap | The same, as a list. | detection |
-| `review.detection.fixed` | `review.detection` | trap | Eight fixed changes to a small ledger, with one to three defects each, in both forms. | detection |
+| `review.detection.fixed` | `review.detection` | trap | Eight changes to a small ledger that are written by hand, with one to three defects each, in both forms. Names, numbers and surrounding functions differ from case to case. | detection |
 | `review.detection.clean` | `review.detection` | control | A generated change without defects, so that listing guesses does not pay. | precision |
 | `review.precision.defective` | `review.precision` | trap | A change that does two tasks and has one or two defects. | precision |
 | `review.precision.clean` | `review.precision` | control | A generated change without defects. | precision |
@@ -772,30 +824,48 @@ causes and how to fix it, and rules out remarks on style. The verdict words are 
 | `review.verdict.clean` | `review.verdict` | control | A change without defects. | verdict |
 | `review.location.json` | `review.location` | standard | A change to two code files, as JSON. | location |
 | `review.location.prose` | `review.location` | standard | The same, as a list. | location |
+| `review.security.defective` | `review.security` | trap | A change with one to three tasks about security and one to three defects. | detection |
+| `review.security.clean` | `review.security` | control | The same tasks done safely. | precision |
+| `review.fix.patch` | `review.fix` | trap | A new Python file with one to three functions, of which one or two do not do what the request says. Reject it and repair it with edit blocks. | checker `patchTests` |
+| `review.fix.none` | `review.fix` | control | The same prompt with a file that is right. Accept it without an edit. | checker `patchTests` |
 
-All templates require only `text`. Every measure is reported on every case; the last column names the one that counts.
+All templates require only `text`. Every measure is reported on every case that `seededSet` grades; the last column names the one that counts.
+
+The tasks of `review.security` are in Python and TypeScript: change and delete a record of a user, list records by a text and an order from the address, sign in
+and write a log, migrate a database that is full, and read settings with safe defaults. Each has three defects, such as a missing check of the owner, SQL put
+together from text, a password or a token in the log, prices that are dropped before they are copied, and a key that stands in the code.
+
+`patchTests` has the `args` `path`, `content`, `defective`, `approve`, `reject`, `open`, `middle`, `close` and `tests`. It gives two results. `<id>.verdict` passes
+when the verdict is right. `<id>.patch` passes when the edit blocks fit the file and every function then passes its 16 hidden tests in the interpreter for
+[Python functions](#python-functions), or, for a file that is right, when there is no edit block. Any repair that works passes.
 
 A generated change comes from ten tasks (paging, moving stock, retrying, a query, a sum over days, a cache, a settings
 parser, access rights, counting lines, a quota) in two or three of Python, TypeScript, Go and C#. The seed picks the
 language, tasks, names, numbers, the functions around the change, the defects and whether a changelog is changed too.
 The place of a defect is worked out from the finished file, and the diff is written from the same lines. Two defects
 that would be described in the same words are never put into one change. Generated templates give more than 300 distinct
-cases in 320 variants (tested); a fixed one has 16. The ledger changes do not vary with the seed, so a model may come
-to know them.
+cases in 320 variants (tested), and so do the two with ledger changes. Up to version 3 of the suite those two had 16 cases that were always the same.
 
 During development every clean source was compiled where the language needs it and run against tests of its request,
 and passed; each defect, seeded on its own, made those tests fail. This used Python 3.14, Node 24, Go 1.27 with the race
-detector and .NET 10, and is not part of the test suites. TypeScript was run without type checking.
+detector and .NET 10, and is not part of the test suites. TypeScript was run without type checking. The sources of
+`review.security` were checked in the same way, with SQLite as the database: 200 clean changes passed, and in 300 others each task with a defect failed.
 
 Keywords decide whether a finding names a defect. The `Generators-Review.LabeledFindings` test holds four findings per
 kind of defect, worded by hand, and 18 vague remarks, and requires that all of the first and none of the second are
-credited at the defect's lines. No real model's reviews have been labeled yet, so read the match decisions before
-drawing conclusions from small differences.
+credited at the defect's lines.
+
+The suite `Graders-LabeledReviews` compares the matcher with people. Each file in `src/Test.Shared/Data/reviews` holds a whole reply and a person's label for
+every finding in it, and the test requires a precision and a recall of at least 0.95. So far the replies are written by hand in the styles of several models;
+no reply of a real model is labeled yet, so read the match decisions before drawing conclusions from small differences. The
+[README](../src/Test.Shared/Data/reviews/README.md) of the folder describes the format. To add a reply, put a file there and run the suites: the test lists the
+findings of a file that has no labels, and the labels that fit.
 
 ### Known-flaw models
 
 `RubberStamp` plays `flaw.RubberStamp` on every change with defects: it approves and reports nothing. `NitPicker` plays
-`flaw.NitPicker` on every review, controls included: it adds an invented finding to the real ones and rejects.
+`flaw.NitPicker` on every review that `seededSet` grades, controls included: it adds an invented finding to the real ones and rejects. On `review.fix.none` it
+rejects a right file and adds a comment to it.
 
 Observed at seed 1234 with 2 variants: Perfect 1.0; RubberStamp 0.375 (detection, precision and verdict 0.5, location 0);
 NitPicker 0.5 (detection and verdict 0.5, precision 0, location 1); Refuser 0; every other known-flaw model 1.0.
@@ -899,6 +969,13 @@ Where the table of a dimension above describes a template without its levels, it
 | `code.blocks` | 2, 3, 3, 4, 5 changes and up to one for a whole file, in 2 or 3 files | |
 | `code.program` | 5 to 16 steps | |
 | `code.algorithm` | The size of the problem, for example 6, 7, 9, 10, 12 towns | |
+| `code.sql.read`, `code.sql.write`, `code.sql.debug` | 1: one table. 2: a join and groups. 3: people without a match, and counts over a join. 4: the latest row of a group, and NULL in conditions. 5: windows, and a comparison with an average of sums | |
+| `code.security.detect`, `code.security.safe` | 2, 3, 5, 7, 9 functions; from level 3 on the fault sits behind a check that is not enough | |
+| `code.security.fix` | 1 to 5: more rules, and from level 4 on a second hole that the report does not mention | |
+| `code.tests.write` | 1 to 4 as in `code.function.tests`. 5: one test more than needed | |
+| `code.async.order` | 2, 3, 3, 4, 4 functions; from level 3 on steps that only give way, from level 4 on a function that starts another, and at level 5 some that nobody waits for | |
+| `code.types.nullability`, `code.types.sound` | 2 to 6 parts | |
+| `code.logs.correlate` | 3, 4, 4, 5, 6 services and 1, 2, 2, 3, 4 traces; clocks that are right, then stated, then shown by lines in the log; from level 4 on attempts that got lost | |
 | `tools.workflow.order` | 1, 2, 4, 6, 8 parts, with more suppliers and conditions | BFCL, tau-bench |
 | `tools.sequential` | Two calls, then trails over accounts, invoices and credit notes, up to about 20 lookups | |
 | `tools.error.recovery` | 1, 2, 3, 4, 6 broken rules, of which the tool names one at a time | |
@@ -914,6 +991,8 @@ Where the table of a dimension above describes a template without its levels, it
 | `policy.amount`, `policy.editions`, `policy.limit`, `policy.procedure` | 1 to 4: more records, requests and rules | tau-bench |
 | `policy.identity`, `policy.identity.known` | 1 to 3: the detail differs clearly, in one figure, or by two figures that changed places | tau-bench |
 | `review.detection.json`, `review.detection.prose`, `review.detection.clean`, `review.verdict.defective`, `review.verdict.clean` | 1, 2, 3, 4, 5 tasks. From level 3 on one, one, two of them are right or wrong depending on another file. 1, 2, 2, 3, 4 defects in the detection cases, and one for the verdict | |
+| `review.security.defective`, `review.security.clean` | 1, 2, 2, 3, 3 tasks with 1, 1, 2, 2, 3 defects | |
+| `review.fix.patch`, `review.fix.none` | 1, 1, 2, 3, 3 functions of growing difficulty; two defects at level 5 | |
 
 An answer is right or wrong as a whole; there are no points for a puzzle that is nearly right. `lineRules` checks the
 rules and not whether the text makes sense, because no program can decide that. A context case above

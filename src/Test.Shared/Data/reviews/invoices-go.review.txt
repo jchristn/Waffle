@@ -1,0 +1,12 @@
+template: review.location.prose
+seed: 501
+variant: 2
+source: written by hand
+defects: keeps-only-last, counts-last-day
+finding 1: counts-last-day
+finding 2: keeps-only-last
+---
+1. internal/invoices/totals.go:23 - Upper bound is inclusive. Invoices dated `last` are still added although the range must stop before that day; use `<`.
+2. internal/invoices/totals.go:24 - The running total is replaced on every match. Should be `total += invoice.Amount`.
+
+VERDICT: REJECT

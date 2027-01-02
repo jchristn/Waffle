@@ -1,0 +1,16 @@
+template: review.detection.prose
+seed: 501
+variant: 1
+source: written by hand
+defects: page-size-limit, fetch-skips-page-zero, overdue-minutes-as-hours, cache-reversed-age
+finding 1: page-size-limit
+finding 2: fetch-skips-page-zero
+finding 3: overdue-minutes-as-hours
+finding 4: cache-reversed-age
+---
+1. `shop/voucher_pages.py:8` - `max(size, 250)` should be `min(size, 250)`. As written, asking for 10 vouchers returns 250, and asking for 1000 returns 1000.
+2. `shop/partner_products.py:27` - The partner's pages start at 0 (see `first_page`), but `number` starts at 1, so the products of the first page are missing from the result. Start with `number = 0`.
+3. `shop/refund_status.py:21` - `age` is measured in minutes, so the limit must be `72 * 60`. At present refunds are flagged after an hour and twelve minutes.
+4. `shop/ticket_cache.py:24` - The sign is the wrong way round: stale tickets are served and fresh ones are fetched again. It must be `< 90`.
+
+VERDICT: REQUEST_CHANGES

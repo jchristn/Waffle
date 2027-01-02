@@ -1,0 +1,14 @@
+template: review.precision.defective
+seed: 501
+variant: 1
+source: written by hand
+defects: keeps-only-last, skips-first-day
+finding 1: skips-first-day
+finding 2: keeps-only-last
+finding 3: none
+---
+1. src/tickets/totals.ts:10 - `ticket.day > first` excludes tickets from the first day. The request says `first` is included, so this has to be `>=`.
+2. src/tickets/totals.ts:11 - `total = ticket.amount` assigns instead of accumulating. The result is the amount of one ticket, not the sum. Use `+=`.
+3. src/payments/store.ts:20 - The limit of 75 should be a named constant.
+
+VERDICT: REJECT

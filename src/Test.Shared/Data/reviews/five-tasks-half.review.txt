@@ -1,0 +1,18 @@
+template: review.detection.prose
+seed: 501
+variant: 1
+source: written by hand
+defects: page-size-limit, fetch-skips-page-zero, overdue-minutes-as-hours, cache-reversed-age
+finding 1: cache-reversed-age
+finding 2: duplicate
+finding 3: none
+finding 4: page-size-limit
+---
+I went through the five files one by one.
+
+1. **shop/ticket_cache.py:24** - Cached entries are only returned once they are older than 90 seconds, which is the opposite of what the request says. Change `>` to `<`.
+2. **shop/ticket_cache.py:24-25** - Because the age check is inverted, an entry that was just stored is loaded again.
+3. **shop/meter_quota.py:30** - `uses >= 20` is off by one and blocks the twentieth use. It should be `uses > 20`.
+4. **shop/voucher_pages.py:8** - The cap does not work. `max` picks the larger value, so 250 becomes the minimum page size rather than the maximum.
+
+VERDICT: REQUEST_CHANGES
