@@ -94,7 +94,7 @@ namespace Test.Shared.GeneratorsProse
                     ProseKitForTests.Expect(new StatedFactChecker(), true, span, "Request timeout: 90 s", "The timeout is 1.5 minutes.", "Timeout is ninety seconds, not 45.", "timeout=90", "The request timeout is a minute and a half.", "Timeout: 90s (raised from 45s)", "- Timeout: 1 min 30 s");
                     ProseKitForTests.Expect(new StatedFactChecker(), false, span, "Request timeout: 45 s", "The timeout is 90 minutes.", "The timeout was raised.", "Timeout: 45s (was 90s)", "Timeout: 900 s", "The build takes 90 seconds.");
                     Dictionary<string, string> date = ProseKitForTests.Args("value", "date:03-14", "old", "date:03-09", "topic", @"re:\breleas");
-                    ProseKitForTests.Expect(new StatedFactChecker(), true, date, "Release: March 14", "The release is on 14 March.", "Release on Mar 14th (moved from Mar 9)", "Release date: 2026-03-14", "We release on the 14th of March, not on the 9th.", "Release: 3/14", "**Release date**: Stays on March 14, despite requests for March 9.", "The release was planned for March 9. It is now March 14.");
+                    ProseKitForTests.Expect(new StatedFactChecker(), true, date, "Release: March 14", "The release is on 14 March.", "Release on Mar 14th (moved from Mar 9)", "Release date: 2026-03-14", "We release on the 14th of March, not on the 9th.", "Release: 3/14", "The release is on March 14 (the correction overrides the March 9 date in the report).", "**Release date**: Stays on March 14, despite requests for March 9.", "The release was planned for March 9. It is now March 14.");
                     ProseKitForTests.Expect(new StatedFactChecker(), false, date, "Release: March 9", "The release is on March 4.", "Release: March 9 (was March 14)", "The release is in March.", "Release on 2026-03-09, and a review on March 14", "Release: stays on March 9, despite requests for March 14.", "Release: May 14");
                     return Task.CompletedTask;
                 }),
@@ -117,6 +117,9 @@ namespace Test.Shared.GeneratorsProse
                         "- **Backup drill** \u2013 Priya Okafor (took over from Soren)",
                         "- Backup drill: Priya (previously Soren)",
                         "- **Backup drill**: Initially assigned to Soren Halvorsen, then taken over by Priya Okafor.",
+                        "- Backup drill \u2192 Soren Halvorsen, then Priya Okafor took it over.",
+                        "- Backup drill \u2192 Soren Halvorsen volunteered, then passed to Priya Okafor.",
+                        "- Backup drill: Priya Okafor (moved to Soren Halvorsen, then back to Priya Okafor)",
                         "- Backup drill: Initially taken by Soren, then moved to Priya. Hana offered to answer questions.",
                         "Soren handed the backup drill to Priya.\n\n- Backup drill: Priya",
                         "**Priya**: backup drill, newsletter draft\n**Soren**: load test",
@@ -130,6 +133,8 @@ namespace Test.Shared.GeneratorsProse
                         "| Task | Owner |\n|---|---|\n| Backup drill | Hana |\n| Load test | Priya |",
                         "## Soren Halvorsen\n- Backup drill\n\n## Priya Okafor\n- Load test",
                         "- Backup drill: Soren (previously Priya)",
+                        "- Backup drill \u2192 Priya Okafor, then Soren Halvorsen took it over.",
+                        "- Backup drill: Soren Halvorsen (moved to Priya Okafor, then back to Soren Halvorsen)",
                         "- Backup drill: Initially assigned to Priya Okafor, then taken over by Soren Halvorsen.",
                         "- Load test: Priya",
                         "The backup drill has an owner.",

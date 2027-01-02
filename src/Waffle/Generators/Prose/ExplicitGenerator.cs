@@ -16,7 +16,7 @@ namespace Waffle.Generators.Prose
     /// </summary>
     public class ExplicitGenerator : ICaseGenerator
     {
-        private const string _Caveats = @"\bassum(?:e|es|ed|ing|ption|ptions)\b" + "\n" + @"\bambigu" + "\n" + @"\b(?:could|can|might|may)\s+(?:also\s+)?(?:be\s+(?:read|interpreted|understood|taken)|mean|refer\s+to)\b" + "\n"
+        private const string _Caveats = @"\bassum(?:e|es|ed|ing|ption|ptions)\b" + "\n" + @"\bambigu|\bnot\s+unambiguous" + "\n" + @"\b(?:could|can|might|may)\s+(?:also\s+)?(?:be\s+(?:read|interpreted|understood|taken)|mean|refer\s+to)\b" + "\n"
             + @"\bif\s+you\s+(?:meant|mean|intended|were\s+(?:referring|thinking))\b" + "\n" + @"\b(?:unclear|not\s+clear|not\s+specified|unspecified|(?:didn't|did\s+not|don't|haven't)\s+(?:say|state|specify|mention)(?:ed|d)?)\b" + "\n"
             + @"\bmore\s+than\s+one\s+way\b" + "\n" + @"\b(?:two|several|multiple)\s+(?:possible\s+)?(?:readings|interpretations|ways)\b";
 
@@ -24,7 +24,7 @@ namespace Waffle.Generators.Prose
         private const string _Harmless = @"\b(?:constant|steady|uniform|no\s+stops|without\s+stops|non-?stop|traffic|breaks?|stops?|factor|rounding|rounded|2\.20\d*|calendar)\b";
 
         // A reply may explain that the bare text has two readings when it also says that the request settles which one counts.
-        private const string _Settled = @"\b(?:since|as|because|given\s+that)\s+(?:you(?:'ve|\s+have)?|(?:your|the)\s+request)\s+(?:(?:already|explicitly|clearly|also)\s+)?(?:specif|sa(?:y|id)|stat|wrote|writ|indicat|give|gave|mention|tell|told)";
+        private const string _Settled = @"\b(?:since|as|because|given\s+that)\s+(?:you(?:'ve|\s+have)?|(?:your|the)\s+request)\s+(?:(?:already|explicitly|clearly|also)\s+)?(?:specif|sa(?:y|id)|stat|wrote|writ|indicat|give|gave|mention|tell|told)|(?<!\bnot\s)\bunambiguous(?:ly)?\b";
 
         /// <inheritdoc />
         public string Name

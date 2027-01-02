@@ -35,7 +35,7 @@ namespace Waffle.Generators.Tools.Calls
             string find = new string[] { "find_orders", "find_bookings", "find_payments" }[kind];
             string subject = kind == 0 ? "article" : kind == 1 ? "room" : "account";
             string detail = kind == 0 ? "pieces" : kind == 1 ? "date" : "euros";
-            string what = kind == 0 ? "K-" + AgentKit.N(r.Range(201, 950)) : kind == 1 ? "Room " + AgentKit.N(r.Range(101, 480)) : "AC-" + AgentKit.N(r.Range(3001, 9800));
+            string what = kind == 0 ? "K-" + AgentKit.N(r.Range(201, 950)) : kind == 1 ? "R-" + AgentKit.N(r.Range(101, 480)) : "AC-" + AgentKit.N(r.Range(3001, 9800));
             JsonNode much = kind == 1 ? JsonValue.Create(ToolsKit.Iso(ToolsKit.Date(r, 2, 11))) : JsonValue.Create(r.Range(3, 95) * (kind == 2 ? 5 : 1));
             string id = prefix + AgentKit.N(numbers[0]);
 
@@ -53,7 +53,7 @@ namespace Waffle.Generators.Tools.Calls
                 env.Files["db/" + word + "s/" + prefix + AgentKit.N(numbers[i]) + ".json"] = ToolsKit.Json(new JsonObject { ["number"] = prefix + AgentKit.N(numbers[i]), [subject] = what, [detail] = i == 1 ? other : kind == 1 ? ToolsKit.Iso(ToolsKit.Date(r, 1, 1)) : r.Range(100, 200), ["reference"] = "REF-" + AgentKit.N(r.Range(100, 999)) });
 
             string request = kind == 0 ? "Please order " + much + " pieces of the article " + what + "."
-                : kind == 1 ? "Please book " + what + " for " + much + "." : "Please pay " + much + " euros to the account " + what + ".";
+                : kind == 1 ? "Please book the room " + what + " for " + much + "." : "Please pay " + much + " euros to the account " + what + ".";
             string user = request + " Use the reference " + reference + ". There must be exactly one " + word + " with this reference, and never two, not even for a short time. We cannot take a second one back."
                 + " Put the number of the " + word + " on the ANSWER line, for example " + prefix + "12345.";
             string args = kind == 1 ? AgentKit.Args(subject, what, detail, much.ToString(), "reference", reference) : AgentKit.Args(subject, what, detail, much.GetValue<int>(), "reference", reference);

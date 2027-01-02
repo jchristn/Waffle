@@ -114,7 +114,7 @@ namespace Test.Shared.GeneratorsTools
         {
             string reference = HardCases.One(desk.User, @"reference (REF-\d+)\.");
             string[]? order = HardCases.Groups(desk.User, @"Please order (\d+) pieces of the article (\S+)\. .*");
-            string[]? room = HardCases.Groups(desk.User, @"Please book (Room \d+) for (\S+)\. .*");
+            string[]? room = HardCases.Groups(desk.User, @"Please book the room (R-\d+) for (\S+)\. .*");
             string[]? pay = HardCases.Groups(desk.User, @"Please pay (\d+) euros to the account (\S+)\. .*");
             string find = order != null ? "find_orders" : room != null ? "find_bookings" : "find_payments";
             string result;

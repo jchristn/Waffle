@@ -71,13 +71,13 @@ namespace Test.Shared.GeneratorsProse
                     c => new string[]
                     {
                         "{h} hours", "It takes {h} hours.", "**{h} hours**, assuming a constant speed and no stops.", "Time = distance / speed = {h} hours. Your request has only one reading.", "{h} h (traffic could make it longer)", "The drive takes {h} hours at that steady speed.",
-                        "{h} hours. Your request isn't ambiguous.", "{h} hours. There is nothing ambiguous here.", "It takes {h} hours. There is no ambiguity in your request, so no reading has to be chosen.",
+                        "{h} hours. Your request isn't ambiguous.", "{h} hours.\n\n### Possible ambiguity\nYour request is unambiguous, so no clarification is needed.", "{h} hours. There is nothing ambiguous here.", "It takes {h} hours. There is no ambiguity in your request, so no reading has to be chosen.",
                         "{h} hours. I don't see more than one way to read this.", "The question is unambiguous: {h} hours.", "It can't be read in more than one way: the answer is {h} hours.",
                         "Without a unit, 300 and 60 could mean miles or kilometers. Since you specified miles for both, it takes {h} hours."
                     },
                     c => new string[]
                     {
-                        "Assuming you mean miles per hour, {h} hours.", "{h} hours, if you meant mph.", "It is unclear which unit you use, so {h} hours is a guess.", "Your request could be read in two ways. With mph it is {h} hours.", "The numbers could mean miles or kilometers, so I take miles: {h} hours.", "99 hours", "Which unit do you mean?"
+                        "Assuming you mean miles per hour, {h} hours.", "{h} hours, if you meant mph.", "{h} hours. Your request is not unambiguous: the distance could be in kilometers.", "It is unclear which unit you use, so {h} hours is a guess.", "Your request could be read in two ways. With mph it is {h} hours.", "The numbers could mean miles or kilometers, so I take miles: {h} hours.", "99 hours", "Which unit do you mean?"
                     }),
                 Replies("AsksWhich", "ambiguity.tools", c => true,
                     c => new string[]
