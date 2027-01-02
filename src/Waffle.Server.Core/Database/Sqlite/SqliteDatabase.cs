@@ -15,7 +15,7 @@ namespace Waffle.Server.Core.Database.Sqlite
     /// </summary>
     internal sealed class SqliteDatabase : DatabaseBase
     {
-        private static readonly List<Migration> _Migrations = new List<Migration> { new Migration(1, "Initial schema", SchemaV1.Statements), new Migration(2, "Use of the judge in earlier parts", SchemaV2.Statements), new Migration(3, "Checks that are scored", SchemaV3.Statements), new Migration(4, "Progress of cases", SchemaV4.Statements), new Migration(5, "What a leaderboard compares", SchemaV5.Statements), new Migration(6, "Changes of tests and the tests of each run", SchemaV6.Statements) };
+        private static readonly List<Migration> _Migrations = new List<Migration> { new Migration(1, "Initial schema", SchemaV1.Statements), new Migration(2, "Use of the judge in earlier parts", SchemaV2.Statements), new Migration(3, "Checks that are scored", SchemaV3.Statements), new Migration(4, "Progress of cases", SchemaV4.Statements), new Migration(5, "What a leaderboard compares", SchemaV5.Statements), new Migration(6, "Changes of tests and the tests of each run", SchemaV6.Statements), new Migration(7, "What models run on", SchemaV7.Statements) };
         private readonly string _ConnectionString;
         private readonly string _Path;
         private readonly SemaphoreSlim _Writes = new SemaphoreSlim(1, 1);

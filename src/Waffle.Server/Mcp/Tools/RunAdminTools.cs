@@ -19,7 +19,7 @@ namespace Waffle.Server.Mcp.Tools
     internal static class RunAdminTools
     {
         private const string _Group = "Runs";
-        private static readonly string[] _Changed = new string[] { "id", "name", "labels", "state", "pinned", "updatedUtc" };
+        private static readonly string[] _Changed = new string[] { "id", "name", "hardware", "labels", "state", "pinned", "updatedUtc" };
 
         /// <summary>
         /// Lists of records by the name of their table.
@@ -47,12 +47,13 @@ namespace Waffle.Server.Mcp.Tools
         /// <returns>Tools.</returns>
         public static IEnumerable<McpTool> All()
         {
-            yield return new McpTool(_Group, "waffle_update_run", "Rename or label a run", RoleEnum.TenantAdministrator,
-                "Changes the name or the labels of a run. labels replaces all labels. Results stay as they are.",
+            yield return new McpTool(_Group, "waffle_update_run", "Change the name, hardware or labels of a run", RoleEnum.TenantAdministrator,
+                "Changes the name, the hardware or the labels of a run. hardware is what the model ran on. labels replaces all labels. Results stay as they are.",
                 new List<McpParameter>
                 {
                     McpParameter.Id("runId", "Run, from waffle_enumerate_runs."),
                     McpParameter.Text("name", "New name.", 256),
+                    McpParameter.Text("hardware", "What the model ran on, such as NVIDIA GB10. Empty text removes it.", 128),
                     McpParameter.Map("labels", "Every label of the run.", 32, 1024)
                 },
                 async call => McpShape.Small(McpShape.Object(await call.Services.Runs.UpdateAsync(call.Caller, call.Id("runId"), call.To<RunUpdateRequest>("runId"), call.Token).ConfigureAwait(false)), _Changed))

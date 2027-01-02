@@ -13,7 +13,7 @@ const src = path.join(root, 'src');
 export const LANGUAGES = ['es', 'pt-BR', 'fr', 'it', 'de', 'zh-Hans', 'ar', 'ru', 'ms', 'hi', 'ja'];
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 /** Proper names, code and formats that read the same in every language. */
-const LITERALS = new Set(['Waffle', 'JSON', 'openapi.json', 'mcp.json', '+', '/', '#', '-', '*', ';', ',', '. ', ':', '(', ')', '%', '/ ', ' /']);
+const LITERALS = new Set(['Waffle', 'NVIDIA GB10', 'JSON', 'openapi.json', 'mcp.json', '+', '/', '#', '-', '*', ';', ',', '. ', ':', '(', ')', '%', '/ ', ' /']);
 const ATTRIBUTES = new Set(['title', 'label', 'aria-label', 'placeholder', 'alt', 'help', 'hint', 'data-hint', 'data-hint-title', 'note', 'summary', 'subtitle', 'description']);
 
 export const sourceHash = (text) => crypto.createHash('sha256').update(text).digest('hex').slice(0, 12);

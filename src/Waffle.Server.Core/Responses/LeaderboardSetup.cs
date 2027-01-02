@@ -7,6 +7,7 @@ namespace Waffle.Server.Core.Responses
     /// </summary>
     public class LeaderboardSetup
     {
+        private string? _Hardware = null;
         private int? _ContextTokens = null;
         private int _Trials = 0;
         private int? _MaxContextTokens = null;
@@ -15,6 +16,15 @@ namespace Waffle.Server.Core.Responses
         private double? _TopP = null;
         private int? _MaxTokens = null;
         private Dictionary<string, string> _SuiteVersions = new Dictionary<string, string>();
+
+        /// <summary>
+        /// What the model ran on: hardware or a service. Speeds on different hardware say little about the models. Null when it is not known.
+        /// </summary>
+        public string? Hardware
+        {
+            get { return _Hardware; }
+            set { _Hardware = Require.MaxLength(value, 128); }
+        }
 
         /// <summary>
         /// How the weights of the model were made smaller, such as <c>Q4_K_M</c>. Null when the endpoint does not tell.

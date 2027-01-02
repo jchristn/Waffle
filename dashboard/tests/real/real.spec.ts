@@ -647,6 +647,6 @@ test('the list says what ran, and a refusal of the server says why', async ({ pa
   const dialog = page.getByRole('dialog');
   await dialog.locator('button[type=submit]').click();
   await expect(dialog).toContainText(`Subject: \u2068${measured.subjectName}\u2069 was deleted.`);
-  await dialog.getByRole('link', { name: 'Duplicate and change' }).click();
+  await dialog.getByRole('link', { name: 'Duplicate' }).click();
   await expect(page.locator('.notice-warning').first()).toContainText(`Subject: ${measured.subjectName} no longer exists.`);
 });

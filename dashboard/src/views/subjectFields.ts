@@ -69,6 +69,7 @@ export function endpointFields(secrets: readonly Secret[], { brief = false, inCo
         return createElement(ModelPicker, { inputId, request: { ...request, ...credential }, problem, tenantId: typeof form.values.tenantId === 'string' ? form.values.tenantId : tenantId, value: String(form.values.model ?? ''), inContainer, onPick: (model: string) => { form.set('model', model); if (form.values.name === '') form.set('name', nameFrom(model)); }, children: input });
       },
     },
+    { name: 'hardware', section: connection, label: field('hardware'), type: 'text', maxLength: 128, placeholder: 'NVIDIA GB10', help: t('subject.hardwareHelp') },
     { name: 'runnerOnly', section: connection, label: field('runnerOnly'), type: 'select', required: true, choices: [{ value: 'false', label: t('common.no') }, { value: 'true', label: t('common.yes') }], initial: 'false', visible: isApi, help: t('subject.runnerOnlyHelp') },
     { name: 'keyReference', section: connection, label: field('keyReference'), type: 'text', maxLength: 256, placeholder: 'env:MODEL_API_KEY', visible: is('runnerOnly', 'true'), help: t('subject.keyReferenceHelp') },
     { name: 'enableTools', section: connection, label: field('enableTools'), type: 'checkbox', initial: true, help: t('subject.toolsHelp') },
@@ -92,5 +93,6 @@ export function subjectRequest(values: Record<string, unknown>): SubjectRequest 
     // An empty string removes a stored value; leaving it out would keep it.
     ...(access === 'api' ? { secretId: (values.secretId as string | null) ?? '' } : {}),
     ...(values.description === null ? { description: '' } : {}),
+    ...(values.hardware === null ? { hardware: '' } : {}),
   } as SubjectRequest;
 }

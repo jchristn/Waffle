@@ -86,6 +86,7 @@ namespace Waffle.Server.Mcp.Tools
                 {
                     McpParameter.Text("dimension", "Rank by this dimension id alone, such as instructions.", 128),
                     McpParameter.Text("model", "Only this model name. It keeps the rank it has among all.", 256),
+                    McpParameter.Text("hardware", "Only runs whose model ran on this, such as NVIDIA GB10 or Ollama Cloud.", 128),
                     McpParameter.Text("tests", "Runs with these versions of the tests that ship with Waffle: original, or a value from waffle_enumerate_test_sets.", 64),
                     McpParameter.Id("subjectId", "Only runs of this subject.", false)
                 }.Concat(McpLists.Paging()).ToList(), async call =>
@@ -99,6 +100,7 @@ namespace Waffle.Server.Mcp.Tools
                 {
                     McpParameter.Text("dimension", "Only the tests of this dimension id, such as instructions.", 128),
                     McpParameter.Text("model", "Only this model name.", 256),
+                    McpParameter.Text("hardware", "Only runs whose model ran on this, such as NVIDIA GB10 or Ollama Cloud.", 128),
                     McpParameter.Text("tests", "Runs with these versions of the tests that ship with Waffle: original, or a value from waffle_enumerate_test_sets.", 64),
                     McpParameter.Id("subjectId", "Only runs of this subject.", false)
                 }.Concat(McpLists.Paging()).ToList(), async call =>

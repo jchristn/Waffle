@@ -205,6 +205,8 @@ export interface Subject {
   harness: string | null;
   /** Name of a command defined on the runner, for `command` access. */
   command: string | null;
+  /** What the model runs on, such as `NVIDIA GB10`: the hardware or the service behind the endpoint. Each run keeps it. Null uses the name of a known service, such as `Ollama Cloud`. */
+  hardware: string | null;
   /** Whether only a runner may call it. */
   runnerOnly: boolean;
   /** Price in US dollars per million input tokens. */
@@ -649,6 +651,8 @@ export interface Run {
   suiteVersions: Record<string, string>;
   /** Id of a suite that ships with Waffle to the hash of the entries that phrase lists of your own add to its lists. Its scores are not ranked with those of the original lists. Empty for most runs. */
   suitePhrases: Record<string, string>;
+  /** What the model ran on, such as `NVIDIA GB10` or `Ollama Cloud`: the hardware or the service behind the endpoint. Copied from the subject when the run was created. Null when nobody said it and the endpoint is not a known service. */
+  hardware: string | null;
   /** How the weights of the model were made smaller, such as `Q4_K_M`. Null when the endpoint does not tell. */
   quantization: string | null;
   /** Number of parameters of the model as the endpoint writes it, such as `30.5B`. Null when it does not tell. */
@@ -2043,6 +2047,8 @@ export interface SubjectRequest {
   harness?: string | null;
   /** Command name. Required for `command` access. At most 128 characters. */
   command?: string | null;
+  /** What the model runs on, such as `NVIDIA GB10`. An empty string removes it, and then a known service such as `Ollama Cloud` is named. At most 128 characters. */
+  hardware?: string | null;
   /** Whether only a runner may call it. Always true for `harness` and `command`. */
   runnerOnly?: boolean | null;
   /** Price in US dollars. 0 to 1000000. */
@@ -3693,6 +3699,8 @@ export interface RunRequest {
 export interface RunUpdateRequest {
   /** Display name. At most 256 characters. */
   name?: string | null;
+  /** What the model ran on, such as `NVIDIA GB10`. An empty string removes it. At most 128 characters. */
+  hardware?: string | null;
   /** Replaces every label, at most 32. */
   labels?: Record<string, string> | null;
 }
@@ -4183,6 +4191,8 @@ export interface LeaderboardEntry {
 
 /** What was measured, and how. A score belongs to this build of a model under these settings, not to its name. */
 export interface LeaderboardSetup {
+  /** What the model ran on: hardware or a service. Speeds on different hardware say little about the models. Null when it is not known. */
+  hardware: string | null;
   /** How the weights of the model were made smaller, such as `Q4_K_M`. Null when the endpoint does not tell. */
   quantization: string | null;
   /** Number of parameters of the model as the endpoint writes it, such as `30.5B`. Null when it does not tell. */

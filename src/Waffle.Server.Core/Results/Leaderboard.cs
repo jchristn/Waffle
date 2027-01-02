@@ -141,7 +141,7 @@ namespace Waffle.Server.Core.Results
         {
             return new LeaderboardSetup
             {
-                Quantization = run.Run.Quantization, ParameterSize = run.Run.ParameterSize, ContextTokens = run.Run.ContextTokens, Trials = run.Run.Trials, Seed = run.Run.Seed,
+                Hardware = run.Run.Hardware, Quantization = run.Run.Quantization, ParameterSize = run.Run.ParameterSize, ContextTokens = run.Run.ContextTokens, Trials = run.Run.Trials, Seed = run.Run.Seed,
                 MaxContextTokens = Whole(run, "maxContextTokens"), MaxToolIterations = Whole(run, "maxToolIterations"), Temperature = Number(run, "temperature"), TopP = Number(run, "topP"), MaxTokens = Whole(run, "maxTokens"),
                 ReasoningEffort = run.Settings.GetValueOrDefault("reasoningEffort"), SuiteVersions = run.Run.SuiteVersions
             };

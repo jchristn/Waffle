@@ -530,7 +530,7 @@ export function Configuration({ run }: Props) {
 
 export function Environment({ run }: Props) {
   const { t, label } = useText();
-  const names = ['executor', 'executorName', 'runnerId', 'machine', 'operatingSystem', 'processor', 'runtime', 'waffleVersion', 'provider', 'endpointHost', 'model', 'servedModel', 'harness', 'judgeModel', 'commandLine', 'queuedUtc', 'startedUtc', 'completedUtc'] as const;
+  const names = ['hardware', 'quantization', 'parameterSize', 'contextTokens', 'executor', 'executorName', 'runnerId', 'machine', 'operatingSystem', 'processor', 'runtime', 'waffleVersion', 'provider', 'endpointHost', 'model', 'servedModel', 'harness', 'judgeModel', 'commandLine', 'queuedUtc', 'startedUtc', 'completedUtc'] as const;
   return (
     <>
       <section className="panel"><h2 {...hint(t('runTabHelp.environment'), t('run.tab.environment'))}>{t('run.tab.environment')}</h2><dl className="facts">{names.map((n) => <div key={n} {...fieldHint(n)}><dt>{label('field', n)}</dt><dd className="wrap-anywhere">{run[n] === null || run[n] === '' ? <span className="muted">{t('missing.notRecorded')}</span> : <FieldValue name={n} value={run[n]} />}</dd></div>)}</dl></section>

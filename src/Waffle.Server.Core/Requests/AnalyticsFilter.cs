@@ -7,6 +7,7 @@ namespace Waffle.Server.Core.Requests
     {
         private string? _SubjectId = null;
         private string? _Model = null;
+        private string? _Hardware = null;
         private string? _Dimension = null;
         private string? _GroupBy = null;
         private string? _Tests = null;
@@ -27,6 +28,15 @@ namespace Waffle.Server.Core.Requests
         {
             get { return _Model; }
             set { _Model = Require.MaxLength(value, 512); }
+        }
+
+        /// <summary>
+        /// Only runs whose model ran on this, such as <c>NVIDIA GB10</c>.
+        /// </summary>
+        public string? Hardware
+        {
+            get { return _Hardware; }
+            set { _Hardware = Require.MaxLength(value, 512); }
         }
 
         /// <summary>

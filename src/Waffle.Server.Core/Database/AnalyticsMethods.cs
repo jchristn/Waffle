@@ -162,15 +162,15 @@ namespace Waffle.Server.Core.Database
             // A replay grades the conversations of another run again.
             conditions.Raw(_NoReplays);
             string window = " OVER (PARTITION BY COALESCE(runs.model, runs.subject_name, 'unknown'), COALESCE(runs.harness, '')";
-            string found = "WITH found AS (SELECT * FROM (SELECT runs.id, runs.name, runs.subject_id, runs.subject_name, runs.model, runs.harness, runs.provider, runs.judge_model, runs.source, runs.output_tokens, runs.pack_output_tokens, runs.measurement_requests, runs.duration_ms, runs.complete, runs.trials, runs.seed, runs.suite_hashes, runs.suite_versions, runs.quantization, runs.parameter_size, runs.context_tokens, runs.report_hash, runs.changes_hash, runs.suite_phrases, COALESCE(runs.started_utc, runs.created_utc) AS at_utc, "
+            string found = "WITH found AS (SELECT * FROM (SELECT runs.id, runs.name, runs.subject_id, runs.subject_name, runs.model, runs.harness, runs.provider, runs.judge_model, runs.source, runs.output_tokens, runs.pack_output_tokens, runs.measurement_requests, runs.duration_ms, runs.complete, runs.trials, runs.seed, runs.suite_hashes, runs.suite_versions, runs.quantization, runs.parameter_size, runs.context_tokens, runs.report_hash, runs.changes_hash, runs.suite_phrases, runs.hardware, COALESCE(runs.started_utc, runs.created_utc) AS at_utc, "
                 + "ROW_NUMBER()" + window + " ORDER BY COALESCE(runs.started_utc, runs.created_utc) DESC, runs.id DESC) AS place, COUNT(*)" + window + ") AS total FROM runs" + conditions.Where + ") numbered WHERE place <= " + LeaderboardRuns.ToString(CultureInfo.InvariantCulture) + ") ";
             List<LeaderboardCandidate> runs = await _Database.ReadAsync(async sql =>
             {
-                List<LeaderboardCandidate> ret = await sql.QueryAsync(found + "SELECT id, name, subject_id, subject_name, model, harness, provider, judge_model, source, output_tokens, pack_output_tokens, measurement_requests, duration_ms, at_utc, total, complete, trials, seed, suite_hashes, suite_versions, quantization, parameter_size, context_tokens, report_hash, changes_hash, suite_phrases FROM found", conditions.Values, r => new LeaderboardCandidate(new Run
+                List<LeaderboardCandidate> ret = await sql.QueryAsync(found + "SELECT id, name, subject_id, subject_name, model, harness, provider, judge_model, source, output_tokens, pack_output_tokens, measurement_requests, duration_ms, at_utc, total, complete, trials, seed, suite_hashes, suite_versions, quantization, parameter_size, context_tokens, report_hash, changes_hash, suite_phrases, hardware FROM found", conditions.Values, r => new LeaderboardCandidate(new Run
                 {
                     Id = r.Text(0), Name = r.Text(1), SubjectId = r.TextOrNull(2), SubjectName = r.TextOrNull(3), Model = r.TextOrNull(4), Harness = r.TextOrNull(5), Provider = r.TextOrNull(6), JudgeModel = r.TextOrNull(7), Source = r.Enum<RunSourceEnum>(8),
                     OutputTokens = r.Long(9), PackOutputTokens = r.Long(10), MeasurementRequests = r.Long(11), DurationMs = r.LongOrNull(12), StartedUtc = r.Time(13), State = RunStateEnum.Completed,
-                    Complete = r.Flag(15), Trials = r.Int(16), Seed = r.IntOrNull(17), SuiteHashes = r.Map(18), SuiteVersions = r.Map(19), Quantization = r.TextOrNull(20), ParameterSize = r.TextOrNull(21), ContextTokens = r.IntOrNull(22), ReportHash = r.TextOrNull(23), ChangesHash = r.TextOrNull(24), SuitePhrases = r.Map(25)
+                    Complete = r.Flag(15), Trials = r.Int(16), Seed = r.IntOrNull(17), SuiteHashes = r.Map(18), SuiteVersions = r.Map(19), Quantization = r.TextOrNull(20), ParameterSize = r.TextOrNull(21), ContextTokens = r.IntOrNull(22), ReportHash = r.TextOrNull(23), ChangesHash = r.TextOrNull(24), SuitePhrases = r.Map(25), Hardware = r.TextOrNull(26)
                 }, r.Long(14))).ConfigureAwait(false);
                 Dictionary<string, LeaderboardCandidate> byId = ret.ToDictionary(c => c.Run.Id, StringComparer.Ordinal);
                 await sql.QueryAsync(found + "SELECT s.run_id, s.dimension, s.sub_dimension FROM found JOIN run_subdimensions s ON s.run_id = found.id WHERE s.score IS NOT NULL", conditions.Values, r =>
@@ -479,6 +479,7 @@ namespace Waffle.Server.Core.Database
             ret.Equal("runs.tenant_id", scope.TenantId);
             ret.Equal("runs.subject_id", filter.SubjectId);
             if (!everyModel) ret.Equal("runs.model", filter.Model);
+            ret.Equal("runs.hardware", filter.Hardware);
             ret.AtLeast("runs.created_utc", filter.CreatedAfterUtc);
             ret.Below("runs.created_utc", filter.CreatedBeforeUtc);
             if (filter.Search != null) ret.Search(new List<string> { "runs.name", "runs.model" }, filter.Search);

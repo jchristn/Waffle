@@ -317,7 +317,7 @@ Every list also has a `POST .../enumerate` form that takes the filter as its JSO
 | POST | `/api/v1/runs` | tenantAdministrator | `RunRequest` | 201 `Run` | `validationFailed`, `notFound`, `profileInvalid`, `selectionInvalid`, `idempotencyMismatch`, `noExecutor` | Create a run and queue it. Answers 200 with the first run when an idempotency key repeats. |
 | GET | `/api/v1/runs/{id}` | viewer |  | 200 `Run` | `notFound` | Read a run. |
 | GET | `/api/v1/runs/{id}/request` | viewer |  | 200 `RunRequest` | `notFound`, `invalidState` | The request that starts the same run again, to change it first. Records it names can be gone by now. |
-| PATCH | `/api/v1/runs/{id}` | tenantAdministrator | `RunUpdateRequest` | 200 `Run` | `notFound`, `validationFailed` | Change the name or labels. |
+| PATCH | `/api/v1/runs/{id}` | tenantAdministrator | `RunUpdateRequest` | 200 `Run` | `notFound`, `validationFailed` | Change the name, hardware or labels. |
 | DELETE | `/api/v1/runs/{id}` | tenantAdministrator |  | 204 | `notFound`, `invalidState`, `pinned`, `inUse` | Delete a run with its results, content and comparisons. The run must have ended, must not be pinned and must not be the run of a baseline. |
 | POST | `/api/v1/runs/{id}/pause` | tenantAdministrator |  | 202 `Run` | `notFound`, `invalidState` | Finish active trials and start no new ones. |
 | POST | `/api/v1/runs/{id}/resume` | tenantAdministrator |  | 202 `Run` | `notFound`, `invalidState`, `noExecutor` | Continue a paused, failed, incomplete or cancelled run from its journal. |
@@ -658,6 +658,7 @@ A model endpoint, harness or command that can be evaluated.
 | `enableTools` | boolean | no | Whether the endpoint accepts tool definitions. |
 | `harness` | string | yes | Harness name for `harness` access. |
 | `command` | string | yes | Name of a command defined on the runner, for `command` access. |
+| `hardware` | string | yes | What the model runs on, such as `NVIDIA GB10`: the hardware or the service behind the endpoint. Each run keeps it. Null uses the name of a known service, such as `Ollama Cloud`. |
 | `runnerOnly` | boolean | no | Whether only a runner may call it. |
 | `inputPricePerMillionTokens` | number | yes | Price in US dollars per million input tokens. |
 | `outputPricePerMillionTokens` | number | yes | Price in US dollars per million output tokens. |
@@ -950,6 +951,7 @@ One evaluation, started here or imported.
 | `suiteHashes` | map of string | no | Suite id to SHA-256. |
 | `suiteVersions` | map of string | no | Suite id to its version. Empty for a run that was stored before the server kept them. |
 | `suitePhrases` | map of string | no | Id of a suite that ships with Waffle to the hash of the entries that phrase lists of your own add to its lists. Its scores are not ranked with those of the original lists. Empty for most runs. |
+| `hardware` | string | yes | What the model ran on, such as `NVIDIA GB10` or `Ollama Cloud`: the hardware or the service behind the endpoint. Copied from the subject when the run was created. Null when nobody said it and the endpoint is not a known service. |
 | `quantization` | string | yes | How the weights of the model were made smaller, such as `Q4_K_M`. Null when the endpoint does not tell. |
 | `parameterSize` | string | yes | Number of parameters of the model as the endpoint writes it, such as `30.5B`. Null when it does not tell. |
 | `contextTokens` | integer | yes | Context window that the endpoint gives the model, in tokens. Null when it does not tell. |
@@ -976,7 +978,7 @@ One evaluation, started here or imported.
 | `changesHash` | string | yes | Hash of the changes, or null with `original`. Only runs with the same value are ranked with each other. |
 | `changedTests` | `ChangedTest[]` | no | The changed tests. Empty with `original`. |
 
-`RunFilter`: `state`, `stateGroup`, `source`, `step`, `runnerId`, `subjectId`, `parentRunId`, `provider`, `model`, `configurationHash`, `reportRunId`, `minOverallScore`, `maxOverallScore`, `complete`, `pinned`, `labelName`, `labelValue`. `step` finds the runs that do this step, alone or with others. Sorts by `created`, `name`, `score`, `duration`, `tokens`, `cost`, `started`, `active`; default `createdDescending`. `search` covers `name`, `model`, `subjectName`. `activeDescending` puts the runs that have not ended first, with the newest first in both groups.
+`RunFilter`: `state`, `stateGroup`, `source`, `step`, `runnerId`, `subjectId`, `parentRunId`, `provider`, `model`, `hardware`, `configurationHash`, `reportRunId`, `minOverallScore`, `maxOverallScore`, `complete`, `pinned`, `labelName`, `labelValue`. `step` finds the runs that do this step, alone or with others. Sorts by `created`, `name`, `score`, `duration`, `tokens`, `cost`, `started`, `active`; default `createdDescending`. `search` covers `name`, `model`, `subjectName`. `activeDescending` puts the runs that have not ended first, with the newest first in both groups.
 
 `tokens` sorts by `totalTokens` and `cost` by `totalCostUsd`. A run whose cost is not known comes before all others in ascending order.
 
@@ -1891,6 +1893,7 @@ Subject to create or change.
 | `enableTools` | boolean | yes | Whether the endpoint accepts tool definitions. |
 | `harness` | string | yes | Harness name. Required for `harness` access. At most 64 characters. |
 | `command` | string | yes | Command name. Required for `command` access. At most 128 characters. |
+| `hardware` | string | yes | What the model runs on, such as `NVIDIA GB10`. An empty string removes it, and then a known service such as `Ollama Cloud` is named. At most 128 characters. |
 | `runnerOnly` | boolean | yes | Whether only a runner may call it. Always true for `harness` and `command`. |
 | `inputPricePerMillionTokens` | number | yes | Price in US dollars. 0 to 1000000. |
 | `outputPricePerMillionTokens` | number | yes | Price in US dollars. 0 to 1000000. |
@@ -3178,6 +3181,7 @@ Change to a run.
 | Field | Type | Null | Description |
 |---|---|---|---|
 | `name` | string | yes | Display name. At most 256 characters. |
+| `hardware` | string | yes | What the model ran on, such as `NVIDIA GB10`. An empty string removes it. At most 128 characters. |
 | `labels` | map of string | yes | Replaces every label, at most 32. |
 
 ### RunCloneRequest
@@ -3536,6 +3540,7 @@ What was measured, and how. A score belongs to this build of a model under these
 
 | Field | Type | Null | Description |
 |---|---|---|---|
+| `hardware` | string | yes | What the model ran on: hardware or a service. Speeds on different hardware say little about the models. Null when it is not known. |
 | `quantization` | string | yes | How the weights of the model were made smaller, such as `Q4_K_M`. Null when the endpoint does not tell. |
 | `parameterSize` | string | yes | Number of parameters of the model as the endpoint writes it, such as `30.5B`. Null when it does not tell. |
 | `contextTokens` | integer | yes | Context window that the endpoint gives the model, in tokens. Null when it does not tell. |
@@ -3951,6 +3956,7 @@ Filter and paging for analytics. `createdAfterUtc` and `createdBeforeUtc` limit 
 |---|---|---|---|
 | `subjectId` | string | yes | Only runs of this subject. At most 512 characters. |
 | `model` | string | yes | Only runs of this model. At most 512 characters. |
+| `hardware` | string | yes | Only runs whose model ran on this, such as `NVIDIA GB10`. At most 512 characters. |
 | `dimension` | string | yes | Only this dimension. For scores and errors. The leaderboard ranks by it alone, and the profiles of models measure only its tests. At most 512 characters. |
 | `groupBy` | string | yes | `model` (default) or `day`. For usage. At most 512 characters. |
 | `tests` | string | yes | `original` (default), or a hash from the list of test sets: only runs with this version of the tests that ship with Waffle. For scores, the leaderboard, the profiles of models and the quality of tests. At most 512 characters. |

@@ -21,6 +21,8 @@ alpha and may contain breaking changes.
 - Fixed: a mistyped value such as `{{name}}` in `carriedFiles` went unnoticed. Mistakes in `carriedFiles` and `given` now lead to their field in the test editor.
 - When the text of a reply differs from the expected one only in something that cannot be seen, such as a space at the end of a line, the evidence names the character.
 - Fixed: a check that reports its parts was also recorded as not graded in telemetry when another check of the same grader kept its name.
+- Runs keep what their model ran on, such as `NVIDIA GB10` or `Ollama Cloud` (`hardware`). It comes from the subject or from the address of a known service, can be changed on a run, and filters the list of runs and the analytics. The database has version 7.
+- The menu of actions in the dashboard is as wide as its longest entry, so no entry takes two lines. Why an action is not possible stands in its hint. "Duplicate and change" is now "Duplicate", and "Edit name and labels" is "Edit details".
 - Added `Test.Nunit`, which runs every test under NUnit.
 - MCP has a tool for everything that the REST API manages, 134 in all: models, judges, runners, whole suites and packs, run profiles, baselines, comparisons, import and export, jobs, users, tenants, access keys, secrets, settings, the audit log, the request history and the restart. Deleting, revoking, restoring all tests and restarting need the argument `confirm`. Secrets can be written and never read.
 - Fixed: the request history recorded the value of a secret that was replaced with `PUT /api/v1/secrets/{id}`. Values of secrets and of secret settings are now masked in every request, those of MCP included.

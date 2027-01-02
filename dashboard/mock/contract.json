@@ -1413,6 +1413,12 @@
      "text": "Name of a command defined on the runner, for `command` access."
     },
     {
+     "name": "hardware",
+     "type": "string",
+     "nullable": true,
+     "text": "What the model runs on, such as `NVIDIA GB10`: the hardware or the service behind the endpoint. Each run keeps it. Null uses the name of a known service, such as `Ollama Cloud`."
+    },
+    {
      "name": "runnerOnly",
      "type": "boolean",
      "nullable": false,
@@ -2673,6 +2679,12 @@
      "type": "map of string",
      "nullable": false,
      "text": "Id of a suite that ships with Waffle to the hash of the entries that phrase lists of your own add to its lists. Its scores are not ranked with those of the original lists. Empty for most runs."
+    },
+    {
+     "name": "hardware",
+     "type": "string",
+     "nullable": true,
+     "text": "What the model ran on, such as `NVIDIA GB10` or `Ollama Cloud`: the hardware or the service behind the endpoint. Copied from the subject when the run was created. Null when nobody said it and the endpoint is not a known service."
     },
     {
      "name": "quantization",
@@ -6589,6 +6601,12 @@
      "type": "string",
      "nullable": true,
      "text": "Command name. Required for `command` access. At most 128 characters."
+    },
+    {
+     "name": "hardware",
+     "type": "string",
+     "nullable": true,
+     "text": "What the model runs on, such as `NVIDIA GB10`. An empty string removes it, and then a known service such as `Ollama Cloud` is named. At most 128 characters."
     },
     {
      "name": "runnerOnly",
@@ -10897,6 +10915,12 @@
      "text": "Display name. At most 256 characters."
     },
     {
+     "name": "hardware",
+     "type": "string",
+     "nullable": true,
+     "text": "What the model ran on, such as `NVIDIA GB10`. An empty string removes it. At most 128 characters."
+    },
+    {
      "name": "labels",
      "type": "map of string",
      "nullable": true,
@@ -12219,6 +12243,12 @@
   "LeaderboardSetup": {
    "about": "What was measured, and how. A score belongs to this build of a model under these settings, not to its name.",
    "fields": [
+    {
+     "name": "hardware",
+     "type": "string",
+     "nullable": true,
+     "text": "What the model ran on: hardware or a service. Speeds on different hardware say little about the models. Null when it is not known."
+    },
     {
      "name": "quantization",
      "type": "string",
@@ -13638,6 +13668,12 @@
      "text": "Only runs of this model. At most 512 characters."
     },
     {
+     "name": "hardware",
+     "type": "string",
+     "nullable": true,
+     "text": "Only runs whose model ran on this, such as `NVIDIA GB10`. At most 512 characters."
+    },
+    {
      "name": "dimension",
      "type": "string",
      "nullable": true,
@@ -13935,6 +13971,7 @@
     "parentRunId",
     "provider",
     "model",
+    "hardware",
     "configurationHash",
     "reportRunId",
     "minOverallScore",

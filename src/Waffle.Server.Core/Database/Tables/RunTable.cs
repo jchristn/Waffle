@@ -104,6 +104,7 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<Run>("suite_hashes", x => x.SuiteHashes, (x, r, i) => x.SuiteHashes = r.Map(i)),
             new Column<Run>("suite_versions", x => x.SuiteVersions, (x, r, i) => x.SuiteVersions = r.Map(i)),
             new Column<Run>("suite_phrases", x => x.SuitePhrases, (x, r, i) => x.SuitePhrases = r.Map(i)),
+            new Column<Run>("hardware", x => x.Hardware, (x, r, i) => x.Hardware = r.TextOrNull(i)),
             new Column<Run>("quantization", x => x.Quantization, (x, r, i) => x.Quantization = r.TextOrNull(i)),
             new Column<Run>("parameter_size", x => x.ParameterSize, (x, r, i) => x.ParameterSize = r.TextOrNull(i)),
             new Column<Run>("context_tokens", x => x.ContextTokens, (x, r, i) => x.ContextTokens = r.IntOrNull(i)),

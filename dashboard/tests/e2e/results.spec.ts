@@ -182,7 +182,7 @@ test('running again names the deleted record and leads to a copy', async ({ page
   await expect(dialog).toContainText('Judge: \u2068Old judge\u2069 was deleted.');
   await expect(dialog).not.toContainText('Some values are missing');
   expect(await accessibility(page)).toEqual([]);
-  await dialog.getByRole('link', { name: 'Duplicate and change' }).click();
+  await dialog.getByRole('link', { name: 'Duplicate' }).click();
   await expect(page).toHaveURL(/\/runs\/new\?from=run_research$/);
 });
 
@@ -192,7 +192,7 @@ test('a pinned run says why it cannot be deleted, and the audit list names the s
   await page.locator('.page-actions button').last().click();
   const entry = page.getByRole('menuitem', { name: /^Delete/ });
   await expect(entry).toHaveAttribute('aria-disabled', 'true');
-  await expect(entry).toContainText(/pinned/i);
+  await expect(entry).toHaveAttribute('aria-description', /pinned/i);
   await go(page, '/audit');
   await expect(page.locator('table.data tbody tr', { hasText: 'retention.runDays' })).not.toHaveCount(0);
 });

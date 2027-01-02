@@ -16,6 +16,7 @@ namespace Waffle.Server.Core.Database.Tables
             new Column<Subject>("provider", x => x.Provider, (x, r, i) => x.Provider = r.TextOrNull(i)),
             new Column<Subject>("endpoint", x => x.Endpoint, (x, r, i) => x.Endpoint = r.TextOrNull(i)),
             new Column<Subject>("model", x => x.Model, (x, r, i) => x.Model = r.TextOrNull(i)),
+            new Column<Subject>("hardware", x => x.Hardware, (x, r, i) => x.Hardware = r.TextOrNull(i)),
             new Column<Subject>("auth", x => x.Auth, (x, r, i) => x.Auth = r.Text(i)),
             new Column<Subject>("auth_header", x => x.AuthHeader, (x, r, i) => x.AuthHeader = r.TextOrNull(i)),
             new Column<Subject>("secret_id", x => x.SecretId, (x, r, i) => x.SecretId = r.TextOrNull(i)),

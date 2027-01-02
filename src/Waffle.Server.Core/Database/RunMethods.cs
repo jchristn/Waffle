@@ -32,7 +32,7 @@ namespace Waffle.Server.Core.Database
         /// <summary>
         /// Columns that change while a run executes, by users or the scheduler.
         /// </summary>
-        internal static IReadOnlyCollection<string> LiveColumns { get; } = new HashSet<string> { "name", "labels", "pinned", "state", "epoch", "last_sequence", "content_expired_utc" };
+        internal static IReadOnlyCollection<string> LiveColumns { get; } = new HashSet<string> { "name", "labels", "hardware", "pinned", "state", "epoch", "last_sequence", "content_expired_utc" };
 
         internal RunMethods(DatabaseBase database) : base(database, RunTable.Map)
         {
@@ -96,7 +96,7 @@ namespace Waffle.Server.Core.Database
             Require.NotNull(run, nameof(run));
             return Database.WriteAsync(async sql =>
             {
-                if (await sql.ExecuteAsync("UPDATE runs SET name = @p0, labels = @p1, updated_utc = @p2 WHERE id = @p3", run.Name, run.Labels, Require.Now(), run.Id).ConfigureAwait(false) < 1) return false;
+                if (await sql.ExecuteAsync("UPDATE runs SET name = @p0, labels = @p1, hardware = @p2, updated_utc = @p3 WHERE id = @p4", run.Name, run.Labels, run.Hardware, Require.Now(), run.Id).ConfigureAwait(false) < 1) return false;
                 await sql.ExecuteAsync("DELETE FROM run_labels WHERE run_id = @p0", run.Id).ConfigureAwait(false);
                 await TableSql.InsertAsync(sql, RunLabelTable.Map, run.Labels.Select(l => new RunLabel { TenantId = run.TenantId, RunId = run.Id, Name = l.Key, Value = l.Value }).ToList()).ConfigureAwait(false);
                 return true;

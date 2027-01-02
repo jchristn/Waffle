@@ -78,6 +78,7 @@ namespace Waffle.Server.Mcp.Tools
                     McpParameter.Choice("what", "Numbers to return.", new string[] { "scores", "latency", "usage" }, null, true),
                     McpParameter.Id("subjectId", "Only runs of this subject.", false),
                     McpParameter.Text("model", "Only this model name.", 256),
+                    McpParameter.Text("hardware", "Only runs whose model ran on this, such as NVIDIA GB10 or Ollama Cloud.", 128),
                     McpParameter.Text("dimension", "Only this dimension id.", 128),
                     McpParameter.Choice("groupBy", "How to group usage. Default: model.", new string[] { "model", "day" }),
                     McpParameter.Time("createdAfterUtc", "Only runs stored at or after this time."),

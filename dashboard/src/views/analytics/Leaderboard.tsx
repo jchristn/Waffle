@@ -40,9 +40,9 @@ export default function Leaderboard() {
   const sets = useTestSets(filter), { tests } = sets;
   const subjects = useChoices('subjects');
   const dimensions = useChoices('dimensions');
-  const { createdAfterUtc, subjectId, model, dimension } = filter.query;
-  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.list('analytics/leaderboard', { ...q, createdAfterUtc, subjectId, dimension, tests }, s), 1000), [api, createdAfterUtc, subjectId, dimension, tests]));
-  const profiled = useRemote(useCallback((s: AbortSignal) => api.list('analytics/models', { createdAfterUtc, subjectId, dimension, tests, maxResults: 100 }, s), [api, createdAfterUtc, subjectId, dimension, tests]));
+  const { createdAfterUtc, subjectId, model, dimension, hardware } = filter.query;
+  const { data, error, reload } = useRemote(useCallback((s: AbortSignal) => readAll((q) => api.list('analytics/leaderboard', { ...q, createdAfterUtc, subjectId, dimension, hardware, tests }, s), 1000), [api, createdAfterUtc, subjectId, dimension, hardware, tests]));
+  const profiled = useRemote(useCallback((s: AbortSignal) => api.list('analytics/models', { createdAfterUtc, subjectId, dimension, hardware, tests, maxResults: 100 }, s), [api, createdAfterUtc, subjectId, dimension, hardware, tests]));
   const view = VIEWS.find((v) => v === filter.value('view')) ?? 'overview';
   const all = data?.objects ?? [];
   // The ranks are those among all models, so the choice of one only hides the others.
@@ -113,6 +113,7 @@ export default function Leaderboard() {
   const setupColumn = (name: string, render: LocalColumn<LeaderboardEntry>['render'], sortBy?: LocalColumn<LeaderboardEntry>['sortBy'], extra: Partial<LocalColumn<LeaderboardEntry>> = {}): LocalColumn<LeaderboardEntry> => ({ key: name, label: label('field', name), help: t(`fieldHelp.${name}`), render, sortBy, ...extra });
   const setupColumns: LocalColumn<LeaderboardEntry>[] = [
     nameColumn, rankColumn,
+    setupColumn('hardware', (e) => e.setup.hardware ?? t('leaderboard.untold'), (e) => e.setup.hardware),
     setupColumn('quantization', (e) => e.setup.quantization ?? t('leaderboard.untold'), (e) => e.setup.quantization),
     setupColumn('parameterSize', (e) => e.setup.parameterSize ?? t('leaderboard.untold'), (e) => e.setup.parameterSize),
     setupColumn('contextTokens', (e) => tokens(e.setup.contextTokens), (e) => e.setup.contextTokens, { numeric: true }),
@@ -147,6 +148,7 @@ export default function Leaderboard() {
         { name: 'dimension', label: label('field', 'dimension'), hint: t('hint.leaderboardDimension'), any: t('leaderboard.shared'), choices: dimensions.map((d) => ({ value: d.id, label: label('dimension', d.id) })) },
         { name: 'subjectId', label: label('field', 'subjectId'), hint: t('hint.filterSubject'), choices: subjects.map((s) => ({ value: s.id, label: s.name })) },
         { name: 'model', label: label('field', 'model'), hint: t('hint.leaderboardModel'), choices: [...new Set(all.map((e) => e.model))].sort().map((m) => ({ value: m, label: m })) },
+        { name: 'hardware', label: label('field', 'hardware'), hint: t('hint.leaderboardHardware'), choices: [...new Set([...all.map((e) => e.setup.hardware), hardware])].filter((h): h is string => typeof h === 'string' && h !== '').sort().map((h) => ({ value: h, label: h })) },
         ...(pools.length > 1 ? [{ name: 'pool', label: label('field', 'pool'), hint: t('fieldHelp.pool'), any: t('leaderboard.pool', { number: formatNumber(pools[0]!.pool), value: formatNumber(pools[0]!.entries.length) }), choices: pools.slice(1).map((p) => ({ value: String(p.pool), label: t('leaderboard.pool', { number: formatNumber(p.pool), value: formatNumber(p.entries.length) }) })) }] : []),
       ]} />
       {sets.elsewhere > 0 && <Notice>{t('testSets.elsewhere', { count: sets.elsewhere })}</Notice>}

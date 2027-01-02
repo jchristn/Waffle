@@ -15,6 +15,7 @@ namespace Waffle.Server.Core.Models
     /// </summary>
     public class Run : IEntity
     {
+        private string? _Hardware = null;
         private string _Id = Ids.New(Ids.Run);
         private string _TenantId = "";
         private string _Name = "";
@@ -1007,6 +1008,15 @@ namespace Waffle.Server.Core.Models
         {
             get { return _SuitePhrases; }
             set { _SuitePhrases = Require.NoNulls(value); }
+        }
+
+        /// <summary>
+        /// What the model ran on, such as <c>NVIDIA GB10</c> or <c>Ollama Cloud</c>: the hardware or the service behind the endpoint. Copied from the subject when the run was created. Null when nobody said it and the endpoint is not a known service.
+        /// </summary>
+        public string? Hardware
+        {
+            get { return _Hardware; }
+            set { _Hardware = Require.MaxLength(value, 128); }
         }
 
         /// <summary>

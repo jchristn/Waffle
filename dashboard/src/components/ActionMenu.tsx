@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import Icon, { type IconName } from './Icon.tsx';
+import { useFeedback } from '../context/FeedbackContext.tsx';
 import { useMenu } from '../hooks/useMenu.ts';
 import { hint } from '../i18n/hints.ts';
 import { useText } from '../i18n/useText.ts';
@@ -18,12 +19,11 @@ export interface Action {
   onSelect: () => void;
 }
 
-const WIDTH = 210;
-
-/** Row menu drawn above everything, so a scrolling table cannot clip it. Arrow keys move, Escape closes. */
+/** Row menu drawn above everything, so a scrolling table cannot clip it. Arrow keys move, Escape closes. It is as wide as its longest entry, so no entry needs a second line: why one is not possible stands in its hint. */
 export default function ActionMenu({ actions, name }: { actions: readonly Action[]; name: string }) {
   const { t } = useText();
-  const { open, trigger, menu, style, toggle, close, onKeyDown } = useMenu(WIDTH, actions.length);
+  const { notify } = useFeedback();
+  const { open, trigger, menu, style, toggle, close, onKeyDown } = useMenu(null, actions.length);
   if (actions.length === 0) return null;
   const title = t('table.actionsFor', { name });
   return (
@@ -32,10 +32,10 @@ export default function ActionMenu({ actions, name }: { actions: readonly Action
         <Icon name="more" />
       </button>
       {open && createPortal(
-        <div ref={menu} className="menu" role="menu" tabIndex={-1} aria-label={title} style={style} onKeyDown={onKeyDown}>
+        <div ref={menu} className="menu menu-fit" role="menu" tabIndex={-1} aria-label={title} style={style} onKeyDown={onKeyDown}>
           {actions.map((a) => (
-            <button key={a.label} type="button" role="menuitem" {...hint(a.hint, a.label)} disabled={a.disabled && !a.reason} aria-disabled={a.reason ? true : undefined} className={a.danger ? 'menu-item menu-danger' : 'menu-item'} onClick={() => { if (a.reason) return; close(); a.onSelect(); }}>
-              {a.icon && <Icon name={a.icon} size={14} />}<span>{a.label}{a.reason && <span className="menu-reason">{a.reason}</span>}</span>
+            <button key={a.label} type="button" role="menuitem" {...hint(a.reason ? `${a.reason}\n${a.hint}` : a.hint, a.label)} aria-description={a.reason} disabled={a.disabled && !a.reason} aria-disabled={a.reason ? true : undefined} className={a.danger ? 'menu-item menu-danger' : 'menu-item'} onClick={() => { close(); if (a.reason) notify('info', a.reason); else a.onSelect(); }}>
+              {a.icon && <Icon name={a.icon} size={14} />}<span className="menu-label">{a.label}</span>
             </button>
           ))}
         </div>,

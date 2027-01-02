@@ -12,8 +12,8 @@ export interface Menu {
 
 const EDGE = 8;
 
-/** A menu that stays hidden until its button is pressed. It is drawn above everything, so a scrolling table cannot clip it. Arrow keys move, Escape closes. */
-export function useMenu(width: number, entries: number): Menu {
+/** A menu that stays hidden until its button is pressed. It is drawn above everything, so a scrolling table cannot clip it. Arrow keys move, Escape closes. Without a width the menu is as wide as its entries. */
+export function useMenu(width: number | null, entries: number): Menu {
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -22,9 +22,12 @@ export function useMenu(width: number, entries: number): Menu {
   const show = useCallback(() => {
     const box = trigger.current?.getBoundingClientRect();
     if (!box) return;
-    const height = Math.min(entries * 34 + 10, window.innerHeight * 0.7);
+    // Its size is known once it is drawn, and then it is placed again before anybody sees it.
+    const drawn = menu.current?.getBoundingClientRect();
+    const wide = width ?? drawn?.width ?? 0;
+    const height = width === null && drawn ? drawn.height : Math.min(entries * 34 + 10, window.innerHeight * 0.7);
     const rtl = document.documentElement.dir === 'rtl';
-    const left = Math.max(EDGE, Math.min(rtl ? box.left : box.right - width, window.innerWidth - width - EDGE));
+    const left = Math.max(EDGE, Math.min(rtl ? box.left : box.right - wide, window.innerWidth - wide - EDGE));
     const below = box.bottom + 4;
     setPlace({ left, top: below + height > window.innerHeight - EDGE ? Math.max(EDGE, box.top - height - 4) : below });
   }, [entries, width]);
@@ -33,6 +36,8 @@ export function useMenu(width: number, entries: number): Menu {
     setPlace(null);
     if (focusTrigger) trigger.current?.focus();
   }, []);
+
+  useLayoutEffect(() => { if (open && width === null) show(); }, [open, width, show]);
 
   useLayoutEffect(() => {
     if (open) (menu.current?.querySelector<HTMLElement>('button:not([disabled]):not([aria-disabled="true"])') ?? menu.current?.querySelector<HTMLElement>('button:not([disabled])'))?.focus();
@@ -69,5 +74,5 @@ export function useMenu(width: number, entries: number): Menu {
     else if (to !== undefined) { e.preventDefault(); items[to]?.focus(); }
   };
 
-  return { open, trigger, menu, style: { top: place?.top, left: place?.left, width }, toggle: () => (open ? setPlace(null) : show()), close, onKeyDown };
+  return { open, trigger, menu, style: { top: place?.top, left: place?.left, width: width ?? undefined }, toggle: () => (open ? setPlace(null) : show()), close, onKeyDown };
 }

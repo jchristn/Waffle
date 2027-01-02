@@ -58,14 +58,14 @@ grading and the rest. The parts add up to the total time. A part that is not kno
 waiting inside Waffle. [The telemetry](TELEMETRY.md) has the same fields.
 
 "Judge again" grades the stored conversations once more. It counts only what the judge uses, and leads to the usage of the
-original run. When a run cannot be judged again, the menu says why.
+original run. When a run cannot be judged again, the hint of the closed menu entry says why, and so does a message when you choose it.
 
 A runner that was revoked can be deleted. The question before revoking names the runs that will fail.
 
 A run of task packs only sends no case. Its overview leads with the results of the packs, and a run with both shows them beside
 the score. Task packs need a runner, and a subject that is an agent or a command.
 
-"Duplicate and change" in the menu of a run opens `/runs/new?from=<id>` with everything that run was started with. A profile that
+"Duplicate" in the menu of a run opens `/runs/new?from=<id>` with everything that run was started with. A profile that
 was changed or deleted since is kept as it was. A subject, judge, suite, pack or runner that cannot be used any more is named and
 left out.
 
@@ -80,6 +80,10 @@ count in a trend or on the leaderboard.
 
 A run on a [runner](RUNNER.md) fills these tabs while it is running, like a run on the server. The results of its tasks come
 when it ends.
+
+A run says what its model ran on, such as `NVIDIA GB10` or `Ollama Cloud`, on its Environment tab, in a column of the list of runs and as a
+filter. It comes from "Hardware" of the subject. "Edit details" in the menu of a run changes it for that run. See
+[what a model runs on](SERVER.md#what-a-model-runs-on).
 
 The list of runs starts with those that have not ended, so a run that waits for a runner stands on the first page. Several runs
 can be chosen and compared, exported or deleted. The question before a deletion names the runs and how many there are. Pinned
@@ -108,7 +112,8 @@ statistics and what a rank does not say. The rules:
 - Models are ranked only among those whose scores cover the same dimensions. A dimension that needs tools is "not measured" for a model without them, never 0.
 - Dimensions that show how a model behaves, such as safety and honesty, are shown separately and change no rank. With "Dimension", one dimension alone decides.
 - Runs with changed tests of Waffle are ranked on their own. "Version of the tests" switches to them.
-- The page says what was measured: quantization, parameters, context window, sampling, trials, cases and the versions of the suites.
+- "Hardware" ranks only the runs whose model ran on one kind of hardware or service.
+- The page says what was measured: hardware, quantization, parameters, context window, sampling, trials, cases and the versions of the suites.
 
 `/analytics/tests` shows how hard each test is for the models and whether it tells good ones from weak ones, with the tests that a person should review. It needs five models with the same tests.
 Choose a template to see its cases. The numbers are at `GET /api/v1/analytics/test-quality`, and in MCP as `waffle_get_test_quality`.

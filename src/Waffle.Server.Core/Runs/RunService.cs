@@ -16,6 +16,7 @@ namespace Waffle.Server.Core.Runs
     using Waffle.Reporting;
     using Waffle.Server.Core.Catalog;
     using Waffle.Server.Core.Database;
+    using Waffle.Server.Core.Endpoints;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Events;
@@ -251,7 +252,7 @@ namespace Waffle.Server.Core.Runs
             Run run = new Run
             {
                 TenantId = parent.TenantId, Name = name, Source = RunSourceEnum.Replay, State = Start(option), ParentRunId = parent.Id, JudgeId = judge.Id, SubjectId = parent.SubjectId, SubjectName = parent.SubjectName, SubjectAccess = parent.SubjectAccess,
-                Provider = parent.Provider, Model = parent.Model, Selection = parent.Selection, Steps = parent.Steps, RecordNames = new Dictionary<string, string>(parent.RecordNames) { [judge.Id] = judge.Name }, Seed = parent.Seed, Trials = parent.Trials, CaseCount = parent.CaseCount, TrialCount = parent.TrialCount, CreatedByUserId = caller.User.Id,
+                Provider = parent.Provider, Model = parent.Model, Hardware = parent.Hardware, Selection = parent.Selection, Steps = parent.Steps, RecordNames = new Dictionary<string, string>(parent.RecordNames) { [judge.Id] = judge.Name }, Seed = parent.Seed, Trials = parent.Trials, CaseCount = parent.CaseCount, TrialCount = parent.TrialCount, CreatedByUserId = caller.User.Id,
                 FactoryTests = parent.FactoryTests, ChangesHash = parent.ChangesHash, ChangedTests = parent.ChangedTests, TestsStored = parent.TestsStored,
                 IdempotencyKey = request.IdempotencyKey, RequestHash = hash, QueuedUtc = Require.Now(), Labels = parent.Labels
             };
@@ -271,6 +272,7 @@ namespace Waffle.Server.Core.Runs
             Require.NotNull(caller, nameof(caller)).Demand(RoleEnum.TenantAdministrator);
             Run run = await ReadAsync(caller, id, token).ConfigureAwait(false);
             run.Name = Input.Keep(request.Name, run.Name, "name");
+            run.Hardware = Input.KeepOptional(request.Hardware, run.Hardware);
             run.Labels = Input.Map(request.Labels, run.Labels, "labels", 256);
             if (!await _Database.Runs.UpdateDetailsAsync(run, token).ConfigureAwait(false)) throw ServerException.NotFound("run", id);
             return await ChangedAsync(caller, id, "runUpdated", "run.updated", token).ConfigureAwait(false);
@@ -737,6 +739,7 @@ namespace Waffle.Server.Core.Runs
                 Provider = draft.Subject.Access == SubjectAccessEnum.Api ? draft.Subject.Provider : null,
                 Model = draft.Subject.Model,
                 EndpointHost = Uri.TryCreate(draft.Subject.Endpoint, UriKind.Absolute, out Uri? uri) ? uri.Host : null,
+                Hardware = draft.Subject.Hardware ?? EndpointHardware.Of(ServerJson.EnumText(draft.Subject.Access), draft.Subject.Provider, uri?.Host),
                 Harness = draft.Subject.Harness,
                 JudgeModel = draft.JudgeSubject?.Model,
                 Seed = plan.Seed,

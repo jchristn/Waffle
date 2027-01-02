@@ -189,8 +189,8 @@ namespace Test.Shared.Server
             CoreAssert.True(same.GetProperty("repeated").GetBoolean() && same.GetProperty("runId").GetString() == second, "the same key gives the same run");
             await SampleWorld.WaitRunsAsync(host.Admin, ct).ConfigureAwait(false);
             CoreAssert.Equal(90000L, (await GoodAsync(admin, "waffle_get_run", new { runId = second }, ct).ConfigureAwait(false)).Json.GetProperty("maxTokens").GetInt64(), "the copy keeps the limit");
-            JsonElement named = (await GoodAsync(admin, "waffle_update_run", new { runId = second, name = "mcp renamed", labels = new { team = "b" } }, ct).ConfigureAwait(false)).Json;
-            CoreAssert.True(named.GetProperty("name").GetString() == "mcp renamed" && named.GetProperty("labels").GetProperty("team").GetString() == "b", named.GetRawText());
+            JsonElement named = (await GoodAsync(admin, "waffle_update_run", new { runId = second, name = "mcp renamed", hardware = "NVIDIA GB10", labels = new { team = "b" } }, ct).ConfigureAwait(false)).Json;
+            CoreAssert.True(named.GetProperty("name").GetString() == "mcp renamed" && named.GetProperty("hardware").GetString() == "NVIDIA GB10" && named.GetProperty("labels").GetProperty("team").GetString() == "b", named.GetRawText());
             CoreAssert.True((await GoodAsync(admin, "waffle_pin_run", new { runId = second }, ct).ConfigureAwait(false)).Json.GetProperty("pinned").GetBoolean(), "pinned");
             (await admin.CallAsync("waffle_delete_record", new { kind = "run", id = second, confirm = second }, ct).ConfigureAwait(false)).Fails(ErrorCodes.Pinned);
             await GoodAsync(admin, "waffle_pin_run", new { runId = second, pinned = false }, ct).ConfigureAwait(false);

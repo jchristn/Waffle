@@ -23,6 +23,7 @@ namespace Waffle.Server.Core.Requests
         private int? _TimeoutSeconds = null;
         private string? _Harness = null;
         private string? _Command = null;
+        private string? _Hardware = null;
         private decimal? _InputPricePerMillionTokens = null;
         private decimal? _OutputPricePerMillionTokens = null;
         private Dictionary<string, string>? _Labels = null;
@@ -167,6 +168,15 @@ namespace Waffle.Server.Core.Requests
         {
             get { return _Command; }
             set { _Command = Require.MaxLength(value, 128); }
+        }
+
+        /// <summary>
+        /// What the model runs on, such as <c>NVIDIA GB10</c>. An empty string removes it, and then a known service such as <c>Ollama Cloud</c> is named.
+        /// </summary>
+        public string? Hardware
+        {
+            get { return _Hardware; }
+            set { _Hardware = Require.MaxLength(value, 128); }
         }
 
         /// <summary>

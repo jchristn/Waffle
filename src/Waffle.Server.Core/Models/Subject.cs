@@ -17,6 +17,7 @@ namespace Waffle.Server.Core.Models
         private string _Auth = "default";
         private Dictionary<string, string> _Headers = new Dictionary<string, string>();
         private Dictionary<string, string> _HeaderSecrets = new Dictionary<string, string>();
+        private string? _Hardware = null;
         private int _TimeoutSeconds = 300;
         private decimal? _InputPricePerMillionTokens = null;
         private decimal? _OutputPricePerMillionTokens = null;
@@ -154,6 +155,15 @@ namespace Waffle.Server.Core.Models
         /// Name of a command defined on the runner, for <c>command</c> access.
         /// </summary>
         public string? Command { get; set; }
+
+        /// <summary>
+        /// What the model runs on, such as <c>NVIDIA GB10</c>: the hardware or the service behind the endpoint. Each run keeps it. Null uses the name of a known service, such as <c>Ollama Cloud</c>.
+        /// </summary>
+        public string? Hardware
+        {
+            get { return _Hardware; }
+            set { _Hardware = Require.MaxLength(value, 128); }
+        }
 
         /// <summary>
         /// Whether only a runner may call it.

@@ -95,7 +95,7 @@ export function useRunActions(reload: () => void, onDeleted: () => void = reload
   const go = (run: Run) => { close(); void navigate(`/runs/${run.id}/live`); };
   let dialogs: ReactNode = null;
   if (dialog?.kind === 'rename') {
-    dialogs = <ResourceForm title={t('run.action.rename')} source={{ name: dialog.run.name, labels: dialog.run.labels }} onClose={close} specs={[name(true, t('hint.runName')), { name: 'labels', label: label('field', 'labels'), type: 'pairs', maxLength: 8000, help: t('form.pairsHelp') }]} onSave={async (v) => { await api.updateRun(dialog.run.id, v); close(); reload(); }} />;
+    dialogs = <ResourceForm title={t('run.action.rename')} source={{ name: dialog.run.name, hardware: dialog.run.hardware, labels: dialog.run.labels }} onClose={close} specs={[name(true, t('hint.runName')), { name: 'hardware', label: label('field', 'hardware'), type: 'text', maxLength: 128, placeholder: 'NVIDIA GB10', hint: t('fieldHelp.hardware') }, { name: 'labels', label: label('field', 'labels'), type: 'pairs', maxLength: 8000, help: t('form.pairsHelp') }]} onSave={async (v) => { await api.updateRun(dialog.run.id, { ...v, hardware: (v.hardware as string | null) ?? '' }); close(); reload(); }} />;
   } else if (dialog?.kind === 'clone') {
     dialogs = <ResourceForm title={t('run.action.clone')} source={{ name: t('resource.copyOf', { name: dialog.run.name }).slice(0, 256) }} action={t('newRun.start')} onClose={close} specs={[name(false, t('hint.runName'))]} onSave={async (v) => go(await api.cloneRun(dialog.run.id, v))}
       // The dialog has only a name, so another subject or judge is chosen on the page for that.

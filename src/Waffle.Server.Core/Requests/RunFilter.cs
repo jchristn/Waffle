@@ -17,6 +17,7 @@ namespace Waffle.Server.Core.Requests
         private string? _ParentRunId = null;
         private string? _Provider = null;
         private string? _Model = null;
+        private string? _Hardware = null;
         private string? _ConfigurationHash = null;
         private string? _ReportRunId = null;
         private double? _MinOverallScore = null;
@@ -106,6 +107,15 @@ namespace Waffle.Server.Core.Requests
         }
 
         /// <summary>
+        /// Only records with this value: what the model ran on.
+        /// </summary>
+        public string? Hardware
+        {
+            get { return _Hardware; }
+            set { _Hardware = Require.MaxLength(value, 512); }
+        }
+
+        /// <summary>
         /// Only records with this value: hash of every setting that affects results.
         /// </summary>
         public string? ConfigurationHash
@@ -182,6 +192,7 @@ namespace Waffle.Server.Core.Requests
             conditions.Equal("parent_run_id", ParentRunId);
             conditions.Equal("provider", Provider);
             conditions.Equal("model", Model);
+            conditions.Equal("hardware", Hardware);
             conditions.Equal("configuration_hash", ConfigurationHash);
             conditions.Equal("report_run_id", ReportRunId);
             conditions.AtLeast("overall_score", MinOverallScore);

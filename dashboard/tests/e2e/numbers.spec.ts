@@ -147,12 +147,15 @@ test.describe('the numbers of a run', () => {
     await go(page, `${REPLAY}/overview`);
     await page.getByRole('button', { name: 'Actions for Medium cloud model, judged again' }).click();
     const item = page.getByRole('menuitem', { name: /Judge again/ });
-    await expect(item).toContainText('The conversations were not kept.');
+    await expect(item).toHaveAttribute('aria-description', 'The conversations were not kept.');
     await expect(item).toHaveAttribute('aria-disabled', 'true');
     for (let i = 0; i < 12 && !(await item.evaluate((x) => x === document.activeElement)); i += 1) await page.keyboard.press('ArrowDown');
     await expect(item).toBeFocused();
+    await item.hover();
+    await expect(page.getByTestId('hint')).toContainText('The conversations were not kept.');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('.toast')).toContainText('The conversations were not kept.');
   });
 
   test('an ended run has no waiting trials, only those that did not run', async ({ page }) => {

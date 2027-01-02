@@ -147,7 +147,7 @@ test('a copy of a run opens with everything it was started with', async ({ page 
   await signIn(page);
   await go(page, '/runs/run_1008');
   await page.locator('.page-actions button').last().click();
-  await page.getByRole('menuitem', { name: 'Duplicate and change' }).click();
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click();
   await expect(page).toHaveURL(/\/runs\/new\?from=run_1008$/);
   await settled(page);
   await expect(field(page, 'name')).toHaveValue('Large cloud model, new prompt copy');

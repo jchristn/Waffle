@@ -18,6 +18,7 @@ namespace Waffle.Server.Core.Results
     using Waffle.Server.Core.Catalog;
     using Waffle.Server.Core.Content;
     using Waffle.Server.Core.Database;
+    using Waffle.Server.Core.Endpoints;
     using Waffle.Server.Core.Enums;
     using Waffle.Server.Core.Errors;
     using Waffle.Server.Core.Models;
@@ -225,6 +226,7 @@ namespace Waffle.Server.Core.Results
             run.ServedModel = report.Subject.ServedModel;
             run.SubjectName ??= run.Model ?? report.Subject.Harness ?? report.Subject.Command;
             run.EndpointHost = Uri.TryCreate(report.Subject.Endpoint, UriKind.Absolute, out Uri? uri) ? uri.Host : null;
+            run.Hardware ??= EndpointHardware.Of(run.SubjectAccess, run.Provider, run.EndpointHost);
             run.Harness = report.Subject.Harness;
             run.JudgeModel = report.Judge?.Model;
             run.ConfigurationHash = Blank(report.ConfigurationHash);

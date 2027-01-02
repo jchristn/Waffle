@@ -51,6 +51,7 @@ namespace Test.Shared.Server
             suite.Add("Request", "The request of a run starts the same run again, also when its profile was changed or deleted", RequestAsync);
             suite.Add("Replay", "Stored conversations can be judged again", (h, ct) => ReplayAsync(h, executor, ct));
             suite.Add("Records", "Names, labels, pins and deletion", RecordsAsync);
+            suite.Add("Hardware", "A run keeps what its model ran on, and lists and rankings can be limited to it", HardwareAsync);
             suite.Add("Deleted", "A run whose subject is gone fails instead of waiting forever", DeletedAsync);
             suite.Add("Runner", "Work that needs a runner is refused with the reason", RunnerAsync);
             suite.Add("Off", "Without the server's executor nothing starts", OffAsync);
@@ -103,6 +104,26 @@ namespace Test.Shared.Server
         private static string Quick()
         {
             return String.Join(",", DimensionCatalog.GetPreset(DimensionCatalog.DefaultSelection)!.OrderBy(n => n, StringComparer.Ordinal));
+        }
+
+        private static async Task HardwareAsync(ServerHost host, CancellationToken ct)
+        {
+            string named = await SampleWorld.IdAsync(host.Admin, "subjects", new { name = "hw " + Guid.NewGuid().ToString("N"), access = "api", provider = "openai", endpoint = "http://127.0.0.1:9/v1", model = "m", hardware = " NVIDIA GB10 " }, ct).ConfigureAwait(false);
+            Run run = await StartAsync(host.Admin, "hardware", ct, named).ConfigureAwait(false);
+            CoreAssert.Equal("NVIDIA GB10", run.Hardware, "copied from the subject");
+            (await host.Admin.PutAsync("/api/v1/subjects/" + named, new { hardware = "" }, ct).ConfigureAwait(false)).Expect(200);
+            CoreAssert.Equal<string?>(null, (await StartAsync(host.Admin, "no hardware", ct, named).ConfigureAwait(false)).Hardware, "an unknown address says nothing");
+            CoreAssert.Equal("NVIDIA GB10", (await ReadAsync(host.Admin, run.Id, ct).ConfigureAwait(false)).Hardware, "a later change of the subject leaves the run as it was");
+            CoreAssert.Equal(run.Id, (await host.Viewer.GetAsync("/api/v1/runs?hardware=NVIDIA%20GB10&subjectId=" + named, ct).ConfigureAwait(false)).Expect(200).As<EnumerationResult<Run>>().Objects.Single().Id, "filter");
+            (await host.Viewer.GetAsync("/api/v1/analytics/leaderboard?hardware=NVIDIA%20GB10", ct).ConfigureAwait(false)).Expect(200);
+            CoreAssert.Equal("DGX", (await host.Admin.SendAsync("PATCH", "/api/v1/runs/" + run.Id, new { hardware = "DGX" }, ct).ConfigureAwait(false)).Expect(200).As<Run>().Hardware, "changed on the run");
+            CoreAssert.Equal("DGX", (await host.Admin.SendAsync("PATCH", "/api/v1/runs/" + run.Id, new { name = "other" }, ct).ConfigureAwait(false)).Expect(200).As<Run>().Hardware, "left out, it stays");
+            CoreAssert.Equal<string?>(null, (await host.Admin.SendAsync("PATCH", "/api/v1/runs/" + run.Id, new { hardware = "" }, ct).ConfigureAwait(false)).Expect(200).As<Run>().Hardware, "empty removes it");
+            (await host.Admin.SendAsync("PATCH", "/api/v1/runs/" + run.Id, new { hardware = new string('x', 129) }, ct).ConfigureAwait(false)).Fails(400, "validationFailed", "hardware");
+            foreach (string[] known in new string[][] { new string[] { "ollama", "https://ollama.com/v1", "Ollama Cloud" }, new string[] { "openai", "https://api.openai.com/v1", "OpenAI" }, new string[] { "openai", "https://notollama.com/v1", "" } })
+                CoreAssert.Equal(known[2], Waffle.Server.Core.Endpoints.EndpointHardware.Of("api", known[0], new Uri(known[1]).Host) ?? "", known[1]);
+            CoreAssert.Equal("Anthropic", Waffle.Server.Core.Endpoints.EndpointHardware.Of("api", "anthropic", null), "the public endpoint of a provider");
+            CoreAssert.Equal<string?>(null, Waffle.Server.Core.Endpoints.EndpointHardware.Of("harness", "openai", null), "an agent can use any model");
         }
 
         private static async Task PlanAsync(ServerHost host, CancellationToken ct)

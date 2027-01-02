@@ -101,7 +101,7 @@ namespace Test.Shared.Server
 
         private static async Task MigrationsAsync(IDatabase db, DatabaseHost host, CancellationToken ct)
         {
-            CoreAssert.Equal(6, db.SchemaVersion, "schema version");
+            CoreAssert.Equal(7, db.SchemaVersion, "schema version");
             await db.InitializeAsync(ct).ConfigureAwait(false);
             DatabaseHost fresh = await DatabaseHost.CreateAsync(host.Kind, ct).ConfigureAwait(false);
             await using (fresh.ConfigureAwait(false))
@@ -113,7 +113,7 @@ namespace Test.Shared.Server
                 {
                     await Task.WhenAll(first.InitializeAsync(ct), second.InitializeAsync(ct)).ConfigureAwait(false);
                     long rows = await ((DatabaseBase)first).ReadAsync(sql => sql.ScalarAsync("SELECT COUNT(*) FROM schema_migrations", Array.Empty<object?>()), ct).ConfigureAwait(false);
-                    CoreAssert.Equal(6L, rows, "rows in schema_migrations");
+                    CoreAssert.Equal(7L, rows, "rows in schema_migrations");
                     CoreAssert.True(await second.PingAsync(ct).ConfigureAwait(false), "the database must answer");
                 }
             }
@@ -148,7 +148,12 @@ namespace Test.Shared.Server
                     plain.EarlierInputTokens = 40;
                     plain.EarlierOutputTokens = 20;
                     plain.EarlierCostUsd = 1.5m;
+                    plain.SubjectAccess = "api";
+                    plain.EndpointHost = "ollama.com";
                     Run judged = NewRun(tenant, "with a judge");
+                    judged.SubjectAccess = "api";
+                    judged.Provider = "openai";
+                    judged.EndpointHost = "models.internal";
                     judged.JudgeRequests = 2;
                     judged.JudgeInputTokens = 10;
                     judged.JudgeCostUsd = 0.25m;
@@ -191,6 +196,7 @@ namespace Test.Shared.Server
                         foreach (string column in new string[] { "suite_versions", "quantization", "parameter_size", "context_tokens" }) await sql.ExecuteAsync("ALTER TABLE runs DROP COLUMN " + column).ConfigureAwait(false);
                         foreach (string table in new string[] { "run_test_sets", "test_change_sets", "test_changes" }) await sql.ExecuteAsync("DROP TABLE " + table).ConfigureAwait(false);
                         foreach (string column in new string[] { "factory_tests", "changes_hash", "changed_tests", "tests_stored", "suite_phrases" }) await sql.ExecuteAsync("ALTER TABLE runs DROP COLUMN " + column).ConfigureAwait(false);
+                        foreach (string table in new string[] { "runs", "subjects" }) await sql.ExecuteAsync("ALTER TABLE " + table + " DROP COLUMN hardware").ConfigureAwait(false);
                         foreach (string table in new string[] { "run_cases", "trials" }) await sql.ExecuteAsync("ALTER TABLE " + table + " DROP COLUMN case_name").ConfigureAwait(false);
                         return await sql.ExecuteAsync("DELETE FROM schema_migrations WHERE version >= 2").ConfigureAwait(false);
                     }, ct).ConfigureAwait(false);
@@ -202,6 +208,7 @@ namespace Test.Shared.Server
                     CoreAssert.True(a!.EarlierCostWithoutJudgeUsd == 1.5m && a.EarlierJudgeRequests == 0, "without a judge, both costs are the same: " + a.EarlierCostWithoutJudgeUsd);
                     CoreAssert.True(b != null && b.EarlierCostUsd == 2.5m && b.JudgeCostUsd == 0.25m && b.EarlierRequests == 6, "the run with a judge keeps its numbers");
                     CoreAssert.True(b!.EarlierCostWithoutJudgeUsd == null && b.TotalCostWithoutJudgeUsd == null && b.TotalCostUsd == 2.75m, "with a judge, the cost without it is unknown: " + b.EarlierCostWithoutJudgeUsd);
+                    CoreAssert.True(a.Hardware == "Ollama Cloud" && b.Hardware == null, "the address of a known service names it, and that of another computer does not: " + a.Hardware + " " + b.Hardware);
                     Run scored = (await second.Runs.ReadAsync(TenantScope.All, counted.Id, ct).ConfigureAwait(false))!;
                     Trial scoredTrial = (await second.Trials.ReadAsync(TenantScope.All, trial.Id, ct).ConfigureAwait(false))!;
                     CoreAssert.Equal("3 2 3 2", scored.ChecksTotal + " " + scored.ChecksPassed + " " + scoredTrial.ChecksTotal + " " + scoredTrial.ChecksPassed, "only checks that are scored count");

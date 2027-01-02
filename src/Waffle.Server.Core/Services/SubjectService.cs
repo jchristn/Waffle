@@ -495,6 +495,7 @@ namespace Waffle.Server.Core.Services
             subject.EnableTools = request.EnableTools ?? subject.EnableTools;
             subject.Harness = Input.KeepOptional(request.Harness, subject.Harness);
             subject.Command = Input.KeepOptional(request.Command, subject.Command);
+            subject.Hardware = Input.KeepOptional(request.Hardware, subject.Hardware);
             subject.RunnerOnly = subject.Access != SubjectAccessEnum.Api || (request.RunnerOnly ?? subject.RunnerOnly);
             subject.InputPricePerMillionTokens = request.InputPricePerMillionTokens ?? subject.InputPricePerMillionTokens;
             subject.OutputPricePerMillionTokens = request.OutputPricePerMillionTokens ?? subject.OutputPricePerMillionTokens;

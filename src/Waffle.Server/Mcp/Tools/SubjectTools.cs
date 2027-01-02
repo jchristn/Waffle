@@ -33,7 +33,7 @@ namespace Waffle.Server.Mcp.Tools
                     McpParameter.Text("model", "Only this model name.", 256),
                     McpParameter.Flag("active", "Only subjects that new runs can use, or only ones they cannot.")
                 }.Concat(McpLists.Common(_Named, "the name, description, model or endpoint")).ToList(), _None,
-                new string[] { "id", "name", "description", "access", "provider", "endpoint", "model", "harness", "command", "runnerOnly", "active", "lastTestSucceeded", "lastTestUtc" },
+                new string[] { "id", "name", "description", "access", "provider", "endpoint", "model", "harness", "command", "hardware", "runnerOnly", "active", "lastTestSucceeded", "lastTestUtc" },
                 "waffle_get_subject returns every field of a subject, with prices and labels.", false,
                 (call, filter) => call.Services.Subjects.ListSubjectsAsync(call.Caller, filter, call.Token));
             yield return new McpTool(_Group, "waffle_get_subject", "Get a subject", RoleEnum.Viewer,

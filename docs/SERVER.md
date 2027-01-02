@@ -204,6 +204,17 @@ at most every two seconds, and less often when a run is so large that counting t
 dimension, and `trialCount` and `completedTrials` of a case, say how far it is. The overall score of a run stays empty until its report
 is there.
 
+### What a model runs on
+
+The endpoint of a model does not tell its hardware, and `machine` and `processor` of a run describe the computer that ran Waffle. So a
+subject has the field `hardware`, such as `NVIDIA GB10`. Every new run copies it, and a later change of the subject leaves earlier runs
+as they were. When a subject has none, the server names the service behind a known address: `Ollama Cloud`, `OpenAI`, `Anthropic` or
+`Google`. Earlier runs at these addresses got the name with version 7 of the database. For other runs, `PATCH /api/v1/runs/{id}` with
+`hardware` sets it.
+
+`GET /api/v1/runs` and the analytics take `hardware` as a filter, so the speed of one model on two kinds of hardware can be told
+apart. Exported reports do not contain it.
+
 ## Tests of your own
 
 A stored suite holds tests of your own beside the built-in ones. Upload its files, or start with an empty suite and add tests one by

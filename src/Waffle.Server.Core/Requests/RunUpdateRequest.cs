@@ -8,6 +8,7 @@ namespace Waffle.Server.Core.Requests
     public class RunUpdateRequest
     {
         private string? _Name = null;
+        private string? _Hardware = null;
         private Dictionary<string, string>? _Labels = null;
 
         /// <summary>
@@ -17,6 +18,15 @@ namespace Waffle.Server.Core.Requests
         {
             get { return _Name; }
             set { _Name = Require.MaxLength(value, 256); }
+        }
+
+        /// <summary>
+        /// What the model ran on, such as <c>NVIDIA GB10</c>. An empty string removes it.
+        /// </summary>
+        public string? Hardware
+        {
+            get { return _Hardware; }
+            set { _Hardware = Require.MaxLength(value, 128); }
         }
 
         /// <summary>
