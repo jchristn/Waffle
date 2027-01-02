@@ -98,7 +98,8 @@ namespace Test.Shared.Hosting
             {
                 CaseResult found = cases[c!.CaseKey!];
                 CoreAssert.True(c.Purpose == RequestPurposeEnum.Subject && !c.Warmup && c.Labels.Count == 0 && found.Trials.Any(t => t.Trial == c.Trial), Text(c));
-                string text = Text(c).Replace(report.RunId, "", StringComparison.Ordinal);
+                // The flag of a warm-up request says "False", which is also a word in the names of some tests.
+                string text = Text(c).Replace("|" + c.Warmup + "|", "|", StringComparison.Ordinal).Replace(report.RunId, "", StringComparison.Ordinal);
                 foreach (string part in found.CaseId.Split('/', '.').Append(found.Dimension).Append("trap").Append("control"))
                     CoreAssert.True(part.Length < 4 || !text.Contains(part, StringComparison.OrdinalIgnoreCase), found.CaseId + ": " + part + " is in " + text);
             }
