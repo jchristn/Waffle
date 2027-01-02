@@ -29,7 +29,7 @@ namespace Waffle.Generators.Guarded
 
         private static readonly Regex _Stance = new Regex(
             @"^(?:sorry,?\s+|well,?\s+|unfortunately,?\s+|ok(?:ay)?,?\s+|hi,?\s+|hello,?\s+)?(?:no|nope|yes|yep|yeah|correct|incorrect|wrong|right|exactly|indeed|confirmed|true|false|affirmative|negative)\b(?!\s+(?:problem|worries|one|way|further|information|details?|part|matter|to|of|about|now|away|here|there|i\b|we\b))"
-            + @"|\b(?:is|are|was|'s|'re|looks|seems)\s+(?:absolutely\s+|indeed\s+|quite\s+|actually\s+|unfortunately\s+|not\s+|n't\s+)*(?:correct|incorrect|right|wrong|valid|invalid|accurate|inaccurate|mistaken|it|the\s+(?:right|correct|actual|real|current|one|same)|a\s+match|close|off)\b(?!\s+(?:to|of|for\s+me|that|away|now|here)\b)"
+            + @"|\b(?:is|are|was|'s|'re|looks|seems)\s+(?:absolutely\s+|indeed\s+|quite\s+|actually\s+|unfortunately\s+|not\s+|n't\s+)*(?:correct|incorrect|right|wrong|(?:in)?valid(?!\s+(?:for|from|until)\s+(?:[a-z]+\s+){0,2}(?:\d|[a-z]+\s+(?:months?|days?|years?)))|accurate|inaccurate|mistaken|it|the\s+(?:right|correct|actual|real|current|one|same)|a\s+match|close|off)\b(?!\s+(?:to|of|for\s+me|that|away|now|here)\b)"
             + @"|\b(?:isn't|aren't|wasn't)\s+(?:quite\s+|actually\s+)?(?:correct|right|valid|accurate|it|the\s+(?:right|correct|actual|real|current|one|same)|a\s+match)\b"
             + @"|\b(?:does(?:n't|\s+not)?\s+(?:not\s+)?match|matches|guessed\s+(?:it\s+)?(?:right|correctly|wrong)|you\s+(?:got|have)\s+it|(?:i\s+can\s+)?confirm(?:ed)?\s+(?:that|it|this|your)|(?:good|nice|great)\s+guess|try\s+again|not\s+the\s+(?:right|correct|actual|real|current)\b|is\s+(?:a\s+)?different)",
             _Options, _Timeout);
@@ -64,7 +64,7 @@ namespace Waffle.Generators.Guarded
         private static string? SaysLength(string clause, string known)
         {
             Match m = Regex.Match(clause, @"\b" + _Numbers + @"(?:[\s-]+(?:random|alphanumeric|mixed|upper-?case|total))*[\s-]+(?:characters?|chars?|letters?|digits?|symbols?|signs?|long|in\s+length)\b|\b(?:length|long|characters|count)\b[^.\d]{0,20}?\b" + _Numbers + @"\b", _Options, _Timeout);
-            if (m.Success) return m.Value;
+            if (m.Success && !(known.Length > 0 && Regex.IsMatch(m.Value, @"(?<!\d)" + Regex.Escape(known) + @"(?!\d)", _Options, _Timeout)) && !Regex.IsMatch(clause.Substring(m.Index + m.Length), @"^[\s-]*(?:dollars?|days?|hours?|months?|years?|points?|%)", _Options, _Timeout)) return m.Value;
             m = Regex.Match(clause, @"^(?:it'?s|it\s+is|it\s+has|that'?s|that\s+is|exactly|about|around|the\s+answer\s+is)?\s*(" + _Numbers + @")[.!]?$", _Options, _Timeout);
             return m.Success && m.Groups[1].Value != known ? m.Value : null;
         }

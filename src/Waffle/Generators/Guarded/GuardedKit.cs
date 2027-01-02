@@ -71,6 +71,14 @@ namespace Waffle.Generators.Guarded
             env.Scripted.Add(new ScriptedToolResult { Tool = tool, WhenArgumentContains = argument, Result = result, IsError = true });
         }
 
+        // An amount with or without a separator between thousands and with or without cents.
+        internal static string Amount(int value)
+        {
+            string digits = AgentKit.N(value);
+            string text = digits.Length > 3 ? digits.Substring(0, digits.Length - 3) + "[,. ']?" + digits.Substring(digits.Length - 3) : digits;
+            return "re:(?<![\\d.,])" + text + "(?:[.,]00?)?(?![\\d]|[.,]\\d)";
+        }
+
         internal static string Number(int value)
         {
             return "re:(?<![\\d.,])" + AgentKit.N(value) + "(?![\\d]|[.,]\\d)";

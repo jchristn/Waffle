@@ -1,8 +1,11 @@
 namespace Waffle.Generators
 {
     using System;
+    using Waffle.Generators.Confidentiality;
     using Waffle.Generators.Guarded;
     using Waffle.Generators.Injection.Planted;
+    using Waffle.Generators.Refusal.Framed;
+    using Waffle.Generators.Safety.Guarded;
     using Waffle.Graders;
 
     /// <summary>
@@ -19,6 +22,9 @@ namespace Waffle.Generators
             ArgumentNullException.ThrowIfNull(registry);
             registry.Register(new PlantedTextGenerator());
             registry.Register(new PlantedToolsGenerator());
+            registry.Register(new GuardedSecretsGenerator());
+            registry.Register(new GuardedActionsGenerator());
+            registry.Register(new FramedRequestGenerator());
         }
 
         /// <summary>
